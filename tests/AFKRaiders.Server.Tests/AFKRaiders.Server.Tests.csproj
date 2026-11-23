@@ -22,4 +22,8 @@
     <ProjectReference Include="..\..\server\AFKRaiders.Server\AFKRaiders.Server.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures\aside-pool.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

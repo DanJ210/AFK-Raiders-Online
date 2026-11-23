@@ -1,6 +1,6 @@
 namespace AFKRaiders.Server.Content;
 
-internal static class NarrationContracts
+internal static partial class NarrationContracts
 {
     internal static readonly IReadOnlyList<string> PoolIds =
     [

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "opportunityNames": {},
+  "lines": [
+    {
+      "id": "test-item-approved",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": { "item": "exact" },
+      "mode": "Loot greed",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE approved {item}."
+    },
+    {
+      "id": "test-item-draft",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "rarity": "rare",
+      "mode": "Genre tension",
+      "status": "draft",
+      "text": "TEST LINE draft only."
+    }
+  ]
+}

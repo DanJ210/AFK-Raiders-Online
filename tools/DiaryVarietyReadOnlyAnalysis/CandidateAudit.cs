@@ -6,8 +6,89 @@ using AFKRaiders.Server.Domain;
 internal sealed class CandidateAudit
 {
     private readonly Candidate[] candidates;
-    private readonly HashSet<string> eligible = new(StringComparer.Ordinal);
+    private readonly HashSet<string> privateEligible = new(StringComparer.Ordinal);
+    private readonly HashSet<string> sharedEligible = new(StringComparer.Ordinal);
     private readonly HashSet<string> priority;
+
+    internal static IReadOnlyDictionary<string, string> EventPathMembership { get; } =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["ActivityInterrupted"] = "PrivateOnly",
+            ["AreaActivityCompleted"] = "PrivateOnly",
+            ["AreaActivityStarted"] = "PrivateOnly",
+            ["AreaDiary"] = "PrivateOnly",
+            ["Arrived"] = "PrivateOnly",
+            ["ConditionImpact"] = "PrivateOrShared",
+            ["ConsumableUsed"] = "PrivateOnly",
+            ["CrossedPaths"] = "SharedOnly",
+            ["DeadlineExpired"] = "PrivateOnly",
+            ["Departure"] = "PrivateOnly",
+            ["Deployment"] = "PrivateOnly",
+            ["Downed"] = "PrivateOnly",
+            ["DutyAdmission"] = "PrivateOnly",
+            ["EncounterResolved"] = "PrivateOrShared",
+            ["Extracted"] = "PrivateOnly",
+            ["ExtractionDecision"] = "PrivateOnly",
+            ["ExtractionJoined"] = "PrivateOrShared",
+            ["ExtractionStarted"] = "PrivateOnly",
+            ["ExtractionVehicleArrived"] = "PrivateOrShared",
+            ["HandlerAction"] = "PrivateOnly",
+            ["HazardWarning"] = "PrivateOrShared",
+            ["HiddenPocketEmpty"] = "PrivateOnly",
+            ["HiddenPocketSalvaged"] = "PrivateOnly",
+            ["ItemAllocated"] = "PrivateOnly",
+            ["KnockedOut"] = "PrivateOnly",
+            ["OpportunityExhausted"] = "PrivateOnly",
+            ["PackingCompleted"] = "PrivateOnly",
+            ["PackingStarted"] = "PrivateOnly",
+            ["PersonalityChanged"] = "PrivateOnly",
+            ["RecoveryCompleted"] = "PrivateOnly",
+            ["RecoveryStarted"] = "PrivateOnly",
+            ["Resilience"] = "PrivateOnly",
+            ["RobotCombatStarted"] = "PrivateOnly",
+            ["RobotDefeatCargoResolved"] = "PrivateOrShared",
+            ["RobotDefeated"] = "PrivateOrShared",
+            ["RobotEscaped"] = "PrivateOrShared",
+            ["RobotParticipantJoined"] = "PrivateOrShared",
+            ["RobotRound"] = "PrivateOrShared",
+            ["Search"] = "PrivateOnly",
+            ["SearchCompleted"] = "PrivateOrShared",
+            ["SharedExtractionCalled"] = "PrivateOrShared",
+            ["ShieldAbsorbed"] = "PrivateOnly",
+            ["Travel"] = "PrivateOnly",
+            ["UnmitigatedDamage"] = "PrivateOnly",
+            ["WorldCondition"] = "PrivateOnly"
+        };
+
+    private static readonly IReadOnlyDictionary<string, string[]> FamilyKinds =
+        new Dictionary<string, string[]>(StringComparer.Ordinal)
+        {
+            ["AD"] = ["DutyAdmission", "Departure", "Deployment"],
+            ["AI"] = ["ActivityInterrupted"],
+            ["AR"] = ["Arrived"],
+            ["DL"] = ["DeadlineExpired"],
+            ["DN"] = ["Downed"],
+            ["EL"] = ["ExtractionDecision"],
+            ["ES"] = ["ExtractionDecision"],
+            ["HE"] = ["HiddenPocketEmpty"],
+            ["HI"] = ["ConditionImpact"],
+            ["HS"] = ["HiddenPocketSalvaged"],
+            ["HW"] = ["HazardWarning"],
+            ["KO"] = ["KnockedOut"],
+            ["PC"] = ["PersonalityChanged"],
+            ["PF"] = ["PackingCompleted"],
+            ["PS"] = ["PackingStarted"],
+            ["RC"] = ["RobotDefeatCargoResolved"],
+            ["RD"] = ["RobotDefeated"],
+            ["RS"] = ["Resilience"],
+            ["RV"] = ["RecoveryStarted", "RecoveryCompleted"],
+            ["RX"] = ["RobotEscaped"],
+            ["SH"] = ["ShieldAbsorbed"],
+            ["SI"] = ["ItemAllocated"],
+            ["SN"] = ["SearchCompleted"],
+            ["SX"] = ["OpportunityExhausted"],
+            ["UD"] = ["UnmitigatedDamage"]
+        };
 
     internal CandidateAudit(string path)
     {
@@ -22,7 +103,8 @@ internal sealed class CandidateAudit
         priority = Regex.Matches(section, @"\b[A-Z]{2}-[BCGH]-\d{2}\b")
             .Select(match => match.Value).ToHashSet(StringComparer.Ordinal);
         if (candidates.Length != 624 || candidates.Select(c => c.Id).Distinct().Count() != 624 ||
-            priority.Count != 152 || priority.Except(candidates.Select(c => c.Id)).Any())
+            priority.Count != 152 || priority.Except(candidates.Select(c => c.Id)).Any() ||
+            EventPathMembership.Count != 45)
             throw new InvalidDataException("C5 candidate or priority list count changed; inspect the document before measuring.");
         foreach (var candidate in candidates)
         {
@@ -37,60 +119,124 @@ internal sealed class CandidateAudit
     private void SelfCheck()
     {
         var at = DateTimeOffset.Parse("2026-11-08T00:00:00Z");
-        void Check(string id, RaidEvent evt, bool expected)
+        void Check(string id, RaidEvent evt, string speakerId, bool expected)
         {
             var candidate = candidates.Single(c => c.Id == id);
-            var actual = Matches(candidate, evt, DiarySlotExtractor.Extract(evt, "one"));
+            var actual = Matches(candidate, evt, speakerId, DiarySlotExtractor.Extract(evt, speakerId));
             if (actual != expected) throw new InvalidOperationException($"Candidate gate self-check failed: {id}.");
         }
         var pc = new RaidEvent(1, at, "PersonalityChanged", ["one"], Location: "Market",
             Reason: "Staying deeper", OriginalText: "Staying deeper: Greed 1 -> 2; Mood 0 -> 0; resilience 0.");
-        Check("PC-B-01", pc, true);
-        Check("PC-B-07", pc, false);
-        Check("PC-B-03", pc, false);
+        Check("PC-B-01", pc, "one", true);
+        Check("PC-B-07", pc, "one", false);
+        Check("PC-B-03", pc, "one", false);
         var shield = pc with { Kind = "ShieldAbsorbed", OriginalText = "Shield lost 0 charge, 0 HP got through. Raider called that 'a learning invoice.'" };
-        Check("SH-B-03", shield, false);
-        Check("SH-B-03", shield with { OriginalText = "Shield lost 2 charge, 0 HP got through. Raider called that 'a learning invoice.'" }, true);
+        Check("SH-B-03", shield, "one", false);
+        Check("SH-B-03", shield with { OriginalText = "Shield lost 2 charge, 0 HP got through. Raider called that 'a learning invoice.'" }, "one", true);
         var warning = pc with { Kind = "HazardWarning", Reason = "light_fog",
             OriginalText = "Light Fog: exposed footing at Market. Impact in 10s; 12 raw damage before resilience/shields." };
-        Check("HW-B-01", warning, true);
-        Check("HW-B-05", warning, false);
+        Check("HW-B-01", warning, "one", true);
+        Check("HW-B-05", warning, "one", false);
         var robot = pc with { Kind = "RobotEscaped", OriginalText = "Anxietick overran all fighters. The Service Depot opportunity is lost for this raid." };
-        Check("RX-B-01", robot, false);
-        Check("RX-B-01", robot with { OriginalText = "Anxietick escapes after 3 rounds. The Service Depot opportunity is lost for this raid." }, true);
-        var shared = pc with { Kind = "SearchCompleted", Reason = null, Awards = null,
-            OriginalText = "Staycation locker search complete. One recovered Single Sock." };
-        Check("SI-B-01", shared, false);
-        Check("SI-B-03", shared, true);
-        Check("SX-B-01", pc with { Kind = "OpportunityExhausted", OpportunityId = "market-locker" }, false);
+        Check("RX-B-01", robot, "one", false);
+        Check("RX-B-01", robot with { OriginalText = "Anxietick escapes after 3 rounds. The Service Depot opportunity is lost for this raid." }, "one", true);
+        var shared = pc with { Kind = "SearchCompleted", Reason = null,
+            ParticipantIds = ["one", "two"],
+            OriginalText = "Staycation locker search complete. Mira recovered Single Sock.",
+            Awards = [new ItemAwardView("sock-1", "Single Sock", "one", "Mira")] };
+        Check("SI-B-01", shared, "one", false);
+        Check("SI-B-03", shared, "one", false);
+        var allocated = new RaidEvent(2, at, "ItemAllocated", ["one"], Location: "Market",
+            ItemName: "Single Sock", ItemValue: 12,
+            OriginalText: "Mira recovered Single Sock (+12 value). Securing cargo with industrial tape.");
+        Check("SI-B-01", allocated, "one", true);
+        Check("SI-B-02", allocated, "one", true);
+        Check("SI-B-02", allocated with { ItemName = "Lost Diary Page",
+            OriginalText = "Mira recovered Lost Diary Page (+12 value). Securing cargo with industrial tape." }, "one", false);
+        Check("SI-B-01", allocated, "other", false);
+        Check("SI-B-01", allocated with { ParticipantIds = ["one", "two"] }, "one", false);
+        Check("SX-B-01", pc with { Kind = "OpportunityExhausted", OpportunityId = "market-locker" }, "one", false);
     }
 
-    internal void Observe(string trait, RaidEvent evt, DiarySlots slots)
+    internal void Observe(string trait, RaidEvent evt, string speakerId, DiarySlots slots)
     {
         var traitCode = trait switch
         {
             "Brawler" => 'B', "Cautious" => 'C', "Gadgeteer" => 'G', "Hoarder" => 'H',
             _ => throw new InvalidOperationException($"Unknown trait: {trait}")
         };
+        if (!evt.ParticipantIds.Contains(speakerId, StringComparer.Ordinal))
+            throw new InvalidOperationException("Candidate audit speaker must be an actual event participant.");
+        var eligible = evt.ParticipantIds.Count == 1 ? privateEligible
+            : evt.ParticipantIds.Count > 1 ? sharedEligible
+            : null;
+        if (eligible is null) return;
         foreach (var candidate in candidates.Where(c => c.Trait == traitCode && !eligible.Contains(c.Id)))
-            if (Matches(candidate, evt, slots)) eligible.Add(candidate.Id);
+            if (Matches(candidate, evt, speakerId, slots)) eligible.Add(candidate.Id);
     }
 
     internal object Report()
     {
-        var never = candidates.Select(c => c.Id).Where(id => !eligible.Contains(id)).Order().ToArray();
+        var allEligible = privateEligible.Union(sharedEligible).ToHashSet(StringComparer.Ordinal);
+        var never = candidates.Select(c => c.Id).Where(id => !allEligible.Contains(id)).Order().ToArray();
+        var privatePriority = priority.Intersect(privateEligible).Order().ToArray();
+        var sharedPriority = priority.Intersect(sharedEligible).Order().ToArray();
+        var privateOnlyPriority = privatePriority.Except(sharedPriority).Order().ToArray();
+        var sharedOnlyPriority = sharedPriority.Except(privatePriority).Order().ToArray();
+        var bothPriority = privatePriority.Intersect(sharedPriority).Order().ToArray();
+        var familyPaths = candidates.GroupBy(candidate => candidate.Family)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                Family = group.Key,
+                Candidates = group.Count(),
+                Priority = group.Count(candidate => priority.Contains(candidate.Id)),
+                Path = FamilyPath(group.Key)
+            }).ToArray();
+        var priorityPathMembership = new
+        {
+            PrivateOnly = priority.Where(id => FamilyPath(id[..2]) == "PrivateOnly").Order().ToArray(),
+            PrivateOrShared = priority.Where(id => FamilyPath(id[..2]) == "PrivateOrShared").Order().ToArray(),
+            SharedOnly = priority.Where(id => FamilyPath(id[..2]) == "SharedOnly").Order().ToArray()
+        };
         return new
         {
-            Candidates = candidates.Length, Eligible = eligible.Count, NeverEligible = never,
-            PriorityCandidates = priority.Count, PriorityEligible = eligible.Count(priority.Contains),
+            Candidates = candidates.Length,
+            Eligible = allEligible.Count,
+            EligibleOnPrivatePath = privateEligible.Count,
+            EligibleOnSharedPath = sharedEligible.Count,
+            NeverEligible = never,
+            PriorityCandidates = priority.Count,
+            PriorityEligible = allEligible.Count(priority.Contains),
+            PriorityPrivatePathObserved = privatePriority,
+            PrioritySharedPathObserved = sharedPriority,
+            PriorityPrivatePathOnly = privateOnlyPriority,
+            PrioritySharedPathOnly = sharedOnlyPriority,
+            PriorityBothPaths = bothPriority,
             PriorityNeverEligible = never.Where(priority.Contains).ToArray(),
-            Notice = "Hypothetical C5 explicit fact/slot gates only; all lines remain draft and need human semantic and grammar review."
+            PrioritySharedHypothetical = sharedPriority,
+            PriorityPathMembership = priorityPathMembership,
+            FamilyPathMembership = familyPaths,
+            Notice = "Private-path matches are review candidates, not approvals. Shared-path matches are audit-only hypotheses: the current event receives one shared narration and no per-recipient projection."
         };
     }
 
-    private static bool Matches(Candidate c, RaidEvent evt, DiarySlots slots)
+    private static string FamilyPath(string family)
     {
-        if (!KindMatches(c.Family, evt.Kind) || !SlotsAvailable(c.Slots, slots)) return false;
+        if (!FamilyKinds.TryGetValue(family, out var kinds))
+            throw new InvalidDataException($"Unknown C5 family {family}");
+        var memberships = kinds.Select(kind => EventPathMembership.TryGetValue(kind, out var path)
+            ? path
+            : throw new InvalidDataException($"Unknown emitted event kind {kind}")).Distinct(StringComparer.Ordinal).ToArray();
+        if (memberships.Length == 1) return memberships[0];
+        if (memberships.Contains("PrivateOrShared", StringComparer.Ordinal)) return "PrivateOrShared";
+        return "SharedOnly";
+    }
+
+    private static bool Matches(Candidate c, RaidEvent evt, string speakerId, DiarySlots slots)
+    {
+        if (!KindMatches(c.Family, evt.Kind) || !SlotsAvailable(c.Slots, slots) ||
+            !evt.ParticipantIds.Contains(speakerId, StringComparer.Ordinal)) return false;
         var text = evt.OriginalText;
         if (text is null) return false;
 
@@ -128,7 +274,8 @@ internal sealed class CandidateAudit
                     c.Family == "EL" ? @" exit chance; heading for extraction\. Greed -?\d+\.\z"
                         : @" exit chance; staying for now\. Greed -?\d+\.\z");
             case "SI":
-                if (!Regex.IsMatch(text, @"(?:\. |: |; )[^;]+ recovered [^;]+")) return false;
+                if (evt.Kind != "ItemAllocated" || evt.ParticipantIds.Count != 1 ||
+                    string.IsNullOrWhiteSpace(evt.ItemName) || slots.Item != evt.ItemName) return false;
                 var expectedItem = c.Number switch
                 {
                     2 => c.Trait switch { 'B' => "Single Sock", 'C' => "Lost Diary Page", 'G' => "Half-Full Battery", _ => "Vintage Comic Book" },
@@ -200,7 +347,7 @@ internal sealed class CandidateAudit
     {
         "AI" => kind == "ActivityInterrupted", "PC" => kind == "PersonalityChanged",
         "SH" => kind == "ShieldAbsorbed", "UD" => kind == "UnmitigatedDamage", "RS" => kind == "Resilience",
-        "EL" or "ES" => kind == "ExtractionDecision", "SI" => kind is "SearchCompleted" or "EncounterResolved",
+        "EL" or "ES" => kind == "ExtractionDecision", "SI" => kind == "ItemAllocated",
         "SN" => kind == "SearchCompleted", "SX" => kind == "OpportunityExhausted", "AR" => kind == "Arrived",
         "AD" => kind is "DutyAdmission" or "Departure" or "Deployment", "PS" => kind == "PackingStarted",
         "PF" => kind == "PackingCompleted", "HW" => kind == "HazardWarning", "HI" => kind == "ConditionImpact",
