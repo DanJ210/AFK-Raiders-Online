@@ -23,6 +23,7 @@ public sealed class RaidSimulation
         : RobotRoundLimit;
     private readonly int seed;
     private readonly IRaidNarrator narrator;
+    private readonly DiaryAsideSelector diaryAsideSelector;
     private readonly ILootCatalog catalog;
     private readonly bool fastPacing;
     private readonly bool riskReward;
@@ -65,7 +66,7 @@ public sealed class RaidSimulation
         string? danger = null,
         int conditionMomentum = 0)
         : this(raidId, startsAt, seed, narrator, catalog, useTableBackedLoot, fastPacing,
-            riskReward, danger, conditionMomentum, BalanceExperimentArm.Arm3Baseline)
+            riskReward, danger, conditionMomentum, BalanceExperimentArm.Arm3Baseline, null)
     {
     }
 
@@ -80,13 +81,15 @@ public sealed class RaidSimulation
         bool? riskReward,
         string? danger,
         int conditionMomentum,
-        BalanceExperimentArm balanceExperimentArm)
+        BalanceExperimentArm balanceExperimentArm,
+        DiaryAsideSelector? diaryAsideSelector = null)
     {
         RaidId = raidId;
         StartsAt = startsAt;
         this.seed = seed;
         this.balanceExperimentArm = balanceExperimentArm;
         this.narrator = narrator ?? new TemplateRaidNarrator();
+        this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.catalog = catalog ?? LootCatalog.Default;
         this.fastPacing = fastPacing;
         this.riskReward = riskReward ?? !fastPacing;
@@ -1348,19 +1351,23 @@ public sealed class RaidSimulation
         var sequence = events.Count + 1;
         var participant = raiders.FirstOrDefault(r => r.PlayerId == participants.FirstOrDefault());
         IReadOnlyDictionary<string, string>? details = null;
+        var evt = new RaidEvent(sequence, at, kind, participants, location, activity, destination,
+            durationSeconds, healthDelta, robotDamageDealt, robotDamageTaken, robotRemainingHealth,
+            itemName, itemValue, itemInstanceId, opportunityId, reason, ThreadId: threadId,
+            Channel: channel, OriginalText: text);
         if (participant is not null)
         {
             var recipients = raiders.Where(r => participants.Contains(r.PlayerId)).ToArray();
             var primaryTrait = participants.Length == 1 ? participant.PrimaryTrait : null;
-            var voice = NarrationSelectionMemory.Select(
-                RaiderCommsContent.EligibleLines(kind, activity, primaryTrait),
-                recipients.Select(recipient => recipient.NarrationMemory).ToArray());
+            var memories = recipients.Select(recipient => recipient.NarrationMemory).ToArray();
+            var voice = participants.Length == 1 && primaryTrait is not null
+                ? diaryAsideSelector.TrySelect(evt, participant.PlayerId, primaryTrait, memories)
+                : null;
+            voice ??= NarrationSelectionMemory.Select(
+                RaiderCommsContent.EligibleLines(kind, activity, primaryTrait), memories);
             details = new Dictionary<string, string> { ["SelectedLine"] = voice };
         }
-        var evt = new RaidEvent(sequence, at, kind, participants, location, activity, destination,
-            durationSeconds, healthDelta, robotDamageDealt, robotDamageTaken, robotRemainingHealth,
-            itemName, itemValue, itemInstanceId, opportunityId, reason, ThreadId: threadId,
-            Channel: channel, Details: details, OriginalText: text);
+        evt = evt with { Details = details };
         var projection = participant is null ? null : new RaiderProjection(participant.PlayerId, participant.Slot,
             participant.Name, participant.PrimaryTrait, participant.Health, participant.MaxHealth,
             participant.Greed, participant.Aptitude, participant.Initiative, participant.Backpack.Sum(i => i.Value));

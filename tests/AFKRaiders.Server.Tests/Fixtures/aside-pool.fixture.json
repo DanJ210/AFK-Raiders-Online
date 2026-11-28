@@ -9,6 +9,7 @@
       "trait": "Brawler",
       "shape": "J",
       "requiredSlots": { "item": "exact" },
+      "gate": { "type": "itemName", "value": "Single Sock" },
       "mode": "Loot greed",
       "status": "approved",
       "reviewer": "fixture reviewer",
@@ -26,6 +27,85 @@
       "mode": "Genre tension",
       "status": "draft",
       "text": "TEST LINE draft only."
+    },
+    {
+      "id": "test-item-approved-a",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE generic allocation A."
+    },
+    {
+      "id": "test-item-approved-b",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE generic allocation B."
+    },
+    {
+      "id": "test-shield-positive",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {},
+      "gate": { "type": "positiveShieldLoss", "value": "true" },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE positive shield loss."
+    },
+    {
+      "id": "test-exit-heading",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {},
+      "mode": "Overconfidence",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE heading outcome."
+    },
+    {
+      "id": "test-exit-staying",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {},
+      "mode": "False optimism",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE staying outcome."
+    },
+    {
+      "id": "test-opportunity-missing",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": { "opportunity": "lowercase-noun-phrase-with-article" },
+      "mode": "Loot greed",
+      "status": "approved",
+      "reviewer": "fixture reviewer",
+      "approvalDate": "2026-11-16",
+      "text": "TEST LINE missing opportunity {opportunity}."
     }
   ]
 }

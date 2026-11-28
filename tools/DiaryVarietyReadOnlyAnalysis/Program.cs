@@ -12,13 +12,18 @@ if (args is ["--slots"])
     SlotCoverage.Write();
     return;
 }
+if (args is ["--d3-selection"])
+{
+    D3SelectionMeasurement.Write();
+    return;
+}
 if (args is ["--compare", var before, var after])
 {
     DiaryAuditReport.Write(before, after);
     return;
 }
 if (args.Length > 0 && args is not ["--diagnostic"])
-    throw new ArgumentException("Usage: no arguments, --diagnostic, or --compare <before.json> <after.json>.");
+    throw new ArgumentException("Usage: no arguments, --diagnostic, --slots, --d3-selection, or --compare <before.json> <after.json>.");
 
 // Isolated simulations only. Output is diagnostics, never a save or gameplay input.
 int[] seeds = [101, 202, 303];

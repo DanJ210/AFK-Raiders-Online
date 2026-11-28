@@ -171,8 +171,16 @@ internal static partial class NarrationContracts
             if (line.Gate is { } gate)
             {
                 Require(gate.Type is "conditionId" or "robotName" or "itemName" or "location" or "opportunityId"
+                        or "outcome" or "greedDirection" or "moodDirection" or "positiveShieldLoss"
                     && !string.IsNullOrWhiteSpace(gate.Value) && gate.Value == gate.Value.Trim()
                     && !gate.Value.Any(char.IsControl), $"Line '{line.Id}' has an invalid gate.");
+                if (gate.Type is "greedDirection" or "moodDirection")
+                    Require(gate.Value is "up" or "down", $"Line '{line.Id}' has an invalid direction gate.");
+                if (gate.Type == "positiveShieldLoss")
+                    Require(bool.TryParse(gate.Value, out _), $"Line '{line.Id}' has an invalid sign gate.");
+                if (gate.Type == "outcome")
+                    Require(gate.Value is "heading" or "staying" or "empty-search",
+                        $"Line '{line.Id}' has an invalid outcome gate.");
             }
         }
     }

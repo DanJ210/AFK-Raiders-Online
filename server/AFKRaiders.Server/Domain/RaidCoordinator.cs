@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using AFKRaiders.Server.AI;
+using AFKRaiders.Server.Content;
 
 namespace AFKRaiders.Server.Domain;
 
@@ -30,12 +31,13 @@ public sealed class RaidCoordinator
     private readonly Func<int> nextSeed;
     private readonly Func<string> nextId;
     private readonly BalanceExperimentArm balanceExperimentArm;
+    private readonly DiaryAsideSelector diaryAsideSelector;
     private DateTimeOffset nextAdmissionAt;
     private string? activeAutonomousRaidId;
 
     public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null)
         : this(time, narrator, catalog, narrativeGenerator, fastPacing, nextSeed, traderSeed, nextId,
-            BalanceExperimentArm.Arm3Baseline)
+            BalanceExperimentArm.Arm3Baseline, null)
     {
     }
 
@@ -48,7 +50,8 @@ public sealed class RaidCoordinator
         Func<int>? nextSeed,
         int? traderSeed,
         Func<string>? nextId,
-        BalanceExperimentArm balanceExperimentArm)
+        BalanceExperimentArm balanceExperimentArm,
+        DiaryAsideSelector? diaryAsideSelector = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -56,6 +59,7 @@ public sealed class RaidCoordinator
         traderStockGenerator = new TraderStockGenerator(traderSeed ?? RandomNumberGenerator.GetInt32(int.MaxValue), time);
         this.fastPacing = fastPacing;
         this.balanceExperimentArm = balanceExperimentArm;
+        this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.nextSeed = nextSeed ?? (() => RandomNumberGenerator.GetInt32(int.MaxValue));
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         this.narrativeGenerator = narrativeGenerator ?? new TemplateNarrativeGenerator();
@@ -237,7 +241,11 @@ public sealed class RaidCoordinator
             var inviteCode = CreateSecret(9);
             var playerId = Guid.NewGuid().ToString("N");
             var accessToken = CreateSecret(32);
-            var simulation = new RaidSimulation(raidId, now, nextSeed(), narrator, fastPacing: fastPacing);
+            var simulation = new RaidSimulation(
+                raidId, now, nextSeed(), narrator, catalog, useTableBackedLoot: false,
+                fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: 0,
+                balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+                diaryAsideSelector: diaryAsideSelector);
             simulation.AddRaider(playerId, slot, now);
             raids.Add(raidId, new RaidState(Hash(inviteCode), simulation));
             credentials.Add(Hash(accessToken), new PlayerPrincipal(raidId, playerId));
@@ -430,7 +438,7 @@ public sealed class RaidCoordinator
         var simulation = new RaidSimulation(
             raidId, at, nextSeed(), narrator, catalog, useTableBackedLoot: false,
             fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: momentum,
-            balanceExperimentArm: balanceExperimentArm);
+            balanceExperimentArm: balanceExperimentArm, diaryAsideSelector: diaryAsideSelector);
         raids.Add(raidId, new RaidState(null, simulation));
         activeAutonomousRaidId = raidId;
     }

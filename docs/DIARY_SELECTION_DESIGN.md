@@ -376,3 +376,24 @@ with its matching projection, evaluate committed facts and gates before the
 existing governor, and keep shared events on their current shared aside. A
 future per-recipient shared aside needs journal, snapshot and thread design;
 those contracts are not changed here.
+
+## D3 selector integration (2026-11-28)
+
+`DiaryAsideSelector` now implements the D3 path without loading any pilot line.
+`DiaryVariety:NewPoolEnabled` defaults to false, and startup registers the
+separately versioned production `AsidePoolContent` as empty. Disabled selection
+does not inspect the catalog or slots and therefore records no new memory.
+Enabled selection accepts only a singleton participant and matching recipient
+trait, filters to the reader's approved lines, checks event/sub-family and
+typed gates, fills every declared D1 slot from the event, and passes the
+eligible templates through the existing `NarrationSelectionMemory`. An empty
+candidate set returns to the original `RaiderCommsContent` pool exactly.
+Shared events never enter this selector.
+
+The fixture-only SI row targets private `ItemAllocated` and fills the exact
+structured `ItemName`. The approved opportunity mapping remains empty, so
+`{opportunity}` is always ineligible. Outcome, direction and positive
+shield-loss gate validation supports focused fixture coverage; the C5 pilot
+remains unchanged and unloaded. The 24-hour three-seed/four-trait on/off
+measurements, gameplay-identity checks and the 29 no-match recommendations are
+in the [D3 report](DIARY_VARIETY_D3_REPORT.md).

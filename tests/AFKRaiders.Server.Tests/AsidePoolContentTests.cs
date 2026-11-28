@@ -11,10 +11,17 @@ public sealed class AsidePoolContentTests
     public void FixtureLoadsOnlyApprovedLinesAndDefaultsRarity()
     {
         var content = Read(Fixture());
-        var line = Assert.Single(content.ApprovedLines);
+        var approvedIds = content.ApprovedLines.Select(line => line.Id).ToArray();
+        Assert.Equal([
+            "test-item-approved", "test-item-approved-a", "test-item-approved-b",
+            "test-shield-positive", "test-exit-heading", "test-exit-staying",
+            "test-opportunity-missing"
+        ], approvedIds);
+        var line = content.ApprovedLines[0];
         Assert.Equal("test-item-approved", line.Id);
         Assert.Equal("common", line.Rarity);
         Assert.Equal("exact", line.RequiredSlots["item"]);
+        Assert.Equal(new AsideGate("itemName", "Single Sock"), line.Gate);
         Assert.Empty(content.OpportunityNames);
     }
 
@@ -28,7 +35,7 @@ public sealed class AsidePoolContentTests
         Assert.Empty(empty.ApprovedLines);
         var document = Fixture();
         document["lines"]![0]!["gate"] = new JsonObject { ["type"] = "itemName", ["value"] = "Single Sock" };
-        Assert.Equal(new AsideGate("itemName", "Single Sock"), Assert.Single(Read(document).ApprovedLines).Gate);
+        Assert.Equal(new AsideGate("itemName", "Single Sock"), Read(document).ApprovedLines[0].Gate);
     }
 
     [Fact]
@@ -39,13 +46,13 @@ public sealed class AsidePoolContentTests
         first["eventKind"] = "OpportunityExhausted";
         first["text"] = "TEST LINE {opportunity}.";
         first["requiredSlots"] = new JsonObject { ["opportunity"] = "lowercase-noun-phrase-with-article" };
-        Assert.Single(Read(document).ApprovedLines);
+        Assert.Contains(Read(document).ApprovedLines, line => line.Id == "test-item-approved");
         first["requiredSlots"]!["opportunity"] = "exact";
         Assert.Throws<InvalidDataException>(() => Read(document));
         first["eventKind"] = "ActivityInterrupted";
         first["text"] = "TEST LINE {activity}.";
         first["requiredSlots"] = new JsonObject { ["activity"] = "lowercase-gerund" };
-        Assert.Single(Read(document).ApprovedLines);
+        Assert.Contains(Read(document).ApprovedLines, line => line.Id == "test-item-approved");
         first["requiredSlots"]!["activity"] = "exact";
         Assert.Throws<InvalidDataException>(() => Read(document));
     }

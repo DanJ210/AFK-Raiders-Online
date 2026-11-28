@@ -37,6 +37,13 @@ See the [audit and per-trait/pool measurements](docs/DIARY_VARIETY_AUDIT.md).
 Part C draft-only content awaits designer review; repetition targets are not met
 for all traits.
 
+**DIARY VARIETY D3 (2026-11-28, pending review):** private singleton events can
+select approved test-fixture asides behind `DiaryVariety:NewPoolEnabled`.
+The setting is off by default, the production new-pool catalog is empty, shared
+events keep the existing shared aside, and missing facts or gates fall back to
+the current pool. No pilot line is loaded and gameplay/rules/fingerprints are
+unchanged. See the [D3 report](docs/DIARY_VARIETY_D3_REPORT.md).
+
 - [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md): authoritative agent handoff checkpoint, marked step checklists, milestone status, verification evidence, and next actions.
 - [Main-game coverage map](docs/IMPLEMENTATION_PROGRESS.md#main-game-design-coverage-map-2026-10-12): implemented/partial/missing original systems, multiplayer adaptations, and proposed G1-G7 delivery beginning with complete Comms and the loot/value/home loop. This is a roadmap, not new runtime behavior.
 - [BAL-2 proposal](docs/balance/BAL-2-proposal.md): approved experimental robot profiles, replacement defeat rewards, allocation/extraction contract, weapon-inventory deferral, paired-measurement plan and self-contained implementation prompt. The [ledger](docs/IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint) tracks implementation and verification.

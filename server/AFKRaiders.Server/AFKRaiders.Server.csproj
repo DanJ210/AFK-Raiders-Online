@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AFKRaiders.Server.Tests" />
+    <InternalsVisibleTo Include="DiaryVarietyReadOnlyAnalysis" />
     <Content Remove="Content\*-catalog.json" />
     <EmbeddedResource Include="Content\*-catalog.json" />
   </ItemGroup>

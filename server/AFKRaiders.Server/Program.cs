@@ -31,12 +31,25 @@ builder.Services.AddSingleton<IRaidNarrator>(sp =>
     var writer = sp.GetRequiredService<ChannelWriter<NarrativeEnrichmentRequest>>();
     return new TemplateRaidNarrator(writer);
 });
+builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
+    builder.Configuration.GetValue("DiaryVariety:NewPoolEnabled", false),
+    AFKRaiders.Server.Content.AsidePoolContent.Empty));
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
-builder.Services.AddSingleton<RaidCoordinator>();
+builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<IRaidNarrator>(),
+    sp.GetRequiredService<ILootCatalog>(),
+    sp.GetRequiredService<INarrativeGenerator>(),
+    fastPacing: false,
+    nextSeed: null,
+    traderSeed: null,
+    nextId: null,
+    BalanceExperimentArm.Arm3Baseline,
+    sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>()));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
 if (builder.Environment.IsDevelopment())

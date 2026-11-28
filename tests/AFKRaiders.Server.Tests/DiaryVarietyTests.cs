@@ -101,6 +101,66 @@ public sealed class DiaryVarietyTests
     }
 
     [Theory]
+    [InlineData(RaiderPrimaryTrait.Cautious, 101)]
+    [InlineData(RaiderPrimaryTrait.Cautious, 202)]
+    [InlineData(RaiderPrimaryTrait.Cautious, 303)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 101)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 202)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 303)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 101)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 202)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 303)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 101)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 202)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 303)]
+    public void DisabledAndEnabledEmptyProductionPoolMatchLegacyOutput(
+        RaiderPrimaryTrait trait, int seed)
+    {
+        var legacy = Run(trait, seed, false, 1);
+        var disabled = Run(trait, seed, false, 1,
+            new DiaryAsideSelector(false, ReadFixture()));
+        var enabledEmpty = Run(trait, seed, false, 1,
+            new DiaryAsideSelector(true, AsidePoolContent.Empty));
+        Assert.Equal(legacy.FullJournal!.Select(evt => evt.Text),
+            disabled.FullJournal!.Select(evt => evt.Text));
+        Assert.Equal(legacy.FullJournal!.Select(evt => evt.Text),
+            enabledEmpty.FullJournal!.Select(evt => evt.Text));
+        Assert.Equal(AuthoritativeJson(legacy), AuthoritativeJson(disabled));
+        Assert.Equal(AuthoritativeJson(legacy), AuthoritativeJson(enabledEmpty));
+    }
+
+    [Theory]
+    [InlineData(RaiderPrimaryTrait.Cautious, 101)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 202)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 303)]
+    public void FixtureWithNoEligibleTraitLinesUsesLegacyFallback(
+        RaiderPrimaryTrait trait, int seed)
+    {
+        var legacy = Run(trait, seed, false, 1);
+        var fixture = Run(trait, seed, false, 1,
+            new DiaryAsideSelector(true, ReadFixture()));
+        Assert.Equal(legacy.FullJournal!.Select(evt => evt.Text),
+            fixture.FullJournal!.Select(evt => evt.Text));
+        Assert.Equal(AuthoritativeJson(legacy), AuthoritativeJson(fixture));
+    }
+
+    [Theory]
+    [InlineData(101)]
+    [InlineData(202)]
+    [InlineData(303)]
+    public void EnabledFixtureReplaysTheSameSeedByteForByte(int seed)
+    {
+        var one = Run(RaiderPrimaryTrait.Brawler, seed, false, 1,
+            new DiaryAsideSelector(true, ReadFixture()));
+        var two = Run(RaiderPrimaryTrait.Brawler, seed, false, 1,
+            new DiaryAsideSelector(true, ReadFixture()));
+        Assert.Contains(one.FullJournal!, evt => evt.Text.Contains("\nRaider: TEST LINE", StringComparison.Ordinal));
+        Assert.Equal(one.FullJournal!.Select(evt => evt.Text),
+            two.FullJournal!.Select(evt => evt.Text));
+        Assert.Equal(AuthoritativeJson(one), AuthoritativeJson(two));
+    }
+
+    [Theory]
     [InlineData(RaiderPrimaryTrait.Cautious)]
     [InlineData(RaiderPrimaryTrait.Hoarder)]
     [InlineData(RaiderPrimaryTrait.Brawler)]
@@ -134,15 +194,17 @@ public sealed class DiaryVarietyTests
         Assert.Equal(expected, actual);
     }
 
-    internal static HandlerProjection Run(RaiderPrimaryTrait trait, int seed, bool poll, int hours)
+    internal static HandlerProjection Run(RaiderPrimaryTrait trait, int seed, bool poll, int hours,
+        DiaryAsideSelector? diaryAsideSelector = null)
     {
         var clock = new FixedClock(Start);
         var nextSeed = 0;
         var nextId = 0;
-        var coordinator = new RaidCoordinator(clock, narrator: new TemplateRaidNarrator(),
-            narrativeGenerator: new TemplateNarrativeGenerator(),
-            nextSeed: () => nextSeed++ == 0 ? (int)trait : seed * 1000 + nextSeed,
-            traderSeed: seed, nextId: () => $"analysis-{seed}-{nextId++:D4}");
+        var coordinator = new RaidCoordinator(clock, new TemplateRaidNarrator(), null,
+            new TemplateNarrativeGenerator(), false,
+            () => nextSeed++ == 0 ? (int)trait : seed * 1000 + nextSeed,
+            seed, () => $"analysis-{seed}-{nextId++:D4}",
+            BalanceExperimentArm.Arm3Baseline, diaryAsideSelector);
         var enrolled = coordinator.EnrollHandler("raider-one", $"diary-variety-{trait}-{seed}");
         for (var seconds = 0; seconds <= hours * 3600; seconds += 5)
         {
@@ -153,6 +215,13 @@ public sealed class DiaryVarietyTests
             coordinator.GetHandlerProjection(enrolled.AccessToken);
         }
         return coordinator.GetHandlerProjection(enrolled.AccessToken);
+    }
+
+    internal static AsidePoolContent ReadFixture()
+    {
+        using var stream = File.OpenRead(Path.Combine(
+            AppContext.BaseDirectory, "Fixtures", "aside-pool.fixture.json"));
+        return AsidePoolContent.Read(stream);
     }
 
     internal static string AuthoritativeJson(HandlerProjection projection)
