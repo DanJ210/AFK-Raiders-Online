@@ -65,10 +65,13 @@ public static class DiarySlotExtractor
             {
                 "Resilience" => @"\APositive mood trimmed \d+ raw damage from (.+)\.\z",
                 "UnmitigatedDamage" => @"\AShield depleted! Chassis takes \d+ unmitigated kinetic damage from (.+)\.\z",
+                "SearchCompleted" => @"\A(.+?) (?:search|rummage|recovery|salvage|dismantling) complete\.(?: |\z)",
                 _ => null
             };
             if (sourcePattern is not null)
                 source = Capture(text, sourcePattern);
+            else if (evt.Kind == "Search" && location is not null)
+                source = BetweenUnique(text, " begins ", $" at {location}.");
             else if (evt.Kind == "KnockedOut" && Clean(evt.Reason) is { } reason
                 && text.EndsWith($" Cause: {reason}.", StringComparison.Ordinal))
                 source = reason;
@@ -141,6 +144,12 @@ public static class DiarySlotExtractor
         "surveying" => "surveying",
         "checking" => "checking",
         "packing" => "packing",
+        "hangingout" => "hanging out",
+        "traveling" => "traveling",
+        "callingextraction" => "calling extraction",
+        "waitingforvehicle" => "waiting for a vehicle",
+        "extracting" => "extracting",
+        "waitingtodepart" => "waiting to depart",
         "fightingrobot" => "fighting a robot",
         "waitingforexitdecision" => "waiting for an exit decision",
         _ => null

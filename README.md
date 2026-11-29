@@ -37,12 +37,16 @@ See the [audit and per-trait/pool measurements](docs/DIARY_VARIETY_AUDIT.md).
 Part C draft-only content awaits designer review; repetition targets are not met
 for all traits.
 
-**DIARY VARIETY D3 (2026-11-28, pending review):** private singleton events can
-select approved test-fixture asides behind `DiaryVariety:NewPoolEnabled`.
-The setting is off by default, the production new-pool catalog is empty, shared
-events keep the existing shared aside, and missing facts or gates fall back to
-the current pool. No pilot line is loaded and gameplay/rules/fingerprints are
-unchanged. See the [D3 report](docs/DIARY_VARIETY_D3_REPORT.md).
+**DIARY VARIETY D3/E2 (2026-11-29, pending review):** private singleton events
+can select approved asides behind the default-off
+`DiaryVariety:NewPoolEnabled`; shared events retain the existing shared aside.
+E1 loaded 152 approved production rows for local measurement, and E2 Part B
+brought committed location/activity/source, extraction-outcome and positive
+shield-loss gates to 87 selection-ready rows with 65 still dependency-blocked.
+The blend keeps `NewPoolLegacyWeight` at 8, missing facts or gates fall back,
+and gameplay/rules/fingerprints are unchanged. See the
+[D3 report](docs/DIARY_VARIETY_D3_REPORT.md) and
+[E2 Part B report](docs/DIARY_VARIETY_E2B_REPORT.md).
 
 - [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md): authoritative agent handoff checkpoint, marked step checklists, milestone status, verification evidence, and next actions.
 - [Main-game coverage map](docs/IMPLEMENTATION_PROGRESS.md#main-game-design-coverage-map-2026-10-12): implemented/partial/missing original systems, multiplayer adaptations, and proposed G1-G7 delivery beginning with complete Comms and the loot/value/home loop. This is a roadmap, not new runtime behavior.

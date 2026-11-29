@@ -113,7 +113,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Departure will hear my opinion on interrupting {activity}."
@@ -129,7 +129,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Exit cut {activity} off before my enthusiasm reached the heroic part."
@@ -145,7 +145,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Departure cut {activity} short of the ending I expected."
@@ -161,7 +161,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The exit interrupted {activity}; I wasn't done imagining the spoils."
@@ -191,7 +191,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The exit rewrote the finale I had planned for {activity}."
@@ -207,7 +207,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "I was fully prepared to overthink {activity}; heading out had other plans."
@@ -223,7 +223,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Exit interrupted {activity} before I could count what it owed me."
@@ -239,7 +239,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Heading out cut my favorite scene short during {activity}."
@@ -259,7 +259,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Arriving at {location} leaves my salvage instincts with unreasonable expectations."
@@ -275,7 +275,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "No speech required for a route ending at {location}."
@@ -309,7 +309,7 @@
       },
       "mode": "False optimism",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My mental map rates arrival at {location} as promising."
@@ -329,7 +329,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The path to {location} has inflated my expectations beyond the evidence."
@@ -359,7 +359,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My imaginary timer at {location} has delivered an unhelpful final reading."
@@ -375,7 +375,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The deadline arrived at {location} before my calculations did."
@@ -391,7 +391,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The deadline's clock ran out before my desire for more at {location}."
@@ -453,7 +453,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My plan for staying upright has met the ground at {location}."
@@ -487,7 +487,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My boots know a dramatic exit when they hear one."
@@ -507,7 +507,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The way out of {location} is less dramatic than my reasons for taking it."
@@ -525,7 +525,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Leaving is the part of the plan that requires actual feet."
@@ -545,7 +545,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "At {location}, the way out makes a better argument than more loot."
@@ -565,7 +565,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The exit from {location} has temporarily outranked my interest in more loot."
@@ -585,7 +585,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The path from {location} is the first sensible line in my exit algorithm."
@@ -603,7 +603,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Even a prototype needs an off switch."
@@ -621,7 +621,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "A well-designed lever also knows when to release."
@@ -641,7 +641,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "A strategic retreat, not surrender: that's the way home from {location}."
@@ -661,7 +661,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "For now, the exit route lost the vote to one more look at {location}."
@@ -679,7 +679,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Postponing the exit takes patience, not a promise of safety."
@@ -697,7 +697,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The exit can wait while my curiosity edits the ending."
@@ -717,7 +717,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The route home from {location} can wait; I'm not done counting this place."
@@ -737,7 +737,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The exit can wait; there are possibilities worth exploring at {location}."
@@ -753,7 +753,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That pocket has a lot of nerve being empty at {location}."
@@ -783,7 +783,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That compartment has optimized itself for emptiness at {location}."
@@ -799,7 +799,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Even I can't make an empty hidden pocket produce a keepsake at {location}."
@@ -1153,7 +1153,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The knockout has given my glare a specific target: {source}."
@@ -1169,7 +1169,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The reason is '{source}'; that is a remarkably unhelpful way to end a raid."
@@ -1185,7 +1185,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "{source} put my latest calculations to sleep."
@@ -1377,7 +1377,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The final flourish belongs to me; I've finished arranging the bag at {location}."
@@ -1407,7 +1407,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The stowing at {location} is over; my theory calls for a spare compartment."
@@ -1423,7 +1423,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The end of stowing at {location} feels oddly final for a bag that can be opened."
@@ -1453,7 +1453,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "At {location}, greed wants a say about every inch of this bag."
@@ -1469,7 +1469,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Starting to pack at {location} is no reason to challenge physics."
@@ -1485,7 +1485,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My first pass at arranging this backpack at {location} deserves an elaborate design."
@@ -1515,7 +1515,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Starting to organize a bag at {location} is my favorite kind of beginning."
@@ -1763,7 +1763,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My stubbornness took the edge off {source}'s hit; I'll take that trade."
@@ -1807,7 +1807,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The impact from {source} met the shock absorber in my temperament."
@@ -1837,7 +1837,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "No applause is owed for that reduced hit from {source}."
@@ -1853,7 +1853,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Resilience added some damping to the impact of {source}."
@@ -1883,7 +1883,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "I'll cherish every bit of damage my resilience trimmed from {source}."
@@ -1913,7 +1913,7 @@
       },
       "mode": "Overconfidence",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My toughness charges {source} an outrageous entrance fee."
@@ -1929,7 +1929,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My lungs can argue with ambition over this recovery at {location}."
@@ -1945,7 +1945,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Recovery gives my lungs priority over further ambitions at {location}."
@@ -1961,7 +1961,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "During recovery at {location}, my lungs recommend low-power mode."
@@ -1977,7 +1977,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My lungs can borrow some precious recovery time at {location}."
@@ -1993,7 +1993,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Recovery at {location} is the one break no collection can improve."
@@ -2103,7 +2103,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "My shield paid the cover charge for that entrance."
@@ -2121,7 +2121,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That shield charge went out swinging."
@@ -2139,7 +2139,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Lost barrier charge is a reminder, not permission to get careless."
@@ -2157,7 +2157,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Even a good shield is an umbrella, not a roof."
@@ -2177,7 +2177,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "The shield's drain at {location} leaves efficiency sounding like wishful thinking."
@@ -2195,7 +2195,7 @@
       },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That shield just converted charge into a very persuasive argument."
@@ -2215,7 +2215,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That defensive expenditure at {location} has given my power budget a dramatic pause."
@@ -2233,7 +2233,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That shield charge was a terrible thing to lose."
@@ -2251,7 +2251,7 @@
       },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Watching the barrier spend energy leaves my miserly heart wincing."
@@ -2589,7 +2589,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "That hit from {source} bypassed the polite layer."
@@ -2605,7 +2605,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Nothing stood between me and that hit from {source}; noted."
@@ -2649,7 +2649,7 @@
       },
       "mode": "Genre tension",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "{source} got that hit past my defenses without paying a toll."

@@ -1,3 +1,5 @@
+using System.Text;
+using System.Text.Json;
 using AFKRaiders.Server.Content;
 using AFKRaiders.Server.Domain;
 
@@ -104,6 +106,176 @@ public sealed class DiarySlotExtractorTests
         Assert.True(DiarySlotExtractor.Extract(shield with { OriginalText = "Shield lost 2 charge, 0 HP got through. Raider called that 'a learning invoice.'" }, "one").PositiveShieldLoss);
         Assert.False(DiarySlotExtractor.Extract(shield with { OriginalText = "Shield lost 2 charge." }, "one").PositiveShieldLoss);
     }
+
+    [Fact]
+    public void PartBSlotsUseCommittedNamesAndRecognizeHubAndRaidActivities()
+    {
+        var noLocation = new RaidEvent(1, At, "Arrived", ["one"], OriginalText: "One arrives.");
+        Assert.Null(DiarySlotExtractor.Extract(noLocation, "one").Location);
+        Assert.Equal("Market", DiarySlotExtractor.Extract(Event("Arrived", "One arrives."), "one").Location);
+
+        var interrupted = Event("ActivityInterrupted",
+            "Rummaging interrupted for extraction; shared deadlines and other Raiders continue.",
+            activity: "Rummaging");
+        Assert.Equal("rummaging", DiarySlotExtractor.Extract(interrupted, "one").Activity);
+        Assert.Equal("hanging out", DiarySlotExtractor.Extract(interrupted with
+        {
+            Location = "Desperanza", Activity = "HangingOut",
+            OriginalText = "HangingOut interrupted for extraction; shared deadlines and other Raiders continue."
+        }, "one").Activity);
+        Assert.Null(DiarySlotExtractor.Extract(interrupted with { Activity = "Ready" }, "one").Activity);
+
+        var search = Event("Search",
+            "One begins Staycation Locker at Market. Searches the fittings without changing the deadline.",
+            activity: "Searching");
+        Assert.Equal("Staycation Locker", DiarySlotExtractor.Extract(search, "one").Source);
+        var completed = Event("SearchCompleted",
+            "Staycation locker search complete. One recovered Widget (+3 value).");
+        Assert.Equal("Staycation locker", DiarySlotExtractor.Extract(completed, "one").Source);
+        Assert.Null(DiarySlotExtractor.Extract(search with { OriginalText = "One searches vaguely." }, "one").Source);
+    }
+
+    [Fact]
+    public void PartBSelectionGatesAcceptPresentFactsAndRejectMissingOrSharedFacts()
+    {
+        var scenarios = new[]
+        {
+            CreateScenario(
+                "location", "Arrived", "default",
+                new RaidEvent(1, At, "Arrived", ["one"], Location: "Market"),
+                "TEST Market.",
+                requiredSlot: "location"),
+            CreateScenario(
+                "activity", "ActivityInterrupted", "default",
+                new RaidEvent(1, At, "ActivityInterrupted", ["one"], Location: "Market",
+                    Activity: "Rummaging",
+                    OriginalText: "Rummaging interrupted for extraction; shared deadlines and other Raiders continue."),
+                "TEST rummaging.",
+                requiredSlot: "activity"),
+            CreateScenario(
+                "source", "UnmitigatedDamage", "default",
+                new RaidEvent(1, At, "UnmitigatedDamage", ["one"], Location: "Market",
+                    OriginalText: "Shield depleted! Chassis takes 4 unmitigated kinetic damage from Captain's robot, Mk. II."),
+                "TEST Captain's robot, Mk. II.",
+                requiredSlot: "source"),
+            CreateScenario(
+                "heading", "ExtractionDecision", "heading",
+                new RaidEvent(1, At, "ExtractionDecision", ["one"], Location: "Market",
+                    OriginalText: "Greed Check: 25% exit chance; heading for extraction. Greed 40."),
+                "TEST outcome.",
+                gateType: "outcome", gateValue: "heading"),
+            CreateScenario(
+                "staying", "ExtractionDecision", "staying",
+                new RaidEvent(1, At, "ExtractionDecision", ["one"], Location: "Market",
+                    OriginalText: "Deadline urgency: 100% exit chance; staying for now. Greed 40."),
+                "TEST outcome.",
+                gateType: "outcome", gateValue: "staying"),
+            CreateScenario(
+                "shield", "ShieldAbsorbed", "default",
+                new RaidEvent(1, At, "ShieldAbsorbed", ["one"], Location: "Market",
+                    OriginalText: "Shield lost 2 charge, 1 HP got through. Raider called that 'a learning invoice.'"),
+                "TEST outcome.",
+                gateType: "positiveShieldLoss", gateValue: "true")
+        };
+
+        foreach (var scenario in scenarios)
+        {
+            Assert.Equal(scenario.Expected, scenario.Selector.TrySelect(
+                scenario.Event, "one", "Brawler", [new NarrationSelectionMemory()]));
+            var missing = scenario.Event with
+            {
+                OriginalText = scenario.Id is "location"
+                    ? scenario.Event.OriginalText
+                    : "uncommitted or malformed receipt",
+                Location = scenario.Id == "location" ? null : scenario.Event.Location,
+                Activity = scenario.Id == "activity" ? null : scenario.Event.Activity
+            };
+            Assert.Null(scenario.Selector.TrySelect(
+                missing, "one", "Brawler", [new NarrationSelectionMemory()]));
+            Assert.Null(scenario.Selector.TrySelect(
+                scenario.Event with { ParticipantIds = ["one", "two"] },
+                "one", "Brawler", [new NarrationSelectionMemory(), new NarrationSelectionMemory()]));
+        }
+    }
+
+    [Fact]
+    public void PositiveShieldGateRejectsZeroAndMissingLoss()
+    {
+        var selector = Selector("ShieldAbsorbed", "default", gateType: "positiveShieldLoss",
+            gateValue: "true");
+        Assert.Null(selector.TrySelect(Event("ShieldAbsorbed",
+            "Shield lost 0 charge, 1 HP got through. Raider called that 'a learning invoice.'"),
+            "one", "Brawler", [new NarrationSelectionMemory()]));
+        Assert.Null(selector.TrySelect(Event("ShieldAbsorbed", "Shield receipt missing loss."),
+            "one", "Brawler", [new NarrationSelectionMemory()]));
+    }
+
+    [Fact]
+    public void KnockoutSentenceCauseIsIneligibleWhenTheTemplateNeedsANounPhrase()
+    {
+        var cause = "World deadline expired before extraction";
+        var evt = new RaidEvent(1, At, "KnockedOut", ["one"], Location: "Market", Reason: cause,
+            OriginalText: $"One was KNOCKED OUT. A line. Cause: {cause}.");
+        var nounPhrase = Selector("KnockedOut", "default", "source",
+            textOverride: "{source} ended my careful calculations.");
+        var quoted = Selector("KnockedOut", "default", "source",
+            textOverride: "The reason is '{source}'; the math remains impolite.");
+
+        Assert.Null(nounPhrase.TrySelect(evt, "one", "Brawler", [new NarrationSelectionMemory()]));
+        Assert.Equal($"The reason is '{cause}'; the math remains impolite.",
+            quoted.TrySelect(evt, "one", "Brawler", [new NarrationSelectionMemory()]));
+    }
+
+    private static SelectionScenario CreateScenario(string id, string eventKind, string subFamily,
+        RaidEvent evt, string expected, string? requiredSlot = null,
+        string? gateType = null, string? gateValue = null) =>
+        new(id, Selector(eventKind, subFamily, requiredSlot, gateType, gateValue), evt, expected);
+
+    private static DiaryAsideSelector Selector(string eventKind, string subFamily,
+        string? requiredSlot = null, string? gateType = null, string? gateValue = null,
+        string? textOverride = null)
+    {
+        var requiredSlots = requiredSlot is null
+            ? new Dictionary<string, string>()
+            : new Dictionary<string, string>
+            {
+                [requiredSlot] = requiredSlot == "activity" ? "lowercase-gerund" : "exact"
+            };
+        var text = textOverride ?? (requiredSlot is null ? "TEST outcome." : $"TEST {{{requiredSlot}}}.");
+        var gate = gateType is null ? null : new Dictionary<string, string>
+        {
+            ["type"] = gateType, ["value"] = gateValue ?? ""
+        };
+        var document = new
+        {
+            schemaVersion = 1,
+            opportunityNames = new Dictionary<string, string>(),
+            lines = new object[]
+            {
+                new
+                {
+                    id = $"test-{eventKind}-{subFamily}",
+                    eventKind,
+                    subFamily,
+                    trait = "Brawler",
+                    shape = "J",
+                    requiredSlots,
+                    gate,
+                    mode = "Genre tension",
+                    status = "approved",
+                    selectionReady = true,
+                    reviewer = "test reviewer",
+                    approvalDate = "2026-11-29",
+                    text
+                }
+            }
+        };
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(document)));
+        return new DiaryAsideSelector(true, AsidePoolContent.Read(stream));
+    }
+
+    private sealed record SelectionScenario(string Id, DiaryAsideSelector Selector,
+        RaidEvent Event, string Expected);
 
     private static RaidEvent Event(string kind, string text, string? reason = null,
         string? activity = null, string? item = null) =>

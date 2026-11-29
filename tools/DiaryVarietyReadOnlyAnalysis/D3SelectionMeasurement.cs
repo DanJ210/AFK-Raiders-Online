@@ -79,6 +79,7 @@ internal static class D3SelectionMeasurement
             .Distinct(StringComparer.Ordinal)
             .Order()
             .ToArray();
+        var grammarSlotValues = GrammarSlotValues(runs.SelectMany(run => run.On.Journal));
 
         Console.WriteLine(JsonSerializer.Serialize(new
         {
@@ -96,6 +97,9 @@ internal static class D3SelectionMeasurement
                 .Select(line => line.Id).Order().ToArray(),
             IneligibleLineIds = poolContent.ApprovedLines
                 .Where(line => !line.SelectionReady).Select(line => line.Id).Order().ToArray(),
+            GrammarSamples = poolContent.ApprovedLines.Where(line => line.SelectionReady)
+                .OrderBy(line => line.Id, StringComparer.Ordinal)
+                .Select(line => GrammarSample(line, grammarSlotValues)),
             Summary = summary
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
@@ -128,6 +132,7 @@ internal static class D3SelectionMeasurement
             seed,
             journal.Count,
             quotes,
+            journal.ToArray(),
             CanonicalProjection(projection),
             CanonicalJournal(journal),
             journal.Where(entry => entry.Kind == "ItemAllocated").Sum(entry => entry.ItemValue ?? 0),
@@ -164,6 +169,11 @@ internal static class D3SelectionMeasurement
                 .Where(id => id is not null).Distinct().Count(),
             NewLineIds = quotes.Select(quote => quote.NewLineId)
                 .Where(id => id is not null).Distinct().Order().ToArray(),
+            NewLineUses = quotes.Where(quote => quote.NewLineId is not null)
+                .GroupBy(quote => quote.NewLineId!, StringComparer.Ordinal)
+                .OrderByDescending(group => group.Count())
+                .ThenBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new { Id = group.Key, Count = group.Count() }).ToArray(),
             TopSixLines = TopLines(quotes, 6),
             RewardValue = runs.Sum(run => run.RewardValue),
             Knockouts = runs.Sum(run => run.Knockouts),
@@ -220,6 +230,92 @@ internal static class D3SelectionMeasurement
 
     private static double Share(int numerator, int denominator) =>
         denominator == 0 ? 0 : numerator / (double)denominator;
+
+    private static Dictionary<string, string[]> GrammarSlotValues(
+        IEnumerable<HandlerJournalEntryView> journal)
+    {
+        var values = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var entry in journal)
+        {
+            if (entry.FactsText is null) continue;
+            var evt = new RaidEvent(entry.Sequence, entry.At, entry.Kind, ["grammar-speaker"],
+                Location: entry.Location, Activity: entry.Activity, Destination: entry.Destination,
+                DurationSeconds: entry.DurationSeconds, HealthDelta: entry.HealthDelta,
+                RobotDamageDealt: entry.RobotDamageDealt, RobotDamageTaken: entry.RobotDamageTaken,
+                RobotRemainingHealth: entry.RobotRemainingHealth, ItemName: entry.ItemName,
+                ItemValue: entry.ItemValue, ItemInstanceId: entry.ItemInstanceId,
+                OpportunityId: entry.OpportunityId, Reason: entry.Reason, ThreadId: entry.ThreadId,
+                Channel: entry.Channel, OriginalText: entry.FactsText);
+            var slots = DiarySlotExtractor.Extract(evt, "grammar-speaker");
+            AddGrammarValue(values, entry.Kind, "location", slots.Location);
+            AddGrammarValue(values, entry.Kind, "item", slots.Item);
+            AddGrammarValue(values, entry.Kind, "source", slots.Source);
+            AddGrammarValue(values, entry.Kind, "condition", slots.Condition);
+            AddGrammarValue(values, entry.Kind, "robot", slots.Robot);
+            AddGrammarValue(values, entry.Kind, "activity", slots.Activity);
+            AddGrammarValue(values, entry.Kind, "opportunity", slots.Opportunity);
+            AddGrammarValue(values, entry.Kind, "greedDirection", GrammarDirection(slots.GreedDirection));
+            AddGrammarValue(values, entry.Kind, "moodDirection", GrammarDirection(slots.MoodDirection));
+        }
+        return values.ToDictionary(pair => pair.Key,
+            pair => GrammarValueSample(pair.Value),
+            StringComparer.Ordinal);
+    }
+
+    private static object GrammarSample(AsideLine line, IReadOnlyDictionary<string, string[]> values)
+    {
+        var samples = Enumerable.Range(0, 3).Select(index =>
+        {
+            var rendered = line.Text;
+            foreach (var (slot, _) in line.RequiredSlots)
+            {
+                var candidates = values.GetValueOrDefault($"{line.EventKind}:{slot}", []);
+                if (candidates.Length < 3) candidates = values.GetValueOrDefault(slot, candidates);
+                if (candidates.Length == 0) return null;
+                rendered = rendered.Replace($"{{{slot}}}", candidates[index % candidates.Length],
+                    StringComparison.Ordinal);
+            }
+            return rendered;
+        }).Where(sample => sample is not null).Cast<string>().ToArray();
+        return new
+        {
+            line.Id,
+            Slots = line.RequiredSlots.Keys.Order(StringComparer.Ordinal).ToArray(),
+            ThreeRealValues = line.RequiredSlots.All(slot =>
+            {
+                var local = values.GetValueOrDefault($"{line.EventKind}:{slot.Key}", []);
+                return (local.Length >= 3 ? local : values.GetValueOrDefault(slot.Key, local)).Length >= 3;
+            }),
+            Samples = samples
+        };
+    }
+
+    private static void AddGrammarValue(Dictionary<string, List<string>> values,
+        string eventKind, string slot, string? value)
+    {
+        if (value is null) return;
+        if (!values.TryGetValue(slot, out var all))
+            values.Add(slot, all = []);
+        all.Add(value);
+        var key = $"{eventKind}:{slot}";
+        if (!values.TryGetValue(key, out var local))
+            values.Add(key, local = []);
+        local.Add(value);
+    }
+
+    private static string[] GrammarValueSample(List<string> values)
+    {
+        var distinct = values.Distinct(StringComparer.Ordinal)
+            .OrderBy(value => value, StringComparer.Ordinal).ToArray();
+        if (distinct.Length >= 3) return distinct.Take(3).ToArray();
+        if (distinct.Length == 0) return [];
+        return values.OrderBy(value => value, StringComparer.Ordinal).Take(3).ToArray();
+    }
+
+    private static string? GrammarDirection(DiaryDirection? direction) => direction switch
+    {
+        DiaryDirection.Decreased => "down", DiaryDirection.Increased => "up", _ => null
+    };
 
     private static string CanonicalProjection(HandlerProjection projection)
     {
@@ -288,7 +384,7 @@ internal static class D3SelectionMeasurement
     private sealed record Quote(string Kind, string Text, bool NewPool, string? NewLineId,
         bool Repeat20, bool Repeat50);
     private sealed record RunResult(string Trait, int Seed, int JournalEntries,
-        List<Quote> Quotes, string AuthoritativeJson, string EventLogJson,
+        List<Quote> Quotes, HandlerJournalEntryView[] Journal, string AuthoritativeJson, string EventLogJson,
         int RewardValue, int Knockouts, int Extractions)
     {
         internal string AuthoritativeFingerprint => Fingerprint(AuthoritativeJson);

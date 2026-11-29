@@ -40,6 +40,7 @@ internal sealed class DiaryAsideSelector
                 line.Trait == primaryTrait &&
                 SubFamilyMatches(line, evt) &&
                 GateMatches(line.Gate, evt, slots) &&
+                GrammarFits(line, slots) &&
                 RequiredSlotsAvailable(line, slots))
             .ToArray();
         if (eligible.Length == 0) return null;
@@ -70,8 +71,8 @@ internal sealed class DiaryAsideSelector
 
     private static bool SubFamilyMatches(AsideLine line, RaidEvent evt) => (evt.Kind, line.SubFamily) switch
     {
-        ("ExtractionDecision", "heading") => OutcomeContains(evt, "heading for extraction"),
-        ("ExtractionDecision", "staying") => OutcomeContains(evt, "staying for now"),
+        ("ExtractionDecision", "heading") => OutcomeIs(evt, "heading for extraction"),
+        ("ExtractionDecision", "staying") => OutcomeIs(evt, "staying for now"),
         ("PackingStarted", "started") or
         ("PackingCompleted", "completed") or
         ("HazardWarning", "warning") or
@@ -81,8 +82,10 @@ internal sealed class DiaryAsideSelector
         _ => line.SubFamily == "default"
     };
 
-    private static bool OutcomeContains(RaidEvent evt, string expected) =>
-        evt.OriginalText?.Contains(expected, StringComparison.Ordinal) == true;
+    private static bool OutcomeIs(RaidEvent evt, string expected) =>
+        evt.Kind == "ExtractionDecision" && evt.OriginalText is { } text &&
+        Regex.IsMatch(text, $@"\A(?:Deadline urgency|Greed Check): \d+% exit chance; {Regex.Escape(expected)}\. Greed -?\d+\.\z",
+            RegexOptions.CultureInvariant);
 
     private static bool GateMatches(AsideGate? gate, RaidEvent evt, DiarySlots slots)
     {
@@ -96,8 +99,8 @@ internal sealed class DiaryAsideSelector
             "opportunityId" => evt.OpportunityId == gate.Value,
             "outcome" => gate.Value switch
             {
-                "heading" => OutcomeContains(evt, "heading for extraction"),
-                "staying" => OutcomeContains(evt, "staying for now"),
+                "heading" => OutcomeIs(evt, "heading for extraction"),
+                "staying" => OutcomeIs(evt, "staying for now"),
                 "empty-search" => evt.Kind == "SearchCompleted" &&
                     evt.OriginalText?.EndsWith("complete. .", StringComparison.Ordinal) == true,
                 _ => false
@@ -112,6 +115,13 @@ internal sealed class DiaryAsideSelector
 
     private static bool RequiredSlotsAvailable(AsideLine line, DiarySlots slots) =>
         line.RequiredSlots.Keys.All(slot => SlotValue(slot, slots) is not null);
+
+    private static bool GrammarFits(AsideLine line, DiarySlots slots) =>
+        line.EventKind != "KnockedOut" || slots.Source is not { } source ||
+        !source.StartsWith("World deadline expired", StringComparison.Ordinal) ||
+        !line.RequiredSlots.ContainsKey("source") ||
+        line.Text.Contains("'{source}'", StringComparison.Ordinal) ||
+        line.Text.Contains(": {source}", StringComparison.Ordinal);
 
     private static string FillSlots(AsideLine line, DiarySlots slots) =>
         SlotToken.Replace(line.Text, match =>

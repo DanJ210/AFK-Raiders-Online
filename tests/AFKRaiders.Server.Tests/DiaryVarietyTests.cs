@@ -131,6 +131,31 @@ public sealed class DiaryVarietyTests
 
     [Theory]
     [InlineData(RaiderPrimaryTrait.Cautious, 101)]
+    [InlineData(RaiderPrimaryTrait.Cautious, 202)]
+    [InlineData(RaiderPrimaryTrait.Cautious, 303)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 101)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 202)]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 303)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 101)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 202)]
+    [InlineData(RaiderPrimaryTrait.Brawler, 303)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 101)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 202)]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 303)]
+    public void ProductionFlagOffKeepsTwentyFourHourNarrationByteIdentical(
+        RaiderPrimaryTrait trait, int seed)
+    {
+        var baseline = Run(trait, seed, false, 24);
+        var productionOff = Run(trait, seed, false, 24,
+            new DiaryAsideSelector(false, AsidePoolContent.Default));
+
+        Assert.Equal(baseline.FullJournal!.Select(evt => evt.Text),
+            productionOff.FullJournal!.Select(evt => evt.Text));
+        Assert.Equal(AuthoritativeJson(baseline), AuthoritativeJson(productionOff));
+    }
+
+    [Theory]
+    [InlineData(RaiderPrimaryTrait.Cautious, 101)]
     [InlineData(RaiderPrimaryTrait.Hoarder, 202)]
     [InlineData(RaiderPrimaryTrait.Gadgeteer, 303)]
     public void FixtureWithNoEligibleTraitLinesUsesLegacyFallback(

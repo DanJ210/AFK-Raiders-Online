@@ -143,5 +143,5 @@ public sealed class DiaryAsideSelectorTests
 
     private static RaidEvent ExitEvent(string outcome) =>
         new(1, At, "ExtractionDecision", ["one"], Location: "Market", Reason: "GreedCheck",
-            OriginalText: $"Greed check: 30% exit chance; {outcome}. Greed 2.");
+            OriginalText: $"Greed Check: 30% exit chance; {outcome}. Greed 2.");
 }
