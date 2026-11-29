@@ -2,8 +2,8 @@
 
 Status: **implemented; stopped for designer review**. This slice changes only
 presentation eligibility and rendering. `DiaryVariety:NewPoolEnabled` remains
-`false`; `DiaryVariety:NewPoolLegacyWeight` remains `8`. No commit or push was
-made.
+`false`; `DiaryVariety:NewPoolLegacyWeight` remains `8`. E2 Part B was committed
+and pushed to main.
 
 ## Frozen scope
 
