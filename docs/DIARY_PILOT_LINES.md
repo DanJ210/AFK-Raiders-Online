@@ -1437,10 +1437,12 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 ## F1 high-volume drafts (2026-11-29)
 
 Documentation-only additions. Every Decision below is `draft`; no line is
-approved or loaded. Gates are `none`, and only `{location}` / `{activity}` slots
-are used. Repeated-opening and colon-slot findings are recorded in
-[DIARY_VARIETY_F1_REPORT.md](DIARY_VARIETY_F1_REPORT.md); they were not silently
-rewritten.
+approved or loaded. F2 preserves 12 F1 rows and replaces the other 116 in place.
+Only `{location}` / `{activity}` slots are used. Activity-specific props carry an
+exact `Gate: Activity = <value>` in the fact-check column; all other rows have
+`Gate: none`. F2 check findings are recorded in
+[DIARY_VARIETY_F1_REPORT.md](DIARY_VARIETY_F1_REPORT.md); failures were not
+silently rewritten.
 
 ## AD2 — AreaDiary
 
@@ -1448,53 +1450,53 @@ rewritten.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AD2-B-01 | Overconfidence | J | `{location}` | "Confidence insists the current task is beneath its full attention at {location}." | `{location}` | no | AD2: Personifies confidence during the current area activity; no outcome or result is claimed. Gate: none. | draft | Designer review pending |
-| AD2-B-02 | Genre tension | M | `{location}` | "At {location}, the task in progress has met a stare with very little patience." | `{location}` | no | AD2: The stare is figurative reaction to the ongoing task, not an action or result. Gate: none. | draft | Designer review pending |
-| AD2-B-03 | Overconfidence | O | - | "Another moment on task; my swagger is treating it as a challenge." | - | no | AD2: The beat is ongoing task narration and the challenge is self-characterization, not a combat claim. Gate: none. | draft | Designer review pending |
-| AD2-B-04 | Bureaucracy | J | `{location}` | "The current job has received an unnecessarily forceful progress opinion at {location}." | `{location}` | yes | AD2: The progress opinion is fictional commentary on the activity, not a real report or outcome. Gate: none. | draft | Designer review pending |
-| AD2-B-05 | Gear obsession | M | `{activity}` | "My gear-minded instincts approve the pace of {activity}, which is not a measurement." | `{activity}` | no | AD2: Approval is an attitude about the exact ongoing activity and explicitly avoids a measured result. Gate: none. | draft | Designer review pending |
-| AD2-B-06 | Genre tension | J | `{activity}` | "The current scene has failed to intimidate my ongoing {activity}." | `{activity}` | no | AD2: The failed intimidation is figurative and refers to the exact ongoing activity. Gate: none. | draft | Designer review pending |
+| AD2-B-01 | Overconfidence | J | `{location}` | "My boots could give the folded map better posture at {location}." | `{location}` | no | AD2: Surveying boot/map image; no route quality is claimed. Gate: Activity = Surveying. | draft | Designer review pending |
+| AD2-B-02 | Genre tension | M | `{location}` | "My straps at {location} are ready to disagree with every buckle." | `{location}` | no | AD2: Checking puts worn gear in a blunt argument. Gate: Activity = Checking. | draft | Designer review pending |
+| AD2-B-03 | Overconfidence | O | - | "That shelf gets my shoulder-level respect, briefly." | shelf | no | AD2: Rummaging shelf reaction; no contents are named. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AD2-B-04 | Bureaucracy | J | `{location}` | "My helmet has filed a blunt objection to the posture near {location}." | `{location}` | yes | AD2: Fictional complaint through worn gear. Gate: none. | draft | Designer review pending |
+| AD2-B-05 | Gear obsession | M | `{activity}` | "During {activity}, my gloves keep their opinions clenched." | `{activity}` | no | AD2: Worn gloves react to the exact ongoing activity. Gate: none. | draft | Designer review pending |
+| AD2-B-06 | Genre tension | J | `{location}` | "My boots and one loose buckle are holding talks near {location}." | `{location}` | no | AD2: Worn-gear bravado during any ongoing activity. Gate: none. | draft | Designer review pending |
 | AD2-B-07 | Overconfidence | O | - | "The task continues. My reputation has begun preparing the highlight reel." | task | no | AD2: The task is committed as ongoing; the highlight reel is imagined and promises no outcome. Gate: none. | draft | Designer review pending |
-| AD2-B-08 | Loot greed | M | `{location}` | "My expectations at {location} remain louder than the actual inventory update." | `{location}` | no | AD2: The line claims only an expectation and no item, inventory change or acquisition. Gate: none. | draft | Designer review pending |
+| AD2-B-08 | Loot greed | M | `{location}` | "My backpack near {location} is lobbying for one more pocket." | `{location}` | no | AD2: Acquisitive worn-gear voice without an item claim. Gate: none. | draft | Designer review pending |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AD2-C-01 | Genre tension | J | `{location}` | "A measured opinion has been reserved for when there is more evidence at {location}." | `{location}` | no | AD2: The beat remains evidence-limited during the ongoing task; no later evidence is promised. Gate: none. | draft | Designer review pending |
-| AD2-C-02 | Gear obsession | M | `{activity}` | "During {activity}, I am checking my patience before making any larger claim." | `{activity}` | no | AD2: The check is an inward attitude, not a gameplay equipment or condition claim. Gate: none. | draft | Designer review pending |
-| AD2-C-03 | Overconfidence | O | - | "The task is still in progress. That is the useful part of the update." | task | no | AD2: The line states only that the committed activity continues. Gate: none. | draft | Designer review pending |
-| AD2-C-04 | False optimism | J | `{location}` | "Quietly, the present task looks capable of remaining uneventful at {location}." | `{location}` | no | AD2: The qualified opinion does not promise an outcome or claim an absence beyond the beat. Gate: none. | draft | Designer review pending |
-| AD2-C-05 | Genre tension | M | `{location}` | "At {location}, I am keeping the joke smaller than the task until the facts arrive." | `{location}` | no | AD2: Facts refers to the ongoing event, not promised future event details. Gate: none. | draft | Designer review pending |
-| AD2-C-06 | Gear obsession | J | `{activity}` | "My attention has found a sensible speed for the ongoing work of {activity}." | `{activity}` | no | AD2: Sensible speed is a personal assessment, not timing or simulation information. Gate: none. | draft | Designer review pending |
+| AD2-C-01 | Genre tension | J | `{location}` | "My careful boots keep the map folded correctly near {location}." | `{location}` | no | AD2: Surveying uses a map and cautious worn gear. Gate: Activity = Surveying. | draft | Designer review pending |
+| AD2-C-02 | Gear obsession | M | `{location}` | "The straps at {location} receive a quiet second look." | `{location}` | no | AD2: Checking remains procedural and gear-bound. Gate: Activity = Checking. | draft | Designer review pending |
+| AD2-C-03 | Overconfidence | O | - | "My socks prefer measured steps, even during a slow minute." | socks | no | AD2: Cautious worn-gear pace; no timing claim. Gate: none. | draft | Designer review pending |
+| AD2-C-04 | False optimism | J | `{location}` | "One shelf earns a careful glove check near {location}." | `{location}` | no | AD2: Rummaging shelf inspection without contents or reward. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AD2-C-05 | Genre tension | M | `{location}` | "From {location}, my zipper gets the patience it usually lacks." | `{location}` | no | AD2: Cautious worn-gear understatement. Gate: none. | draft | Designer review pending |
+| AD2-C-06 | Gear obsession | J | `{activity}` | "Each step gives my socks a careful vote during {activity}." | `{activity}` | no | AD2: Exact activity supports the worn-gear opinion. Gate: none. | draft | Designer review pending |
 | AD2-C-07 | Bureaucracy | O | - | "No conclusion has earned my signature yet." | signature | yes | AD2: The fictional signature reacts to the ongoing beat without asserting a real document. Gate: none. | draft | Designer review pending |
-| AD2-C-08 | Overconfidence | M | `{location}` | "I can hold a steady opinion while the task continues at {location}." | `{location}` | no | AD2: The line makes an attitude claim during the committed ongoing task. Gate: none. | draft | Designer review pending |
+| AD2-C-08 | Overconfidence | M | `{location}` | "My helmet near {location} keeps optimism under a sensible limit." | `{location}` | no | AD2: Cautious, practical helmet metaphor. Gate: none. | draft | Designer review pending |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AD2-G-01 | Gear obsession | J | `{location}` | "The mental instrument panel reports another sample of unfinished work at {location}." | `{location}` | no | AD2: The instrument panel and sample are metaphorical reactions to the ongoing event. Gate: none. | draft | Designer review pending |
-| AD2-G-02 | Genre tension | M | `{activity}` | "During {activity}, my private theory is collecting questions faster than answers." | `{activity}` | no | AD2: The theory's questions are attitude, not a gameplay discovery or outcome. Gate: none. | draft | Designer review pending |
-| AD2-G-03 | Gear obsession | O | - | "The task continues; my imaginary diagnostics call that a stable reading." | diagnostics | no | AD2: The stability is an invented joke about the committed ongoing task, not a system metric. Gate: none. | draft | Designer review pending |
-| AD2-G-04 | Overconfidence | J | `{location}` | "I have calibrated my confidence for a task still underway at {location}." | `{location}` | no | AD2: Calibration is figurative; no equipment, value or completion is asserted. Gate: none. | draft | Designer review pending |
-| AD2-G-05 | Gear obsession | M | `{activity}` | "While {activity} continues, my internal checklist keeps inventing another useful check." | `{activity}` | no | AD2: The checklist is internal and imaginary, not an implemented check or discovery. Gate: none. | draft | Designer review pending |
-| AD2-G-06 | False optimism | J | `{location}` | "The theory says ordinary progress is still a respectable signal at {location}." | `{location}` | no | AD2: The theory is cautious self-commentary; no successful progress is promised. Gate: none. | draft | Designer review pending |
-| AD2-G-07 | Bureaucracy | O | - | "My notes list the task as ongoing and the punchline as provisional." | notes | yes | AD2: The notes are fictional framing around the committed ongoing state. Gate: none. | draft | Designer review pending |
-| AD2-G-08 | Gear obsession | M | `{location}` | "At {location}, the activity has become input for a theory with no moving parts." | `{location}` | no | AD2: The theory is figurative and claims no machinery, item or observed result. Gate: none. | draft | Designer review pending |
+| AD2-G-01 | Gear obsession | J | `{location}` | "My compass distrusts the folded map from {location}." | `{location}` | no | AD2: Surveying map/compass relationship. Gate: Activity = Surveying. | draft | Designer review pending |
+| AD2-G-02 | Genre tension | M | `{location}` | "The zipper at {location} passes muster by vibrating suspiciously." | `{location}` | no | AD2: Checking through gadget-minded worn gear. Gate: Activity = Checking. | draft | Designer review pending |
+| AD2-G-03 | Gear obsession | O | - | "The shelf spacing looks like a bad connector layout." | shelf | no | AD2: Rummaging shelf/technical joke without contents. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AD2-G-04 | Overconfidence | J | `{location}` | "My helmet gives every route note a questionable extra hinge near {location}." | `{location}` | no | AD2: Gadgeteer worn-gear confidence. Gate: none. | draft | Designer review pending |
+| AD2-G-05 | Gear obsession | M | `{activity}` | "While {activity}, I tighten one strap by professional habit." | `{activity}` | no | AD2: Ongoing exact activity and a carried-gear habit. Gate: none. | draft | Designer review pending |
+| AD2-G-06 | False optimism | J | `{location}` | "The boot buckle computes more confidence than the map at {location}." | `{location}` | no | AD2: Worn gear overrules a generic map by attitude alone. Gate: none. | draft | Designer review pending |
+| AD2-G-07 | Bureaucracy | O | - | "My backpack now hums at one unofficial frequency." | backpack | yes | AD2: Gadget-minded wear-and-tear observation; no device is invented. Gate: none. | draft | Designer review pending |
+| AD2-G-08 | Gear obsession | M | `{location}` | "Near {location}, the zipper and I agree on tighter tolerances." | `{location}` | no | AD2: Technical worn-gear voice with no equipment claim. Gate: none. | draft | Designer review pending |
 
 ### Hoarder
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AD2-H-01 | Loot greed | J | `{location}` | "The current task is asking my imaginary storage plan to stay patient at {location}." | `{location}` | no | AD2: Storage is hypothetical and tied to the ongoing task without claiming cargo or loot. Gate: none. | draft | Designer review pending |
-| AD2-H-02 | Genre tension | M | `{activity}` | "While {activity} continues, my wish list has adopted a professional silence." | `{activity}` | no | AD2: The wish list is imagined and no item, find or transaction is claimed. Gate: none. | draft | Designer review pending |
-| AD2-H-03 | Loot greed | O | - | "Another task beat, another empty page in the hypothetical inventory." | inventory | no | AD2: The hypothetical inventory is explicitly unreal; the task remains ongoing. Gate: none. | draft | Designer review pending |
-| AD2-H-04 | Overconfidence | J | `{location}` | "I can reserve a future use for this much patience at {location}." | `{location}` | no | AD2: The future-use opinion concerns patience, not a real item or ownership. Gate: none. | draft | Designer review pending |
-| AD2-H-05 | Gear obsession | M | `{activity}` | "My collecting habits are taking notes on {activity}, not possession of it." | `{activity}` | no | AD2: The distinction explicitly prevents an ownership or acquisition implication. Gate: none. | draft | Designer review pending |
-| AD2-H-06 | Loot greed | J | `{location}` | "The current moment has excellent theoretical storage potential at {location}." | `{location}` | no | AD2: Potential is theoretical and no item, capacity or find is asserted. Gate: none. | draft | Designer review pending |
+| AD2-H-01 | Loot greed | J | `{location}` | "My map pouch protects this route like a family heirloom at {location}." | `{location}` | no | AD2: Surveying through an owned pouch/map joke. Gate: Activity = Surveying. | draft | Designer review pending |
+| AD2-H-02 | Genre tension | M | `{location}` | "Inside {location}, the spare pocket approves the straps' arrangement." | `{location}` | no | AD2: Checking through attachment to worn gear. Gate: Activity = Checking. | draft | Designer review pending |
+| AD2-H-03 | Loot greed | O | - | "That shelf already has sentimental storage potential." | shelf | no | AD2: Rummaging with Hoarder overvaluation, without contents. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AD2-H-04 | Overconfidence | J | `{location}` | "My backpack saves its best pocket for better company near {location}." | `{location}` | no | AD2: Possessive attachment to an existing pocket. Gate: none. | draft | Designer review pending |
+| AD2-H-05 | Gear obsession | M | `{location}` | "My backpack near {location} counts every useful strap twice." | `{location}` | no | AD2: Hoarder attention to worn straps. Gate: none. | draft | Designer review pending |
+| AD2-H-06 | Loot greed | J | `{location}` | "This zipper has guarded more future possibilities than my patience at {location}." | `{location}` | no | AD2: Existing zipper supports future-use appetite. Gate: none. | draft | Designer review pending |
 | AD2-H-07 | Genre tension | O | - | "The task goes on; the imaginary shelf remains unburdened." | shelf | no | AD2: The shelf is explicitly imaginary and the task's ongoing state is committed. Gate: none. | draft | Designer review pending |
-| AD2-H-08 | Bureaucracy | M | `{location}` | "At {location}, my future-use department is observing without receiving anything." | `{location}` | yes | AD2: The department is fictional and the line explicitly rejects a receipt or transfer. Gate: none. | draft | Designer review pending |
+| AD2-H-08 | Bureaucracy | M | `{location}` | "My pockets at {location} are eager but magnificently well behaved." | `{location}` | yes | AD2: Bureaucratic Hoarder phrasing about owned pockets. Gate: none. | draft | Designer review pending |
 
 ## PC2 — PersonalityChanged
 
@@ -1502,53 +1504,53 @@ rewritten.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| PC2-B-01 | Overconfidence | J | `{location}` | "The new attitude has already volunteered for a louder introduction at {location}." | `{location}` | no | PC2: Any committed personality change may be framed as a new attitude; no direction or reason is inferred. Gate: none. | draft | Designer review pending |
-| PC2-B-02 | Genre tension | M | `{location}` | "At {location}, some part of my temperament has changed its stance." | `{location}` | no | PC2: The line states only that the committed personality changed, with no dimension or direction. Gate: none. | draft | Designer review pending |
+| PC2-B-01 | Overconfidence | J | `{location}` | "My temper shifted its stance inside {location}." | `{location}` | no | PC2: A changed temper/priorities stance without direction. Gate: none. | draft | Designer review pending |
+| PC2-B-02 | Genre tension | M | `{location}` | "My boots at {location} understand the new priorities." | `{location}` | no | PC2: Worn gear reacts to the personality shift. Gate: none. | draft | Designer review pending |
 | PC2-B-03 | Overconfidence | O | - | "A setting changed. My confidence is treating that as fresh material." | - | no | PC2: One personality setting changed; confidence's interpretation is trait voice, not a mechanical detail. Gate: none. | draft | Designer review pending |
-| PC2-B-04 | Bureaucracy | J | `{location}` | "My stance has received a revision before anyone asks for the exact wording at {location}." | `{location}` | yes | PC2: Revision is figurative and does not imply a real document or a particular dimension. Gate: none. | draft | Designer review pending |
-| PC2-B-05 | Gear obsession | M | `{location}` | "Some internal setting at {location} moved, and I refuse to call it delicate." | `{location}` | no | PC2: The internal setting is the committed personality change; no specific value or direction is used. Gate: none. | draft | Designer review pending |
-| PC2-B-06 | Genre tension | J | `{location}` | "My outlook changed posture without announcing the cause to the audience at {location}." | `{location}` | no | PC2: The imagined audience observes only the attitude change; no reason or outcome is invented. Gate: none. | draft | Designer review pending |
+| PC2-B-04 | Bureaucracy | J | `{location}` | "My temper shifted, so my shoulders adopted a bigger argument at {location}." | `{location}` | yes | PC2: Physical Brawler posture for a nonspecific personality shift. Gate: none. | draft | Designer review pending |
+| PC2-B-05 | Gear obsession | M | `{location}` | "My backpack buckle near {location} hears the change in my priorities." | `{location}` | no | PC2: Worn gear personifies a priority shift. Gate: none. | draft | Designer review pending |
+| PC2-B-06 | Genre tension | J | `{location}` | "My boots now carry a sharper opinion from the change near {location}." | `{location}` | no | PC2: The change is physicalized without a direction or reason. Gate: none. | draft | Designer review pending |
 | PC2-B-07 | Overconfidence | O | - | "The numbers moved somewhere inside. The performance remains opinion." | - | no | PC2: The event changes personality values; the line neither names nor signs those values. Gate: none. | draft | Designer review pending |
-| PC2-B-08 | Loot greed | M | `{location}` | "A new priority is making noise at {location}; it has not acquired anything." | `{location}` | no | PC2: The line describes changed priorities while explicitly rejecting an item claim. Gate: none. | draft | Designer review pending |
+| PC2-B-08 | Loot greed | M | `{location}` | "My pockets at {location} have a different view of enough." | `{location}` | no | PC2: A Brawlerized appetite shift with existing pockets. Gate: none. | draft | Designer review pending |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| PC2-C-01 | Genre tension | J | `{location}` | "My outlook shifted, and I am withholding a larger conclusion at {location}." | `{location}` | no | PC2: The committed personality shift is acknowledged without a dimension, reason or direction. Gate: none. | draft | Designer review pending |
-| PC2-C-02 | Overconfidence | M | `{location}` | "At {location}, I can recognize a changed attitude without explaining all of it." | `{location}` | no | PC2: Recognition is true for any committed personality change; no deferred detail is used. Gate: none. | draft | Designer review pending |
-| PC2-C-03 | Gear obsession | O | - | "An internal reading changed. I have not promoted it to a forecast." | - | no | PC2: Internal reading names the committed change without predicting later behavior. Gate: none. | draft | Designer review pending |
-| PC2-C-04 | False optimism | J | `{location}` | "The revised mood-or-priorities label can still be discussed carefully at {location}." | `{location}` | no | PC2: The deliberately broad label covers either personality dimension without choosing one. Gate: none. | draft | Designer review pending |
-| PC2-C-05 | Genre tension | M | `{location}` | "Something in my temperament changed at {location}; the evidence is smaller than the commentary." | `{location}` | no | PC2: The receipt proves a change, while the commentary remains cautious and non-specific. Gate: none. | draft | Designer review pending |
-| PC2-C-06 | Bureaucracy | J | `{location}` | "A cautious amendment has entered the personality record at {location}." | `{location}` | yes | PC2: The amendment is fictional framing around the committed value change. Gate: none. | draft | Designer review pending |
-| PC2-C-07 | Overconfidence | O | - | "I noticed the new setting. I noticed it once, which is enough." | - | no | PC2: The new setting is the committed change; the counting joke adds no deferred fact. Gate: none. | draft | Designer review pending |
-| PC2-C-08 | Gear obsession | M | `{location}` | "My internal gauge at {location} moved; I am not naming the instrument." | `{location}` | no | PC2: The line preserves uncertainty about which committed personality dimension changed. Gate: none. | draft | Designer review pending |
+| PC2-C-01 | Genre tension | J | `{location}` | "My socks register the temper shift with proper caution near {location}." | `{location}` | no | PC2: Cautious worn-gear response without direction. Gate: none. | draft | Designer review pending |
+| PC2-C-02 | Overconfidence | M | `{location}` | "The straps at {location} keep the new priorities under quiet review." | `{location}` | no | PC2: Careful procedural response to changed priorities. Gate: none. | draft | Designer review pending |
+| PC2-C-03 | Gear obsession | O | - | "Changed priorities. Both boots remain planted." | boots | no | PC2: Concrete understatement for any personality change. Gate: none. | draft | Designer review pending |
+| PC2-C-04 | False optimism | J | `{location}` | "My gloves give the new priorities a measured introduction at {location}." | `{location}` | no | PC2: Careful optimism without a sign or reason. Gate: none. | draft | Designer review pending |
+| PC2-C-05 | Genre tension | M | `{location}` | "The zipper near {location} tolerates the temper shift without a fuss." | `{location}` | no | PC2: Worn gear reacts to the committed shift. Gate: none. | draft | Designer review pending |
+| PC2-C-06 | Bureaucracy | J | `{location}` | "My helmet files the change under proceed carefully near {location}." | `{location}` | yes | PC2: Cautious procedural metaphor, with no direction. Gate: none. | draft | Designer review pending |
+| PC2-C-07 | Overconfidence | O | - | "My priorities moved; my socks request ten seconds." | socks | no | PC2: A short, nonspecific reaction to the change. Gate: none. | draft | Designer review pending |
+| PC2-C-08 | Gear obsession | M | `{location}` | "My backpack at {location} keeps the changed priorities neatly separated." | `{location}` | no | PC2: Gear-ordering voice for a generic shift. Gate: none. | draft | Designer review pending |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| PC2-G-01 | Gear obsession | J | `{location}` | "An internal parameter changed before the diagnostic knew which label to use at {location}." | `{location}` | no | PC2: Parameter and diagnostic are metaphors; neither personality dimension nor direction is inferred. Gate: none. | draft | Designer review pending |
-| PC2-G-02 | Genre tension | M | `{location}` | "At {location}, the temperament console has recorded a different reading." | `{location}` | no | PC2: Console and reading are metaphors for the committed change, with no exact values. Gate: none. | draft | Designer review pending |
+| PC2-G-01 | Gear obsession | J | `{location}` | "My boot buckle registers the priority shift near {location}." | `{location}` | no | PC2: Worn gear senses a nonspecific personality change. Gate: none. | draft | Designer review pending |
+| PC2-G-02 | Genre tension | M | `{location}` | "A zipper at {location} reports a priority calibration change." | `{location}` | no | PC2: Gadgeteer metaphor without direction or cause. Gate: none. | draft | Designer review pending |
 | PC2-G-03 | Overconfidence | O | - | "The configuration changed. Naturally, I already have a theory." | - | no | PC2: A committed setting change is the configuration; the theory is trait voice, not a claim. Gate: none. | draft | Designer review pending |
-| PC2-G-04 | Gear obsession | J | `{location}` | "My internal test rig has accepted a fresh personality sample at {location}." | `{location}` | no | PC2: The test rig is figurative and no reason, item, value or direction is added. Gate: none. | draft | Designer review pending |
-| PC2-G-05 | Bureaucracy | M | `{location}` | "The personality log at {location} now contains one revised number, possibly two." | `{location}` | yes | PC2: The broad count accommodates any Greed/Mood combination because the exact values are not shown in the aside. Gate: none. | draft | Designer review pending |
-| PC2-G-06 | False optimism | J | `{location}` | "The new reading looks compatible with continued operation at {location}." | `{location}` | no | PC2: Compatibility is an opinion, not a promise about later gameplay or outcome. Gate: none. | draft | Designer review pending |
+| PC2-G-04 | Gear obsession | J | `{location}` | "My strap tension now matches the revised priorities near {location}." | `{location}` | no | PC2: Practical gear language for a generic shift. Gate: none. | draft | Designer review pending |
+| PC2-G-05 | Bureaucracy | M | `{location}` | "A helmet near {location} logs a new priority configuration." | `{location}` | yes | PC2: Invented log is tied to worn gear, not gameplay. Gate: none. | draft | Designer review pending |
+| PC2-G-06 | False optimism | J | `{location}` | "My gloves give the priority shift a provisional signal at {location}." | `{location}` | no | PC2: Technical optimism without direction or cause. Gate: none. | draft | Designer review pending |
 | PC2-G-07 | Genre tension | O | - | "A variable changed, and the machine metaphors became slightly more convincing." | - | no | PC2: The personality value change is the variable; no specific variable is named. Gate: none. | draft | Designer review pending |
-| PC2-G-08 | Gear obsession | M | `{location}` | "My mental instrument at {location} moved off its previous mark without becoming explanatory." | `{location}` | no | PC2: The moved mark is the committed change and the line avoids direction and reason. Gate: none. | draft | Designer review pending |
+| PC2-G-08 | Gear obsession | M | `{location}` | "My backpack zipper at {location} settles into a new rhythm." | `{location}` | no | PC2: A concrete gear metaphor for any personality shift. Gate: none. | draft | Designer review pending |
 
 ### Hoarder
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| PC2-H-01 | Loot greed | J | `{location}` | "A revised priority has arrived with no cargo attached at {location}." | `{location}` | no | PC2: The committed personality change is described while cargo and ownership are explicitly excluded. Gate: none. | draft | Designer review pending |
-| PC2-H-02 | Genre tension | M | `{location}` | "At {location}, one piece of my outlook changed without expanding the inventory." | `{location}` | no | PC2: Any personality change is covered; the line explicitly makes no acquisition claim. Gate: none. | draft | Designer review pending |
-| PC2-H-03 | Loot greed | O | - | "Something shifted in the priorities. Nothing new has entered storage." | - | no | PC2: The first sentence is the personality change; the second denies an uncommitted item transfer. Gate: none. | draft | Designer review pending |
-| PC2-H-04 | Bureaucracy | J | `{location}` | "The future-use ledger has added a revised opinion, but no object, at {location}." | `{location}` | yes | PC2: The ledger is fictional and the line explicitly excludes an object or acquisition. Gate: none. | draft | Designer review pending |
-| PC2-H-05 | Gear obsession | M | `{location}` | "My internal settings changed at {location}; the spare-parts theory remains a theory." | `{location}` | no | PC2: Only the personality setting change is factual; parts and theory stay hypothetical. Gate: none. | draft | Designer review pending |
-| PC2-H-06 | Overconfidence | J | `{location}` | "The revised attitude looks useful enough to keep on the mental shelf at {location}." | `{location}` | no | PC2: The shelf is mental and metaphorical; no item or real retention is asserted. Gate: none. | draft | Designer review pending |
-| PC2-H-07 | Loot greed | O | - | "My idea of enough changed shape. The actual objects are none of this sentence's concern." | - | no | PC2: The personality change is general and the line explicitly avoids claiming an object. Gate: none. | draft | Designer review pending |
-| PC2-H-08 | Genre tension | M | `{location}` | "A different priority occupies the headspace at {location} without bringing a possession." | `{location}` | no | PC2: A personality change is factual; possession and inventory are explicitly absent. Gate: none. | draft | Designer review pending |
+| PC2-H-01 | Loot greed | J | `{location}` | "My pockets greet the new priorities like returning relatives at {location}." | `{location}` | no | PC2: Hoarder attachment to existing pockets. Gate: none. | draft | Designer review pending |
+| PC2-H-02 | Genre tension | M | `{location}` | "A backpack at {location} gives the changed priorities a bigger pocket." | `{location}` | no | PC2: Metaphorical space for a nonspecific shift. Gate: none. | draft | Designer review pending |
+| PC2-H-03 | Loot greed | O | - | "My priorities shifted; my pockets adjusted their furniture." | pockets | no | PC2: Hoarderized reaction without a sign or acquisition. Gate: none. | draft | Designer review pending |
+| PC2-H-04 | Bureaucracy | J | `{location}` | "My socks rate the revised priorities valuable enough near {location}." | `{location}` | yes | PC2: Worn gear applies Hoarder valuation language. Gate: none. | draft | Designer review pending |
+| PC2-H-05 | Gear obsession | M | `{location}` | "The zipper near {location} guards the temper shift from bad taste." | `{location}` | no | PC2: Existing gear protects a changed temperament. Gate: none. | draft | Designer review pending |
+| PC2-H-06 | Overconfidence | J | `{location}` | "My spare pocket welcomes the new priorities with ceremony at {location}." | `{location}` | no | PC2: Hoarder ceremony for a generic shift. Gate: none. | draft | Designer review pending |
+| PC2-H-07 | Loot greed | O | - | "My idea of enough moved; the backpack nodded." | backpack | no | PC2: Generic personality change through attached gear. Gate: none. | draft | Designer review pending |
+| PC2-H-08 | Genre tension | M | `{location}` | "The straps at {location} treat the changed priorities like fresh inventory." | `{location}` | no | PC2: Metaphorical valuation without adding an object. Gate: none. | draft | Designer review pending |
 
 ## AS — AreaActivityStarted
 
@@ -1556,52 +1558,52 @@ rewritten.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AS-B-01 | Overconfidence | J | `{activity}` | "My entrance deserves a louder opening than the start of {activity}." | `{activity}` | no | AS: The exact activity has started; the exaggerated entrance is trait voice, not an outcome. Gate: none. | draft | Designer review pending |
-| AS-B-02 | Genre tension | M | `{activity}`, `{location}` | "Starting {activity} at {location} has given my confidence a fresh argument." | `{activity}`, `{location}` | no | AS: The start, activity and location are committed; the argument is figurative. Gate: none. | draft | Designer review pending |
+| AS-B-01 | Overconfidence | J | `{activity}`, `{location}` | "My boots start {activity} with a louder map check near {location}." | `{activity}`, `{location}` | no | AS: Surveying boot/map bravado. Gate: Activity = Surveying. | draft | Designer review pending |
+| AS-B-02 | Genre tension | M | `{activity}`, `{location}` | "My straps at {location} begin {activity} already looking unimpressed." | `{activity}`, `{location}` | no | AS: Checking through blunt worn-gear posture. Gate: Activity = Checking. | draft | Designer review pending |
 | AS-B-03 | Overconfidence | O | - | "The task has begun. My confidence arrived earlier." | task | no | AS: The start is factual and works for raid and Hub activities without claiming success. Gate: none. | draft | Designer review pending |
-| AS-B-04 | Gear obsession | J | `{activity}` | "I am applying full ceremonial seriousness to beginning {activity}." | `{activity}` | no | AS: The ceremony is self-characterization; the exact activity start is committed. Gate: none. | draft | Designer review pending |
-| AS-B-05 | Loot greed | M | `{activity}` | "Beginning {activity} has my expectations talking before the task does." | `{activity}` | no | AS: Expectations may be dramatic, but no item, result or acquisition is claimed. Gate: none. | draft | Designer review pending |
-| AS-B-06 | Genre tension | J | `{location}` | "The new task receives a standing glare from my opening posture at {location}." | `{location}` | no | AS: The glare and posture are metaphorical reactions to the task start. Gate: none. | draft | Designer review pending |
-| AS-B-07 | Bureaucracy | O | - | "Opening the task has not required a quiet announcement." | task | yes | AS: The joke comments on the start without adding a document, procedure or outcome. Gate: none. | draft | Designer review pending |
-| AS-B-08 | Overconfidence | M | `{activity}` | "The start of {activity} is already being treated as a strong opening move." | `{activity}` | no | AS: The opinion concerns the beginning only; no completion or victory is asserted. Gate: none. | draft | Designer review pending |
+| AS-B-04 | Gear obsession | J | `{activity}`, `{location}` | "My backpack leads the shelf debate as {activity} begins near {location}." | `{activity}`, `{location}` | no | AS: Rummaging backpack/shelf bravado. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AS-B-05 | Loot greed | M | `{activity}` | "With {activity} starting, my gloves prefer a bold first knock." | `{activity}` | no | AS: Blunt worn-gear voice at the start. Gate: none. | draft | Designer review pending |
+| AS-B-06 | Genre tension | J | `{location}` | "My boots challenge one loose buckle near {location}." | `{location}` | no | AS: Physical Brawler posture at any start. Gate: none. | draft | Designer review pending |
+| AS-B-07 | Bureaucracy | O | - | "The first step gets my helmet's full endorsement." | helmet | yes | AS: Office-like endorsement through worn gear. Gate: none. | draft | Designer review pending |
+| AS-B-08 | Overconfidence | M | `{activity}` | "During {activity}, my zipper enters with unnecessary confidence." | `{activity}` | no | AS: Physical gear joke at the exact start. Gate: none. | draft | Designer review pending |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AS-C-01 | Genre tension | J | `{activity}` | "A careful beginning has been selected for the work of {activity}." | `{activity}` | no | AS: The exact activity starts; careful describes the speaking style, not a success guarantee. Gate: none. | draft | Designer review pending |
-| AS-C-02 | Gear obsession | M | `{activity}`, `{location}` | "Starting {activity} at {location} gives me a moment to keep expectations modest." | `{activity}`, `{location}` | no | AS: Start, activity and location are factual; modest expectations do not assert outcome. Gate: none. | draft | Designer review pending |
-| AS-C-03 | Overconfidence | O | - | "The task has started. I have approved only this sentence." | task | no | AS: The start is factual and the approval joke concerns no real procedure. Gate: none. | draft | Designer review pending |
-| AS-C-04 | False optimism | J | `{location}` | "A modest beginning seems better than an ambitious theory at {location}." | `{location}` | no | AS: The opinion is true at the task start and makes no prediction. Gate: none. | draft | Designer review pending |
-| AS-C-05 | Genre tension | M | `{activity}` | "As {activity} begins, I am keeping my conclusions in the small box." | `{activity}` | no | AS: The small box is figurative; the committed fact is the start of the exact activity. Gate: none. | draft | Designer review pending |
-| AS-C-06 | Gear obsession | J | `{activity}` | "I have given the opening of this chore a provisional label: {activity}." | `{activity}` | no | AS: The label repeats the exact activity and does not add timing, gear or outcome facts. Gate: none. | draft | Designer review pending |
-| AS-C-07 | Bureaucracy | O | - | "The task is under way. My optimism remains on observation only." | task | yes | AS: Observation is attitude; no real status or procedure is introduced. Gate: none. | draft | Designer review pending |
-| AS-C-08 | Overconfidence | M | `{location}` | "I can begin carefully enough at {location} without promising the finish." | `{location}` | no | AS: The line acknowledges the start and explicitly excludes a completion claim. Gate: none. | draft | Designer review pending |
+| AS-C-01 | Genre tension | J | `{activity}`, `{location}` | "My map starts {activity} with one modest plan near {location}." | `{activity}`, `{location}` | no | AS: Surveying with a concrete map. Gate: Activity = Surveying. | draft | Designer review pending |
+| AS-C-02 | Gear obsession | M | `{activity}`, `{location}` | "My straps begin {activity} at {location} with measured tension." | `{activity}`, `{location}` | no | AS: Checking through careful strap posture. Gate: Activity = Checking. | draft | Designer review pending |
+| AS-C-03 | Overconfidence | O | - | "The first step gets one cautious sock adjustment." | socks | no | AS: Start phrased through worn gear. Gate: none. | draft | Designer review pending |
+| AS-C-04 | False optimism | J | `{activity}`, `{location}` | "My gloves begin {activity} with one patient shelf glance near {location}." | `{activity}`, `{location}` | no | AS: Rummaging shelf/glove caution. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AS-C-05 | Genre tension | M | `{location}` | "At {location}, the zipper begins work without calling it urgent." | `{location}` | no | AS: Cautious worn-gear procedure. Gate: none. | draft | Designer review pending |
+| AS-C-06 | Gear obsession | J | `{activity}` | "My helmet begins {activity} with one careful nod." | `{activity}` | no | AS: Exact-start caution through worn gear. Gate: none. | draft | Designer review pending |
+| AS-C-07 | Bureaucracy | O | - | "The first buckle check earns a patient pause." | buckle | yes | AS: Small procedural start anchor. Gate: none. | draft | Designer review pending |
+| AS-C-08 | Overconfidence | M | `{location}` | "The backpack near {location} starts by keeping every strap visible." | `{location}` | no | AS: Practical carried-gear procedure. Gate: none. | draft | Designer review pending |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AS-G-01 | Gear obsession | J | `{activity}` | "The opening sequence has received a dramatic label: {activity}." | `{activity}` | no | AS: Opening sequence is a metaphor for the exact committed start; no equipment is claimed. Gate: none. | draft | Designer review pending |
-| AS-G-02 | Genre tension | M | `{activity}`, `{location}` | "Starting {activity} at {location} gives the theory one new input and no result." | `{activity}`, `{location}` | no | AS: Start, activity and location are committed; the line explicitly declines a result. Gate: none. | draft | Designer review pending |
-| AS-G-03 | Gear obsession | O | - | "The task has started; my imaginary indicator light may begin worrying." | indicator | no | AS: The indicator is imaginary and the activity has only started. Gate: none. | draft | Designer review pending |
-| AS-G-04 | Overconfidence | J | `{activity}` | "I have already selected a confident test posture for {activity}." | `{activity}` | no | AS: The posture and test framing are opinion at the committed activity start. Gate: none. | draft | Designer review pending |
-| AS-G-05 | Gear obsession | M | `{activity}` | "The beginning of {activity} has entered my internal test notebook." | `{activity}` | yes | AS: The notebook is explicitly internal/figurative; no real record or result is introduced. Gate: none. | draft | Designer review pending |
-| AS-G-06 | False optimism | J | `{location}` | "The first input looks ordinary enough to begin working at {location}." | `{location}` | no | AS: The first input is the start event; no later input or successful work is promised. Gate: none. | draft | Designer review pending |
-| AS-G-07 | Bureaucracy | O | - | "The task start is logged as a start. Useful restraint from the terminology." | task | yes | AS: Logging is fictional framing and the only fact is the task's start. Gate: none. | draft | Designer review pending |
-| AS-G-08 | Gear obsession | M | `{location}` | "At {location}, I can begin testing the theory without naming a finished result." | `{location}` | no | AS: The theory is trait commentary and the line explicitly excludes completion. Gate: none. | draft | Designer review pending |
+| AS-G-01 | Gear obsession | J | `{activity}`, `{location}` | "My folded map opens {activity} with north under review at {location}." | `{activity}`, `{location}` | no | AS: Surveying with a physical map and technical voice. Gate: Activity = Surveying. | draft | Designer review pending |
+| AS-G-02 | Genre tension | M | `{activity}`, `{location}` | "The zipper beside {location} begins {activity} with a measured click." | `{activity}`, `{location}` | no | AS: Checking through zipper mechanics. Gate: Activity = Checking. | draft | Designer review pending |
+| AS-G-03 | Gear obsession | O | - | "The boot buckle clicks through its ceremonial startup." | buckle | no | AS: Gadgeteer startup through worn gear. Gate: none. | draft | Designer review pending |
+| AS-G-04 | Overconfidence | J | `{activity}`, `{location}` | "My gloves query the shelf spacing as {activity} begins near {location}." | `{activity}`, `{location}` | no | AS: Rummaging shelf/spacing technical joke. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AS-G-05 | Gear obsession | M | `{activity}` | "Beginning {activity}, my straps test one practical adjustment." | `{activity}` | no | AS: Tinkering voice at the exact start. Gate: none. | draft | Designer review pending |
+| AS-G-06 | False optimism | J | `{location}` | "My helmet initiates a first-step inspection near {location}." | `{location}` | no | AS: Gadgeteer inspection posture, no technical claim. Gate: none. | draft | Designer review pending |
+| AS-G-07 | Bureaucracy | O | - | "The zipper has begun its least scientific maintenance phase." | zipper | yes | AS: Bureaucratic technical joke through worn gear. Gate: none. | draft | Designer review pending |
+| AS-G-08 | Gear obsession | M | `{location}` | "My backpack buckle at {location} gives first-step tolerances." | `{location}` | no | AS: Technical carried-gear voice. Gate: none. | draft | Designer review pending |
 
 ### Hoarder
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AS-H-01 | Loot greed | J | `{activity}` | "My future-use department has scheduled intense interest in beginning {activity}." | `{activity}` | yes | AS: The department is fictional and no object or acquisition is claimed. Gate: none. | draft | Designer review pending |
-| AS-H-02 | Genre tension | M | `{activity}`, `{location}` | "Starting {activity} at {location} has opened no container in this sentence." | `{activity}`, `{location}` | no | AS: The exact start and location are factual; the line explicitly avoids a container or find claim. Gate: none. | draft | Designer review pending |
-| AS-H-03 | Loot greed | O | - | "A task is starting. My imaginary shelf has volunteered prematurely." | shelf | no | AS: The shelf is imaginary and the only outcome is the committed start. Gate: none. | draft | Designer review pending |
-| AS-H-04 | Overconfidence | J | `{activity}` | "I can find a future excuse for beginning with proper attention to {activity}." | `{activity}` | no | AS: The excuse is imagined and tied to the exact start, not an item. Gate: none. | draft | Designer review pending |
-| AS-H-05 | Gear obsession | M | `{activity}` | "The start of {activity} gives my collection-minded habits something to overthink." | `{activity}` | no | AS: Collection-minded habits are voice only; no collection or item is claimed. Gate: none. | draft | Designer review pending |
-| AS-H-06 | Loot greed | J | `{location}` | "My expectations have begun reserving imaginary shelf space at {location}." | `{location}` | no | AS: Shelf space is explicitly imaginary and no item or ownership is asserted. Gate: none. | draft | Designer review pending |
-| AS-H-07 | Bureaucracy | O | - | "The task opening has been stamped possible. Ownership remains unmentioned." | task | yes | AS: The stamp and possibility are fictional; the line explicitly avoids an ownership claim. Gate: none. | draft | Designer review pending |
+| AS-H-01 | Loot greed | J | `{activity}`, `{location}` | "My map pouch begins {activity} with ambitious pocket space near {location}." | `{activity}`, `{location}` | no | AS: Surveying map/pocket appetite. Gate: Activity = Surveying. | draft | Designer review pending |
+| AS-H-02 | Genre tension | M | `{activity}`, `{location}` | "My backpack straps at {location} begin {activity} with room to spare." | `{activity}`, `{location}` | no | AS: Checking through attached worn straps. Gate: Activity = Checking. | draft | Designer review pending |
+| AS-H-03 | Loot greed | O | - | "A fresh start, and one pocket has volunteered for duty." | pocket | no | AS: Hoarder attachment at any start. Gate: none. | draft | Designer review pending |
+| AS-H-04 | Overconfidence | J | `{activity}`, `{location}` | "My pouch courts the shelf in the opening minute of {activity} near {location}." | `{activity}`, `{location}` | no | AS: Rummaging pouch/shelf overattachment. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AS-H-05 | Gear obsession | M | `{activity}` | "During {activity}, my zipper guards the backpack's unused room." | `{activity}` | no | AS: Hoarder focuses on existing carried capacity. Gate: none. | draft | Designer review pending |
+| AS-H-06 | Loot greed | J | `{location}` | "My spare pocket opens with unreasonable enthusiasm near {location}." | `{location}` | no | AS: Existing pocket voice at any start. Gate: none. | draft | Designer review pending |
+| AS-H-07 | Bureaucracy | O | - | "The first strap adjustment makes the backpack sentimental." | backpack | yes | AS: Hoarder values a routine worn-gear adjustment. Gate: none. | draft | Designer review pending |
 | AS-H-08 | Genre tension | M | `{location}` | "At {location}, I have started a task without starting a pile." | `{location}` | no | AS: The start is committed and the line explicitly denies a pile or acquisition. Gate: none. | draft | Designer review pending |
 
 ## AC — AreaActivityCompleted
@@ -1610,53 +1612,53 @@ rewritten.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AC-B-01 | Overconfidence | J | `{activity}` | "The completion of the job gives my pride a loud footnote to {activity}." | `{activity}` | no | AC: The exact activity completed, while the footnote is figurative and implies no quality or reward. Gate: none. | draft | Designer review pending |
-| AC-B-02 | Genre tension | M | `{activity}`, `{location}` | "Finishing {activity} at {location} has left my confidence ready to overstate the occasion." | `{activity}`, `{location}` | no | AC: Completion, activity and location are committed; the overstatement is opinion. Gate: none. | draft | Designer review pending |
-| AC-B-03 | Overconfidence | O | - | "The task is complete. I will allow the occasion one dramatic sentence." | task | no | AC: The task completion is factual; the dramatic sentence adds no result claim. Gate: none. | draft | Designer review pending |
-| AC-B-04 | Gear obsession | J | `{activity}` | "My posture has declared itself fully satisfied with finishing {activity}." | `{activity}` | no | AC: Satisfaction belongs to the posture, not a real success, item or combat claim. Gate: none. | draft | Designer review pending |
-| AC-B-05 | Loot greed | M | `{activity}` | "After {activity}, my priorities are finished discussing the task, not its possessions." | `{activity}` | no | AC: The activity ended; the line explicitly rejects an acquisition or possession implication. Gate: none. | draft | Designer review pending |
-| AC-B-06 | Genre tension | J | `{location}` | "The end of this activity deserves a smaller bow than I had planned at {location}." | `{location}` | no | AC: The planned bow is figurative and the committed fact is completion at the location. Gate: none. | draft | Designer review pending |
+| AC-B-01 | Overconfidence | J | `{activity}`, `{location}` | "My boots finish {activity} with one louder map argument near {location}." | `{activity}`, `{location}` | no | AC: Surveying map/boot bravado at completion. Gate: Activity = Surveying. | draft | Designer review pending |
+| AC-B-02 | Genre tension | M | `{activity}`, `{location}` | "My straps at {location} finish {activity} defiantly orderly." | `{activity}`, `{location}` | no | AC: Checking through blunt strap posture. Gate: Activity = Checking. | draft | Designer review pending |
+| AC-B-03 | Overconfidence | O | - | "Done. Helmet upright, swagger louder." | helmet | no | AC: Physical Brawler finish without a quality claim. Gate: none. | draft | Designer review pending |
+| AC-B-04 | Gear obsession | J | `{activity}`, `{location}` | "My gloves finish {activity} with one stare at the shelves near {location}." | `{activity}`, `{location}` | no | AC: Rummaging shelf/glove bravado. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AC-B-05 | Loot greed | M | `{activity}` | "My backpack straps get one closing flex after {activity}." | `{activity}` | no | AC: Finishing joke through carried gear. Gate: none. | draft | Designer review pending |
+| AC-B-06 | Genre tension | J | `{location}` | "My boots put a firm stance behind the stop near {location}." | `{location}` | no | AC: Physical closure at any completed activity. Gate: none. | draft | Designer review pending |
 | AC-B-07 | Bureaucracy | O | - | "Completion noted. Bragging has requested a separate review." | - | yes | AC: The note and review are fictional; completion alone is factual. Gate: none. | draft | Designer review pending |
-| AC-B-08 | Overconfidence | M | `{activity}` | "The end of {activity} has not reduced the volume of my private commentary." | `{activity}` | no | AC: The exact activity has ended; volume describes voice, not gameplay state. Gate: none. | draft | Designer review pending |
+| AC-B-08 | Overconfidence | M | `{activity}` | "Finishing {activity} gives my helmet one satisfied click." | `{activity}` | no | AC: Brawlerized completion through worn gear. Gate: none. | draft | Designer review pending |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AC-C-01 | Genre tension | J | `{activity}` | "A quiet full stop has been placed after the completion of {activity}." | `{activity}` | no | AC: The full stop is figurative punctuation for the exact completed activity. Gate: none. | draft | Designer review pending |
-| AC-C-02 | Gear obsession | M | `{activity}`, `{location}` | "Finishing {activity} at {location} proves the activity ended, not its later value." | `{activity}`, `{location}` | no | AC: The line limits the fact to completion and rejects invented future value. Gate: none. | draft | Designer review pending |
-| AC-C-03 | Overconfidence | O | - | "The task is complete. I am checking no boxes beyond that." | task | yes | AC: Completion is factual; the box is a figurative restraint on extra claims. Gate: none. | draft | Designer review pending |
-| AC-C-04 | False optimism | J | `{activity}` | "Finishing can be called a useful development before judging more of {activity}." | `{activity}` | no | AC: Useful is qualified opinion; no outcome beyond completion is asserted. Gate: none. | draft | Designer review pending |
-| AC-C-05 | Genre tension | M | `{activity}` | "With {activity} finished, I am allowing one small note of conclusion." | `{activity}` | yes | AC: The note is figurative and the exact activity is committed as complete. Gate: none. | draft | Designer review pending |
-| AC-C-06 | Gear obsession | J | `{location}` | "I have closed the task's observation window without closing any future at {location}." | `{location}` | no | AC: The observation-window metaphor ends with the activity, not with gameplay consequences. Gate: none. | draft | Designer review pending |
-| AC-C-07 | Bureaucracy | O | - | "Completion has passed its smallest possible review." | - | yes | AC: The review is imaginary and the completion fact is sufficient for the event. Gate: none. | draft | Designer review pending |
-| AC-C-08 | Overconfidence | M | `{activity}` | "Ending {activity} is enough evidence for a statement and not enough for a promise." | `{activity}` | no | AC: The line accurately separates committed completion from any promised result. Gate: none. | draft | Designer review pending |
+| AC-C-01 | Genre tension | J | `{activity}`, `{location}` | "My map closes {activity} with one careful fold near {location}." | `{activity}`, `{location}` | no | AC: Surveying map completion. Gate: Activity = Surveying. | draft | Designer review pending |
+| AC-C-02 | Gear obsession | M | `{activity}`, `{location}` | "The straps finish {activity} near {location} with one slow check." | `{activity}`, `{location}` | no | AC: Checking closes with worn-gear procedure. Gate: Activity = Checking. | draft | Designer review pending |
+| AC-C-03 | Overconfidence | O | - | "Done. Socks aligned; caution restored." | socks | yes | AC: Cautious physical closure. Gate: none. | draft | Designer review pending |
+| AC-C-04 | False optimism | J | `{activity}`, `{location}` | "My gloves close {activity} after one measured shelf pause near {location}." | `{activity}`, `{location}` | no | AC: Rummaging shelf/glove restraint. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AC-C-05 | Genre tension | M | `{activity}` | "With {activity} over, my zipper receives its orderly breather." | `{activity}` | yes | AC: Worn-gear procedure at completion. Gate: none. | draft | Designer review pending |
+| AC-C-06 | Gear obsession | J | `{location}` | "My helmet marks the finish with one restrained nod near {location}." | `{location}` | no | AC: Physical, cautious closure. Gate: none. | draft | Designer review pending |
+| AC-C-07 | Bureaucracy | O | - | "The final buckle sits square enough." | buckle | yes | AC: Procedural worn-gear observation. Gate: none. | draft | Designer review pending |
+| AC-C-08 | Overconfidence | M | `{activity}` | "Finishing {activity} leaves my boots comfortable with the stop." | `{activity}` | no | AC: Exact completion expressed through worn gear. Gate: none. | draft | Designer review pending |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AC-G-01 | Gear obsession | J | `{activity}` | "The completion counter has stopped on the end of {activity}." | `{activity}` | no | AC: The counter is metaphorical; the exact committed activity has ended. Gate: none. | draft | Designer review pending |
-| AC-G-02 | Genre tension | M | `{activity}`, `{location}` | "Finishing {activity} at {location} gives the theory one final input and no verdict." | `{activity}`, `{location}` | no | AC: Completion supplies an input; the line explicitly withholds an outcome verdict. Gate: none. | draft | Designer review pending |
-| AC-G-03 | Gear obsession | O | - | "The task has completed; the imaginary instrument can stop blinking." | instrument | no | AC: The instrument is imaginary and no result or equipment operation is claimed. Gate: none. | draft | Designer review pending |
-| AC-G-04 | Overconfidence | J | `{activity}` | "I am prepared to call the end of this test a clean full stop for {activity}." | `{activity}` | no | AC: Test and clean full stop are metaphorical comments on the completion, not success criteria. Gate: none. | draft | Designer review pending |
-| AC-G-05 | Gear obsession | M | `{activity}` | "With {activity} complete, my mental display has returned to waiting." | `{activity}` | no | AC: The display is imaginary; the committed activity has ended. Gate: none. | draft | Designer review pending |
-| AC-G-06 | False optimism | J | `{location}` | "The finished task looks technically ended enough for a sensible closing note at {location}." | `{location}` | yes | AC: Technically ended restates completion; the note is opinion, not an outcome. Gate: none. | draft | Designer review pending |
+| AC-G-01 | Gear obsession | J | `{activity}`, `{location}` | "My map closes {activity} with one final north check near {location}." | `{activity}`, `{location}` | no | AC: Surveying with concrete map mechanics. Gate: Activity = Surveying. | draft | Designer review pending |
+| AC-G-02 | Genre tension | M | `{activity}`, `{location}` | "Finishing {activity} near {location} returns the zipper to neutral tension." | `{activity}`, `{location}` | no | AC: Checking gear closure. Gate: Activity = Checking. | draft | Designer review pending |
+| AC-G-03 | Gear obsession | O | - | "Done. Buckle tension is back on the dial." | buckle | no | AC: Gadgeteer closure through worn gear. Gate: none. | draft | Designer review pending |
+| AC-G-04 | Overconfidence | J | `{activity}`, `{location}` | "My gloves park after {activity} beside the shelf's last bracket near {location}." | `{activity}`, `{location}` | no | AC: Rummaging shelf/bracket mechanics. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AC-G-05 | Gear obsession | M | `{activity}` | "My helmet settles back to normal after {activity}." | `{activity}` | no | AC: Tinkering response through worn gear. Gate: none. | draft | Designer review pending |
+| AC-G-06 | False optimism | J | `{location}` | "My boots finish their standing adjustment near {location}." | `{location}` | yes | AC: Technical-worn closure without a quality claim. Gate: none. | draft | Designer review pending |
 | AC-G-07 | Bureaucracy | O | - | "Completion recorded. Analysis remains optional." | - | yes | AC: The record is fictional framing and no quality or reward is inferred. Gate: none. | draft | Designer review pending |
-| AC-G-08 | Gear obsession | M | `{activity}` | "The end of {activity} has concluded the activity, not my experiment in describing it." | `{activity}` | no | AC: The joke distinguishes the committed completion from narration. Gate: none. | draft | Designer review pending |
+| AC-G-08 | Gear obsession | M | `{activity}` | "Finishing {activity} returns my backpack straps to usual tension." | `{activity}` | no | AC: Concrete tinkering finish. Gate: none. | draft | Designer review pending |
 
 ### Hoarder
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AC-H-01 | Loot greed | J | `{activity}` | "My imaginary inventory has accepted the end of the activity as closure for {activity}." | `{activity}` | no | AC: The inventory is imaginary and closure means the committed activity ended. Gate: none. | draft | Designer review pending |
-| AC-H-02 | Genre tension | M | `{activity}`, `{location}` | "Finishing {activity} at {location} has produced a completion, not a newly owned object." | `{activity}`, `{location}` | no | AC: The exact activity and location are factual; ownership is explicitly excluded. Gate: none. | draft | Designer review pending |
+| AC-H-01 | Loot greed | J | `{activity}`, `{location}` | "My map pouch closes {activity} with room for a better fold near {location}." | `{activity}`, `{location}` | no | AC: Surveying through attached map pouch. Gate: Activity = Surveying. | draft | Designer review pending |
+| AC-H-02 | Genre tension | M | `{activity}`, `{location}` | "The backpack at {location} counts every strap after {activity}." | `{activity}`, `{location}` | no | AC: Checking through Hoarder attachment. Gate: Activity = Checking. | draft | Designer review pending |
 | AC-H-03 | Loot greed | O | - | "The task is complete; the imaginary shelf reports unchanged occupancy." | shelf | no | AC: The shelf is imaginary and no loot, item or inventory movement is claimed. Gate: none. | draft | Designer review pending |
-| AC-H-04 | Overconfidence | J | `{activity}` | "I will defend the finish without exaggerating what happened during {activity}." | `{activity}` | no | AC: The finish is factual and the line explicitly avoids an invented result. Gate: none. | draft | Designer review pending |
-| AC-H-05 | Gear obsession | M | `{activity}` | "With {activity} complete, my collecting instincts have only the ending to catalogue." | `{activity}` | no | AC: Cataloguing is figurative and no object or item is added. Gate: none. | draft | Designer review pending |
-| AC-H-06 | Loot greed | J | `{location}` | "A finished task has entered the mental archive without new storage at {location}." | `{location}` | yes | AC: The archive is mental and the line explicitly denies a storage result. Gate: none. | draft | Designer review pending |
-| AC-H-07 | Bureaucracy | O | - | "Completion filed. The cargo column remains blank in this joke." | - | yes | AC: The filing is fictional and the blank cargo column prevents an uncommitted item claim. Gate: none. | draft | Designer review pending |
-| AC-H-08 | Genre tension | M | `{activity}` | "The end of {activity} is the useful fact; my wish list is still speculation." | `{activity}` | no | AC: Completion is committed and the wish list is explicitly non-factual. Gate: none. | draft | Designer review pending |
+| AC-H-04 | Overconfidence | J | `{activity}`, `{location}` | "My pouch finishes {activity} beside the shelf with ceremony near {location}." | `{activity}`, `{location}` | no | AC: Rummaging pouch/shelf attachment. Gate: Activity = Rummaging. | draft | Designer review pending |
+| AC-H-05 | Gear obsession | M | `{activity}` | "My pockets retain their sense of occasion after {activity}." | `{activity}` | no | AC: Hoarder attachment at completion. Gate: none. | draft | Designer review pending |
+| AC-H-06 | Loot greed | J | `{location}` | "My backpack closes the stop with sentimental zipper posture near {location}." | `{location}` | yes | AC: Valuing worn gear over the moment. Gate: none. | draft | Designer review pending |
+| AC-H-07 | Bureaucracy | O | - | "The last buckle still looks worth keeping." | buckle | yes | AC: Hoarder valuation through existing gear. Gate: none. | draft | Designer review pending |
+| AC-H-08 | Genre tension | M | `{activity}` | "Finishing {activity} leaves the pockets attached and pleased." | `{activity}` | no | AC: Hoarder closure through existing worn gear. Gate: none. | draft | Designer review pending |
 | SI-G-03 | Genre tension | O | - | "Engineering is calling that recovered object a cliffhanger." | - | no | SI: The awarded object's imagined engineering mystery implies no further experiment. |  |  |
 | SI-G-04 | Overconfidence | J | `{item}` | "I already have three incompatible theories about {item}." | `{item}` | no | SI: The visible awarded item prompts incompatible theories, not an inspection or ownership claim. | approved | Human review 2026-11-29 |
 | SI-G-05 | Gear obsession | M | {item} | "Receiving {item} has me wondering how it works inside." | `{item}` | no | SI: The speaking Raider must be the visible private ItemAllocated recipient of this exact item; no particular item name, second item or transfer is implied. | approved | Human review 2026-11-29 |
