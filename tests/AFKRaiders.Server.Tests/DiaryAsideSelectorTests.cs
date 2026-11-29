@@ -55,7 +55,7 @@ public sealed class DiaryAsideSelectorTests
         var shared = ItemAllocated("Single Sock") with { ParticipantIds = ["one", "two"] };
         var memory = new NarrationSelectionMemory();
         Assert.Null(Enabled().TrySelect(shared, "one", "Brawler", [memory]));
-        Assert.Null(new DiaryAsideSelector(false, Fixture()).TrySelect(
+        Assert.Null(new DiaryAsideSelector(false, AsidePoolContent.Default).TrySelect(
             ItemAllocated("Single Sock"), "one", "Brawler", [memory]));
         Assert.Equal(0, memory.Snapshot().QuoteCount);
     }
@@ -89,6 +89,15 @@ public sealed class DiaryAsideSelectorTests
         Assert.Null(new DiaryAsideSelector(false, AsidePoolContent.Empty).TrySelect(
             ItemAllocated("Single Sock"), "one", "Brawler", [memory]));
         Assert.Equal(0, memory.Snapshot().QuoteCount);
+    }
+
+    [Fact]
+    public void ApprovedProductionLineWithoutSelectionDependencyIsIneligible()
+    {
+        var evt = new RaidEvent(1, At, "OpportunityExhausted", ["one"], Location: "Market",
+            OpportunityId: "market-locker", OriginalText: "The opportunity is exhausted.");
+        Assert.Null(new DiaryAsideSelector(true, AsidePoolContent.Default)
+            .TrySelect(evt, "one", "Cautious", [new()]));
     }
 
     private static string Select(DiaryAsideSelector selector, RaidEvent evt, NarrationSelectionMemory memory) =>

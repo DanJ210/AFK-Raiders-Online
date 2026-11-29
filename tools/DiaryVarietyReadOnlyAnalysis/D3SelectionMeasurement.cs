@@ -11,20 +11,25 @@ internal static class D3SelectionMeasurement
 {
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-11-08T00:00:00Z");
 
-    internal static void Write()
+    internal static void Write(bool production)
     {
         var root = Directory.GetCurrentDirectory();
-        using var fixture = File.OpenRead(Path.Combine(root,
-            @"tests\AFKRaiders.Server.Tests\Fixtures\aside-pool.fixture.json"));
-        var fixtureContent = AsidePoolContent.Read(fixture);
+        var contentPath = production
+            ? @"server\AFKRaiders.Server\Content\aside-pool-catalog.json"
+            : @"tests\AFKRaiders.Server.Tests\Fixtures\aside-pool.fixture.json";
+        using var contentStream = File.OpenRead(Path.Combine(root, contentPath));
+        var poolContent = AsidePoolContent.Read(contentStream);
+        var matchers = poolContent.ApprovedLines
+            .Select(line => (line.Id, Pattern: RenderedPattern(line.Text)))
+            .ToArray();
         var seeds = new[] { 101, 202, 303 };
         var traits = Enum.GetValues<RaiderPrimaryTrait>();
         var runs = new List<Comparison>();
         foreach (var trait in traits)
         foreach (var seed in seeds)
         {
-            var off = Run(trait, seed, new DiaryAsideSelector(false, fixtureContent));
-            var on = Run(trait, seed, new DiaryAsideSelector(true, fixtureContent));
+            var off = Run(trait, seed, new DiaryAsideSelector(false, poolContent), matchers);
+            var on = Run(trait, seed, new DiaryAsideSelector(true, poolContent), matchers);
             runs.Add(new Comparison(trait.ToString(), seed, off, on,
                 off.AuthoritativeFingerprint == on.AuthoritativeFingerprint,
                 off.EventLogFingerprint == on.EventLogFingerprint,
@@ -67,21 +72,36 @@ internal static class D3SelectionMeasurement
                 OnFingerprints = traitRuns.Select(run => run.On.AuthoritativeFingerprint).ToArray()
             };
         }).ToArray();
+        var firedLineIds = runs.SelectMany(run => run.On.Quotes)
+            .Select(quote => quote.NewLineId)
+            .Where(id => id is not null)
+            .Cast<string>()
+            .Distinct(StringComparer.Ordinal)
+            .Order()
+            .ToArray();
 
         Console.WriteLine(JsonSerializer.Serialize(new
         {
             Setting = "DiaryVariety:NewPoolEnabled",
-            Fixture = @"tests\AFKRaiders.Server.Tests\Fixtures\aside-pool.fixture.json",
+            Catalog = contentPath,
             Hours = 24,
             Seeds = seeds,
             Traits = traits.Select(trait => trait.ToString()).ToArray(),
-            ApprovedFixtureLines = fixtureContent.ApprovedLines.Count,
-            OpportunityNames = fixtureContent.OpportunityNames.Count,
+            ApprovedLines = poolContent.ApprovedLines.Count,
+            SelectionReadyLines = poolContent.ApprovedLines.Count(line => line.SelectionReady),
+            OpportunityNames = poolContent.OpportunityNames.Count,
+            FiredLineIds = firedLineIds,
+            NeverFiredEligibleLineIds = poolContent.ApprovedLines
+                .Where(line => line.SelectionReady && !firedLineIds.Contains(line.Id, StringComparer.Ordinal))
+                .Select(line => line.Id).Order().ToArray(),
+            IneligibleLineIds = poolContent.ApprovedLines
+                .Where(line => !line.SelectionReady).Select(line => line.Id).Order().ToArray(),
             Summary = summary
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
 
-    private static RunResult Run(RaiderPrimaryTrait trait, int seed, DiaryAsideSelector selector)
+    private static RunResult Run(RaiderPrimaryTrait trait, int seed, DiaryAsideSelector selector,
+        IReadOnlyList<(string Id, Regex Pattern)> matchers)
     {
         var clock = new FixedTimeProvider(Start);
         var nextSeed = 0;
@@ -102,7 +122,7 @@ internal static class D3SelectionMeasurement
         var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
         var journal = projection.FullJournal ??
             throw new InvalidOperationException("D3 measurement requires the full journal.");
-        var quotes = MeasureQuotes(journal);
+        var quotes = MeasureQuotes(journal, matchers);
         return new RunResult(
             trait.ToString(),
             seed,
@@ -136,8 +156,14 @@ internal static class D3SelectionMeasurement
                     Kind = group.Key,
                     Total = group.Count(),
                     NewPool = group.Count(quote => quote.NewPool),
-                    Fallback = group.Count(quote => !quote.NewPool)
+                    Fallback = group.Count(quote => !quote.NewPool),
+                    DistinctNewLines = group.Select(quote => quote.NewLineId)
+                        .Where(id => id is not null).Distinct().Count()
                 }).ToArray(),
+            DistinctNewLines = quotes.Select(quote => quote.NewLineId)
+                .Where(id => id is not null).Distinct().Count(),
+            NewLineIds = quotes.Select(quote => quote.NewLineId)
+                .Where(id => id is not null).Distinct().Order().ToArray(),
             TopSixLines = TopLines(quotes, 6),
             RewardValue = runs.Sum(run => run.RewardValue),
             Knockouts = runs.Sum(run => run.Knockouts),
@@ -145,7 +171,8 @@ internal static class D3SelectionMeasurement
         };
     }
 
-    private static List<Quote> MeasureQuotes(IReadOnlyList<HandlerJournalEntryView> journal)
+    private static List<Quote> MeasureQuotes(IReadOnlyList<HandlerJournalEntryView> journal,
+        IReadOnlyList<(string Id, Regex Pattern)> matchers)
     {
         var quotes = new List<Quote>();
         const string marker = "\nRaider: ";
@@ -154,11 +181,25 @@ internal static class D3SelectionMeasurement
             var index = entry.Text.LastIndexOf(marker, StringComparison.Ordinal);
             if (index < 0) continue;
             var text = entry.Text[(index + marker.Length)..].Trim();
-            quotes.Add(new Quote(entry.Kind, text, text.StartsWith("TEST LINE", StringComparison.Ordinal),
+            var matches = matchers.Where(matcher => matcher.Pattern.IsMatch(text))
+                .Select(matcher => matcher.Id).ToArray();
+            if (matches.Length > 1)
+                throw new InvalidOperationException($"Rendered aside matches multiple IDs: {string.Join(", ", matches)}");
+            var newLineId = matches.SingleOrDefault();
+            quotes.Add(new Quote(entry.Kind, text, newLineId is not null, newLineId,
                 quotes.TakeLast(20).Any(previous => previous.Text == text),
                 quotes.TakeLast(50).Any(previous => previous.Text == text)));
         }
         return quotes;
+    }
+
+    private static Regex RenderedPattern(string template)
+    {
+        var pattern = Regex.Split(template, @"(\{[A-Za-z]+\})")
+            .Select(piece => piece.StartsWith('{') && piece.EndsWith('}')
+                ? ".+?"
+                : Regex.Escape(piece));
+        return new Regex(@"\A" + string.Concat(pattern) + @"\z", RegexOptions.CultureInvariant);
     }
 
     private static double TopSixShare(IEnumerable<Quote> quotes)
@@ -244,7 +285,8 @@ internal static class D3SelectionMeasurement
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed record Quote(string Kind, string Text, bool NewPool, bool Repeat20, bool Repeat50);
+    private sealed record Quote(string Kind, string Text, bool NewPool, string? NewLineId,
+        bool Repeat20, bool Repeat50);
     private sealed record RunResult(string Trait, int Seed, int JournalEntries,
         List<Quote> Quotes, string AuthoritativeJson, string EventLogJson,
         int RewardValue, int Knockouts, int Extractions)

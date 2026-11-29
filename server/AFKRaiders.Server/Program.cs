@@ -33,12 +33,13 @@ builder.Services.AddSingleton<IRaidNarrator>(sp =>
 });
 builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
     builder.Configuration.GetValue("DiaryVariety:NewPoolEnabled", false),
-    AFKRaiders.Server.Content.AsidePoolContent.Empty));
+    AFKRaiders.Server.Content.AsidePoolContent.Default));
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
+_ = AFKRaiders.Server.Content.AsidePoolContent.Default;
 builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<IRaidNarrator>(),

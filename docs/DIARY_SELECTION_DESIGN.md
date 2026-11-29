@@ -320,24 +320,25 @@ is pre-retarget evidence; use the outputs above and the updated harness for
 current counts. All measurements remain machine fact/slot gates, not human
 judgment of joke truth, voice, grammar or event specificity.
 
-### SI sentence wording proposals (draft remains unchanged)
+### SI sentence wording proposals (D2/D3 history; E1 disposition recorded)
 
 All SI aside lines will target private `ItemAllocated`. The ten candidate
 sentences containing “award(ed)” are proposed for wording review as follows;
-these are proposals only and **do not edit or approve the C5 pilot**.
+these were proposals only and did not edit or approve the C5 pilot. E1's
+2026-11-29 human review supersedes overlapping IDs:
 
-| ID | Current sentence | Proposed sentence |
-|---|---|---|
-| SI-B-02 | “An awarded half-pair earns my full attention in {item}.” | “A recovered half-pair earns my full attention in {item}.” |
-| SI-B-04 | “My restraint looks ready to brawl over the award of {item}.” | “My restraint looks ready to brawl over the recovery of {item}.” |
-| SI-B-05 | “The award of {item} is one small step for my bragging.” | “The recovery of {item} is one small step for my bragging.” |
-| SI-C-05 | “Seeing {item} awarded, I'll resist announcing a whole pair.” | “Seeing {item} recovered, I'll resist announcing a whole pair.” |
-| SI-C-06 | “An awarded find raises equipment questions, not a need for a victory dance.” | “A recovered find raises equipment questions, not a need for a victory dance.” |
-| SI-G-02 | “The award of {item} makes my optimism exactly half full.” | “The recovery of {item} makes my optimism exactly half full.” |
-| SI-G-08 | “Seeing {item} awarded makes me wonder what else might be worth examining.” | “Seeing {item} recovered makes me wonder what else might be worth examining.” |
-| SI-H-02 | “The award of {item} convinces me every hoarder's story ends happily.” | “The recovery of {item} convinces me every hoarder's story ends happily.” |
-| SI-H-04 | “Even seeing {item} awarded makes my packing instincts sit up and pay attention.” | “Even seeing {item} recovered makes my packing instincts sit up and pay attention.” |
-| SI-H-05 | “An award of {item} leaves me debating its fork and spoon merits.” | “The recovery of {item} leaves me debating its fork and spoon merits.” |
+| ID | Current sentence | Proposed sentence | E1 disposition |
+|---|---|---|---|
+| SI-B-02 | “An awarded half-pair earns my full attention in {item}.” | “A recovered half-pair earns my full attention in {item}.” | replaced |
+| SI-B-04 | “My restraint looks ready to brawl over the award of {item}.” | “My restraint looks ready to brawl over the recovery of {item}.” | still pending |
+| SI-B-05 | “The award of {item} is one small step for my bragging.” | “The recovery of {item} is one small step for my bragging.” | still pending |
+| SI-C-05 | “Seeing {item} awarded, I'll resist announcing a whole pair.” | “Seeing {item} recovered, I'll resist announcing a whole pair.” | replaced |
+| SI-C-06 | “An awarded find raises equipment questions, not a need for a victory dance.” | “A recovered find raises equipment questions, not a need for a victory dance.” | still pending |
+| SI-G-02 | “The award of {item} makes my optimism exactly half full.” | “The recovery of {item} makes my optimism exactly half full.” | still pending |
+| SI-G-08 | “Seeing {item} awarded makes me wonder what else might be worth examining.” | “Seeing {item} recovered makes me wonder what else might be worth examining.” | still pending |
+| SI-H-02 | “The award of {item} convinces me every hoarder's story ends happily.” | “The recovery of {item} convinces me every hoarder's story ends happily.” | still pending |
+| SI-H-04 | “Even seeing {item} awarded makes my packing instincts sit up and pay attention.” | “Even seeing {item} recovered makes my packing instincts sit up and pay attention.” | still pending |
+| SI-H-05 | “An award of {item} leaves me debating its fork and spoon merits.” | “The recovery of {item} leaves me debating its fork and spoon merits.” | replaced |
 
 No additional SI **candidate sentence** contains “award” or “awarded”.
 Other SI fact/check cells do use “visible awarded item/find” wording; those
@@ -362,7 +363,10 @@ No name is approved or enabled.
 Each line has a stable ID, event kind and valid sub-family, trait, J/M/O shape,
 exactly declared slot tokens with their required forms, optional typed fact
 gate, rarity (default `common`), one of the six C5 mode tags, draft/approved
-status and text. Approved lines require a reviewer and ISO approval date. The
+status and text. E1 additionally records `selectionReady` (default `true`);
+an approved line remains in the pool but cannot be selected while a slot/gate
+dependency is unresolved. Approved lines require a reviewer and ISO approval
+date. The
 reader rejects unknown fields, schema versions, duplicate IDs and normalized
 text, malformed or undeclared/unused slots, incorrect forms and tags, malformed
 gates, single-line text outside 8–400 characters, and the unpunctuated

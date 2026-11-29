@@ -1,0 +1,2674 @@
+{
+  "schemaVersion": 1,
+  "opportunityNames": {},
+  "lines": [
+    {
+      "id": "AD-B-02",
+      "eventKind": "Departure",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Entry Tunnel"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Leaving {location}, my boots had better keep up with my confidence."
+    },
+    {
+      "id": "AD-C-02",
+      "eventKind": "Departure",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Entry Tunnel"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Leaving {location} is a job for careful feet, not a victory parade."
+    },
+    {
+      "id": "AD-G-02",
+      "eventKind": "Departure",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Entry Tunnel"
+      },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Departure from {location} passes my imaginary boot-readiness test."
+    },
+    {
+      "id": "AD-H-01",
+      "eventKind": "Departure",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Entry Tunnel"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My feet know a collector can make an entrance by leaving {location}."
+    },
+    {
+      "id": "AD-H-02",
+      "eventKind": "Departure",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Entry Tunnel"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Leaving {location} gives my boots an opening scene worth remembering."
+    },
+    {
+      "id": "AI-B-01",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Departure will hear my opinion on interrupting {activity}."
+    },
+    {
+      "id": "AI-B-02",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Exit cut {activity} off before my enthusiasm reached the heroic part."
+    },
+    {
+      "id": "AI-B-05",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Departure cut {activity} short of the ending I expected."
+    },
+    {
+      "id": "AI-C-05",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The exit interrupted {activity}; I wasn't done imagining the spoils."
+    },
+    {
+      "id": "AI-C-08",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "False optimism",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Unfinished beats forgetting to leave."
+    },
+    {
+      "id": "AI-G-06",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The exit rewrote the finale I had planned for {activity}."
+    },
+    {
+      "id": "AI-G-07",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "I was fully prepared to overthink {activity}; heading out had other plans."
+    },
+    {
+      "id": "AI-H-02",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Exit interrupted {activity} before I could count what it owed me."
+    },
+    {
+      "id": "AI-H-06",
+      "eventKind": "ActivityInterrupted",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "activity": "lowercase-gerund"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Heading out cut my favorite scene short during {activity}."
+    },
+    {
+      "id": "AR-B-02",
+      "eventKind": "Arrived",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Salvage Yard"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Arriving at {location} leaves my salvage instincts with unreasonable expectations."
+    },
+    {
+      "id": "AR-C-07",
+      "eventKind": "Arrived",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "No speech required for a route ending at {location}."
+    },
+    {
+      "id": "AR-G-03",
+      "eventKind": "Arrived",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Arrival confirms my theory that the route leads somewhere."
+    },
+    {
+      "id": "AR-G-04",
+      "eventKind": "Arrived",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "False optimism",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My mental map rates arrival at {location} as promising."
+    },
+    {
+      "id": "AR-H-02",
+      "eventKind": "Arrived",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Salvage Yard"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The path to {location} has inflated my expectations beyond the evidence."
+    },
+    {
+      "id": "DL-B-03",
+      "eventKind": "DeadlineExpired",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That expired deadline earned the stopwatch in my head a glare."
+    },
+    {
+      "id": "DL-C-02",
+      "eventKind": "DeadlineExpired",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My imaginary timer at {location} has delivered an unhelpful final reading."
+    },
+    {
+      "id": "DL-G-01",
+      "eventKind": "DeadlineExpired",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "At {location}, the deadline arrived before my calculations did."
+    },
+    {
+      "id": "DL-H-01",
+      "eventKind": "DeadlineExpired",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The deadline's clock ran out before my desire for more at {location}."
+    },
+    {
+      "id": "DN-B-04",
+      "eventKind": "Downed",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "At least my greed wasn't knocked out by {source}."
+    },
+    {
+      "id": "DN-C-02",
+      "eventKind": "Downed",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "After {source}, my knees have very little to say about standing."
+    },
+    {
+      "id": "DN-C-03",
+      "eventKind": "Downed",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Knees on the ground don't mean composure has to follow."
+    },
+    {
+      "id": "DN-G-01",
+      "eventKind": "Downed",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My plan for staying upright has met the ground at {location}."
+    },
+    {
+      "id": "DN-H-01",
+      "eventKind": "Downed",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That knockdown is not a collectible I wanted from {source}."
+    },
+    {
+      "id": "EL-B-03",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My boots know a dramatic exit when they hear one."
+    },
+    {
+      "id": "EL-B-05",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The way out of {location} is less dramatic than my reasons for taking it."
+    },
+    {
+      "id": "EL-C-03",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Leaving is the part of the plan that requires actual feet."
+    },
+    {
+      "id": "EL-C-04",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "At {location}, the way out makes a better argument than more loot."
+    },
+    {
+      "id": "EL-C-08",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The exit from {location} has temporarily outranked my interest in more loot."
+    },
+    {
+      "id": "EL-G-01",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The path from {location} is the first sensible line in my exit algorithm."
+    },
+    {
+      "id": "EL-G-03",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Even a prototype needs an off switch."
+    },
+    {
+      "id": "EL-G-06",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "A well-designed lever also knows when to release."
+    },
+    {
+      "id": "EL-H-04",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "heading",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "heading"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "A strategic retreat, not surrender: that's the way home from {location}."
+    },
+    {
+      "id": "ES-B-01",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "staying"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "For now, the exit route lost the vote to one more look at {location}."
+    },
+    {
+      "id": "ES-C-03",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "staying"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Postponing the exit takes patience, not a promise of safety."
+    },
+    {
+      "id": "ES-G-03",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "staying"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The exit can wait while my curiosity edits the ending."
+    },
+    {
+      "id": "ES-H-02",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "staying"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The route home from {location} can wait; I'm not done counting this place."
+    },
+    {
+      "id": "ES-H-07",
+      "eventKind": "ExtractionDecision",
+      "subFamily": "staying",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "staying"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The exit can wait; there are possibilities worth exploring at {location}."
+    },
+    {
+      "id": "HE-B-01",
+      "eventKind": "HiddenPocketEmpty",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That pocket has a lot of nerve being empty at {location}."
+    },
+    {
+      "id": "HE-C-03",
+      "eventKind": "HiddenPocketEmpty",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The empty pocket is no reason to panic about my secret storage."
+    },
+    {
+      "id": "HE-G-01",
+      "eventKind": "HiddenPocketEmpty",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That compartment has optimized itself for emptiness at {location}."
+    },
+    {
+      "id": "HE-H-04",
+      "eventKind": "HiddenPocketEmpty",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Even I can't make an empty hidden pocket produce a keepsake at {location}."
+    },
+    {
+      "id": "HI-B-01",
+      "eventKind": "ConditionImpact",
+      "subFamily": "impact",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "light_fog"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My loudest glare answers the blow from {condition}."
+    },
+    {
+      "id": "HI-C-05",
+      "eventKind": "ConditionImpact",
+      "subFamily": "impact",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "After that impact, {condition} owes my imaginary raincoat an explanation."
+    },
+    {
+      "id": "HI-G-05",
+      "eventKind": "ConditionImpact",
+      "subFamily": "impact",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{condition} has failed my impact test."
+    },
+    {
+      "id": "HI-H-03",
+      "eventKind": "ConditionImpact",
+      "subFamily": "impact",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "I refuse to pretend a jolt from the conditions was a welcome interruption."
+    },
+    {
+      "id": "HI-H-08",
+      "eventKind": "ConditionImpact",
+      "subFamily": "impact",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "overtime_red"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The hit from {condition} gives my patience a double shift."
+    },
+    {
+      "id": "HS-B-02",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{item} just made a dramatic escape inside a seam."
+    },
+    {
+      "id": "HS-B-03",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Single Sock"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Single Sock has made the hidden pocket its own one-footed victory."
+    },
+    {
+      "id": "HS-C-03",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Single Sock"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Single Sock gives secret storage a rather lopsided success story."
+    },
+    {
+      "id": "HS-G-03",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Left Boot"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Left Boot survived in tiny storage; clearly, my taste in hiding places is excellent."
+    },
+    {
+      "id": "HS-H-02",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "I regard {item} as a magnificent advertisement for concealed storage."
+    },
+    {
+      "id": "HS-H-03",
+      "eventKind": "HiddenPocketSalvaged",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Vintage Comic Book"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Vintage Comic Book has found its most devoted secret hideout."
+    },
+    {
+      "id": "HW-B-01",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "light_fog"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "An intimidating squint answers the warning for {condition}."
+    },
+    {
+      "id": "HW-B-02",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "overtime_red"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The warning for {condition} sounds like the end of a shift nobody wants to finish."
+    },
+    {
+      "id": "HW-C-02",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "For {condition}, an umbrella sounds more useful than optimism."
+    },
+    {
+      "id": "HW-C-05",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The apology in {condition} is less reassuring when it comes with a warning."
+    },
+    {
+      "id": "HW-G-02",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "False optimism",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "If {condition} is apologizing in advance, perhaps its forecast appreciates feedback."
+    },
+    {
+      "id": "HW-G-05",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "apology_weather"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The forecast for {condition} makes waterproofing sound worth considering."
+    },
+    {
+      "id": "HW-H-08",
+      "eventKind": "HazardWarning",
+      "subFamily": "warning",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "condition": "exact"
+      },
+      "gate": {
+        "type": "conditionId",
+        "value": "overtime_red"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The forecast for {condition} raises the question of who approved this much overtime."
+    },
+    {
+      "id": "KO-B-01",
+      "eventKind": "KnockedOut",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The knockout has given my glare a specific target: {source}."
+    },
+    {
+      "id": "KO-C-04",
+      "eventKind": "KnockedOut",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The reason is '{source}'; that is a remarkably unhelpful way to end a raid."
+    },
+    {
+      "id": "KO-G-02",
+      "eventKind": "KnockedOut",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{source} put my latest calculations to sleep."
+    },
+    {
+      "id": "KO-H-03",
+      "eventKind": "KnockedOut",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Not even a secret pocket can stow away being out cold."
+    },
+    {
+      "id": "PC-B-03",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "White Bandage"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "White Bandage has done a surprisingly tidy job on my temper."
+    },
+    {
+      "id": "PC-B-06",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Blue Bandage"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Blue Bandage lifted my mood enough to justify spending it."
+    },
+    {
+      "id": "PC-C-03",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "White Bandage"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "White Bandage has done more for my mood than a pep talk."
+    },
+    {
+      "id": "PC-C-06",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Blue Bandage"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Blue Bandage improved my mood, which is the sensible use of a bandage."
+    },
+    {
+      "id": "PC-G-03",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "White Bandage"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "White Bandage has improved both my mood and my opinion of adhesive."
+    },
+    {
+      "id": "PC-G-09",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Panic Paddles"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Panic Paddles recognized an exceptional test subject and lifted my spirits."
+    },
+    {
+      "id": "PC-G-12",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Purple Bandage"
+      },
+      "mode": "False optimism",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Purple Bandage has convinced my mood that the design is working."
+    },
+    {
+      "id": "PC-H-03",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "White Bandage"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My mood approves of spending White Bandage; my collector's pride does not."
+    },
+    {
+      "id": "PC-H-06",
+      "eventKind": "PersonalityChanged",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "itemName",
+        "value": "Blue Bandage"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Blue Bandage made my mood better; spending it still feels extravagant."
+    },
+    {
+      "id": "PF-B-07",
+      "eventKind": "PackingCompleted",
+      "subFamily": "completed",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The final flourish belongs to me; I've finished arranging the bag at {location}."
+    },
+    {
+      "id": "PF-C-03",
+      "eventKind": "PackingCompleted",
+      "subFamily": "completed",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The bag's organization is done; the journey home isn't."
+    },
+    {
+      "id": "PF-G-02",
+      "eventKind": "PackingCompleted",
+      "subFamily": "completed",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The stowing at {location} is over; my theory calls for a spare compartment."
+    },
+    {
+      "id": "PF-H-02",
+      "eventKind": "PackingCompleted",
+      "subFamily": "completed",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The end of stowing at {location} feels oddly final for a bag that can be opened."
+    },
+    {
+      "id": "PF-H-06",
+      "eventKind": "PackingCompleted",
+      "subFamily": "completed",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Stowing is complete; the bag and my ambitions remain on speaking terms."
+    },
+    {
+      "id": "PS-B-04",
+      "eventKind": "PackingStarted",
+      "subFamily": "started",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "At {location}, greed wants a say about every inch of this bag."
+    },
+    {
+      "id": "PS-C-04",
+      "eventKind": "PackingStarted",
+      "subFamily": "started",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Starting to pack at {location} is no reason to challenge physics."
+    },
+    {
+      "id": "PS-G-04",
+      "eventKind": "PackingStarted",
+      "subFamily": "started",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My first pass at arranging this backpack at {location} deserves an elaborate design."
+    },
+    {
+      "id": "PS-G-06",
+      "eventKind": "PackingStarted",
+      "subFamily": "started",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Starting to stow makes another compartment sound like a brilliant idea."
+    },
+    {
+      "id": "PS-H-07",
+      "eventKind": "PackingStarted",
+      "subFamily": "started",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Starting to organize a bag at {location} is my favorite kind of beginning."
+    },
+    {
+      "id": "RC-B-02",
+      "eventKind": "RobotDefeatCargoResolved",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The machine fell at {location}; the cargo outcome has my undivided greed."
+    },
+    {
+      "id": "RC-C-03",
+      "eventKind": "RobotDefeatCargoResolved",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My composure can handle the cargo verdict after that chassis fell."
+    },
+    {
+      "id": "RC-G-03",
+      "eventKind": "RobotDefeatCargoResolved",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The salvage verdict on that fallen chassis gives my inner engineer plenty to overthink."
+    },
+    {
+      "id": "RC-H-02",
+      "eventKind": "RobotDefeatCargoResolved",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The cargo decision after the machine fell at {location} wasn't the dramatic finale I imagined."
+    },
+    {
+      "id": "RC-H-03",
+      "eventKind": "RobotDefeatCargoResolved",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "location",
+        "value": "Service Depot"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The cargo decision is in, and I'm pondering the defeated chassis more than its verdict."
+    },
+    {
+      "id": "RD-B-01",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Anxietick"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My confidence calls {robot}'s defeat excellent news."
+    },
+    {
+      "id": "RD-B-02",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "In the cleaning drama, {robot} gets the role of defeated star."
+    },
+    {
+      "id": "RD-C-01",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{robot} is defeated and finally off duty."
+    },
+    {
+      "id": "RD-C-02",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Anxietick"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{robot} is defeated; my worrying is not."
+    },
+    {
+      "id": "RD-G-01",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "After the defeat, I'm curious what {robot} is worth in parts."
+    },
+    {
+      "id": "RD-H-02",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The defeated {robot} has finally retired from aggressive housekeeping."
+    },
+    {
+      "id": "RD-H-03",
+      "eventKind": "RobotDefeated",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "robotName",
+        "value": "Passive-Aggressor Drone"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Passive-Aggressor Drone's defeated chassis looks disapproving of my acquisitive interest."
+    },
+    {
+      "id": "RS-B-01",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My stubbornness took the edge off {source}'s hit; I'll take that trade."
+    },
+    {
+      "id": "RS-B-06",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My backbone just negotiated a discount on the damage."
+    },
+    {
+      "id": "RS-C-03",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Reducing a hit is not the same as declining it."
+    },
+    {
+      "id": "RS-C-05",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The impact from {source} met the shock absorber in my temperament."
+    },
+    {
+      "id": "RS-C-06",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Resilience is a cushion, not an exemption from consequences."
+    },
+    {
+      "id": "RS-C-07",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "No applause is owed for that reduced hit from {source}."
+    },
+    {
+      "id": "RS-G-01",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Resilience added some damping to the impact of {source}."
+    },
+    {
+      "id": "RS-G-06",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The damage curve just met a stubborn bend."
+    },
+    {
+      "id": "RS-H-01",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "I'll cherish every bit of damage my resilience trimmed from {source}."
+    },
+    {
+      "id": "RS-H-03",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Mitigation is worth more than a suitcase full of compliments."
+    },
+    {
+      "id": "RS-H-05",
+      "eventKind": "Resilience",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My toughness charges {source} an outrageous entrance fee."
+    },
+    {
+      "id": "RV-B-01",
+      "eventKind": "RecoveryStarted",
+      "subFamily": "started",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My lungs can argue with ambition over this recovery at {location}."
+    },
+    {
+      "id": "RV-C-01",
+      "eventKind": "RecoveryStarted",
+      "subFamily": "started",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Recovery gives my lungs priority over further ambitions at {location}."
+    },
+    {
+      "id": "RV-G-02",
+      "eventKind": "RecoveryStarted",
+      "subFamily": "started",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "During recovery at {location}, my lungs recommend low-power mode."
+    },
+    {
+      "id": "RV-H-01",
+      "eventKind": "RecoveryStarted",
+      "subFamily": "started",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My lungs can borrow some precious recovery time at {location}."
+    },
+    {
+      "id": "RV-H-02",
+      "eventKind": "RecoveryStarted",
+      "subFamily": "started",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Recovery at {location} is the one break no collection can improve."
+    },
+    {
+      "id": "RX-B-02",
+      "eventKind": "RobotEscaped",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Apparently {robot} calls that escape a cleaning appointment."
+    },
+    {
+      "id": "RX-B-03",
+      "eventKind": "RobotEscaped",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "robotName",
+        "value": "Passive-Aggressor Drone"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Passive-Aggressor Drone's chassis escaped my excellent inspection plan."
+    },
+    {
+      "id": "RX-C-04",
+      "eventKind": "RobotEscaped",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "An escaping machine is not an invitation to linger at {location}."
+    },
+    {
+      "id": "RX-G-03",
+      "eventKind": "RobotEscaped",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "robotName",
+        "value": "Anxietick"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Anxietick escaped; my diagnosis of its worries is flawless anyway."
+    },
+    {
+      "id": "RX-H-02",
+      "eventKind": "RobotEscaped",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "robot": "exact"
+      },
+      "gate": {
+        "type": "robotName",
+        "value": "Roomba Prime"
+      },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My formal objection follows {robot}'s housekeeping exit."
+    },
+    {
+      "id": "SH-B-03",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "My shield paid the cover charge for that entrance."
+    },
+    {
+      "id": "SH-B-06",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That shield charge went out swinging."
+    },
+    {
+      "id": "SH-C-03",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Lost barrier charge is a reminder, not permission to get careless."
+    },
+    {
+      "id": "SH-C-06",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Even a good shield is an umbrella, not a roof."
+    },
+    {
+      "id": "SH-G-02",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The shield's drain at {location} leaves efficiency sounding like wishful thinking."
+    },
+    {
+      "id": "SH-G-03",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That shield just converted charge into a very persuasive argument."
+    },
+    {
+      "id": "SH-G-08",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That defensive expenditure at {location} has given my power budget a dramatic pause."
+    },
+    {
+      "id": "SH-H-03",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That shield charge was a terrible thing to lose."
+    },
+    {
+      "id": "SH-H-06",
+      "eventKind": "ShieldAbsorbed",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "positiveShieldLoss",
+        "value": "true"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Watching the barrier spend energy leaves my miserly heart wincing."
+    },
+    {
+      "id": "SI-B-01",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{item} came with attitude; I respect that."
+    },
+    {
+      "id": "SI-B-02",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "J",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "gate": {
+        "type": "itemName",
+        "value": "Single Sock"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{item} is mine now; I'll pretend I fought for it."
+    },
+    {
+      "id": "SI-C-05",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "gate": {
+        "type": "itemName",
+        "value": "Left Boot"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{item} is awarded to me; I'll check it twice before celebrating."
+    },
+    {
+      "id": "SI-G-04",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "I already have three incompatible theories about {item}."
+    },
+    {
+      "id": "SI-G-05",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "M",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "gate": {
+        "type": "itemName",
+        "value": "Broken Servo"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Receiving {item} has me wondering how it works inside."
+    },
+    {
+      "id": "SI-H-05",
+      "eventKind": "ItemAllocated",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "item": "exact"
+      },
+      "gate": {
+        "type": "itemName",
+        "value": "Rusted Spork"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "An award of {item} goes straight into the collection, pending a debate on its merits."
+    },
+    {
+      "id": "SN-B-03",
+      "eventKind": "SearchCompleted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "empty-search"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The lost-and-found lived up to half its name; I found nothing."
+    },
+    {
+      "id": "SN-C-02",
+      "eventKind": "SearchCompleted",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "empty-search"
+      },
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The tool cage at {location} gave me nothing to fit into a pouch."
+    },
+    {
+      "id": "SN-G-03",
+      "eventKind": "SearchCompleted",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "outcome",
+        "value": "empty-search"
+      },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The Staycation locker supplied exactly zero for my mental search report."
+    },
+    {
+      "id": "SN-G-04",
+      "eventKind": "SearchCompleted",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "empty-search"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The tool cage yielded zero specimens for analysis at {location}."
+    },
+    {
+      "id": "SN-H-04",
+      "eventKind": "SearchCompleted",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "outcome",
+        "value": "empty-search"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "At {location}, the retail shelf left my counting skills embarrassingly unemployed."
+    },
+    {
+      "id": "SX-B-02",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "opportunityId",
+        "value": "market-locker"
+      },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The locker at {location} has filed its last chance to impress me."
+    },
+    {
+      "id": "SX-B-03",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "opportunityId",
+        "value": "humming-crate"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That humming crate's chance quit before I did."
+    },
+    {
+      "id": "SX-C-01",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "J",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "mode": "Loot greed",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "A spent chance at {location} deserves a careful sigh."
+    },
+    {
+      "id": "SX-C-02",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "opportunityId",
+        "value": "market-locker"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That locker at {location} is past the point of being worth a search."
+    },
+    {
+      "id": "SX-G-03",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "opportunityId",
+        "value": "humming-crate"
+      },
+      "mode": "Overconfidence",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The humming crate's chance is exhausted; my brilliant curiosity isn't."
+    },
+    {
+      "id": "SX-H-02",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "location": "exact"
+      },
+      "gate": {
+        "type": "opportunityId",
+        "value": "market-locker"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The locker at {location} has nothing left for my collection."
+    },
+    {
+      "id": "SX-H-03",
+      "eventKind": "OpportunityExhausted",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "O",
+      "requiredSlots": {},
+      "gate": {
+        "type": "opportunityId",
+        "value": "humming-crate"
+      },
+      "mode": "Bureaucracy",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The humming crate's chance is filed under things I didn't get to keep."
+    },
+    {
+      "id": "UD-B-02",
+      "eventKind": "UnmitigatedDamage",
+      "subFamily": "default",
+      "trait": "Brawler",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That hit from {source} bypassed the polite layer."
+    },
+    {
+      "id": "UD-C-02",
+      "eventKind": "UnmitigatedDamage",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "Nothing stood between me and that hit from {source}; noted."
+    },
+    {
+      "id": "UD-C-03",
+      "eventKind": "UnmitigatedDamage",
+      "subFamily": "default",
+      "trait": "Cautious",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Gear obsession",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "That unshielded hit makes an imaginary barrier sound sensible."
+    },
+    {
+      "id": "UD-G-03",
+      "eventKind": "UnmitigatedDamage",
+      "subFamily": "default",
+      "trait": "Gadgeteer",
+      "shape": "O",
+      "requiredSlots": {},
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": true,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "The damage skipped the shield step as though it wasn't in the design."
+    },
+    {
+      "id": "UD-H-02",
+      "eventKind": "UnmitigatedDamage",
+      "subFamily": "default",
+      "trait": "Hoarder",
+      "shape": "M",
+      "requiredSlots": {
+        "source": "exact"
+      },
+      "mode": "Genre tension",
+      "status": "approved",
+      "selectionReady": false,
+      "reviewer": "Human review 2026-11-29",
+      "approvalDate": "2026-11-29",
+      "text": "{source} got that hit past my defenses without paying a toll."
+    }
+  ]
+}

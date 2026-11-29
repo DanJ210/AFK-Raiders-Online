@@ -26,6 +26,7 @@ internal sealed class DiaryAsideSelector
         var slots = DiarySlotExtractor.Extract(evt, speakerId, content.OpportunityNames);
         var eligible = content.ApprovedLines
             .Where(line => line.Status == "approved" &&
+                line.SelectionReady &&
                 line.EventKind == evt.Kind &&
                 line.Trait == primaryTrait &&
                 SubFamilyMatches(line, evt) &&

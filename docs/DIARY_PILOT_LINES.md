@@ -1,14 +1,48 @@
 # DIARY VARIETY: candidate asides for human review
 
-**C5 draft: 624 candidates in 25 subfamilies; human review pending.**
-No candidate is approved, catalogued, or loaded.
+**C5 candidate set: 624 candidates in 25 subfamilies; E1 review recorded on
+2026-11-29.**
+Exactly the 152 priority IDs are approved; the other 472 candidates remain
+unapproved. The approved set is 114 as-written lines and 38 specified rewrites.
+The production flag remains off while approved lines are loaded for local
+measurement.
+
+## E1 human-review decision record (2026-11-29)
+
+Every priority-row Decision cell is `approved` and every corresponding
+Reviewer note is `Human review 2026-11-29`. The other 472 Decision and
+Reviewer note cells remain blank. The 38 designer-supplied rewrites replace
+the earlier candidate wording verbatim. `EL-B-03` remains on the protected
+and generic-by-design lists with its new wording. `SX-C-01` now uses
+`{location}`; its opportunity mapping remains empty and unapproved.
+
+### SI wording-conflict dispositions
+
+The D2/D3 proposal in [the selection design](DIARY_SELECTION_DESIGN.md)
+listed ten award-wording edits. The 2026-11-29 rewrites supersede overlapping
+IDs as follows:
+
+| ID | Disposition |
+|---|---|
+| `SI-B-02` | replaced |
+| `SI-B-04` | still pending |
+| `SI-B-05` | still pending |
+| `SI-C-05` | replaced |
+| `SI-C-06` | still pending |
+| `SI-G-02` | still pending |
+| `SI-G-08` | still pending |
+| `SI-H-02` | still pending |
+| `SI-H-04` | still pending |
+| `SI-H-05` | replaced |
 
 ## C5 polish and factual review
 
-C5 changes 107 candidate texts, preserves the 14 KEEP texts and modes, and
-leaves every decision and reviewer note blank. The 12 generic-by-design lines
-remain unchanged and subject to their existing gates. **Human review is
-pending for all 624 lines.**
+C5 changes 107 candidate texts, preserves the 14 KEEP texts and modes before
+E1's `EL-B-03` rewrite, and originally left every decision and reviewer note
+blank. The 12 generic-by-design lines remain listed and subject to their
+existing gates; E1 replaces `EL-B-03` wording while retaining its protected
+designation. **Human review is complete for the 152 priority lines and pending
+for the other 472.**
 
 | Screen | C4 | C5 |
 |---|---:|---:|
@@ -905,11 +939,11 @@ The activity slot extractor and this selection pool are not implemented.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| AI-B-01 | Overconfidence | J | `{activity}` | "Even departure has to hear my opinion on interrupting {activity}." | `{activity}` | no | AI: The boast protests the exit-driven interruption of this unfinished activity. |  |  |
-| AI-B-02 | Genre tension | M | `{activity}` | "Exit cut {activity} off before my enthusiasm reached the heroic part." | `{activity}` | no | AI: The imagined heroic scene is cut short with this activity, not completed. |  |  |
+| AI-B-01 | Overconfidence | J | {activity} | "Departure will hear my opinion on interrupting {activity}." | `{activity}` | no | AI: The boast protests the exit-driven interruption of this unfinished activity. | approved | Human review 2026-11-29 |
+| AI-B-02 | Genre tension | M | `{activity}` | "Exit cut {activity} off before my enthusiasm reached the heroic part." | `{activity}` | no | AI: The imagined heroic scene is cut short with this activity, not completed. | approved | Human review 2026-11-29 |
 | AI-B-03 | Overconfidence | O | - | "That interruption can call itself a victory; I call it a postponement." | - | no | AI: The imagined dispute concerns the interrupted activity, not an actual opponent. |  |  |
 | AI-B-04 | Loot greed | J | `{activity}` | "My loot-hunting ambitions were cut short along with {activity}." | `{activity}` | no | AI: The interruption ends this activity before the Raider's imagined loot hunt can continue, without claiming a find. |  |  |
-| AI-B-05 | Genre tension | M | `{activity}` | "Departure cut {activity} short of the ending I expected." | `{activity}` | no | AI: The exit interruption is treated as an unsatisfying ending, not an activity result. |  |  |
+| AI-B-05 | Genre tension | M | `{activity}` | "Departure cut {activity} short of the ending I expected." | `{activity}` | no | AI: The exit interruption is treated as an unsatisfying ending, not an activity result. | approved | Human review 2026-11-29 |
 | AI-B-06 | Overconfidence | J | `{activity}` | "I refuse to be intimidated by unfinished {activity}." | `{activity}` | no | AI: The boast addresses this activity's unfinished state after the interruption. |  |  |
 | AI-B-07 | Genre tension | M | `{activity}` | "Apparently {activity} ends mid-sentence. Rude." | `{activity}` | no | AI: The interrupted activity, rather than a conversation, is likened to a cut-off sentence. |  |  |
 | AI-B-08 | False optimism | O | - | "An interruption is just a dramatic timeout, surely." | - | no | AI: The Raider optimistically reframes this interrupted activity without promising completion. |  |  |
@@ -922,10 +956,10 @@ The activity slot extractor and this selection pool are not implemented.
 | AI-C-02 | Gear obsession | M | `{activity}` | "My internal status display shows {activity} interrupted, not done." | `{activity}` | no | AI: The imagined display marks this interrupted activity as unfinished, not completed. |  |  |
 | AI-C-03 | Overconfidence | O | - | "Leaving a task unfinished takes restraint. I have almost enough." | - | no | AI: The understated boast accepts the interruption while acknowledging the unfinished task. |  |  |
 | AI-C-04 | Loot greed | J | `{activity}` | "No time to seek anything worth keeping during {activity}." | `{activity}` | no | AI: The collector laments time lost to the interruption without claiming a find. |  |  |
-| AI-C-05 | Loot greed | M | `{activity}` | "The exit interrupted {activity}; I wasn't done imagining the spoils." | `{activity}` | no | AI: The Raider imagines spoils from the interrupted activity without claiming a find or later attempt. |  |  |
+| AI-C-05 | Loot greed | M | `{activity}` | "The exit interrupted {activity}; I wasn't done imagining the spoils." | `{activity}` | no | AI: The Raider imagines spoils from the interrupted activity without claiming a find or later attempt. | approved | Human review 2026-11-29 |
 | AI-C-06 | Gear obsession | J | `{activity}` | "My internal task gauge reads unfinished beside {activity}." | `{activity}` | no | AI: The imagined gauge marks this activity's unfinished status, not a successful result. |  |  |
 | AI-C-07 | Overconfidence | M | `{activity}` | "Abandoning {activity} mid-task doesn't require a ceremony." | `{activity}` | no | AI: The understatement concerns abandoning this activity for exit, not abandoning cargo. |  |  |
-| AI-C-08 | False optimism | O | - | "Unfinished is an improvement over forgetting to leave, I suppose." | - | no | AI: The optimistic comparison relates the interrupted task to the exit decision, not a later outcome. |  |  |
+| AI-C-08 | False optimism | O | - | "Unfinished beats forgetting to leave." | - | no | AI: The optimistic comparison relates the interrupted task to the exit decision, not a later outcome. | approved | Human review 2026-11-29 |
 
 ### Gadgeteer
 
@@ -936,8 +970,8 @@ The activity slot extractor and this selection pool are not implemented.
 | AI-G-03 | Overconfidence | O | - | "I can leave a task unfinished without surrendering the right to overthink it." | - | no | AI: The boast treats the interrupted task as unfinished without promising completion. |  |  |
 | AI-G-04 | Loot greed | J | `{activity}` | "No time to chase the useful parts I imagined during {activity}." | `{activity}` | no | AI: Exit interrupts this activity before the Raider can pursue imagined parts, without asserting a find. |  |  |
 | AI-G-05 | Gear obsession | M | `{activity}` | "Exit has interrupted {activity}; status reads unfinished." | `{activity}` | no | AI: The status refers to this exit-interrupted activity, not equipment or a completed result. |  |  |
-| AI-G-06 | Genre tension | J | `{activity}` | "The exit rewrote the finale I had planned for {activity}." | `{activity}` | no | AI: The imaginary finale describes the exit interrupting this activity, not a completed observation. |  |  |
-| AI-G-07 | Overconfidence | M | `{activity}` | "I was fully prepared to overthink {activity}, but heading out dared interrupt." | `{activity}` | no | AI: The aside contrasts intended overthinking with this activity's exit interruption. |  |  |
+| AI-G-06 | Genre tension | J | `{activity}` | "The exit rewrote the finale I had planned for {activity}." | `{activity}` | no | AI: The imaginary finale describes the exit interrupting this activity, not a completed observation. | approved | Human review 2026-11-29 |
+| AI-G-07 | Overconfidence | M | {activity} | "I was fully prepared to overthink {activity}; heading out had other plans." | `{activity}` | no | AI: The aside contrasts intended overthinking with this activity's exit interruption. | approved | Human review 2026-11-29 |
 | AI-G-08 | False optimism | O | - | "A cut-short task is practically a prototype with an early stop button." | - | no | AI: The optimistic analogy reframes this interruption without claiming a device or later completion. |  |  |
 
 ### Hoarder
@@ -945,11 +979,11 @@ The activity slot extractor and this selection pool are not implemented.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
 | AI-H-01 | Bureaucracy | J | `{activity}` | "The exit owes my unfinished-business department an explanation for cutting short {activity}." | `{activity}` | yes | AI: The imagined department protests the activity interrupted for exit, not a completed result. |  |  |
-| AI-H-02 | Genre tension | M | `{activity}` | "Exit interrupted {activity} before it could earn a proper finale." | `{activity}` | no | AI: The missing finale concerns this interrupted activity, not an item left behind. |  |  |
+| AI-H-02 | Genre tension | M | {activity} | "Exit interrupted {activity} before I could count what it owed me." | `{activity}` | no | AI: The missing finale concerns this interrupted activity, not an item left behind. | approved | Human review 2026-11-29 |
 | AI-H-03 | Overconfidence | O | - | "My interrupted task can't outbid my talent for being offended." | - | no | AI: The figurative bid expresses offense at the interrupted activity, not a transaction. |  |  |
 | AI-H-04 | Overconfidence | J | `{activity}` | "I'll dignify the interruption by complaining about {activity}." | `{activity}` | no | AI: The complaint concerns the unfinished activity interrupted for exit. |  |  |
 | AI-H-05 | Overconfidence | M | `{activity}` | "Even {activity} can't compete with the size of my offended sigh." | `{activity}` | no | AI: The offended sigh reacts to this interrupted activity without claiming completion. |  |  |
-| AI-H-06 | Genre tension | J | `{activity}` | "Heading out cut my favorite scene short during {activity}." | `{activity}` | no | AI: The imagined scene refers to this interrupted activity, not a packed item. |  |  |
+| AI-H-06 | Genre tension | J | `{activity}` | "Heading out cut my favorite scene short during {activity}." | `{activity}` | no | AI: The imagined scene refers to this interrupted activity, not a packed item. | approved | Human review 2026-11-29 |
 | AI-H-07 | Gear obsession | M | `{activity}` | "Departure interrupted {activity}; my inventory-minded habits object to abandoning the attempt." | `{activity}` | no | AI: Storage-minded wording refers to the activity left unfinished for exit, not owned cargo. |  |  |
 | AI-H-08 | False optimism | O | - | "The unfinished task will be grateful I chose to head home." | - | no | AI: The imagined gratitude gives an optimistic spin to the activity interrupted for the exit. |  |  |
 
@@ -985,10 +1019,10 @@ extraction is implemented. Catalog availability alone is not eligibility.
 |---|---|---|---|---|---|---|---|---|---|
 | PC-B-01 | Overconfidence | O | - | "Loot hunger just picked a louder fight." | - | no | PC: Greed up only; the imagined fight concerns the increase recorded in the exact receipt. |  |  |
 | PC-B-02 | Genre tension | O | - | "Good mood has temporarily misplaced its fighting words." | - | no | PC: Mood down only; the joke addresses the recorded decrease, not a fight. |  |  |
-| PC-B-03 | Gear obsession | O | - | "White Bandage has done a surprisingly tidy job on my temper." | White Bandage | no | PC: Applied White Bandage and Mood up only; its use and the improved mood are the same committed change. |  |  |
+| PC-B-03 | Gear obsession | O | - | "White Bandage has done a surprisingly tidy job on my temper." | White Bandage | no | PC: Applied White Bandage and Mood up only; its use and the improved mood are the same committed change. | approved | Human review 2026-11-29 |
 | PC-B-04 | Overconfidence | J | `{activity}` | "Apparently my attitude has plenty to say about finishing {activity}." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the boast responds to that activity's committed personality change. |  |  |
 | PC-B-05 | Genre tension | M | `{activity}` | "Finishing {activity} handed my priorities a new argument." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the argument describes the resulting personality change, not a fight. |  |  |
-| PC-B-06 | Loot greed | O | - | "Using Blue Bandage improved my mood enough to make spending it seem reasonable." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the used supply earns praise, not a new acquisition. |  |  |
+| PC-B-06 | Loot greed | O | - | "Blue Bandage lifted my mood enough to justify spending it." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the used supply earns praise, not a new acquisition. | approved | Human review 2026-11-29 |
 | PC-B-07 | Overconfidence | O | - | "Even I can want less, it seems." | - | no | PC: Greed down only; the boast acknowledges the recorded reduction in desire. |  |  |
 | PC-B-08 | Genre tension | M | `{activity}` | "After {activity}, even my temperament wants the last word." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the imagined last word responds to the committed change. |  |  |
 | PC-B-09 | Gear obsession | O | - | "Panic Paddles have a wonderfully direct way of cheering me up." | Panic Paddles | no | PC: Used Panic Paddles and Mood up only; the used device is linked to the committed improved mood. |  |  |
@@ -1006,10 +1040,10 @@ extraction is implemented. Catalog availability alone is not eligibility.
 |---|---|---|---|---|---|---|---|---|
 | PC-C-01 | Genre tension | O | - | "Optimism has quietly retreated." | - | no | PC: Mood down only; the understatement describes the decrease in the exact receipt. |  |  |
 | PC-C-02 | Genre tension | M | `{activity}` | "The end of {activity} left my priorities in quiet discussion." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the imagined discussion follows its committed personality change. |  |  |
-| PC-C-03 | Genre tension | O | - | "White Bandage has done more for my mood than a pep talk." | White Bandage | no | PC: Applied White Bandage and Mood up only; the joke compares the committed improvement with encouragement, not a real speaker. |  |  |
+| PC-C-03 | Genre tension | O | - | "White Bandage has done more for my mood than a pep talk." | White Bandage | no | PC: Applied White Bandage and Mood up only; the joke compares the committed improvement with encouragement, not a real speaker. | approved | Human review 2026-11-29 |
 | PC-C-04 | Loot greed | O | - | "For once, wanting less feels like enough." | - | no | PC: Greed down only; the reaction follows the recorded decrease in Greed. |  |  |
 | PC-C-05 | Loot greed | M | `{activity}` | "Finishing {activity} has my idea of enough reconsidering itself." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the change prompts reflection about enough without assuming a sign or dimension. |  |  |
-| PC-C-06 | Loot greed | O | - | "Blue Bandage improved my mood, despite the cost of using it." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the used item is valued without inventing a replacement. |  |  |
+| PC-C-06 | Loot greed | O | - | "Blue Bandage improved my mood, which is the sensible use of a bandage." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the used item is valued without inventing a replacement. | approved | Human review 2026-11-29 |
 | PC-C-07 | Overconfidence | J | `{activity}` | "I can reconsider my priorities without a ceremony after {activity}." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the understatement responds to its personality change, not a battle. |  |  |
 | PC-C-08 | Gear obsession | M | `{activity}` | "The conclusion of {activity} has my equipment-minded instincts reconsidering things." | `{activity}` | no | PC: When the exact completed-activity reason is committed, equipment-minded instincts reflect its personality change without claiming an inspection. |  |  |
 | PC-C-09 | Gear obsession | O | - | "Panic Paddles are a persuasive argument for checking the medical kit." | Panic Paddles | no | PC: Used Panic Paddles and Mood up only; the device prompts an opinion, not another supply check. |  |  |
@@ -1027,16 +1061,16 @@ extraction is implemented. Catalog availability alone is not eligibility.
 |---|---|---|---|---|---|---|---|---|
 | PC-G-01 | Gear obsession | O | - | "My urge to collect gear just shifted into a higher gear." | - | no | PC: Greed up only; the equipment-minded pun describes the recorded increase without claiming a find. |  |  |
 | PC-G-02 | Genre tension | M | `{activity}` | "The conclusion of {activity} has rewritten my internal release notes." | `{activity}` | yes | PC: When the exact completed-activity reason is committed, the imagined notes describe its personality change, not real software. |  |  |
-| PC-G-03 | Gear obsession | O | - | "White Bandage has improved both my mood and my opinion of adhesive." | White Bandage | no | PC: Applied White Bandage and Mood up only; the used material inspires an opinion, not a new test. |  |  |
+| PC-G-03 | Gear obsession | O | - | "White Bandage has improved both my mood and my opinion of adhesive." | White Bandage | no | PC: Applied White Bandage and Mood up only; the used material inspires an opinion, not a new test. | approved | Human review 2026-11-29 |
 | PC-G-04 | Overconfidence | O | - | "Satisfaction has exceeded its previous specification." | - | no | PC: Mood up only; the boast compares the recorded mood with its earlier value. |  |  |
 | PC-G-05 | Gear obsession | M | `{activity}` | "Finishing {activity} has prompted an unexpected adjustment to my internal settings." | `{activity}` | no | PC: When the exact completed-activity reason is committed, imaginary settings represent the resulting personality change. |  |  |
 | PC-G-06 | Loot greed | O | - | "Blue Bandage lifted my spirits; spending that component still feels extravagant." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the used supply prompts a collector's complaint, not another item. |  |  |
 | PC-G-07 | Bureaucracy | J | `{activity}` | "The priorities need a new filing category after {activity}." | `{activity}` | yes | PC: When the exact completed-activity reason is committed, the imagined filing category reflects its personality change. |  |  |
 | PC-G-08 | Bureaucracy | M | `{activity}` | "The conclusion of {activity} has amended my temperament's specifications." | `{activity}` | yes | PC: When the exact completed-activity reason is committed, imaginary specifications describe its personality change, not a document. |  |  |
-| PC-G-09 | Overconfidence | O | - | "Panic Paddles recognized an exceptional test subject and lifted my spirits." | Panic Paddles | no | PC: Used Panic Paddles and Mood up only; the Raider boasts about the device's use, not a separate experiment. |  |  |
+| PC-G-09 | Overconfidence | O | - | "Panic Paddles recognized an exceptional test subject and lifted my spirits." | Panic Paddles | no | PC: Used Panic Paddles and Mood up only; the Raider boasts about the device's use, not a separate experiment. | approved | Human review 2026-11-29 |
 | PC-G-10 | Loot greed | O | - | "The urge to acquire has eased its demands." | - | no | PC: Greed down only; the collecting impulse responds to the decrease without claiming a find. |  |  |
 | PC-G-11 | Genre tension | M | `{activity}` | "After {activity}, my perspective seems to have switched operating modes." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the technical metaphor describes the resulting personality change. |  |  |
-| PC-G-12 | False optimism | O | - | "Purple Bandage has convinced my mood that the design is working." | Purple Bandage | no | PC: Applied Purple Bandage and Mood up only; the upbeat interpretation does not guarantee future safety. |  |  |
+| PC-G-12 | False optimism | O | - | "Purple Bandage has convinced my mood that the design is working." | Purple Bandage | no | PC: Applied Purple Bandage and Mood up only; the upbeat interpretation does not guarantee future safety. | approved | Human review 2026-11-29 |
 | PC-G-13 | Loot greed | J | `{activity}` | "Curiosity about spare bits has opinions about the new outlook after {activity}." | `{activity}` | no | PC: When the exact completed-activity reason is committed, curiosity reacts to its personality change without claiming a part. |  |  |
 | PC-G-14 | Overconfidence | M | `{location}` | "Something in my outlook at {location} has moved; I'll call that a feature." | - | no | PC: The boast describes the committed change without assuming its direction. |  |  |
 | PC-G-15 | Genre tension | O | - | "The operator wasn't consulted about those new internal settings." | - | no | PC: The imagined settings change represents a real personality change, not an actual machine. |  |  |
@@ -1048,10 +1082,10 @@ extraction is implemented. Catalog availability alone is not eligibility.
 |---|---|---|---|---|---|---|---|---|
 | PC-H-01 | Loot greed | O | - | "Wanting things has become a noticeably louder pastime." | - | no | PC: Greed up only; the louder wanting describes the recorded increase, not a transaction. |  |  |
 | PC-H-02 | Genre tension | M | `{activity}` | "Finishing {activity} left me with an opinion worth saving." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the new opinion reflects a personality change, not an item. |  |  |
-| PC-H-03 | Loot greed | O | - | "My mood approves of spending White Bandage; my collector's pride does not." | White Bandage | no | PC: Applied White Bandage and Mood up only; the collector reluctantly values the used supply. |  |  |
+| PC-H-03 | Loot greed | O | - | "My mood approves of spending White Bandage; my collector's pride does not." | White Bandage | no | PC: Applied White Bandage and Mood up only; the collector reluctantly values the used supply. | approved | Human review 2026-11-29 |
 | PC-H-04 | Overconfidence | O | - | "That improved temper is obviously another of my finest qualities." | - | no | PC: Mood up only; the collector's boast values the recorded improvement, not a physical treasure. |  |  |
 | PC-H-05 | Loot greed | M | `{activity}` | "After {activity}, even my priorities have acquired sentimental value." | `{activity}` | no | PC: When the exact completed-activity reason is committed, sentimental value describes its personality change, not an appraisal. |  |  |
-| PC-H-06 | Loot greed | O | - | "Blue Bandage made my mood better; spending it still feels extravagant." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the joke weighs the used supply against the committed improvement. |  |  |
+| PC-H-06 | Loot greed | O | - | "Blue Bandage made my mood better; spending it still feels extravagant." | Blue Bandage | no | PC: Applied Blue Bandage and Mood up only; the joke weighs the used supply against the committed improvement. | approved | Human review 2026-11-29 |
 | PC-H-07 | Gear obsession | J | `{activity}` | "Equipment-minded instincts have a fresh opinion after {activity}." | `{activity}` | no | PC: When the exact completed-activity reason is committed, the equipment-minded opinion reflects its personality change without claiming cargo. |  |  |
 | PC-H-08 | Bureaucracy | M | `{activity}` | "Completing {activity} calls for another entry in my inventory of opinions." | `{activity}` | yes | PC: When the exact completed-activity reason is committed, the figurative inventory concerns its personality change, not possessions. |  |  |
 | PC-H-09 | Gear obsession | O | - | "Panic Paddles are the rare equipment I won't begrudge using." | Panic Paddles | no | PC: Used Panic Paddles and Mood up only; the Raider approves of the used device without claiming another copy. |  |  |
@@ -1078,10 +1112,10 @@ source is supplied by this event.
 |---|---|---|---|---|---|---|---|---|
 | SH-B-01 | Bureaucracy | J | `{location}` | "That barrier just made a very assertive withdrawal at {location}." | barrier | yes | SH: A financial metaphor reacts to the barrier's charge expenditure, not an attacker or balance. |  |  |
 | SH-B-02 | False optimism | M | `{location}` | "That shield bit into the hit at {location}; I call that an excellent omen." | shield | no | SH: The shield absorbs this hit; the optimistic omen claims no later safety or remaining balance. |  |  |
-| SH-B-03 | Genre tension | O | - | "My shield paid the cover charge for that entrance." | shield | yes | SH: The imagined cover charge is shield charge spent on this hit, not a payment or remaining balance. |  |  |
+| SH-B-03 | Genre tension | O | - | "My shield paid the cover charge for that entrance." | shield | yes | SH: The imagined cover charge is shield charge spent on this hit, not a payment or remaining balance. | approved | Human review 2026-11-29 |
 | SH-B-04 | Gear obsession | J | `{location}` | "That defensive rig used its best manners and some power on the hit at {location}." | defensive rig | no | SH: The Raider admires the shield's charge expenditure without inferring the source. |  |  |
 | SH-B-05 | Gear obsession | M | `{location}` | "The barrier at {location} is alarmingly enthusiastic about spending its power." | barrier | no | SH: Personified equipment reacts to this absorption without claiming an unshielded injury. |  |  |
-| SH-B-06 | Genre tension | O | - | "That shield charge went out swinging." | shield | no | SH: The boast personifies charge spent absorbing this hit, not a separate attack. |  |  |
+| SH-B-06 | Genre tension | O | - | "That shield charge went out swinging." | shield | no | SH: The boast personifies charge spent absorbing this hit, not a separate attack. | approved | Human review 2026-11-29 |
 | SH-B-07 | Loot greed | J | `{location}` | "I'd rather spend charge on defense than part with loot at {location}." | charge | no | SH: The Raider values charge spent on defense without claiming an item was lost or saved. |  |  |
 | SH-B-08 | Bureaucracy | M | `{location}` | "The barrier's output at {location} qualifies as a tactical expense." | barrier | yes | SH: A mock expense category concerns the charge already spent, not a payment or HP result. |  |  |
 
@@ -1091,10 +1125,10 @@ source is supplied by this event.
 |---|---|---|---|---|---|---|---|---|
 | SH-C-01 | Gear obsession | J | `{location}` | "Lost defensive power deserves attention at {location}." | - | no | SH: Spent shield charge prompts caution without asserting a remaining balance. |  |  |
 | SH-C-02 | False optimism | M | `{location}` | "The shield at {location} spent charge; I expect that's all the excitement I'll need." | shield | no | SH: The optimistic expectation follows charge spent, without guaranteeing future safety or remaining charge. |  |  |
-| SH-C-03 | Gear obsession | O | - | "Power lost from that barrier is a reminder, not an invitation to get careless." | barrier | no | SH: The Raider treats the charge expenditure as a caution rather than proof of immunity. |  |  |
+| SH-C-03 | Gear obsession | O | - | "Lost barrier charge is a reminder, not permission to get careless." | barrier | no | SH: The Raider treats the charge expenditure as a caution rather than proof of immunity. | approved | Human review 2026-11-29 |
 | SH-C-04 | Overconfidence | J | `{location}` | "I can acknowledge the barrier's expense without panicking at {location}." | barrier | yes | SH: The calm boast follows charge spent by the barrier, not a claimed damage outcome. |  |  |
 | SH-C-05 | Bureaucracy | M | `{location}` | "That shield's expense at {location} goes under 'cost of being here'." | shield | yes | SH: A mock cost category describes charge already spent, not a purchase or injury. |  |  |
-| SH-C-06 | Gear obsession | O | - | "Even a good shield is an umbrella, not a roof." | shield | no | SH: The comparison treats this shield expenditure as protection without claiming immunity. |  |  |
+| SH-C-06 | Gear obsession | O | - | "Even a good shield is an umbrella, not a roof." | shield | no | SH: The comparison treats this shield expenditure as protection without claiming immunity. | approved | Human review 2026-11-29 |
 | SH-C-07 | Loot greed | J | `{location}` | "Loot can wait; that barrier just spent charge at {location}." | barrier | no | SH: The Raider notices charge spent despite an appetite for loot, without asserting a find. |  |  |
 | SH-C-08 | Genre tension | M | `{location}` | "Defensive charge spent at {location} gave my caution a dramatic entrance." | charge | no | SH: The dramatic entrance follows charge spent and guarantees no later outcome. |  |  |
 
@@ -1103,13 +1137,13 @@ source is supplied by this event.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | SH-G-01 | Gear obsession | J | `{location}` | "That barrier made absorbing a hit its most demanding feature at {location}." | barrier | no | SH: The feature is the barrier spending charge on this hit, without claiming a particular attacker. |  |  |
-| SH-G-02 | Gear obsession | M | `{location}` | "The shield's drain at {location} leaves efficiency sounding like wishful thinking." | shield | no | SH: The equipment-minded judgment reacts to spent charge, not an actual efficiency measurement. |  |  |
-| SH-G-03 | Gear obsession | O | - | "That shield just converted charge into a very persuasive argument." | shield | no | SH: The argument is this shield's spent charge, not a remaining balance or HP result. |  |  |
+| SH-G-02 | Gear obsession | M | `{location}` | "The shield's drain at {location} leaves efficiency sounding like wishful thinking." | shield | no | SH: The equipment-minded judgment reacts to spent charge, not an actual efficiency measurement. | approved | Human review 2026-11-29 |
+| SH-G-03 | Gear obsession | O | - | "That shield just converted charge into a very persuasive argument." | shield | no | SH: The argument is this shield's spent charge, not a remaining balance or HP result. | approved | Human review 2026-11-29 |
 | SH-G-04 | Bureaucracy | J | `{location}` | "I classify that barrier expense as mandatory research at {location}." | barrier | yes | SH: The mock classification follows the barrier's expenditure without claiming a test or remaining charge. |  |  |
 | SH-G-05 | False optimism | M | `{location}` | "The shield's drain on that hit at {location} surely means my power settings are perfect." | shield | no | SH: The optimistic opinion follows charge spent on this hit, not a balance or protection guarantee. |  |  |
 | SH-G-06 | Genre tension | O | - | "Apparently defensive charge prefers an expensive entrance." | charge | yes | SH: The dramatic entrance is the charge expenditure, not an extra hit or actor. |  |  |
 | SH-G-07 | Loot greed | J | `{location}` | "A power drain is an inefficient barrier feature at {location}." | barrier | no | SH: The reaction concerns the barrier's spent charge without claiming a collectible item. |  |  |
-| SH-G-08 | Genre tension | M | `{location}` | "That defensive expenditure at {location} has given my power budget a dramatic pause." | - | yes | SH: The mock budget reacts to charge expenditure, not a remaining balance. |  |  |
+| SH-G-08 | Genre tension | M | `{location}` | "That defensive expenditure at {location} has given my power budget a dramatic pause." | - | yes | SH: The mock budget reacts to charge expenditure, not a remaining balance. | approved | Human review 2026-11-29 |
 
 ### Hoarder
 
@@ -1117,10 +1151,10 @@ source is supplied by this event.
 |---|---|---|---|---|---|---|---|---|
 | SH-H-01 | False optimism | J | `{location}` | "I'm convinced losing defensive power is all the protection I need at {location}." | - | no | SH: The optimistic belief follows charge actually spent without guaranteeing future protection or remaining charge. |  |  |
 | SH-H-02 | Bureaucracy | M | `{location}` | "The barrier at {location} has submitted an energy expense for my disapproval." | barrier | yes | SH: A mock expense submission concerns spent charge, not actual paperwork or balance. |  |  |
-| SH-H-03 | Loot greed | O | - | "That shield charge was a terrible thing to lose." | shield | no | SH: The collector laments charge expenditure without asserting what remains. |  |  |
+| SH-H-03 | Loot greed | O | - | "That shield charge was a terrible thing to lose." | shield | no | SH: The collector laments charge expenditure without asserting what remains. | approved | Human review 2026-11-29 |
 | SH-H-04 | Overconfidence | J | `{location}` | "That protection was worth the charge it spent at {location}." | charge | no | SH: The boast values charge spent by the barrier, without asserting a remaining balance. |  |  |
 | SH-H-05 | Gear obsession | M | `{location}` | "That shield expenditure at {location} is testing my appreciation of good equipment." | shield | no | SH: Equipment-minded reluctance follows charge expenditure without claiming damage or repair. |  |  |
-| SH-H-06 | Loot greed | O | - | "Watching the barrier spend energy leaves my miserly heart wincing." | barrier | no | SH: The collector reacts to charge expenditure without claiming an item loss or remaining balance. |  |  |
+| SH-H-06 | Loot greed | O | - | "Watching the barrier spend energy leaves my miserly heart wincing." | barrier | no | SH: The collector reacts to charge expenditure without claiming an item loss or remaining balance. | approved | Human review 2026-11-29 |
 | SH-H-07 | Loot greed | J | `{location}` | "Every bit of power the barrier loses feels precious at {location}." | barrier | no | SH: The appetite objects to charge spent by the barrier, without claiming a loss of loot. |  |  |
 | SH-H-08 | Genre tension | M | `{location}` | "The shield at {location} has spent power with remarkable financial confidence." | shield | yes | SH: The figurative spending joke refers to charge lost, not an actual payment or balance. |  |  |
 
@@ -1135,7 +1169,7 @@ damage to zero: no line assumes an HP wound or a later outcome.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
 | UD-B-01 | Overconfidence | J | `{source}` | "Skipping the barrier is a bold introduction from {source}." | `{source}` | no | UD: The boast responds to damage from this source taking the unshielded path, without asserting equipment or injury. |  |  |
-| UD-B-02 | Genre tension | M | `{source}` | "That hit from {source} bypassed the polite layer." | `{source}` | no | UD: The shield-bypass metaphor describes this source's damage without assuming a wound or actor. |  |  |
+| UD-B-02 | Genre tension | M | `{source}` | "That hit from {source} bypassed the polite layer." | `{source}` | no | UD: The shield-bypass metaphor describes this source's damage without assuming a wound or actor. | approved | Human review 2026-11-29 |
 | UD-B-03 | Genre tension | O | - | "No protective layer joined that particular argument." | - | no | UD: The unshielded damage is an imaginary argument, not a reported HP loss. |  |  |
 | UD-B-04 | Bureaucracy | J | `{source}` | "An accusing finger on my unshielded-damage complaint points at {source}." | `{source}`, form | yes | UD: The imagined complaint names the source without claiming an injury. |  |  |
 
@@ -1144,8 +1178,8 @@ damage to zero: no line assumes an HP wound or a later outcome.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
 | UD-C-01 | Bureaucracy | J | `{source}` | "My unshielded-damage notes include an unwelcome entry for {source}." | `{source}`, form | yes | UD: The imagined notes name the exact source whose damage bypassed the shield, not an injury. |  |  |
-| UD-C-02 | Genre tension | M | `{source}` | "The defenses had no part in the damage from {source}; that's worth remembering." | `{source}` | no | UD: This source's damage used the unshielded path without establishing remaining charge or injury. |  |  |
-| UD-C-03 | Gear obsession | O | - | "That unshielded hit makes an imaginary barrier sound sensible." | barrier | no | UD: The hypothetical barrier addresses the unshielded damage without claiming equipment or an HP outcome. |  |  |
+| UD-C-02 | Genre tension | M | {source} | "Nothing stood between me and that hit from {source}; noted." | `{source}` | no | UD: This source's damage used the unshielded path without establishing remaining charge or injury. | approved | Human review 2026-11-29 |
+| UD-C-03 | Gear obsession | O | - | "That unshielded hit makes an imaginary barrier sound sensible." | barrier | no | UD: The hypothetical barrier addresses the unshielded damage without claiming equipment or an HP outcome. | approved | Human review 2026-11-29 |
 | UD-C-04 | Overconfidence | J | `{source}` | "I won't mistake an uncovered hit for a warning from {source}." | `{source}` | no | UD: The understatement distinguishes this source's unshielded damage from a warning, not an injury. |  |  |
 
 ### Gadgeteer
@@ -1154,7 +1188,7 @@ damage to zero: no line assumes an HP wound or a later outcome.
 |---|---|---|---|---|---|---|---|---|---|
 | UD-G-01 | Bureaucracy | J | `{source}` | "The imagined bypass diagram flags {source}." | `{source}`, form | yes | UD: The imagined diagram names the source of the unshielded damage without claiming injury or charge level. |  |  |
 | UD-G-02 | Gear obsession | M | `{source}` | "The unshielded delivery from {source} skipped the whole protective-layer calculation." | `{source}` | no | UD: This source's damage took the unshielded path; no equipment, health or charge level is inferred. |  |  |
-| UD-G-03 | Genre tension | O | - | "The damage skipped the shield step as though it wasn't in the design." | shield | no | UD: The design joke concerns the unshielded damage path, not equipment or an actual design change. |  |  |
+| UD-G-03 | Genre tension | O | - | "The damage skipped the shield step as though it wasn't in the design." | shield | no | UD: The design joke concerns the unshielded damage path, not equipment or an actual design change. | approved | Human review 2026-11-29 |
 | UD-G-04 | Overconfidence | J | `{source}` | "My shield-bypass theory owes an explanation to {source}." | `{source}` | no | UD: The boast reacts to this source's unshielded damage without claiming an HP loss. |  |  |
 
 ### Hoarder
@@ -1162,7 +1196,7 @@ damage to zero: no line assumes an HP wound or a later outcome.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | UD-H-01 | Bureaucracy | J | `{source}` | "My shield-bypass complaint reserves its least flattering words for {source}." | `{source}` | yes | UD: The imagined complaint concerns this source's unshielded damage, not a wound. |  |  |
-| UD-H-02 | Genre tension | M | `{source}` | "Even {source} shouldn't get free passage for that hit past my defenses." | `{source}` | no | UD: This source's damage took the unshielded path without a claimed HP outcome. |  |  |
+| UD-H-02 | Genre tension | M | {source} | "{source} got that hit past my defenses without paying a toll." | `{source}` | no | UD: This source's damage took the unshielded path without a claimed HP outcome. | approved | Human review 2026-11-29 |
 | UD-H-03 | Gear obsession | O | - | "That hit skipped the protective step, which seems like a poor bargain." | - | yes | UD: The unshielded damage path is called a poor bargain without inferring equipment or injury. |  |  |
 | UD-H-04 | Loot greed | J | `{source}` | "My appetite objects to the unshielded hit from {source}." | `{source}` | no | UD: Appetite objects to this source's unshielded damage, not a transfer of property. |  |  |
 
@@ -1176,12 +1210,12 @@ guarantee a wound, healing, or survival.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| RS-B-01 | Loot greed | J | `{source}` | "I'll treasure every bit of damage my stubbornness spared me from {source}." | `{source}` | no | RS: The Raider values the committed reduction from this source, not a physical award. |  |  |
+| RS-B-01 | Loot greed | J | {source} | "My stubbornness took the edge off {source}'s hit; I'll take that trade." | `{source}` | no | RS: The Raider values the committed reduction from this source, not a physical award. | approved | Human review 2026-11-29 |
 | RS-B-02 | Bureaucracy | M | `{source}` | "For {source}, my grit filed a request for a lighter hit." | `{source}` | yes | RS: The imaginary request frames resilience reducing this source's damage, not a real filing. |  |  |
 | RS-B-03 | Gear obsession | O | - | "Grit is a dented helmet for damage, not an off switch." | - | no | RS: The gear analogy explains that resilience reduced damage without guaranteeing complete prevention. |  |  |
 | RS-B-04 | Overconfidence | J | `{source}` | "That reduced hit is an insult to {source}." | `{source}` | no | RS: The boast concerns reduced damage from this source without making it an actual opponent. |  |  |
 | RS-B-05 | Genre tension | M | `{source}` | "The hit from {source} got a smaller role thanks to my resolve." | `{source}` | no | RS: The theatrical metaphor is resilience reducing this source's damage, not healing. |  |  |
-| RS-B-06 | Loot greed | O | - | "My backbone just negotiated a discount on the damage." | - | yes | RS: The imagined discount is resilience reducing this damage, not a trade or healing. |  |  |
+| RS-B-06 | Loot greed | O | - | "My backbone just negotiated a discount on the damage." | - | yes | RS: The imagined discount is resilience reducing this damage, not a trade or healing. | approved | Human review 2026-11-29 |
 | RS-B-07 | False optimism | J | `{source}` | "Stubbornness calls that reduction a strong opening against {source}." | `{source}` | no | RS: The boastful optimism concerns reduced damage from this source, not a promised future effect. |  |  |
 | RS-B-08 | Gear obsession | M | `{source}` | "Against {source}, resolve works like cushioning, not immunity." | `{source}` | no | RS: The protection analogy describes reducing damage from this source without claiming immunity. |  |  |
 
@@ -1191,23 +1225,23 @@ guarantee a wound, healing, or survival.
 |---|---|---|---|---|---|---|---|---|
 | RS-C-01 | Loot greed | J | `{source}` | "I'll take the discount on damage from {source}." | `{source}` | yes | RS: The reduction applies to this source's damage, not a find or a recovery. |  |  |
 | RS-C-02 | Gear obsession | M | `{source}` | "Resolve left the damage from {source} with a little less leverage." | `{source}` | no | RS: The mechanical metaphor describes less damage from this source, not equipment use. |  |  |
-| RS-C-03 | Genre tension | O | - | "Reducing a hit is not the same as declining it." | - | no | RS: The understatement distinguishes this damage reduction from canceling the hit. |  |  |
+| RS-C-03 | Genre tension | O | - | "Reducing a hit is not the same as declining it." | - | no | RS: The understatement distinguishes this damage reduction from canceling the hit. | approved | Human review 2026-11-29 |
 | RS-C-04 | Overconfidence | J | `{source}` | "That softened blow hardly deserves a fuss, even from {source}." | `{source}` | no | RS: The understated boast responds to reduced damage from this source without claiming survival. |  |  |
-| RS-C-05 | Gear obsession | M | `{source}` | "The impact from {source} met the shock absorber in my temperament." | `{source}` | no | RS: The shock-absorber metaphor refers to resilience reducing this source's damage, not equipment. |  |  |
-| RS-C-06 | Genre tension | O | - | "Resilience is a cushion, not an exemption from consequences." | cushion | no | RS: The cushion compares resilience's reduction with an impact, without promising zero damage. |  |  |
-| RS-C-07 | Overconfidence | J | `{source}` | "No applause is owed for that reduced hit from {source}." | `{source}` | no | RS: The understated boast acknowledges reduced damage from this source, not a later consequence. |  |  |
+| RS-C-05 | Gear obsession | M | `{source}` | "The impact from {source} met the shock absorber in my temperament." | `{source}` | no | RS: The shock-absorber metaphor refers to resilience reducing this source's damage, not equipment. | approved | Human review 2026-11-29 |
+| RS-C-06 | Genre tension | O | - | "Resilience is a cushion, not an exemption from consequences." | cushion | no | RS: The cushion compares resilience's reduction with an impact, without promising zero damage. | approved | Human review 2026-11-29 |
+| RS-C-07 | Overconfidence | J | `{source}` | "No applause is owed for that reduced hit from {source}." | `{source}` | no | RS: The understated boast acknowledges reduced damage from this source, not a later consequence. | approved | Human review 2026-11-29 |
 | RS-C-08 | Genre tension | M | `{source}` | "Composure offered the hit from {source} a less generous reception." | `{source}` | no | RS: The reception metaphor is tied to resilience reducing this source's damage, not recovery. |  |  |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| RS-G-01 | Gear obsession | J | `{source}` | "Resilience added some damping to the impact of {source}." | `{source}` | no | RS: The damping metaphor refers to the reduction of this source's damage, not installed hardware. |  |  |
+| RS-G-01 | Gear obsession | J | `{source}` | "Resilience added some damping to the impact of {source}." | `{source}` | no | RS: The damping metaphor refers to the reduction of this source's damage, not installed hardware. | approved | Human review 2026-11-29 |
 | RS-G-02 | False optimism | M | `{source}` | "The smaller hit from {source} has my damping theory looking promising." | `{source}` | no | RS: The optimistic theory follows reduced damage from this source, without guaranteeing future protection. |  |  |
 | RS-G-03 | Gear obsession | O | - | "Resilience is a shock absorber for damage, not an off switch." | - | no | RS: The engineering analogy distinguishes damage reduction from a guarantee of zero damage. |  |  |
 | RS-G-04 | Bureaucracy | J | `{source}` | "The damage report earns a correction for reduced input from {source}." | `{source}` | yes | RS: A mock report correction reflects this source's reduced damage without asserting actual paperwork. |  |  |
 | RS-G-05 | Genre tension | M | `{source}` | "The blow from {source} got a softer landing than its drama suggested." | `{source}` | no | RS: The theatrical metaphor refers to reduced damage from this source, not a recovery. |  |  |
-| RS-G-06 | Gear obsession | O | - | "The damage curve just met a stubborn bend." | - | no | RS: The bend represents the committed damage reduction, not a measured curve. |  |  |
+| RS-G-06 | Gear obsession | O | - | "The damage curve just met a stubborn bend." | - | no | RS: The bend represents the committed damage reduction, not a measured curve. | approved | Human review 2026-11-29 |
 | RS-G-07 | Gear obsession | J | `{source}` | "The resilience buffer took a bite out of the hit from {source}." | `{source}` | no | RS: The imagined buffer describes resilience reducing this source's damage without claiming equipment. |  |  |
 | RS-G-08 | Overconfidence | M | `{source}` | "The reduced hit from {source} gives my tolerance engineering ambitions." | `{source}` | no | RS: The boast treats the reduction of this source's damage as an engineering success, not immunity. |  |  |
 
@@ -1215,11 +1249,11 @@ guarantee a wound, healing, or survival.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RS-H-01 | Loot greed | J | `{source}` | "I'll cherish every bit of damage my resilience trimmed from {source}." | `{source}` | no | RS: The collector prizes the damage reduction from this source, not an acquired object. |  |  |
+| RS-H-01 | Loot greed | J | `{source}` | "I'll cherish every bit of damage my resilience trimmed from {source}." | `{source}` | no | RS: The collector prizes the damage reduction from this source, not an acquired object. | approved | Human review 2026-11-29 |
 | RS-H-02 | Genre tension | M | `{source}` | "My resilience left the hit from {source} gentler than its reputation." | `{source}` | no | RS: The reputation joke refers to damage reduced from this source, not a later outcome. |  |  |
-| RS-H-03 | Gear obsession | O | - | "Mitigation is worth more than a suitcase full of compliments." | - | no | RS: The comparison values this damage reduction over imaginary compliments, not a physical case or healing. |  |  |
+| RS-H-03 | Gear obsession | O | - | "Mitigation is worth more than a suitcase full of compliments." | - | no | RS: The comparison values this damage reduction over imaginary compliments, not a physical case or healing. | approved | Human review 2026-11-29 |
 | RS-H-04 | False optimism | J | `{source}` | "I'm convinced every hit comes with a discount like the one from {source}." | `{source}` | yes | RS: The optimistic expectation follows this source's damage reduction without guaranteeing another. |  |  |
-| RS-H-05 | Overconfidence | M | `{source}` | "My toughness charges {source} an outrageous entrance fee." | `{source}` | yes | RS: The fee metaphor describes resilience reducing damage from this source, not a transaction. |  |  |
+| RS-H-05 | Overconfidence | M | `{source}` | "My toughness charges {source} an outrageous entrance fee." | `{source}` | yes | RS: The fee metaphor describes resilience reducing damage from this source, not a transaction. | approved | Human review 2026-11-29 |
 | RS-H-06 | Overconfidence | O | - | "Even damage gets a smaller portion when my toughness is involved." | - | no | RS: The boast follows resilience reducing damage and does not guarantee a health outcome. |  |  |
 | RS-H-07 | Genre tension | J | `{source}` | "I prize the smaller portion of damage from {source}." | `{source}` | no | RS: The Raider appreciates the reduction of this source's damage, not an acquired item. |  |  |
 | RS-H-08 | Gear obsession | M | `{source}` | "A blow from {source} found the imaginary padding in my resolve." | `{source}` | no | RS: The padding analogy means this source's damage was reduced, not that equipment was used. |  |  |
@@ -1236,9 +1270,9 @@ success follows from the decision.
 |---|---|---|---|---|---|---|---|---|---|
 | EL-B-01 | False optimism | J | `{location}` | "The easy part must be heading for the exit from {location}." | exit | no | EL: The optimistic expectation concerns the decision to head out, not an arrival or guaranteed safe journey. |  |  |
 | EL-B-02 | Loot greed | M | `{location}` | "Choosing the way home from {location} picks a fight with my greed." | way home | no | EL: The heading decision conflicts with desire for more loot, without asserting a find. |  |  |
-| EL-B-03 | Gear obsession | O | - | "My boots know a dramatic direction when they hear one." | boots | no | EL: The boots personify the decision to head out, not an arrival. |  |  |
+| EL-B-03 | Gear obsession | O | - | "My boots know a dramatic exit when they hear one." | boots | no | EL: The boots personify the decision to head out, not an arrival. | approved | Human review 2026-11-29 |
 | EL-B-04 | Gear obsession | J | `{location}` | "Even my equipment-checking instincts agree to head for the exit from {location}." | exit | no | EL: Gear-checking instincts give way to the decision to head out, without a completed journey or inspection. |  |  |
-| EL-B-05 | Genre tension | M | `{location}` | "The way out of {location} is less dramatic than my reasons for taking it." | way out | no | EL: The aside reacts to the chosen exit direction without asserting arrival. |  |  |
+| EL-B-05 | Genre tension | M | `{location}` | "The way out of {location} is less dramatic than my reasons for taking it." | way out | no | EL: The aside reacts to the chosen exit direction without asserting arrival. | approved | Human review 2026-11-29 |
 | EL-B-06 | Loot greed | O | - | "Going home has an argument with my desire for more." | route | no | EL: The decision to head out conflicts with desire for loot, without asserting cargo. |  |  |
 | EL-B-07 | Bureaucracy | J | `{location}` | "The exit plan has one entry: leave {location}." | exit | yes | EL: The committed decision is to head out from this location, not stay or arrive. |  |  |
 | EL-B-08 | Genre tension | M | `{location}` | "Heading out from {location} is a plot twist my pride didn't rehearse." | exit | no | EL: The plot twist is choosing to head out, not completing extraction. |  |  |
@@ -1249,23 +1283,23 @@ success follows from the decision.
 |---|---|---|---|---|---|---|---|---|
 | EL-C-01 | False optimism | J | `{location}` | "Choosing a route home counts as a promising start from {location}." | route | no | EL: The chosen route is described as a start, not a successful extraction. |  |  |
 | EL-C-02 | Gear obsession | M | `{location}` | "The route from {location} has convinced my navigation theory to point toward extraction." | route | no | EL: The imagined theory reacts to heading out without guaranteeing navigation. |  |  |
-| EL-C-03 | Genre tension | O | - | "Leaving is the part of the plan that requires actual feet." | feet | no | EL: The joke contrasts the exit decision with the travel it requires, without claiming movement has occurred. |  |  |
-| EL-C-04 | Loot greed | J | `{location}` | "More loot sounds tempting, but the way out makes a better argument at {location}." | way out | no | EL: The exit decision wins over interest in more loot without asserting an item. |  |  |
+| EL-C-03 | Genre tension | O | - | "Leaving is the part of the plan that requires actual feet." | feet | no | EL: The joke contrasts the exit decision with the travel it requires, without claiming movement has occurred. | approved | Human review 2026-11-29 |
+| EL-C-04 | Loot greed | J | {location} | "At {location}, the way out makes a better argument than more loot." | way out | no | EL: The exit decision wins over interest in more loot without asserting an item. | approved | Human review 2026-11-29 |
 | EL-C-05 | Overconfidence | M | `{location}` | "From {location}, I can choose a way home without pretending the trip is over." | - | no | EL: Choosing the direction is distinguished from reaching the destination. |  |  |
 | EL-C-06 | Gear obsession | O | - | "Even my navigation theory agrees: the route home comes first." | route | no | EL: The imagined theory reflects choosing a route toward extraction, not its safety or completion. |  |  |
 | EL-C-07 | Loot greed | J | `{location}` | "There may be more to find, but I'm heading out from {location}." | - | no | EL: The possibility of further finds is weighed against the decision to head out, not an actual find. |  |  |
-| EL-C-08 | Loot greed | M | `{location}` | "The exit from {location} has temporarily outranked my interest in more loot." | exit | no | EL: Heading out is contrasted with the desire for more loot, with no find asserted. |  |  |
+| EL-C-08 | Loot greed | M | `{location}` | "The exit from {location} has temporarily outranked my interest in more loot." | exit | no | EL: Heading out is contrasted with the desire for more loot, with no find asserted. | approved | Human review 2026-11-29 |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| EL-G-01 | Genre tension | M | `{location}` | "The path from {location} is the first sensible line in my exit algorithm." | path | no | EL: The imagined algorithm describes heading toward extraction, not arrival. |  |  |
+| EL-G-01 | Genre tension | M | `{location}` | "The path from {location} is the first sensible line in my exit algorithm." | path | no | EL: The imagined algorithm describes heading toward extraction, not arrival. | approved | Human review 2026-11-29 |
 | EL-G-02 | False optimism | M | `{location}` | "The route home from {location} looks like a reasonably simple problem to solve." | route | no | EL: The optimistic opinion concerns the chosen exit route and promises no arrival. |  |  |
-| EL-G-03 | Gear obsession | O | - | "Even a prototype needs an off switch." | - | no | EL: The prototype analogy frames the choice to head out as stopping, not an actual equipment shutdown. |  |  |
+| EL-G-03 | Gear obsession | O | - | "Even a prototype needs an off switch." | - | no | EL: The prototype analogy frames the choice to head out as stopping, not an actual equipment shutdown. | approved | Human review 2026-11-29 |
 | EL-G-04 | Overconfidence | J | `{location}` | "I've solved the exit route, starting with {location}." | route | no | EL: The boast concerns choosing a route out, not successful travel. |  |  |
 | EL-G-05 | Overconfidence | M | `{location}` | "The route from {location} is obviously my finest calculation." | route | no | EL: The boast concerns the decision to head out, without claiming the trip is complete. |  |  |
-| EL-G-06 | Gear obsession | O | - | "A well-designed lever also knows when to release." | - | no | EL: The release analogy reflects choosing to leave, not operating a physical lever. |  |  |
+| EL-G-06 | Gear obsession | O | - | "A well-designed lever also knows when to release." | - | no | EL: The release analogy reflects choosing to leave, not operating a physical lever. | approved | Human review 2026-11-29 |
 | EL-G-07 | Loot greed | J | `{location}` | "The way out has no patience for my craving to find scrap at {location}." | way out | no | EL: The decision to head out interrupts imagined scrap-seeking without asserting a find. |  |  |
 | EL-G-08 | Overconfidence | M | `{location}` | "From {location}, I can at least calculate a path to extraction." | path | no | EL: The path is a heading decision, not a completed journey. |  |  |
 
@@ -1276,7 +1310,7 @@ success follows from the decision.
 | EL-H-01 | False optimism | J | `{location}` | "Perhaps choosing the exit counts as preserving options at {location}." | exit | no | EL: The optimistic valuation concerns the decision to head out, not arrival. |  |  |
 | EL-H-02 | Gear obsession | M | `{location}` | "The exit from {location} has my packing habit asking for an extension." | exit | no | EL: The request is a thought about heading out, not a change to any deadline. |  |  |
 | EL-H-03 | Gear obsession | O | - | "Choosing to head out has my acquisitive streak in revolt." | - | no | EL: Storage-minded reluctance responds to heading for extraction, not a transfer or loss. |  |  |
-| EL-H-04 | Overconfidence | J | `{location}` | "A strategic retreat, not surrender: that's the way home from {location}." | way home | no | EL: The Raider has chosen the exit, not completed the journey. |  |  |
+| EL-H-04 | Overconfidence | J | `{location}` | "A strategic retreat, not surrender: that's the way home from {location}." | way home | no | EL: The Raider has chosen the exit, not completed the journey. | approved | Human review 2026-11-29 |
 | EL-H-05 | Genre tension | M | `{location}` | "The route out of {location} is the ending my greed tried to rewrite." | route | no | EL: The imagined ending concerns the chosen route out, not a completed trip or abandoned find. |  |  |
 | EL-H-06 | Overconfidence | O | - | "The way out won that argument; I reserve the right to miss the possibilities." | - | no | EL: The decision is to head out despite reluctance, not proof of extraction. |  |  |
 | EL-H-07 | Loot greed | J | `{location}` | "The decision to leave means giving up the possibility of finding more at {location}." | - | no | EL: The decision trades future search possibilities for an exit; no find or arrival is claimed. |  |  |
@@ -1291,7 +1325,7 @@ means now, not a permanent refusal to extract or a promise of future loot.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| ES-B-01 | Loot greed | J | `{location}` | "For now, the exit route lost the vote to one more look at {location}." | exit route | no | ES: The Raider prefers another potential look to leaving now without claiming a find or a permanent stay. |  |  |
+| ES-B-01 | Loot greed | J | `{location}` | "For now, the exit route lost the vote to one more look at {location}." | exit route | no | ES: The Raider prefers another potential look to leaving now without claiming a find or a permanent stay. | approved | Human review 2026-11-29 |
 | ES-B-02 | Genre tension | M | `{location}` | "Staying at {location} gives my impressive attitude a better ending than leaving." | - | no | ES: The Raider jokes about choosing to stay instead of heading out now. |  |  |
 | ES-B-03 | Overconfidence | O | - | "The exit hasn't earned my attention just yet." | exit | no | ES: The boast concerns not heading out now, not a promise to stay forever. |  |  |
 | ES-B-04 | Gear obsession | J | `{location}` | "The compass in my head refuses to point along the route home from {location}." | route home | no | ES: The figurative compass reflects staying now, not a broken device or a changed route. |  |  |
@@ -1306,7 +1340,7 @@ means now, not a permanent refusal to extract or a promise of future loot.
 |---|---|---|---|---|---|---|---|---|
 | ES-C-01 | False optimism | J | `{location}` | "For now, patience seems a respectable reason to stay at {location}." | - | no | ES: The optimistic opinion concerns staying now and does not promise a safe outcome. |  |  |
 | ES-C-02 | Gear obsession | M | `{location}` | "The compass in my head has put the homeward route from {location} on hold." | compass | no | ES: The figurative compass describes choosing to stay, not a changed route or deadline. |  |  |
-| ES-C-03 | Overconfidence | O | - | "Postponing the exit takes patience, not a promise of safety." | - | no | ES: The cautious boast concerns staying now and explicitly avoids a safety promise. |  |  |
+| ES-C-03 | Overconfidence | O | - | "Postponing the exit takes patience, not a promise of safety." | - | no | ES: The cautious boast concerns staying now and explicitly avoids a safety promise. | approved | Human review 2026-11-29 |
 | ES-C-04 | Genre tension | J | `{location}` | "The way home will have to tolerate a little indecision at {location}." | way home | no | ES: The decision is to stay for now, not a permanent rejection of extraction. |  |  |
 | ES-C-05 | Gear obsession | M | `{location}` | "My mental route from {location} leaves room for not departing yet." | route | no | ES: The imagined route reflects the decision to stay, not a new movement. |  |  |
 | ES-C-06 | Loot greed | O | - | "Staying hasn't made the exit any less important than loot." | exit | no | ES: The Raider balances the current stay against the exit, without claiming loot was found. |  |  |
@@ -1319,7 +1353,7 @@ means now, not a permanent refusal to extract or a promise of future loot.
 |---|---|---|---|---|---|---|---|---|
 | ES-G-01 | Genre tension | J | `{location}` | "The idea of another experiment has put my return route on hold at {location}." | return route | no | ES: An imagined experiment colors staying now, without changing the deadline or guaranteeing an experiment. |  |  |
 | ES-G-02 | False optimism | M | `{location}` | "The exit route from {location} can wait; my curiosity insists that's a sound plan." | exit route | no | ES: The optimistic opinion justifies staying for now without claiming a discovery or later outcome. |  |  |
-| ES-G-03 | Genre tension | O | - | "The exit can wait while my curiosity edits the ending." | exit | no | ES: The imagined edit refers to staying now, not an actual change to a later outcome. |  |  |
+| ES-G-03 | Genre tension | O | - | "The exit can wait while my curiosity edits the ending." | exit | no | ES: The imagined edit refers to staying now, not an actual change to a later outcome. | approved | Human review 2026-11-29 |
 | ES-G-04 | Bureaucracy | J | `{location}` | "A provisional pause delays the route home at {location}." | route home | yes | ES: The provisional plan captures the decision to stay without promising how long. |  |  |
 | ES-G-05 | Overconfidence | M | `{location}` | "Choosing to stay at {location} is obviously elegant. For now." | - | no | ES: The boast applies only to the present decision to stay, not its eventual result. |  |  |
 | ES-G-06 | Gear obsession | O | - | "The exit algorithm just paused instead of heading home." | exit | no | ES: The algorithm metaphor describes choosing not to extract now, not a real mechanism. |  |  |
@@ -1331,12 +1365,12 @@ means now, not a permanent refusal to extract or a promise of future loot.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | ES-H-01 | False optimism | J | `{location}` | "Staying is surely an investment in possibilities at {location}." | - | yes | ES: The optimistic valuation describes staying now, not a promised item or transaction. |  |  |
-| ES-H-02 | Genre tension | M | `{location}` | "The route home from {location} sounded reasonable, but I chose more time here." | route | no | ES: The contrast concerns choosing to stay now, without asserting a find. |  |  |
+| ES-H-02 | Genre tension | M | {location} | "The route home from {location} can wait; I'm not done counting this place." | route | no | ES: The contrast concerns choosing to stay now, without asserting a find. | approved | Human review 2026-11-29 |
 | ES-H-03 | Loot greed | O | - | "I'm staying so the possibilities can have a little longer. For now." | - | no | ES: Staying leaves opportunities open for now, without asserting a particular find or deadline. |  |  |
 | ES-H-04 | Gear obsession | J | `{location}` | "My acquisitive streak has temporarily vetoed the route home from {location}." | route | no | ES: Storage-minded reluctance describes staying now, not packing or possessed items. |  |  |
 | ES-H-05 | Overconfidence | M | `{location}` | "Staying at {location} is an excellent decision. Probably." | - | no | ES: The boast concerns staying now and does not invent the decision's actual reason. |  |  |
 | ES-H-06 | Bureaucracy | O | - | "The exit plan has a space for further reconsideration." | exit | yes | ES: The mock plan makes the stay provisional rather than permanent. |  |  |
-| ES-H-07 | Genre tension | J | `{location}` | "The exit can wait; there are possibilities worth exploring at {location}." | exit | no | ES: The current decision to stay preserves possibilities without asserting a find. |  |  |
+| ES-H-07 | Genre tension | J | `{location}` | "The exit can wait; there are possibilities worth exploring at {location}." | exit | no | ES: The current decision to stay preserves possibilities without asserting a find. | approved | Human review 2026-11-29 |
 | ES-H-08 | Gear obsession | M | `{location}` | "My desire for more at {location} has voted against the exit." | exit | no | ES: Storage-minded reluctance reflects staying now without claiming any actual contents. |  |  |
 
 ## SI — Search or encounter, recovered
@@ -1351,8 +1385,8 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| SI-B-01 | Loot greed | J | `{item}` | "That prize comes with attitude, especially {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. |  |  |
-| SI-B-02 | Loot greed | J | `{item}` | "An awarded half-pair earns my full attention in {item}." | `{item}` | no | SI: Single Sock only and speaker is the visible recipient; no second sock is claimed. |  |  |
+| SI-B-01 | Loot greed | J | {item} | "{item} came with attitude; I respect that." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. | approved | Human review 2026-11-29 |
+| SI-B-02 | Loot greed | J | {item} | "{item} is mine now; I'll pretend I fought for it." | `{item}` | no | SI: Single Sock only and speaker is the visible recipient; no second sock is claimed. | approved | Human review 2026-11-29 |
 | SI-B-03 | Genre tension | O | - | "A recovered prize deserves an entrance worthy of a champion." | - | no | SI: The imagined entrance celebrates an awarded find without identifying its owner or value. |  |  |
 | SI-B-04 | Loot greed | J | `{item}` | "My restraint looks ready to brawl over the award of {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; the brawl is figurative. |  |  |
 | SI-B-05 | Loot greed | M | `{item}` | "The award of {item} is one small step for my bragging." | `{item}` | no | SI: Robot Toe only; the awarded mechanical toe inspires a footstep pun without implying ownership. |  |  |
@@ -1368,7 +1402,7 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-C-02 | False optimism | M | `{item}` | "Receiving {item} makes me optimistic about unfinished stories." | `{item}` | no | SI: Lost Diary Page and speaking Raider as recipient only; its name suggests a story without asserting its contents. |  |  |
 | SI-C-03 | Loot greed | O | - | "Even a recovered treasure is no substitute for an exit." | treasure | no | SI: The awarded find prompts a reminder that recovery is not extraction, without naming an owner. |  |  |
 | SI-C-04 | Overconfidence | J | `{item}` | "A measured cheer is enough for {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; no extraction outcome is implied. |  |  |
-| SI-C-05 | Loot greed | M | `{item}` | "Seeing {item} awarded, I'll resist announcing a whole pair." | `{item}` | no | SI: Left Boot only; the restraint concerns one visible award without claiming another boot exists or is absent. |  |  |
+| SI-C-05 | Loot greed | M | {item} | "{item} is awarded to me; I'll check it twice before celebrating." | `{item}` | no | SI: Left Boot only; the restraint concerns one visible award without claiming another boot exists or is absent. | approved | Human review 2026-11-29 |
 | SI-C-06 | Gear obsession | O | - | "An awarded find raises equipment questions, not a need for a victory dance." | - | no | SI: The awarded item prompts equipment questions without asserting its usefulness or ownership. |  |  |
 | SI-C-07 | Loot greed | J | `{item}` | "A cautious opinion beats an instant price for {item}." | `{item}` | no | SI: The speaker must be the visible recipient; no inspection or appraisal is claimed. |  |  |
 | SI-C-08 | Overconfidence | M | `{item}` | "My enthusiasm for the discovery of {item} has learned to use its indoor voice." | `{item}` | no | SI: The imagined quiet voice tempers enthusiasm for this visible award, not the surroundings. |  |  |
@@ -1380,8 +1414,8 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-G-01 | Gear obsession | J | `{item}` | "The discovery raises technical questions about {item}." | `{item}` | no | SI: The awarded item inspires questions without an inspection or ownership claim. |  |  |
 | SI-G-02 | False optimism | M | `{item}` | "The award of {item} makes my optimism exactly half full." | `{item}` | no | SI: Half-Full Battery only; the name inspires the joke without claiming charge measurements or ownership. |  |  |
 | SI-G-03 | Genre tension | O | - | "Engineering is calling that recovered object a cliffhanger." | - | no | SI: The awarded object's imagined engineering mystery implies no further experiment. |  |  |
-| SI-G-04 | Overconfidence | J | `{item}` | "I already have three incompatible theories about {item}." | `{item}` | no | SI: The visible awarded item prompts incompatible theories, not an inspection or ownership claim. |  |  |
-| SI-G-05 | Gear obsession | M | `{item}` | "Receiving {item} has me wondering why it broke." | `{item}` | no | SI: Broken Servo and speaking Raider as recipient only; the name prompts speculation, not an actual repair. |  |  |
+| SI-G-04 | Overconfidence | J | `{item}` | "I already have three incompatible theories about {item}." | `{item}` | no | SI: The visible awarded item prompts incompatible theories, not an inspection or ownership claim. | approved | Human review 2026-11-29 |
+| SI-G-05 | Gear obsession | M | {item} | "Receiving {item} has me wondering how it works inside." | `{item}` | no | SI: Broken Servo and speaking Raider as recipient only; the name prompts speculation, not an actual repair. | approved | Human review 2026-11-29 |
 | SI-G-06 | Loot greed | O | - | "Every recovered object deserves a technical biography." | - | no | SI: The imagined biography responds to an awarded find without inventing its recipient or value. |  |  |
 | SI-G-07 | Genre tension | J | `{item}` | "Even my best imaginary origin story undersells {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; the story asserts no use or transfer. |  |  |
 | SI-G-08 | Loot greed | M | `{item}` | "Seeing {item} awarded makes me wonder what else might be worth examining." | `{item}` | no | SI: The visible awarded item inspires speculation without claiming its ownership or contents. |  |  |
@@ -1394,7 +1428,7 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-H-02 | False optimism | M | `{item}` | "The award of {item} convinces me every hoarder's story ends happily." | `{item}` | no | SI: Vintage Comic Book only; the imagined happy ending claims neither ownership nor story details. |  |  |
 | SI-H-03 | Loot greed | O | - | "A recovered object is my favorite argument against moderation." | - | no | SI: The collector uses an awarded find to argue against moderation without claiming its identity or owner. |  |  |
 | SI-H-04 | Gear obsession | M | `{item}` | "Even seeing {item} awarded makes my packing instincts sit up and pay attention." | `{item}` | no | SI: The awarded item triggers a packing-minded reaction, not a transfer or ownership claim. |  |  |
-| SI-H-05 | Loot greed | M | `{item}` | "An award of {item} leaves me debating its fork and spoon merits." | `{item}` | no | SI: Rusted Spork only; the visible recipient must be the speaker; the comparison admires its combined utensils. |  |  |
+| SI-H-05 | Loot greed | M | {item} | "An award of {item} goes straight into the collection, pending a debate on its merits." | `{item}` | no | SI: Rusted Spork only; the visible recipient must be the speaker; the comparison admires its combined utensils. | approved | Human review 2026-11-29 |
 | SI-H-06 | Loot greed | O | - | "Beside that find, restraint looks terribly underdressed." | - | no | SI: The clothing metaphor describes the collector's reaction to an awarded find, not a transfer. |  |  |
 | SI-H-07 | Genre tension | J | `{item}` | "Restraint looks nervous about {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. |  |  |
 | SI-H-08 | Overconfidence | M | `{item}` | "Even newly recovered {item} cannot compete with my talent for admiration." | `{item}` | no | SI: The boast admires this visible awarded item without asserting ownership. |  |  |
@@ -1418,7 +1452,7 @@ search, or item loss.
 |---|---|---|---|---|---|---|---|---|
 | SN-B-01 | Overconfidence | J | `{location}` | "Even the Staycation locker can't compete with my talent for finding nothing at {location}." | Staycation locker | no | SN: The boast concerns an empty search of the exact committed locker, not an item. |  |  |
 | SN-B-02 | Gear obsession | M | `{location}` | "The retail shelf at {location} offered my equipment theories exactly nothing." | shelf | no | SN: Theories receive nothing from the empty search of the exact committed retail shelf. |  |  |
-| SN-B-03 | Loot greed | O | - | "The lost-and-found lived up to half its name; I found nothing." | lost-and-found | no | SN: The exact committed lost-and-found search's empty result plays on its name without claiming an item. |  |  |
+| SN-B-03 | Loot greed | O | - | "The lost-and-found lived up to half its name; I found nothing." | lost-and-found | no | SN: The exact committed lost-and-found search's empty result plays on its name without claiming an item. | approved | Human review 2026-11-29 |
 | SN-B-04 | Bureaucracy | J | `{location}` | "The empty search deserves a big zero on my imaginary manifest at {location}." | manifest | yes | SN: The imagined record states the empty search result, not an actual filing or later find. |  |  |
 
 ### Cautious
@@ -1426,7 +1460,7 @@ search, or item loss.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | SN-C-01 | Bureaucracy | J | `{location}` | "The empty lost-and-found result deserves one quiet entry in my mental notebook at {location}." | notebook | yes | SN: The imagined record describes the exact committed lost-and-found search's empty result without claiming a real document. |  |  |
-| SN-C-02 | Gear obsession | M | `{location}` | "The tool cage at {location} gave me nothing to fit into a pouch." | tool cage | no | SN: The exact committed tool-cage search yielded nothing, without implying a tool, pouch contents or ownership. |  |  |
+| SN-C-02 | Gear obsession | M | `{location}` | "The tool cage at {location} gave me nothing to fit into a pouch." | tool cage | no | SN: The exact committed tool-cage search yielded nothing, without implying a tool, pouch contents or ownership. | approved | Human review 2026-11-29 |
 | SN-C-03 | Loot greed | O | - | "That Staycation locker gave my collecting ambitions the day off: nothing found." | Staycation locker | no | SN: The exact committed locker's empty search is contrasted with collecting ambitions, not a claim of rest or a find. |  |  |
 | SN-C-04 | Overconfidence | J | `{location}` | "I can acknowledge an empty search without inventing a find at {location}." | - | no | SN: The understated boast accepts this search's empty result. |  |  |
 
@@ -1436,8 +1470,8 @@ search, or item loss.
 |---|---|---|---|---|---|---|---|---|
 | SN-G-01 | Genre tension | J | `{location}` | "Even my curiosity has nothing to take apart after that search at {location}." | - | no | SN: The empty search gives the Raider no object to examine or disassemble. |  |  |
 | SN-G-02 | Gear obsession | M | `{location}` | "That retail shelf at {location} gives my imagined workbench nothing to inspect." | shelf | no | SN: The imagined bench has nothing from the empty search of the exact committed retail shelf. |  |  |
-| SN-G-03 | Bureaucracy | O | - | "The Staycation locker supplied exactly zero for my mental search report." | Staycation locker | yes | SN: The imagined report records the exact committed locker's empty search, not an actual document. |  |  |
-| SN-G-04 | Loot greed | J | `{location}` | "The tool cage yielded zero specimens for analysis at {location}." | tool cage | no | SN: The exact committed empty-award tool-cage search yielded nothing to analyze, not a tool or actual test. |  |  |
+| SN-G-03 | Bureaucracy | O | - | "The Staycation locker supplied exactly zero for my mental search report." | Staycation locker | yes | SN: The imagined report records the exact committed locker's empty search, not an actual document. | approved | Human review 2026-11-29 |
+| SN-G-04 | Loot greed | J | `{location}` | "The tool cage yielded zero specimens for analysis at {location}." | tool cage | no | SN: The exact committed empty-award tool-cage search yielded nothing to analyze, not a tool or actual test. | approved | Human review 2026-11-29 |
 
 ### Hoarder
 
@@ -1446,7 +1480,7 @@ search, or item loss.
 | SN-H-01 | Overconfidence | J | `{location}` | "The Staycation locker failed to intimidate me with an empty result at {location}." | Staycation locker | no | SN: The boast reacts to the exact committed locker's empty search without claiming a find or later attempt. |  |  |
 | SN-H-02 | Genre tension | M | `{location}` | "The tool cage at {location} yielded nothing to tempt my greed." | tool cage | no | SN: The exact committed tool-cage search yielded nothing without claiming a tool or ownership. |  |  |
 | SN-H-03 | Gear obsession | O | - | "An empty search gives a pouch nothing to celebrate." | pouch | no | SN: The hypothetical pouch emphasizes that the search added no item. |  |  |
-| SN-H-04 | Loot greed | J | `{location}` | "The retail shelf left my counting skills embarrassingly unemployed at {location}." | retail shelf | no | SN: The exact committed retail-shelf search yielded nothing to count, not a claim of ownership. |  |  |
+| SN-H-04 | Loot greed | J | {location} | "At {location}, the retail shelf left my counting skills embarrassingly unemployed." | retail shelf | no | SN: The exact committed retail-shelf search yielded nothing to count, not a claim of ownership. | approved | Human review 2026-11-29 |
 
 ## SX — OpportunityExhausted
 
@@ -1463,16 +1497,16 @@ container inferred from the node or an earlier event.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
 | SX-B-01 | Overconfidence | J | `{opportunity}` | "A spent chance won't yield to my glare at {opportunity}." | `{opportunity}` | no | SX: The display name must correspond to this exact exhausted opportunity, not a successful retry. |  |  |
-| SX-B-02 | Bureaucracy | M | `{location}` | "The locker at {location} has filed its last chance to impress me." | locker | yes | SX: `market-locker` at Market only; the imagined filing refers to its exhausted opportunity, not a document or award. |  |  |
-| SX-B-03 | Loot greed | O | - | "That humming crate's chance quit before I did." | crate | no | SX: `humming-crate` at Salvage Yard only; the exhausted chance disappoints without implying an item or ongoing sound. |  |  |
+| SX-B-02 | Bureaucracy | M | `{location}` | "The locker at {location} has filed its last chance to impress me." | locker | yes | SX: `market-locker` at Market only; the imagined filing refers to its exhausted opportunity, not a document or award. | approved | Human review 2026-11-29 |
+| SX-B-03 | Loot greed | O | - | "That humming crate's chance quit before I did." | crate | no | SX: `humming-crate` at Salvage Yard only; the exhausted chance disappoints without implying an item or ongoing sound. | approved | Human review 2026-11-29 |
 | SX-B-04 | Overconfidence | J | `{location}` | "Even my best entrance can't rewind that opportunity at {location}." | - | no | SX: The boast acknowledges that the opportunity was already exhausted. |  |  |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| SX-C-01 | Loot greed | J | `{opportunity}` | "A spent chance deserves a careful sigh at {opportunity}." | `{opportunity}` | no | SX: The display name must correspond to this exact exhausted opportunity; no arrival or item is implied. |  |  |
-| SX-C-02 | Genre tension | M | `{location}` | "That locker at {location} is past the point of being worth a search." | locker | no | SX: `market-locker` at Market only; the spent opportunity discourages a search without asserting an item. |  |  |
+| SX-C-01 | Loot greed | J | {location} | "A spent chance at {location} deserves a careful sigh." | {location} | no | SX: The exact exhausted opportunity at this committed location is acknowledged without inferring an item or another attempt. | approved | Human review 2026-11-29 |
+| SX-C-02 | Genre tension | M | `{location}` | "That locker at {location} is past the point of being worth a search." | locker | no | SX: `market-locker` at Market only; the spent opportunity discourages a search without asserting an item. | approved | Human review 2026-11-29 |
 | SX-C-03 | Bureaucracy | O | - | "The humming crate's chance belongs under finished, not postponed." | crate | yes | SX: `humming-crate` at Salvage Yard only; the imagined classification distinguishes exhaustion from delay, not actual paperwork. |  |  |
 | SX-C-04 | Overconfidence | J | `{location}` | "I can accept that the door has closed on this opportunity at {location}." | door | no | SX: The closed door represents the spent chance, not an actual door or another attempt. |  |  |
 
@@ -1482,7 +1516,7 @@ container inferred from the node or an earlier event.
 |---|---|---|---|---|---|---|---|---|
 | SX-G-01 | Bureaucracy | J | `{opportunity}` | "My imaginary status report marks the spent chance at {opportunity}." | `{opportunity}` | yes | SX: The display name must correspond to this exact exhausted opportunity; the report is imaginary. |  |  |
 | SX-G-02 | Gear obsession | M | `{location}` | "The locker at {location} is past troubleshooting; its opportunity is spent." | locker | no | SX: `market-locker` at Market only; the technical reaction concerns its exhausted opportunity, not a device failure. |  |  |
-| SX-G-03 | Overconfidence | O | - | "The humming crate's chance is exhausted; my brilliant curiosity isn't." | crate | no | SX: `humming-crate` at Salvage Yard only; the boast concerns its exhausted chance, not a machine or discovery. |  |  |
+| SX-G-03 | Overconfidence | O | - | "The humming crate's chance is exhausted; my brilliant curiosity isn't." | crate | no | SX: `humming-crate` at Salvage Yard only; the boast concerns its exhausted chance, not a machine or discovery. | approved | Human review 2026-11-29 |
 | SX-G-04 | Loot greed | J | `{location}` | "Even my curiosity can't restart that spent opportunity at {location}." | - | no | SX: Curiosity meets an already-exhausted chance without claiming a component. |  |  |
 
 ### Hoarder
@@ -1490,8 +1524,8 @@ container inferred from the node or an earlier event.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | SX-H-01 | Loot greed | J | `{opportunity}` | "I can't pocket another chance at {opportunity}." | `{opportunity}` | no | SX: The display name must correspond to this exact exhausted opportunity; no item is claimed. |  |  |
-| SX-H-02 | Genre tension | M | `{location}` | "The locker at {location} has no more opportunity to offer me." | locker | no | SX: `market-locker` at Market only; its exhausted opportunity offers no inference about an item or recipient. |  |  |
-| SX-H-03 | Bureaucracy | O | - | "The humming crate's chance is filed under things I didn't get to keep." | crate | yes | SX: `humming-crate` at Salvage Yard only; the imagined filing concerns its exhausted chance, not an owned item. |  |  |
+| SX-H-02 | Genre tension | M | {location} | "The locker at {location} has nothing left for my collection." | locker | no | SX: `market-locker` at Market only; its exhausted opportunity offers no inference about an item or recipient. | approved | Human review 2026-11-29 |
+| SX-H-03 | Bureaucracy | O | - | "The humming crate's chance is filed under things I didn't get to keep." | crate | yes | SX: `humming-crate` at Salvage Yard only; the imagined filing concerns its exhausted chance, not an owned item. | approved | Human review 2026-11-29 |
 | SX-H-04 | Overconfidence | J | `{location}` | "Even persistence won't reopen that opportunity at {location}." | - | no | SX: The boast meets an exhausted chance, without implying another attempt succeeded. |  |  |
 
 ## AR — Arrived
@@ -1504,7 +1538,7 @@ subsequent travel, a search, a find, or an encounter.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | AR-B-01 | False optimism | J | `{location}` | "The Market must be ready for my bargaining now that the route delivered me to {location}." | route | no | AR: Market only; arrival inspires an optimistic expectation, not a transaction or an identified trader. |  |  |
-| AR-B-02 | Loot greed | M | `{location}` | "Arriving at {location} leaves my salvage instincts with unreasonable expectations." | path | no | AR: Salvage Yard only; the completed journey excites desire without asserting a find. |  |  |
+| AR-B-02 | Loot greed | M | `{location}` | "Arriving at {location} leaves my salvage instincts with unreasonable expectations." | path | no | AR: Salvage Yard only; the completed journey excites desire without asserting a find. | approved | Human review 2026-11-29 |
 | AR-B-03 | Gear obsession | O | - | "Those boots consider arriving a personal triumph." | boots | no | AR: Personified boots celebrate reaching a location, not a subsequent action. |  |  |
 | AR-B-04 | Gear obsession | J | `{location}` | "My navigation theory wants credit for reaching {location}." | path | no | AR: Service Depot only; the theory claims credit for the completed journey, not a repair. |  |  |
 | AR-B-05 | Genre tension | M | `{location}` | "Reaching {location} is an entrance, not a boarding pass." | boarding pass | yes | AR: Extraction Platform only; the figurative pass distinguishes arrival from boarding or extraction. |  |  |
@@ -1522,7 +1556,7 @@ subsequent travel, a search, a find, or an encounter.
 | AR-C-04 | Gear obsession | J | `{location}` | "My mental map marks these feet's arrival at {location}." | feet | no | AR: Service Depot only; the completed journey reaches the depot, not a repair. |  |  |
 | AR-C-05 | Genre tension | M | `{location}` | "Reaching {location} isn't a boarding pass." | boarding pass | yes | AR: Extraction Platform only; the figurative pass distinguishes arrival from boarding. |  |  |
 | AR-C-06 | Loot greed | O | - | "Arrival puts bearings before ambitions for once." | - | no | AR: The Raider puts orientation before desire after arriving, without claiming a subsequent find. |  |  |
-| AR-C-07 | Overconfidence | J | `{location}` | "No speech required for a route ending at {location}." | route | no | AR: The understatement concerns the completed route to this location, not a search. |  |  |
+| AR-C-07 | Overconfidence | J | `{location}` | "No speech required for a route ending at {location}." | route | no | AR: The understatement concerns the completed route to this location, not a search. | approved | Human review 2026-11-29 |
 | AR-C-08 | Bureaucracy | M | `{location}` | "Arrival at {location} is the entire entry in today's travel log." | - | yes | AR: The figurative log records only arrival, without inventing a further event. |  |  |
 
 ### Gadgeteer
@@ -1531,8 +1565,8 @@ subsequent travel, a search, a find, or an encounter.
 |---|---|---|---|---|---|---|---|---|
 | AR-G-01 | Genre tension | J | `{location}` | "An imagined shopping episode opens upon reaching {location}." | path | no | AR: Market only; arrival begins an imagined episode without claiming a purchase. |  |  |
 | AR-G-02 | Gear obsession | M | `{location}` | "The path to {location} brought my engineering curiosity ahead of my judgment." | path | no | AR: Salvage Yard only; curiosity follows the completed journey without claiming a find. |  |  |
-| AR-G-03 | Overconfidence | O | - | "Arrival confirms my theory that the route leads somewhere." | route | no | AR: The deliberately modest theory follows the completed journey, not another discovery. |  |  |
-| AR-G-04 | False optimism | J | `{location}` | "My mental map calls these feet's arrival promising at {location}." | feet | no | AR: Service Depot only; optimism follows the completed journey without implying a repair. |  |  |
+| AR-G-03 | Overconfidence | O | - | "Arrival confirms my theory that the route leads somewhere." | route | no | AR: The deliberately modest theory follows the completed journey, not another discovery. | approved | Human review 2026-11-29 |
+| AR-G-04 | False optimism | J | {location} | "My mental map rates arrival at {location} as promising." | feet | no | AR: Service Depot only; optimism follows the completed journey without implying a repair. | approved | Human review 2026-11-29 |
 | AR-G-05 | Bureaucracy | M | `{location}` | "The route to {location} is complete; boarding needs a separate entry." | route | yes | AR: Extraction Platform only; the mock entry distinguishes arrival from boarding. |  |  |
 | AR-G-06 | Loot greed | O | - | "Arrival has my imagination rummaging before the rest of me starts." | - | no | AR: Imagined rummaging reacts to arrival without claiming an actual search or find. |  |  |
 | AR-G-07 | Loot greed | J | `{location}` | "The trip has given my acquisitive streak new equations to solve at {location}." | - | no | AR: Imagined equations respond to the journey without claiming a find. |  |  |
@@ -1543,7 +1577,7 @@ subsequent travel, a search, a find, or an encounter.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | AR-H-01 | False optimism | J | `{location}` | "My acquisitive streak predicts excellent possibilities at the end of the route to {location}." | route | no | AR: Market only; the completed route inspires an optimistic prediction without asserting a purchase. |  |  |
-| AR-H-02 | Genre tension | M | `{location}` | "The path to {location} has inflated my expectations beyond the evidence." | path | no | AR: Salvage Yard only; expectations follow the completed journey without asserting a find. |  |  |
+| AR-H-02 | Genre tension | M | `{location}` | "The path to {location} has inflated my expectations beyond the evidence." | path | no | AR: Salvage Yard only; expectations follow the completed journey without asserting a find. | approved | Human review 2026-11-29 |
 | AR-H-03 | Loot greed | O | - | "My boots have brought my souvenir instincts to a fresh arrival." | boots | no | AR: The personified journey inspires souvenir instincts without claiming an acquisition. |  |  |
 | AR-H-04 | Gear obsession | J | `{location}` | "My mental map prizes the path's end at {location}." | path | no | AR: Service Depot only; the completed journey reaches the depot, not a service or item. |  |  |
 | AR-H-05 | Overconfidence | M | `{location}` | "Reaching {location} deserves a boarding pass for my confidence, if not for me." | boarding pass | yes | AR: Extraction Platform only; the imaginary pass celebrates arrival without claiming boarding. |  |  |
@@ -1565,7 +1599,7 @@ can cover all three. No line promises boarding, arrival elsewhere, or extraction
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
 | AD-B-01 | Overconfidence | J | `{location}` | "Even my boots are making an entrance by leaving {location}." | boots | no | AD: Departure from Entry Tunnel only; the boot metaphor celebrates leaving, not arrival. |  |  |
-| AD-B-02 | Gear obsession | M | `{location}` | "Leaving {location}, my boots had better keep up with my confidence." | boots | no | AD: Departure from Entry Tunnel only; the boast personifies footwear without claiming a fight. |  |  |
+| AD-B-02 | Gear obsession | M | `{location}` | "Leaving {location}, my boots had better keep up with my confidence." | boots | no | AD: Departure from Entry Tunnel only; the boast personifies footwear without claiming a fight. | approved | Human review 2026-11-29 |
 | AD-B-03 | Gear obsession | O | - | "Even my interest in equipment is ready for the start of duty." | - | no | AD: Gear-minded enthusiasm responds to beginning duty without implying equipment ownership. |  |  |
 | AD-B-04 | Overconfidence | M | `{location}` | "My feet are leaving {location}; my confidence has already arrived." | feet | no | AD: Departure from Entry Tunnel only; the imagined arrival is confidence, not the Raider. |  |  |
 
@@ -1574,7 +1608,7 @@ can cover all three. No line promises boarding, arrival elsewhere, or extraction
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | AD-C-01 | Bureaucracy | J | `{location}` | "The checklist in my head says my feet can leave {location}." | feet | yes | AD: Departure from Entry Tunnel only; the imaginary list concerns leaving, not a later arrival. |  |  |
-| AD-C-02 | Overconfidence | M | `{location}` | "Leaving {location} is a job for careful feet, not a victory parade." | feet | no | AD: Departure from Entry Tunnel only; the understatement concerns the start of travel, not success. |  |  |
+| AD-C-02 | Overconfidence | M | `{location}` | "Leaving {location} is a job for careful feet, not a victory parade." | feet | no | AD: Departure from Entry Tunnel only; the understatement concerns the start of travel, not success. | approved | Human review 2026-11-29 |
 | AD-C-03 | Gear obsession | O | - | "Beginning duty is easier when my shoelaces don't receive emergency status." | shoelaces | no | AD: Imagined preparation suits admission or departure without claiming a particular equipment action. |  |  |
 | AD-C-04 | Loot greed | M | `{location}` | "The boots leaving {location} have my cautious approval." | boots | no | AD: Departure from Entry Tunnel only; the Raider approves leaving without claiming a find. |  |  |
 
@@ -1583,7 +1617,7 @@ can cover all three. No line promises boarding, arrival elsewhere, or extraction
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | AD-G-01 | Gear obsession | J | `{location}` | "My feet and my calculations agree on one thing: leaving {location}." | feet | no | AD: Departure from Entry Tunnel only; the imagined agreement concerns leaving, not arrival. |  |  |
-| AD-G-02 | Bureaucracy | M | `{location}` | "Departure from {location} passes my imaginary boot-readiness test." | boots | yes | AD: Departure from Entry Tunnel only; the imagined test concerns leaving, not an actual inspection. |  |  |
+| AD-G-02 | Bureaucracy | M | `{location}` | "Departure from {location} passes my imaginary boot-readiness test." | boots | yes | AD: Departure from Entry Tunnel only; the imagined test concerns leaving, not an actual inspection. | approved | Human review 2026-11-29 |
 | AD-G-03 | Overconfidence | O | - | "My feet can begin duty without consulting my calculations." | feet | no | AD: The boast concerns admission or departure without implying equipment or a later result. |  |  |
 | AD-G-04 | Loot greed | J | `{location}` | "Speculative ideas come along from {location}." | - | no | AD: Departure from Entry Tunnel only; curiosity accompanies leaving without claiming a find or experiment. |  |  |
 
@@ -1591,8 +1625,8 @@ can cover all three. No line promises boarding, arrival elsewhere, or extraction
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| AD-H-01 | Overconfidence | J | `{location}` | "Even my feet know a hoarder can make an entrance by leaving {location}." | feet | no | AD: Departure from Entry Tunnel only; the boast celebrates leaving without claiming inventory. |  |  |
-| AD-H-02 | Genre tension | M | `{location}` | "Leaving {location} gives my boots an opening scene worth remembering." | boots | no | AD: Departure from Entry Tunnel only; the imagined scene celebrates leaving, not an arrival. |  |  |
+| AD-H-01 | Overconfidence | J | {location} | "My feet know a collector can make an entrance by leaving {location}." | feet | no | AD: Departure from Entry Tunnel only; the boast celebrates leaving without claiming inventory. | approved | Human review 2026-11-29 |
+| AD-H-02 | Genre tension | M | `{location}` | "Leaving {location} gives my boots an opening scene worth remembering." | boots | no | AD: Departure from Entry Tunnel only; the imagined scene celebrates leaving, not an arrival. | approved | Human review 2026-11-29 |
 | AD-H-03 | Loot greed | O | - | "Beginning duty makes my hands unusually ambitious about keeping things." | hands | no | AD: The collector's desire follows duty admission or departure without asserting a find. |  |  |
 | AD-H-04 | Gear obsession | J | `{location}` | "My feet have permission from my packing habit to leave {location}." | feet | no | AD: Departure from Entry Tunnel only; the imagined permission implies no contents. |  |  |
 
@@ -1610,7 +1644,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-B-01 | False optimism | J | `{location}` | "Surely the backpack and I can settle our differences at {location}." | backpack | no | PS: The hopeful negotiation concerns packing just begun, not an actual dispute or completed result. |  |  |
 | PS-B-02 | Loot greed | M | `{location}` | "The packing at {location} brings out my unreasonable desire for a bigger bag." | bag | no | PS: The desired bag responds to packing starting; no item or added capacity is claimed. |  |  |
 | PS-B-03 | Gear obsession | O | - | "Even the zipper gets my most intimidating voice as stowing begins." | zipper | no | PS: The imagined fastener meets the start of packing, not a completed arrangement or contents. |  |  |
-| PS-B-04 | Loot greed | J | `{location}` | "The bag is being packed; greed wants a say about every inch at {location}." | bag | no | PS: Greed reacts to packing beginning without asserting the bag contains cargo. |  |  |
+| PS-B-04 | Loot greed | J | {location} | "At {location}, greed wants a say about every inch of this bag." | bag | no | PS: Greed reacts to packing beginning without asserting the bag contains cargo. | approved | Human review 2026-11-29 |
 | PS-B-05 | Overconfidence | M | `{location}` | "The organizing technique at {location} has all the grace of my bear hug." | - | no | PS: The boast compares the newly started packing with a bear hug, not a completed result. |  |  |
 | PS-B-06 | Genre tension | O | - | "Packing earns its own dramatic montage, whether it likes it or not." | - | no | PS: The imagined montage starts with the packing activity and asserts no completed action. |  |  |
 | PS-B-07 | Gear obsession | J | `{location}` | "The backpack meets my strongest stowing opinions at {location}." | backpack | no | PS: The opinion concerns the packing just begun, not a strap state or contents. |  |  |
@@ -1623,7 +1657,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-C-01 | Gear obsession | J | `{location}` | "As the packing begins, my backpack deserves patience at {location}." | backpack | no | PS: The caution concerns packing just started, without asserting a completed arrangement. |  |  |
 | PS-C-02 | False optimism | M | `{location}` | "Stowing at {location} is a good time to believe in orderly zippers." | zippers | no | PS: Hope about a packing fastener is figurative and claims neither equipment condition nor completion. |  |  |
 | PS-C-03 | Genre tension | O | - | "Packing rewards patience more reliably than a heroic speech." | - | no | PS: The comparison responds to packing beginning, not an outcome or item. |  |  |
-| PS-C-04 | Overconfidence | J | `{location}` | "Beginning to stow a bag is no reason to challenge physics at {location}." | bag | no | PS: The understatement concerns beginning to pack, not a filled bag or a completed result. |  |  |
+| PS-C-04 | Overconfidence | J | {location} | "Starting to pack at {location} is no reason to challenge physics." | bag | no | PS: The understatement concerns beginning to pack, not a filled bag or a completed result. | approved | Human review 2026-11-29 |
 | PS-C-05 | Loot greed | M | `{location}` | "Organizing the bag at {location} starts before greed gets a vote." | bag | no | PS: The imagined vote concerns packing beginning without claiming any contents. |  |  |
 | PS-C-06 | Loot greed | O | - | "Starting to stow reminds me that space isn't the same as wanting more." | - | no | PS: The Raider compares desire with packing space without asserting a filled bag or added capacity. |  |  |
 | PS-C-07 | Gear obsession | J | `{location}` | "My bag-organizing plans give the zipper a moment to breathe at {location}." | zipper | no | PS: The personified fastener concerns the start of packing, not its condition or the bag's contents. |  |  |
@@ -1636,9 +1670,9 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-G-01 | Genre tension | J | `{location}` | "The backpack stars in the experiment I imagine while beginning to pack at {location}." | backpack | no | PS: The imagined experiment reacts to packing beginning without claiming a completed arrangement. |  |  |
 | PS-G-02 | Genre tension | M | `{location}` | "Arranging the bag at {location} feels like a puzzle before anyone has shown me the picture." | bag | no | PS: The puzzle analogy concerns starting to pack, not a real puzzle or an item award. |  |  |
 | PS-G-03 | Loot greed | O | - | "Stowing inspires a plan for one more pouch." | pouch | no | PS: The imagined plan reflects packing beginning, not added capacity or an item. |  |  |
-| PS-G-04 | Overconfidence | J | `{location}` | "My first effort arranging the backpack deserves an elaborate design at {location}." | backpack | no | PS: The boast concerns an imagined design at the start of packing, not bag contents. |  |  |
+| PS-G-04 | Overconfidence | J | {location} | "My first pass at arranging this backpack at {location} deserves an elaborate design." | backpack | no | PS: The boast concerns an imagined design at the start of packing, not bag contents. | approved | Human review 2026-11-29 |
 | PS-G-05 | False optimism | M | `{location}` | "Starting to organize at {location} makes flawless packing look like a solved engineering problem." | - | no | PS: The optimistic assessment concerns packing just begun, not a completed arrangement. |  |  |
-| PS-G-06 | Loot greed | O | - | "Starting to stow makes another compartment sound like a brilliant idea." | compartment | no | PS: The desired compartment reflects the activity beginning, not added capacity. |  |  |
+| PS-G-06 | Loot greed | O | - | "Starting to stow makes another compartment sound like a brilliant idea." | compartment | no | PS: The desired compartment reflects the activity beginning, not added capacity. | approved | Human review 2026-11-29 |
 | PS-G-07 | Loot greed | J | `{location}` | "An ideal pouch enters my engineering thoughts as stowing begins at {location}." | pouch | no | PS: The imagined pouch concerns packing starting without claiming a part or pouch exists. |  |  |
 | PS-G-08 | Overconfidence | M | `{location}` | "Packing plans at {location} have ambitions far beyond ordinary geometry." | - | no | PS: The boast concerns a plan at the start of packing, not a measured result. |  |  |
 
@@ -1652,7 +1686,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-H-04 | False optimism | J | `{location}` | "Surely the backpack and I can agree on where to begin at {location}." | backpack | no | PS: The hoped-for agreement concerns the start of packing, not a completed fit. |  |  |
 | PS-H-05 | Overconfidence | M | `{location}` | "My packing plans at {location} include a completely reasonable number of imaginary pouches." | pouches | no | PS: The boast concerns a packing preference without claiming specific equipment or completion. |  |  |
 | PS-H-06 | Genre tension | O | - | "Beginning to stow is apparently an emotional occasion." | - | no | PS: The exaggerated emotion responds to the start of packing, not a find or departure. |  |  |
-| PS-H-07 | Overconfidence | J | `{location}` | "Starting to organize a bag is no match for my devotion to order at {location}." | bag | no | PS: The boast concerns packing starting, without claiming completion or ownership. |  |  |
+| PS-H-07 | Overconfidence | J | {location} | "Starting to organize a bag at {location} is my favorite kind of beginning." | bag | no | PS: The boast concerns packing starting, without claiming completion or ownership. | approved | Human review 2026-11-29 |
 | PS-H-08 | Gear obsession | M | `{location}` | "Beginning to stow at {location} has my mind arranging possible dividers." | dividers | no | PS: The imagined dividers relate to packing, but no actual divider or completed arrangement is claimed. |  |  |
 
 ## PF — PackingCompleted
@@ -1671,7 +1705,7 @@ Existing candidate rows still need this factual audit.
 | PF-B-04 | Loot greed | J | `{location}` | "Stowing is complete; my desire for more has already applied for extra space at {location}." | - | yes | PF: The imaginary application follows completed packing without claiming extra capacity or cargo. |  |  |
 | PF-B-05 | Overconfidence | M | `{location}` | "That stowing effort at {location} has survived my own standards." | - | no | PF: The boast concerns completed packing, not the condition of any cargo. |  |  |
 | PF-B-06 | Gear obsession | O | - | "Finished packing merits a salute from every zipper." | zipper | no | PF: The imagined salute celebrates packing's completion without asserting an actual fastener. |  |  |
-| PF-B-07 | Genre tension | J | `{location}` | "The final flourish belongs to me; I've finished arranging the bag at {location}." | bag | no | PF: The flourish marks packing completed, not a full bag, departure or extraction. |  |  |
+| PF-B-07 | Genre tension | J | `{location}` | "The final flourish belongs to me; I've finished arranging the bag at {location}." | bag | no | PF: The flourish marks packing completed, not a full bag, departure or extraction. | approved | Human review 2026-11-29 |
 | PF-B-08 | Overconfidence | M | `{location}` | "The stowing at {location} is finished; it gets my fiercest nod." | - | no | PF: The boast reacts to completed packing without claiming its contents or outcome. |  |  |
 
 ### Cautious
@@ -1680,7 +1714,7 @@ Existing candidate rows still need this factual audit.
 |---|---|---|---|---|---|---|---|---|
 | PF-C-01 | Gear obsession | J | `{location}` | "The backpack deserves a cautious nod for the completed organizing at {location}." | backpack | no | PF: The nod follows the completed packing activity, not an asserted item condition. |  |  |
 | PF-C-02 | False optimism | M | `{location}` | "With packing complete at {location}, I choose to believe the zipper behaved perfectly." | zipper | no | PF: The optimistic belief follows completed packing without claiming the fastener's actual state. |  |  |
-| PF-C-03 | Genre tension | O | - | "The bag's organization is done; the journey home isn't." | bag | no | PF: The packing activity ended; the Raider does not claim departure or extraction. |  |  |
+| PF-C-03 | Genre tension | O | - | "The bag's organization is done; the journey home isn't." | bag | no | PF: The packing activity ended; the Raider does not claim departure or extraction. | approved | Human review 2026-11-29 |
 | PF-C-04 | Gear obsession | J | `{location}` | "My packing checklist can retire its pouch entry at {location}." | checklist, pouch | yes | PF: The imagined checklist marks the completed packing activity, not an actual inventory. |  |  |
 | PF-C-05 | Loot greed | M | `{location}` | "Completed stowing at {location} gives my greed one less argument to win." | - | no | PF: Greed reacts to completed packing without asserting a find or item loss. |  |  |
 | PF-C-06 | Loot greed | O | - | "Stowing is finished; the part of me that wants more has no complaint." | - | yes | PF: The collector's lack of complaint concerns completed packing, not a physical item. |  |  |
@@ -1692,7 +1726,7 @@ Existing candidate rows still need this factual audit.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | PF-G-01 | Genre tension | J | `{location}` | "That backpack has survived my elaborate packing methodology at {location}." | backpack | no | PF: The joke follows the completed packing activity without claiming its contents or condition. |  |  |
-| PF-G-02 | Loot greed | M | `{location}` | "The stowing at {location} is over; my theory calls for a spare compartment." | compartment | no | PF: The imagined compartment is desired after completed packing, not claimed as added capacity. |  |  |
+| PF-G-02 | Loot greed | M | `{location}` | "The stowing at {location} is over; my theory calls for a spare compartment." | compartment | no | PF: The imagined compartment is desired after completed packing, not claimed as added capacity. | approved | Human review 2026-11-29 |
 | PF-G-03 | Overconfidence | O | - | "My backpack and I have finished a very technical organizing conversation." | backpack | no | PF: The conversation metaphor marks packing's completion without asserting an item. |  |  |
 | PF-G-04 | Loot greed | J | `{location}` | "The completed pouch procedure earns my acquisitive applause at {location}." | pouch | no | PF: The imagined procedure celebrates completed packing, not an acquired part. |  |  |
 | PF-G-05 | False optimism | M | `{location}` | "Stowing complete at {location}; my imaginary zipper design is obviously flawless." | zipper | no | PF: The optimistic opinion concerns an imaginary fastener design, not the actual fastener's condition. |  |  |
@@ -1705,11 +1739,11 @@ Existing candidate rows still need this factual audit.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | PF-H-01 | Overconfidence | J | `{location}` | "That backpack was organized by the finest packer at {location}." | backpack | no | PF: The boast celebrates completed packing without claiming any contents. |  |  |
-| PF-H-02 | Genre tension | M | `{location}` | "The end of stowing at {location} feels oddly final for a bag that can be opened." | bag | no | PF: The reaction contrasts finished packing with the possibility of reopening a bag, without claiming contents. |  |  |
+| PF-H-02 | Genre tension | M | `{location}` | "The end of stowing at {location} feels oddly final for a bag that can be opened." | bag | no | PF: The reaction contrasts finished packing with the possibility of reopening a bag, without claiming contents. | approved | Human review 2026-11-29 |
 | PF-H-03 | Gear obsession | O | - | "The pouch can stop listening to my packing advice now." | pouch | no | PF: The imagined pouch hears the end of the packing activity, not a claimed inventory. |  |  |
 | PF-H-04 | Overconfidence | J | `{location}` | "Even the zipper must admire my completed organizing at {location}." | zipper | no | PF: The personified fastener celebrates packing's completion, not its own condition. |  |  |
 | PF-H-05 | Bureaucracy | M | `{location}` | "The packing at {location} goes in my mental ledger under 'properly cherished.'" | - | yes | PF: The imagined filing describes the completed activity, not a real document or added item. |  |  |
-| PF-H-06 | Genre tension | O | - | "Stowing is complete; the bag and my ambitions remain on speaking terms." | bag | no | PF: The imagined relationship follows completed packing without asserting any contents. |  |  |
+| PF-H-06 | Genre tension | O | - | "Stowing is complete; the bag and my ambitions remain on speaking terms." | bag | no | PF: The imagined relationship follows completed packing without asserting any contents. | approved | Human review 2026-11-29 |
 | PF-H-07 | Gear obsession | J | `{location}` | "Even the zipper deserves a quiet moment when stowing ends at {location}." | zipper | no | PF: The personified fastener marks the finished packing activity, not its condition or contents. |  |  |
 | PF-H-08 | Overconfidence | M | `{location}` | "The completed packing at {location} has met its most devoted organizer." | - | no | PF: The boast follows the activity's completion without claiming ownership or extraction. |  |  |
 
@@ -1722,8 +1756,8 @@ forecast, not evidence that the hazard has already struck or will cause HP loss.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| HW-B-01 | Overconfidence | J | `{condition}` | "An intimidating squint answers the warning for {condition}." | `{condition}` | no | HW: Light Fog only; the squint answers its warning rather than reporting fog or an impact. |  |  |
-| HW-B-02 | Genre tension | M | `{condition}` | "The warning for {condition} sounds like the end of a shift nobody wants to finish." | `{condition}` | no | HW: Overtime Red only; the closing-time comparison reacts to the forecast, not an actual closing. |  |  |
+| HW-B-01 | Overconfidence | J | `{condition}` | "An intimidating squint answers the warning for {condition}." | `{condition}` | no | HW: Light Fog only; the squint answers its warning rather than reporting fog or an impact. | approved | Human review 2026-11-29 |
+| HW-B-02 | Genre tension | M | `{condition}` | "The warning for {condition} sounds like the end of a shift nobody wants to finish." | `{condition}` | no | HW: Overtime Red only; the closing-time comparison reacts to the forecast, not an actual closing. | approved | Human review 2026-11-29 |
 | HW-B-03 | Overconfidence | O | - | "The forecast can wait while I finish looking unimpressed." | - | no | HW: The boast responds to a warning without claiming the hazard has struck. |  |  |
 | HW-B-04 | Genre tension | J | `{condition}` | "My bravest face objects to the forecast for {condition}." | `{condition}` | no | HW: The Raider reacts to this condition's forecast, not an impact. |  |  |
 | HW-B-05 | Overconfidence | M | `{condition}` | "Tell {condition} I don't accept advance apologies from weather." | `{condition}` | no | HW: Apology Weather only; the Raider rejects the forecast's implied apology without claiming it has struck. |  |  |
@@ -1736,10 +1770,10 @@ forecast, not evidence that the hazard has already struck or will cause HP loss.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | HW-C-01 | False optimism | J | `{condition}` | "Surely a warning is all the fog has planned under {condition}." | `{condition}` | no | HW: Light Fog only; the optimistic belief follows its warning without guaranteeing an outcome. |  |  |
-| HW-C-02 | Gear obsession | M | `{condition}` | "For {condition}, an umbrella sounds more useful than accepting the apology." | `{condition}`, umbrella | no | HW: Apology Weather only; the umbrella fits its drizzle, without claiming protection or impact. |  |  |
+| HW-C-02 | Gear obsession | M | {condition} | "For {condition}, an umbrella sounds more useful than optimism." | `{condition}`, umbrella | no | HW: Apology Weather only; the umbrella fits its drizzle, without claiming protection or impact. | approved | Human review 2026-11-29 |
 | HW-C-03 | Overconfidence | O | - | "I can take a forecast seriously without applauding it." | - | no | HW: The Raider treats the condition forecast seriously without claiming the hazard occurred. |  |  |
 | HW-C-04 | Loot greed | J | `{condition}` | "Loot can wait until I've considered the forecast for {condition}." | `{condition}` | no | HW: This condition's warning tempers enthusiasm for loot without asserting a find. |  |  |
-| HW-C-05 | Genre tension | M | `{condition}` | "The apology in {condition} is less reassuring when it comes with a warning." | `{condition}` | no | HW: Apology Weather only; the condition's name makes its warning sound politely ominous. |  |  |
+| HW-C-05 | Genre tension | M | `{condition}` | "The apology in {condition} is less reassuring when it comes with a warning." | `{condition}` | no | HW: Apology Weather only; the condition's name makes its warning sound politely ominous. | approved | Human review 2026-11-29 |
 | HW-C-06 | Loot greed | O | - | "Against that forecast, even loot sounds less persuasive." | - | no | HW: The forecast tempers enthusiasm for loot without asserting an item or impact. |  |  |
 | HW-C-07 | Overconfidence | J | `{location}` | "I can respect an environmental prediction without panicking at {location}." | - | no | HW: The Raider responds to the condition prediction at this location without claiming an outcome. |  |  |
 | HW-C-08 | Genre tension | M | `{condition}` | "The warning for {condition} makes this shift sound longer than I hoped." | `{condition}` | no | HW: Overtime Red only; the warning evokes overtime without claiming the shift has ended. |  |  |
@@ -1749,10 +1783,10 @@ forecast, not evidence that the hazard has already struck or will cause HP loss.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | HW-G-01 | Genre tension | J | `{condition}` | "My visibility model dislikes the forecast for {condition}." | `{condition}` | no | HW: Light Fog only; the imagined model responds to the forecast, not measured visibility. |  |  |
-| HW-G-02 | False optimism | M | `{condition}` | "If {condition} is apologizing in advance, perhaps its forecast appreciates feedback." | `{condition}` | no | HW: Apology Weather only; the optimistic complaint concerns its warning and claims no impact. |  |  |
+| HW-G-02 | False optimism | M | `{condition}` | "If {condition} is apologizing in advance, perhaps its forecast appreciates feedback." | `{condition}` | no | HW: Apology Weather only; the optimistic complaint concerns its warning and claims no impact. | approved | Human review 2026-11-29 |
 | HW-G-03 | Overconfidence | O | - | "Even I respect an environmental alert with its eyebrows raised." | - | no | HW: The boast gives this condition's forecast imaginary eyebrows without claiming an actual reading. |  |  |
 | HW-G-04 | Loot greed | J | `{condition}` | "Even my theoretical parts list distrusts the warning for {condition}." | `{condition}` | no | HW: This condition's warning concerns imagined interest in parts, not a prior activity or find. |  |  |
-| HW-G-05 | Gear obsession | M | `{condition}` | "The forecast for {condition} makes waterproofing sound worth considering." | `{condition}` | no | HW: Apology Weather only; the drizzle forecast inspires caution, not a claim of equipment or protection. |  |  |
+| HW-G-05 | Gear obsession | M | `{condition}` | "The forecast for {condition} makes waterproofing sound worth considering." | `{condition}` | no | HW: Apology Weather only; the drizzle forecast inspires caution, not a claim of equipment or protection. | approved | Human review 2026-11-29 |
 | HW-G-06 | Genre tension | O | - | "The condition warning interrupted my theory's most dramatic chapter." | - | yes | HW: The imagined chapter concerns the condition forecast, not an actual book or impact. |  |  |
 | HW-G-07 | Overconfidence | J | `{location}` | "I can overengineer a response to this warning at {location}." | - | no | HW: The boast concerns a possible response to this warning, not a completed action. |  |  |
 | HW-G-08 | Gear obsession | M | `{condition}` | "Advance notice of {condition} suggests my caution algorithm should stop clocking overtime." | `{condition}` | no | HW: Overtime Red only; the imagined algorithm plays on the warning's name, not an actual device. |  |  |
@@ -1768,7 +1802,7 @@ forecast, not evidence that the hazard has already struck or will cause HP loss.
 | HW-H-05 | Loot greed | M | `{condition}` | "The advance apology of {condition} is competing with my hunger for more." | `{condition}` | no | HW: Apology Weather only; the warning competes with the collector's desires, not an asserted impact. |  |  |
 | HW-H-06 | Genre tension | O | - | "A forecast is a poor souvenir, but the notice is worth keeping in mind." | - | no | HW: The warning is remembered as information, not an actual hazard or physical souvenir. |  |  |
 | HW-H-07 | Overconfidence | J | `{location}` | "Even I won't dismiss that environmental warning at {location}." | - | no | HW: The boast acknowledges the condition forecast at this location, with no safety guarantee. |  |  |
-| HW-H-08 | Genre tension | M | `{condition}` | "The forecast for {condition} raises the question of who approved this much overtime." | `{condition}` | no | HW: Overtime Red only; the warning inspires an overtime joke, not an actual shift. |  |  |
+| HW-H-08 | Genre tension | M | `{condition}` | "The forecast for {condition} raises the question of who approved this much overtime." | `{condition}` | no | HW: Overtime Red only; the warning inspires an overtime joke, not an actual shift. | approved | Human review 2026-11-29 |
 
 ## HI — ConditionImpact
 
@@ -1780,7 +1814,7 @@ injury, attacker, or future outcome.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| HI-B-01 | Overconfidence | J | `{condition}` | "My loudest glare answers the blow from {condition}." | `{condition}` | no | HI: Light Fog only; the boast reacts to its impact without implying injury. |  |  |
+| HI-B-01 | Overconfidence | J | `{condition}` | "My loudest glare answers the blow from {condition}." | `{condition}` | no | HI: Light Fog only; the boast reacts to its impact without implying injury. | approved | Human review 2026-11-29 |
 | HI-B-02 | Overconfidence | M | `{condition}` | "That impact from {condition} has earned my loudest disapproval." | `{condition}` | no | HI: The complaint responds to this condition's raw impact, not an HP loss. |  |  |
 | HI-B-03 | Gear obsession | O | - | "My pride wants armor after that jolt from the environment." | armor | no | HI: Imagined armor reacts to the condition's impact without claiming protection or injury. |  |  |
 | HI-B-04 | Loot greed | J | `{condition}` | "I'd rather collect anything other than that jolt from {condition}." | `{condition}` | no | HI: The collector rejects this condition's impact without claiming an item loss. |  |  |
@@ -1797,7 +1831,7 @@ injury, attacker, or future outcome.
 | HI-C-02 | Gear obsession | M | `{condition}` | "The impact from {condition} has my imagined shock absorber reconsidering its career." | `{condition}` | no | HI: The imagined absorber comments on the raw impact without claiming equipment or mitigation. |  |  |
 | HI-C-03 | Overconfidence | O | - | "That jolt from the conditions doesn't need a speech to earn my objection." | - | no | HI: The understatement responds to the condition's impact without describing injury. |  |  |
 | HI-C-04 | Genre tension | J | `{condition}` | "That jolt makes a persuasive point about {condition}." | `{condition}` | no | HI: The figurative point refers to this condition's impact, not an HP outcome. |  |  |
-| HI-C-05 | Gear obsession | M | `{condition}` | "After that impact, {condition} owes my imaginary raincoat an explanation." | `{condition}`, raincoat | no | HI: Apology Weather only; the raincoat suits its drizzle but is not claimed as worn or protective. |  |  |
+| HI-C-05 | Gear obsession | M | `{condition}` | "After that impact, {condition} owes my imaginary raincoat an explanation." | `{condition}`, raincoat | no | HI: Apology Weather only; the raincoat suits its drizzle but is not claimed as worn or protective. | approved | Human review 2026-11-29 |
 | HI-C-06 | Loot greed | O | - | "The condition's strike interrupted my thoughts about loot." | - | no | HI: The condition's impact interrupts imagined thoughts without claiming a lost item or stopped activity. |  |  |
 | HI-C-07 | Overconfidence | J | `{location}` | "I can take that environmental hit seriously without applauding it at {location}." | - | no | HI: The understatement addresses the condition's impact here without claiming it was harmless. |  |  |
 | HI-C-08 | Genre tension | M | `{condition}` | "That impact from {condition} feels like the shift asking for one more minute." | `{condition}` | no | HI: Overtime Red only; the extra-shift metaphor concerns its impact, not an actual shift. |  |  |
@@ -1810,7 +1844,7 @@ injury, attacker, or future outcome.
 | HI-G-02 | False optimism | M | `{condition}` | "The impact of {condition} has me convinced diagnostics are about to get easier." | `{condition}` | no | HI: The optimistic technical belief reacts to this raw impact without inferring HP loss. |  |  |
 | HI-G-03 | Overconfidence | O | - | "The environment's hit makes an excellent calibration point for caution." | - | no | HI: The calibration metaphor responds to the condition's impact without claiming equipment or a measurement. |  |  |
 | HI-G-04 | Gear obsession | J | `{condition}` | "My imaginary shock absorber objects to the jolt from {condition}." | `{condition}` | no | HI: The imagined absorber reacts to this condition's impact without claiming actual equipment or mitigation. |  |  |
-| HI-G-05 | Genre tension | M | `{condition}` | "The apology from {condition} has failed its impact test." | `{condition}` | no | HI: Apology Weather only; an imaginary test jokes about the condition's name after its impact. |  |  |
+| HI-G-05 | Genre tension | M | {condition} | "{condition} has failed my impact test." | `{condition}` | no | HI: Apology Weather only; an imaginary test jokes about the condition's name after its impact. | approved | Human review 2026-11-29 |
 | HI-G-06 | Loot greed | O | - | "That environmental jolt puts useful parts into the category of distant theoretical problems." | - | no | HI: The condition's impact prompts a technical opinion without asserting a prior daydream or acquisition. |  |  |
 | HI-G-07 | Overconfidence | J | `{location}` | "I can call that environmental hit a data point at {location}." | - | no | HI: The technical metaphor describes the condition's impact here without claiming a measured value. |  |  |
 | HI-G-08 | Gear obsession | M | `{condition}` | "My imaginary time clock logged that impact from {condition} as overtime." | `{condition}` | yes | HI: Overtime Red only; the imaginary clock plays on the impact's condition name, not an actual shift. |  |  |
@@ -1821,12 +1855,12 @@ injury, attacker, or future outcome.
 |---|---|---|---|---|---|---|---|---|
 | HI-H-01 | Genre tension | J | `{condition}` | "That fog's hit has earned a new complaint: {condition}." | `{condition}` | yes | HI: Light Fog only; the complaint objects to its impact without claiming injury or item loss. |  |  |
 | HI-H-02 | Gear obsession | M | `{condition}` | "That hit from {condition} is a rude test of my imaginary padding." | `{condition}`, padding | no | HI: Imagined protection responds to this raw impact without claiming equipment, mitigation or injury. |  |  |
-| HI-H-03 | Overconfidence | O | - | "I refuse to pretend a jolt from the conditions was a welcome interruption." | - | no | HI: The boast reacts to the condition's impact, not an item or health outcome. |  |  |
+| HI-H-03 | Overconfidence | O | - | "I refuse to pretend a jolt from the conditions was a welcome interruption." | - | no | HI: The boast reacts to the condition's impact, not an item or health outcome. | approved | Human review 2026-11-29 |
 | HI-H-04 | Genre tension | J | `{condition}` | "I wasn't collecting jolts like the one from {condition}." | `{condition}` | no | HI: The collecting metaphor protests this condition's impact without claiming any owned item. |  |  |
 | HI-H-05 | Overconfidence | M | `{condition}` | "The apology in {condition} is no match for my disapproval after that impact." | `{condition}` | no | HI: Apology Weather only; the boast concerns the impact, not an injury or actual item. |  |  |
 | HI-H-06 | Gear obsession | O | - | "This condition's impact calls for an imaginary shock absorber for my dignity." | shock absorber | no | HI: The imagined absorber responds to the condition's impact without claiming equipment, mitigation or injury. |  |  |
 | HI-H-07 | Overconfidence | J | `{location}` | "Even I can't find anything worth keeping about the environment's impact at {location}." | - | no | HI: The boast judges the condition's impact here, not a physical object or injury. |  |  |
-| HI-H-08 | Genre tension | M | `{condition}` | "The hit from {condition} gives my patience a double shift." | `{condition}` | no | HI: Overtime Red only; the impact inspires an extra-shift metaphor without asserting a real shift. |  |  |
+| HI-H-08 | Genre tension | M | `{condition}` | "The hit from {condition} gives my patience a double shift." | `{condition}` | no | HI: Overtime Red only; the impact inspires an extra-shift metaphor without asserting a real shift. | approved | Human review 2026-11-29 |
 
 ## RD — RobotDefeated
 
@@ -1838,8 +1872,8 @@ any reward or that the Raider avoided injury.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RD-B-01 | Overconfidence | J | `{robot}` | "My confidence calls this worried machine's defeat excellent news: {robot}." | `{robot}` | no | RD: Anxietick only; the boast responds to its committed defeat without claiming a reward. |  |  |
-| RD-B-02 | Genre tension | M | `{robot}` | "In the cleaning drama, {robot} gets the role of defeated star." | `{robot}` | no | RD: Roomba Prime only, committed defeat; no reward or extra action. |  |  |
+| RD-B-01 | Overconfidence | J | {robot} | "My confidence calls {robot}'s defeat excellent news." | `{robot}` | no | RD: Anxietick only; the boast responds to its committed defeat without claiming a reward. | approved | Human review 2026-11-29 |
+| RD-B-02 | Genre tension | M | `{robot}` | "In the cleaning drama, {robot} gets the role of defeated star." | `{robot}` | no | RD: Roomba Prime only, committed defeat; no reward or extra action. | approved | Human review 2026-11-29 |
 | RD-B-03 | Genre tension | O | - | "Passive-Aggressor Drone lost the fight but probably not its opinion of me." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; its defeat prompts a figurative opinion, not actual speech. |  |  |
 | RD-B-04 | Gear obsession | J | `{location}` | "That defeated chassis has my gear instincts itching to inspect it at {location}." | chassis | no | RD: Interest in the defeated robot does not claim an inspection or component award. |  |  |
 
@@ -1847,8 +1881,8 @@ any reward or that the Raider avoided injury.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RD-C-01 | Genre tension | J | `{robot}` | "The defeated cleaning machine is finally off duty: {robot}." | `{robot}` | no | RD: Roomba Prime only; off duty describes its defeat, not an actual workplace shift. |  |  |
-| RD-C-02 | Overconfidence | M | `{robot}` | "Even {robot}'s defeat cannot put an end to my worrying." | `{robot}` | no | RD: Anxietick only, defeated; cautious understatement, no HP or pursuit claim. |  |  |
+| RD-C-01 | Genre tension | J | {robot} | "{robot} is defeated and finally off duty." | `{robot}` | no | RD: Roomba Prime only; off duty describes its defeat, not an actual workplace shift. | approved | Human review 2026-11-29 |
+| RD-C-02 | Overconfidence | M | {robot} | "{robot} is defeated; my worrying is not." | `{robot}` | no | RD: Anxietick only, defeated; cautious understatement, no HP or pursuit claim. | approved | Human review 2026-11-29 |
 | RD-C-03 | Genre tension | O | - | "Even defeated, Passive-Aggressor Drone probably disapproves of my composure." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; the imagined judgment follows its defeat, not a spoken exchange. |  |  |
 | RD-C-04 | Gear obsession | J | `{location}` | "That disabled chassis has my equipment instincts considering its design at {location}." | chassis | no | RD: The equipment-minded reaction concerns the defeated chassis without awarding parts. |  |  |
 
@@ -1856,7 +1890,7 @@ any reward or that the Raider avoided injury.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RD-G-01 | Loot greed | J | `{robot}` | "Even after defeat, I'm curious what might be worth salvaging from {robot}." | `{robot}` | no | RD: Roomba Prime only; speculation follows defeat without claiming salvage or ownership. |  |  |
+| RD-G-01 | Loot greed | J | {robot} | "After the defeat, I'm curious what {robot} is worth in parts." | `{robot}` | no | RD: Roomba Prime only; speculation follows defeat without claiming salvage or ownership. | approved | Human review 2026-11-29 |
 | RD-G-02 | Genre tension | M | `{robot}` | "The defeated {robot} has reached a remarkably disapproving off state." | `{robot}` | no | RD: Passive-Aggressor Drone only; the off-state joke evokes its disapproving character, not a real expression. |  |  |
 | RD-G-03 | Loot greed | O | - | "Anxietick is down; my imagination is already eyeing the components." | Anxietick | no | RD: Anxietick only; curiosity follows its defeat without asserting a component award. |  |  |
 | RD-G-04 | Loot greed | J | `{location}` | "That defeated machine has inspired my curiosity about salvage at {location}." | machine | no | RD: Curiosity reacts to the defeated machine without claiming salvage or a reward. |  |  |
@@ -1866,8 +1900,8 @@ any reward or that the Raider avoided injury.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RD-H-01 | Gear obsession | J | `{robot}` | "That defeated worry machine has me pondering its mechanisms: {robot}." | `{robot}` | no | RD: Anxietick only; interest follows defeat without claiming it or its parts. |  |  |
-| RD-H-02 | Genre tension | M | `{robot}` | "The defeated {robot} has finally retired from aggressive housekeeping." | `{robot}` | no | RD: Roomba Prime only; retirement describes its defeat, not ownership or a later action. |  |  |
-| RD-H-03 | Gear obsession | O | - | "Passive-Aggressor Drone's defeated chassis looks disapproving of my acquisitive interest." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; imagined disapproval follows defeat without implying disassembly. |  |  |
+| RD-H-02 | Genre tension | M | `{robot}` | "The defeated {robot} has finally retired from aggressive housekeeping." | `{robot}` | no | RD: Roomba Prime only; retirement describes its defeat, not ownership or a later action. | approved | Human review 2026-11-29 |
+| RD-H-03 | Gear obsession | O | - | "Passive-Aggressor Drone's defeated chassis looks disapproving of my acquisitive interest." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; imagined disapproval follows defeat without implying disassembly. | approved | Human review 2026-11-29 |
 | RD-H-04 | Overconfidence | J | `{location}` | "That beaten chassis should admire my composure at {location}." | chassis | no | RD: The boast addresses the defeated chassis without asserting a cargo award. |  |  |
 
 ## RX — RobotEscaped
@@ -1883,8 +1917,8 @@ that it departed. Do not imply that the Raider escaped or the robot was defeated
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RX-B-01 | Overconfidence | J | `{robot}` | "That worried machine chose the wrong moment to leave: {robot}." | `{robot}` | no | RX: Anxietick only; the boast protests the named robot's escape, not its defeat. |  |  |
-| RX-B-02 | Genre tension | M | `{robot}` | "Apparently {robot} calls that escape a cleaning appointment." | `{robot}` | no | RX: Roomba Prime only; the imagined appointment jokes about the robot leaving, not an actual destination. |  |  |
-| RX-B-03 | Gear obsession | O | - | "Passive-Aggressor Drone's chassis escaped my excellent inspection plan." | Passive-Aggressor Drone | no | RX: Passive-Aggressor Drone only; the escaped machine frustrates an imagined inspection, not an actual capture. |  |  |
+| RX-B-02 | Genre tension | M | `{robot}` | "Apparently {robot} calls that escape a cleaning appointment." | `{robot}` | no | RX: Roomba Prime only; the imagined appointment jokes about the robot leaving, not an actual destination. | approved | Human review 2026-11-29 |
+| RX-B-03 | Gear obsession | O | - | "Passive-Aggressor Drone's chassis escaped my excellent inspection plan." | Passive-Aggressor Drone | no | RX: Passive-Aggressor Drone only; the escaped machine frustrates an imagined inspection, not an actual capture. | approved | Human review 2026-11-29 |
 | RX-B-04 | Loot greed | J | `{location}` | "My salvage ambitions just lost an argument with the departing machine at {location}." | machine | no | RX: The robot's escape frustrates imagined salvage without implying a lost reward or actual argument. |  |  |
 
 ### Cautious
@@ -1894,7 +1928,7 @@ that it departed. Do not imply that the Raider escaped or the robot was defeated
 | RX-C-01 | Gear obsession | J | `{robot}` | "My curiosity about the cleaning mechanism just lost its subject: {robot}." | `{robot}` | no | RX: Roomba Prime only; interest in its mechanism follows the robot's escape, not a salvage or inspection. |  |  |
 | RX-C-02 | Overconfidence | M | `{robot}` | "I can handle {robot} leaving without adding to its worries." | `{robot}` | no | RX: Anxietick only; the boast reacts to its escape without asserting an actual conversation. |  |  |
 | RX-C-03 | Genre tension | O | - | "Passive-Aggressor Drone has taken its silent judgment elsewhere." | Passive-Aggressor Drone | no | RX: Passive-Aggressor Drone only; the figurative judgment departs with the robot. |  |  |
-| RX-C-04 | Loot greed | J | `{location}` | "An escaping machine is not an invitation to linger at {location}." | machine | no | RX: The exact escape-after-rounds receipt reports departure; no inspection or parts are asserted. |  |  |
+| RX-C-04 | Loot greed | J | `{location}` | "An escaping machine is not an invitation to linger at {location}." | machine | no | RX: The exact escape-after-rounds receipt reports departure; no inspection or parts are asserted. | approved | Human review 2026-11-29 |
 
 ### Gadgeteer
 
@@ -1902,7 +1936,7 @@ that it departed. Do not imply that the Raider escaped or the robot was defeated
 |---|---|---|---|---|---|---|---|---|
 | RX-G-01 | Gear obsession | J | `{robot}` | "The cleaning mechanism has activated its departure function: {robot}." | `{robot}` | no | RX: Roomba Prime only; the imagined function describes its escape, not a component action. |  |  |
 | RX-G-02 | Genre tension | M | `{robot}` | "The departure by {robot} feels like an especially pointed disagreement." | `{robot}` | no | RX: Passive-Aggressor Drone only; the imagined disagreement accompanies its escape, not speech. |  |  |
-| RX-G-03 | Overconfidence | O | - | "Anxietick escaped; my diagnosis of its worries is flawless anyway." | Anxietick | no | RX: Anxietick only; the boast about imagined worries responds to the robot's escape, not its destination. |  |  |
+| RX-G-03 | Overconfidence | O | - | "Anxietick escaped; my diagnosis of its worries is flawless anyway." | Anxietick | no | RX: Anxietick only; the boast about imagined worries responds to the robot's escape, not its destination. | approved | Human review 2026-11-29 |
 | RX-G-04 | Loot greed | J | `{location}` | "My plans to collect parts got left behind when that machine escaped at {location}." | machine | no | RX: The robot's escape ends imagined collecting plans without claiming capture or acquisition. |  |  |
 
 ### Hoarder
@@ -1910,7 +1944,7 @@ that it departed. Do not imply that the Raider escaped or the robot was defeated
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RX-H-01 | Loot greed | J | `{robot}` | "There goes the nervous machine I imagined as a souvenir: {robot}." | `{robot}` | no | RX: Anxietick only; the robot's escape disappoints appetite without claiming ownership. |  |  |
-| RX-H-02 | Bureaucracy | M | `{robot}` | "My formal objection follows {robot}'s housekeeping exit." | `{robot}` | yes | RX: Roomba Prime only; the objection protests the robot's escape without claiming an actual filing. |  |  |
+| RX-H-02 | Bureaucracy | M | `{robot}` | "My formal objection follows {robot}'s housekeeping exit." | `{robot}` | yes | RX: Roomba Prime only; the objection protests the robot's escape without claiming an actual filing. | approved | Human review 2026-11-29 |
 | RX-H-03 | Gear obsession | O | - | "Passive-Aggressor Drone escaped; I wanted a closer look at that chassis." | Passive-Aggressor Drone | no | RX: Passive-Aggressor Drone only; interest in its chassis follows its escape without claiming an inspection. |  |  |
 | RX-H-04 | Overconfidence | J | `{location}` | "Even that machine couldn't outrun my opinion of its departure from {location}." | machine | no | RX: The boast follows the robot's escape without claiming capture or a lost reward. |  |  |
 
@@ -1925,7 +1959,7 @@ recipient, or award.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RC-B-01 | Overconfidence | J | `{location}` | "I can glare at the post-robot salvage verdict at {location}." | robot | no | RC: Service Depot only; the boast reacts to the defeat-cargo resolution whether or not it awarded anything. |  |  |
-| RC-B-02 | Loot greed | M | `{location}` | "The machine fell at {location}; the cargo outcome has my undivided greed." | machine | no | RC: Service Depot only; greed responds to the resolved cargo outcome without asserting its contents. |  |  |
+| RC-B-02 | Loot greed | M | `{location}` | "The machine fell at {location}; the cargo outcome has my undivided greed." | machine | no | RC: Service Depot only; greed responds to the resolved cargo outcome without asserting its contents. | approved | Human review 2026-11-29 |
 | RC-B-03 | Genre tension | O | - | "The chassis fell, the loot is decided, and my greed demands a sequel." | chassis | no | RC: Service Depot only; the imagined sequel follows either cargo outcome without claiming another event. |  |  |
 | RC-B-04 | Gear obsession | J | `{location}` | "My equipment instincts have strong opinions about the salvage outcome after that robot fell at {location}." | robot | no | RC: Service Depot only; the equipment-minded opinion concerns the cargo outcome without claiming an appraisal or award. |  |  |
 
@@ -1935,7 +1969,7 @@ recipient, or award.
 |---|---|---|---|---|---|---|---|---|
 | RC-C-01 | Bureaucracy | J | `{location}` | "The loot report after that robot's defeat deserves a calm reading at {location}." | robot, report | yes | RC: Service Depot only; the imagined report fits either cargo outcome and identifies no recipient. |  |  |
 | RC-C-02 | Gear obsession | M | `{location}` | "The salvage resolution after that machine went down at {location} calls for caution, not dismantling." | machine | no | RC: Service Depot only; the response fits either outcome without claiming an inspection or salvage. |  |  |
-| RC-C-03 | Overconfidence | O | - | "My composure can handle the cargo verdict after that chassis fell." | chassis | no | RC: Service Depot only; the reaction fits either cargo outcome without asserting a personal award. |  |  |
+| RC-C-03 | Overconfidence | O | - | "My composure can handle the cargo verdict after that chassis fell." | chassis | no | RC: Service Depot only; the reaction fits either cargo outcome without asserting a personal award. | approved | Human review 2026-11-29 |
 | RC-C-04 | Loot greed | J | `{location}` | "I can consider the salvage result calmly after that robot fell at {location}." | robot | no | RC: Service Depot only; the Raider reacts to either resolution without claiming a particular award. |  |  |
 
 ### Gadgeteer
@@ -1944,7 +1978,7 @@ recipient, or award.
 |---|---|---|---|---|---|---|---|---|
 | RC-G-01 | Loot greed | J | `{location}` | "The cargo verdict after that robot's defeat gets my technical attention at {location}." | robot | no | RC: Service Depot only; curiosity responds to either resolution without inventing a component. |  |  |
 | RC-G-02 | Genre tension | M | `{location}` | "The cargo conclusion after that machine's defeat at {location} deserves a more dramatic explanation." | machine | no | RC: Service Depot only; the dramatic reaction fits either outcome, not a particular award. |  |  |
-| RC-G-03 | Gear obsession | O | - | "The salvage verdict after that chassis went down gives my inner engineer plenty to overthink." | chassis | no | RC: Service Depot only; the verdict concerns either cargo outcome, not a claimed component. |  |  |
+| RC-G-03 | Gear obsession | O | - | "The salvage verdict on that fallen chassis gives my inner engineer plenty to overthink." | chassis | no | RC: Service Depot only; the verdict concerns either cargo outcome, not a claimed component. | approved | Human review 2026-11-29 |
 | RC-G-04 | Overconfidence | J | `{location}` | "I can give the cargo resolution after that robot's defeat a technical salute at {location}." | robot | no | RC: Service Depot only; the boast reacts to either cargo outcome without naming an award. |  |  |
 
 ### Hoarder
@@ -1952,8 +1986,8 @@ recipient, or award.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RC-H-01 | Loot greed | J | `{location}` | "The salvage decision after that robot's defeat has my greed on edge at {location}." | robot | no | RC: Service Depot only; the collector reacts to either cargo outcome without asserting an item or owner. |  |  |
-| RC-H-02 | Genre tension | M | `{location}` | "The cargo decision after the machine fell at {location} wasn't the dramatic finale I imagined." | machine | no | RC: Service Depot only; the imagined finale contrasts with the cargo resolution without asserting an acquisition. |  |  |
-| RC-H-03 | Gear obsession | O | - | "The cargo decision is in, and I'm pondering the defeated chassis more than its verdict." | chassis | no | RC: Service Depot only; interest in the defeated robot follows either cargo outcome without claiming its contents. |  |  |
+| RC-H-02 | Genre tension | M | `{location}` | "The cargo decision after the machine fell at {location} wasn't the dramatic finale I imagined." | machine | no | RC: Service Depot only; the imagined finale contrasts with the cargo resolution without asserting an acquisition. | approved | Human review 2026-11-29 |
+| RC-H-03 | Gear obsession | O | - | "The cargo decision is in, and I'm pondering the defeated chassis more than its verdict." | chassis | no | RC: Service Depot only; interest in the defeated robot follows either cargo outcome without claiming its contents. | approved | Human review 2026-11-29 |
 | RC-H-04 | Bureaucracy | J | `{location}` | "The loot resolution after that robot's defeat deserves an appeal at {location}." | robot | yes | RC: Service Depot only; the imagined appeal responds to either outcome, not a real document or prize. |  |  |
 
 ## RV — RecoveryStarted or RecoveryCompleted
@@ -1966,7 +2000,7 @@ claiming recovery has completed or begun anew.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RV-B-01 | Loot greed | J | `{location}` | "My lungs can argue with ambition over this recovery at {location}." | lungs | no | RV: The imagined argument concerns recovery, not its cause, healing or a prize. |  |  |
+| RV-B-01 | Loot greed | J | `{location}` | "My lungs can argue with ambition over this recovery at {location}." | lungs | no | RV: The imagined argument concerns recovery, not its cause, healing or a prize. | approved | Human review 2026-11-29 |
 | RV-B-02 | Gear obsession | M | `{location}` | "Recovery at {location} has my lungs demanding a timeout." | lungs | no | RV: The demand describes recovery, not its cause, a device or HP change. |  |  |
 | RV-B-03 | Gear obsession | O | - | "Lungs are stubborn machinery; breath-catching is their favorite argument." | lungs | no | RV: Imagined machinery describes recovery, not its cause, repair or healing. |  |  |
 | RV-B-04 | Overconfidence | J | `{location}` | "Recovery earns my ribs a stern look at {location}." | ribs | no | RV: The imagined stern look accompanies recovery, not its cause, injury or restored HP. |  |  |
@@ -1975,7 +2009,7 @@ claiming recovery has completed or begun anew.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RV-C-01 | Loot greed | J | `{location}` | "Recovery gives my lungs priority over further ambitions at {location}." | lungs | no | RV: The priority concerns recovery, not its cause, a find or HP change. |  |  |
+| RV-C-01 | Loot greed | J | `{location}` | "Recovery gives my lungs priority over further ambitions at {location}." | lungs | no | RV: The priority concerns recovery, not its cause, a find or HP change. | approved | Human review 2026-11-29 |
 | RV-C-02 | Gear obsession | M | `{location}` | "Recovery at {location} leaves my nerves on a quieter setting." | - | no | RV: The imagined setting describes recovery, not its cause or medical treatment. |  |  |
 | RV-C-03 | Overconfidence | O | - | "These lungs can handle a breathing break without an announcement." | lungs | no | RV: The understated boast concerns recovery, not its cause, healing or a completed journey. |  |  |
 | RV-C-04 | Genre tension | J | `{location}` | "My chest gets a quiet word during recovery at {location}." | chest | no | RV: The imagined conversation concerns recovery, without asserting its cause or injury. |  |  |
@@ -1985,7 +2019,7 @@ claiming recovery has completed or begun anew.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | RV-G-01 | Genre tension | J | `{location}` | "Recovery gives my lungs a technical objection at {location}." | lungs | no | RV: The imagined objection concerns recovery without asserting its cause or HP gain. |  |  |
-| RV-G-02 | Genre tension | M | `{location}` | "During recovery at {location}, my lungs recommend low-power mode." | lungs | no | RV: Recovery inspires the lungs' imagined advice, not its cause or an injury. |  |  |
+| RV-G-02 | Genre tension | M | `{location}` | "During recovery at {location}, my lungs recommend low-power mode." | lungs | no | RV: Recovery inspires the lungs' imagined advice, not its cause or an injury. | approved | Human review 2026-11-29 |
 | RV-G-03 | Overconfidence | O | - | "I can catch my breath without replacing an imaginary fuse." | - | no | RV: The technical metaphor describes catching breath, not physical repair or healing. |  |  |
 | RV-G-04 | Gear obsession | J | `{location}` | "My ribs call recovery a maintenance cycle at {location}." | ribs | no | RV: The imagined cycle concerns recovery, not its cause, actual repair, injury or healing. |  |  |
 
@@ -1993,8 +2027,8 @@ claiming recovery has completed or begun anew.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RV-H-01 | Loot greed | J | `{location}` | "My lungs can borrow some precious recovery time at {location}." | lungs | no | RV: Recovery time is valued like a possession, without asserting its cause or HP restoration. |  |  |
-| RV-H-02 | Genre tension | M | `{location}` | "Recovery at {location} offers my chest breathing room no collection can improve." | chest | no | RV: Recovery is not a collectible item, and its cause or injury is not asserted. |  |  |
+| RV-H-01 | Loot greed | J | `{location}` | "My lungs can borrow some precious recovery time at {location}." | lungs | no | RV: Recovery time is valued like a possession, without asserting its cause or HP restoration. | approved | Human review 2026-11-29 |
+| RV-H-02 | Genre tension | M | {location} | "Recovery at {location} is the one break no collection can improve." | chest | no | RV: Recovery is not a collectible item, and its cause or injury is not asserted. | approved | Human review 2026-11-29 |
 | RV-H-03 | Gear obsession | O | - | "Even my hunger admits breathing deserves a turn." | - | no | RV: The imagined turn concerns recovery, not its cause, a repair or health effect. |  |  |
 | RV-H-04 | Overconfidence | J | `{location}` | "My ribs have earned a valuable recovery at {location}." | ribs | no | RV: The boast values recovery without claiming its cause, healing or victory. |  |  |
 
@@ -2012,22 +2046,22 @@ receipt's `Reason`; source extraction and selection are not implemented.
 | DN-B-01 | Overconfidence | J | `{location}` | "My attitude refuses to lie down just because I did at {location}." | - | no | DN: The downed perspective boasts about attitude without promising recovery or knockout. |  |  |
 | DN-B-02 | Bureaucracy | M | `{location}` | "At {location}, my knees have lodged a formal complaint about going horizontal." | knees | yes | DN: The imagined complaint describes the downed posture, not a specific injury or real filing. |  |  |
 | DN-B-03 | Gear obsession | O | - | "Those knees demonstrated their suspension's limits by putting me on the ground." | knees | no | DN: Imagined suspension describes the downed posture, not equipment damage or rescue. |  |  |
-| DN-B-04 | Loot greed | J | `{source}` | "At least my greed wasn't knocked out by {source}." | `{source}` | no | DN: The joke objects to the committed knockdown without claiming recovery or an item. |  |  |
+| DN-B-04 | Loot greed | J | `{source}` | "At least my greed wasn't knocked out by {source}." | `{source}` | no | DN: The joke objects to the committed knockdown without claiming recovery or an item. | approved | Human review 2026-11-29 |
 
 ### Cautious
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | DN-C-01 | Genre tension | J | `{location}` | "The ground is a panorama with terrible seating arrangements at {location}." | ground | no | DN: The downed viewpoint makes the ground an uncomfortable panorama without implying a chair, knockout or rescue. |  |  |
-| DN-C-02 | Gear obsession | M | `{source}` | "After {source}, my knees have very little to say about standing." | `{source}` | no | DN: The committed source caused the downed posture, not a specific injury or recovery. |  |  |
-| DN-C-03 | Overconfidence | O | - | "Knees on the ground don't mean composure has to follow." | knees, ground | no | DN: The understated boast responds to being downed, without claiming recovery. |  |  |
+| DN-C-02 | Gear obsession | M | `{source}` | "After {source}, my knees have very little to say about standing." | `{source}` | no | DN: The committed source caused the downed posture, not a specific injury or recovery. | approved | Human review 2026-11-29 |
+| DN-C-03 | Overconfidence | O | - | "Knees on the ground don't mean composure has to follow." | knees, ground | no | DN: The understated boast responds to being downed, without claiming recovery. | approved | Human review 2026-11-29 |
 | DN-C-04 | Genre tension | J | `{location}` | "Feet and ground have reached an uneasy agreement on my posture at {location}." | feet, ground | no | DN: The downed posture is an imagined agreement, not a settled knockout. |  |  |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| DN-G-01 | Genre tension | J | `{location}` | "My plan for staying upright has met the ground at {location}." | ground | no | DN: The downed perspective disputes the imagined plan, without claiming recovery. |  |  |
+| DN-G-01 | Genre tension | J | `{location}` | "My plan for staying upright has met the ground at {location}." | ground | no | DN: The downed perspective disputes the imagined plan, without claiming recovery. | approved | Human review 2026-11-29 |
 | DN-G-02 | Genre tension | M | `{source}` | "The impact of {source} has put my posture in low-power mode." | `{source}` | no | DN: The committed damage source caused the downed state, not a separate device failure or rescue. |  |  |
 | DN-G-03 | Overconfidence | O | - | "I can analyze being down without calling it a design feature." | - | no | DN: The boast concerns the Raider's downed state, not an equipment feature or completed recovery. |  |  |
 | DN-G-04 | Loot greed | J | `{location}` | "Being downed hasn't dampened my ground-level interest in components at {location}." | ground | no | DN: Curiosity persists despite the downed state, not a lost component or recovery. |  |  |
@@ -2036,7 +2070,7 @@ receipt's `Reason`; source extraction and selection are not implemented.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| DN-H-01 | Loot greed | J | `{source}` | "That knockdown is not a collectible I wanted from {source}." | `{source}` | no | DN: The committed source caused this downed state; no item or recovery is claimed. |  |  |
+| DN-H-01 | Loot greed | J | `{source}` | "That knockdown is not a collectible I wanted from {source}." | `{source}` | no | DN: The committed source caused this downed state; no item or recovery is claimed. | approved | Human review 2026-11-29 |
 | DN-H-02 | Genre tension | M | `{location}` | "At {location}, my knees have joined my ambitions in lying down." | knees | no | DN: The imagined ambitions follow the downed posture, not a settled knockout or rescue. |  |  |
 | DN-H-03 | Gear obsession | O | - | "Being down has my elbows questioning their protective design." | elbows | no | DN: The downed perspective inspires an imagined design question, not an equipment change. |  |  |
 | DN-H-04 | Overconfidence | J | `{location}` | "I'm down, but even my boots can't look as disappointed as I do at {location}." | boots | no | DN: The personified boots react to being downed without promising recovery. |  |  |
@@ -2053,7 +2087,7 @@ reasons exclude those variants.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| KO-B-01 | Genre tension | J | `{source}` | "The knockout has given my glare a specific target: {source}." | `{source}` | no | KO: This settled knockout's committed cause inspires a figurative glare, not another fight. |  |  |
+| KO-B-01 | Genre tension | J | `{source}` | "The knockout has given my glare a specific target: {source}." | `{source}` | no | KO: This settled knockout's committed cause inspires a figurative glare, not another fight. | approved | Human review 2026-11-29 |
 | KO-B-02 | Overconfidence | M | `{source}` | "The reason is '{source}'; my pride refuses to make a speech." | `{source}` | no | KO: The settled knockout's committed cause leaves pride figuratively speechless, not acting later. |  |  |
 | KO-B-03 | Gear obsession | O | - | "Even the sturdiest helmet can't negotiate away a knockout." | helmet | no | KO: The hypothetical helmet cannot undo this settled knockout; no equipment or recovery is claimed. |  |  |
 | KO-B-04 | Loot greed | J | `{source}` | "My objections to this knockout are aimed at {source}." | `{source}` | no | KO: The complaint concerns the committed knockout cause, not a lost or saved item. |  |  |
@@ -2065,14 +2099,14 @@ reasons exclude those variants.
 | KO-C-01 | Bureaucracy | J | `{source}` | "The knockout's cause deserves an imaginary cancellation stamp: {source}." | `{source}` | yes | KO: The imagined stamp responds to the committed knockout cause, not a real filing or recovery. |  |  |
 | KO-C-02 | Gear obsession | M | `{source}` | "The knockout's reason is '{source}'; my mental safety checklist missed it." | `{source}` | yes | KO: The imagined checklist responds to the settled knockout's cause, not an actual inspection. |  |  |
 | KO-C-03 | Genre tension | O | - | "The knockout finally ran my understatement out of synonyms." | - | no | KO: The Raider's understated voice runs out of words for this settled knockout, not a later event. |  |  |
-| KO-C-04 | Genre tension | M | `{source}` | "The reason is '{source}'; that is a remarkably unhelpful way to end a raid." | `{source}` | no | KO: The committed cause explains a settled knockout, not death or extraction. |  |  |
+| KO-C-04 | Genre tension | M | `{source}` | "The reason is '{source}'; that is a remarkably unhelpful way to end a raid." | `{source}` | no | KO: The committed cause explains a settled knockout, not death or extraction. | approved | Human review 2026-11-29 |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | KO-G-01 | Loot greed | J | `{source}` | "My inventory predictions have no flattering answer for this knockout: {source}." | `{source}` | no | KO: Curiosity reacts to the knockout's committed cause without claiming a transfer or recovery. |  |  |
-| KO-G-02 | Genre tension | M | `{source}` | "The reason is '{source}'; that knockout put my latest calculations to sleep." | `{source}` | no | KO: The imagined calculations react to the settled knockout's cause, not a later result. |  |  |
+| KO-G-02 | Genre tension | M | {source} | "{source} put my latest calculations to sleep." | `{source}` | no | KO: The imagined calculations react to the settled knockout's cause, not a later result. | approved | Human review 2026-11-29 |
 | KO-G-03 | Overconfidence | O | - | "Even my grandest optimization can't argue with being out cold." | - | no | KO: The boast concedes the settled knockout without implying later action or healing. |  |  |
 | KO-G-04 | Gear obsession | J | `{source}` | "The calculations in my head didn't predict this knockout's cause: {source}." | `{source}` | no | KO: The imagined calculations react to the committed knockout cause, not a physical equipment failure. |  |  |
 
@@ -2082,7 +2116,7 @@ reasons exclude those variants.
 |---|---|---|---|---|---|---|---|---|
 | KO-H-01 | Loot greed | J | `{source}` | "A knockout is one experience I didn't want to collect: {source}." | `{source}` | no | KO: The settled knockout's committed cause is an unwanted experience, not a transaction or salvage. |  |  |
 | KO-H-02 | Genre tension | M | `{source}` | "For '{source}', I object to adding that knockout to my history." | `{source}` | no | KO: The settled knockout's committed cause gets an objection, not a later recovery. |  |  |
-| KO-H-03 | Gear obsession | O | - | "Not even a secret pocket can stow away being out cold." | pocket | no | KO: The imagined use of the secret pocket reacts to this settled knockout without claiming salvage. |  |  |
+| KO-H-03 | Gear obsession | O | - | "Not even a secret pocket can stow away being out cold." | pocket | no | KO: The imagined use of the secret pocket reacts to this settled knockout without claiming salvage. | approved | Human review 2026-11-29 |
 | KO-H-04 | Loot greed | J | `{source}` | "I can't add this knockout's cause to anything worth keeping: {source}." | `{source}` | no | KO: The collector rejects the committed knockout cause, not a claimed item or extraction. |  |  |
 
 ## DL — DeadlineExpired
@@ -2096,7 +2130,7 @@ successful extraction; no ownership details or later recovery are implied.
 |---|---|---|---|---|---|---|---|---|
 | DL-B-01 | Overconfidence | J | `{location}` | "The deadline's clock has terrible manners at {location}." | clock | no | DL: The figurative clock marks the expired deadline, not a successful extraction. |  |  |
 | DL-B-02 | Genre tension | M | `{location}` | "At {location}, time ran out and stole my preferred finale." | - | no | DL: Figurative theft makes the expired deadline an unwanted ending without claiming item loss. |  |  |
-| DL-B-03 | Gear obsession | O | - | "That expired deadline earned the stopwatch in my head a glare." | stopwatch | no | DL: The imagined timer marks the expired deadline without altering its outcome. |  |  |
+| DL-B-03 | Gear obsession | O | - | "That expired deadline earned the stopwatch in my head a glare." | stopwatch | no | DL: The imagined timer marks the expired deadline without altering its outcome. | approved | Human review 2026-11-29 |
 | DL-B-04 | Loot greed | J | `{location}` | "No amount of shouting can bully another minute from the deadline's clock at {location}." | clock | no | DL: The expired deadline defeats desire for more time, not an actual extraction. |  |  |
 
 ### Cautious
@@ -2104,7 +2138,7 @@ successful extraction; no ownership details or later recovery are implied.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | DL-C-01 | Genre tension | J | `{location}` | "The deadline is a door that doesn't care how politely I knock at {location}." | door | no | DL: metaphor for committed loss, no extraction or physical knock. |  |  |
-| DL-C-02 | Gear obsession | M | `{location}` | "My imaginary timer at {location} has delivered an unhelpful final reading." | timer | no | DL: The imagined instrument marks the expired deadline, not a successful exit. |  |  |
+| DL-C-02 | Gear obsession | M | `{location}` | "My imaginary timer at {location} has delivered an unhelpful final reading." | timer | no | DL: The imagined instrument marks the expired deadline, not a successful exit. | approved | Human review 2026-11-29 |
 | DL-C-03 | Overconfidence | O | - | "Even a stopped clock has to respect that expired deadline." | clock | no | DL: The imagined clock reacts to the expired deadline, not a later recovery or changed time. |  |  |
 | DL-C-04 | Genre tension | J | `{location}` | "The deadline's clock ran out before my hopes at {location}." | clock | no | DL: The figurative clock reflects the expired deadline, not a later success. |  |  |
 
@@ -2112,7 +2146,7 @@ successful extraction; no ownership details or later recovery are implied.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| DL-G-01 | Gear obsession | J | `{location}` | "The deadline timer in my head has an unfriendly conclusion at {location}." | timer | no | DL: The imagined timer marks the deadline loss without implying a rescue. |  |  |
+| DL-G-01 | Gear obsession | J | {location} | "At {location}, the deadline arrived before my calculations did." | timer | no | DL: The imagined timer marks the deadline loss without implying a rescue. | approved | Human review 2026-11-29 |
 | DL-G-02 | Genre tension | M | `{location}` | "At {location}, the deadline has all the charm of a stopwatch at zero." | stopwatch | no | DL: The timer comparison concerns an expired deadline, not an actual instrument or extraction. |  |  |
 | DL-G-03 | Overconfidence | O | - | "An expired time limit refuses to negotiate with arithmetic." | - | no | DL: The arithmetic joke concerns the expired deadline, not an actual negotiation or changed time. |  |  |
 | DL-G-04 | Loot greed | J | `{location}` | "The deadline's hourglass leaves my calculations no spare sand at {location}." | hourglass | no | DL: The imagined timer reflects the expired deadline, not an actual acquisition or recovery. |  |  |
@@ -2121,7 +2155,7 @@ successful extraction; no ownership details or later recovery are implied.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| DL-H-01 | Loot greed | J | `{location}` | "The deadline's clock ran out before my desire for more at {location}." | clock | no | DL: The figurative clock sets the expired deadline against desire, not item loss or extraction. |  |  |
+| DL-H-01 | Loot greed | J | `{location}` | "The deadline's clock ran out before my desire for more at {location}." | clock | no | DL: The figurative clock sets the expired deadline against desire, not item loss or extraction. | approved | Human review 2026-11-29 |
 | DL-H-02 | Genre tension | M | `{location}` | "At {location}, my hunger watches the last grain fall from the deadline's hourglass." | hourglass | no | DL: The expired deadline cuts off desire without claiming cargo or a later outcome. |  |  |
 | DL-H-03 | Gear obsession | O | - | "Even an hourglass can't turn back an expired limit." | hourglass | no | DL: The imagined timer reflects the expired deadline, not an acquired object. |  |  |
 | DL-H-04 | Overconfidence | J | `{location}` | "Even I can't coax another minute from the expired deadline at {location}." | - | no | DL: The boast acknowledges the expired deadline without implying an actual purchase or extraction. |  |  |
@@ -2144,8 +2178,8 @@ names select a different row or fallback. No new extractor or loader exists.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | HS-B-01 | Overconfidence | J | `{item}` | "The hidden survivor gets my loudest introduction: {item}." | `{item}` | no | HS: The boast celebrates this exact item preserved in the hidden pocket, not another award. |  |  |
-| HS-B-02 | Genre tension | M | `{item}` | "Even {item} gets a dramatic escape inside a seam." | `{item}` | no | HS: The dramatic escape describes this item being preserved, not the Raider extracting. |  |  |
-| HS-B-03 | Gear obsession | O | - | "Single Sock has made the hidden pocket its own one-footed victory." | Single Sock | no | HS: Single Sock only; the foot-themed victory concerns its committed preservation, not a second sock. |  |  |
+| HS-B-02 | Genre tension | M | {item} | "{item} just made a dramatic escape inside a seam." | `{item}` | no | HS: The dramatic escape describes this item being preserved, not the Raider extracting. | approved | Human review 2026-11-29 |
+| HS-B-03 | Gear obsession | O | - | "Single Sock has made the hidden pocket its own one-footed victory." | Single Sock | no | HS: Single Sock only; the foot-themed victory concerns its committed preservation, not a second sock. | approved | Human review 2026-11-29 |
 | HS-B-04 | Loot greed | J | `{item}` | "The secret compartment's survivor has earned an absurdly large grin: {item}." | `{item}` | no | HS: Appetite celebrates this preserved item without inferring its value. |  |  |
 
 ### Cautious
@@ -2154,7 +2188,7 @@ names select a different row or fallback. No new extractor or loader exists.
 |---|---|---|---|---|---|---|---|---|
 | HS-C-01 | Genre tension | J | `{item}` | "The hidden pocket has made one sensible argument: {item}." | `{item}` | no | HS: The argument is this item's committed preservation, not an extra award. |  |  |
 | HS-C-02 | Gear obsession | M | `{item}` | "For {item}, a pocket-sized nod, not an extraction victory." | `{item}` | no | HS: The nod distinguishes this item's preservation from the Raider's extraction. |  |  |
-| HS-C-03 | Loot greed | O | - | "Single Sock gives secret storage a rather lopsided success story." | Single Sock | no | HS: Single Sock only; the one-sock joke follows its preservation without claiming a missing partner. |  |  |
+| HS-C-03 | Loot greed | O | - | "Single Sock gives secret storage a rather lopsided success story." | Single Sock | no | HS: Single Sock only; the one-sock joke follows its preservation without claiming a missing partner. | approved | Human review 2026-11-29 |
 | HS-C-04 | Overconfidence | J | `{item}` | "I can appreciate a narrow escape on behalf of {item}." | `{item}` | no | HS: The escape metaphor means this exact item was preserved, not that the Raider extracted. |  |  |
 
 ### Gadgeteer
@@ -2163,7 +2197,7 @@ names select a different row or fallback. No new extractor or loader exists.
 |---|---|---|---|---|---|---|---|---|
 | HS-G-01 | Gear obsession | J | `{item}` | "Elegant containment has one successful specimen: {item}." | `{item}` | no | HS: The containment metaphor refers to this exact item being preserved in the pocket. |  |  |
 | HS-G-02 | Loot greed | M | `{item}` | "The pocket spared {item}; my containment theory gets one point." | `{item}` | no | HS: The pocket spared this preserved item, not the Raider from knockout. |  |  |
-| HS-G-03 | Overconfidence | O | - | "Left Boot survived in tiny storage; clearly, my taste in hiding places is excellent." | Left Boot | no | HS: Left Boot only; the preserved item illustrates the hidden pocket without implying a pair. |  |  |
+| HS-G-03 | Overconfidence | O | - | "Left Boot survived in tiny storage; clearly, my taste in hiding places is excellent." | Left Boot | no | HS: Left Boot only; the preserved item illustrates the hidden pocket without implying a pair. | approved | Human review 2026-11-29 |
 | HS-G-04 | Gear obsession | J | `{item}` | "My storage obsession has a successful demonstration: {item}." | `{item}` | no | HS: This item's preservation demonstrates the secret pocket without adding capacity. |  |  |
 
 ### Hoarder
@@ -2171,8 +2205,8 @@ names select a different row or fallback. No new extractor or loader exists.
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
 | HS-H-01 | Loot greed | J | `{item}` | "The hidden compartment produced a very personal selection: {item}." | `{item}` | no | HS: The selection is this exact preserved item, not an additional acquisition. |  |  |
-| HS-H-02 | Genre tension | M | `{item}` | "I regard {item} as a magnificent advertisement for concealed storage." | `{item}` | no | HS: The opinion celebrates this preserved item without asserting its value. |  |  |
-| HS-H-03 | Gear obsession | O | - | "Vintage Comic Book has found its most devoted secret hideout." | Vintage Comic Book | no | HS: Vintage Comic Book only; the hideout refers to its committed pocket preservation, not another container. |  |  |
+| HS-H-02 | Genre tension | M | `{item}` | "I regard {item} as a magnificent advertisement for concealed storage." | `{item}` | no | HS: The opinion celebrates this preserved item without asserting its value. | approved | Human review 2026-11-29 |
+| HS-H-03 | Gear obsession | O | - | "Vintage Comic Book has found its most devoted secret hideout." | Vintage Comic Book | no | HS: Vintage Comic Book only; the hideout refers to its committed pocket preservation, not another container. | approved | Human review 2026-11-29 |
 | HS-H-04 | Overconfidence | J | `{item}` | "From a secret compartment comes something worthy of an immense introduction: {item}." | `{item}` | no | HS: The boast values this preserved item without claiming its quantity or actual worth. |  |  |
 
 ## HE — HiddenPocketEmpty
@@ -2184,7 +2218,7 @@ invents a saved item, transfer, or other settlement outcome.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| HE-B-01 | Overconfidence | J | `{location}` | "That pocket has a lot of nerve being empty at {location}." | pocket | no | HE: The boast protests the hidden pocket being empty, not a lost or saved item. |  |  |
+| HE-B-01 | Overconfidence | J | `{location}` | "That pocket has a lot of nerve being empty at {location}." | pocket | no | HE: The boast protests the hidden pocket being empty, not a lost or saved item. | approved | Human review 2026-11-29 |
 | HE-B-02 | Genre tension | M | `{location}` | "The secret compartment at {location} declined to produce a heroic cameo." | compartment | no | HE: The imagined cameo refers to the empty hidden pocket, not a recovered object. |  |  |
 | HE-B-03 | Gear obsession | O | - | "The hidden compartment put up a very poor defense against emptiness." | compartment | no | HE: The defensive metaphor describes the hidden pocket being empty, not a fight. |  |  |
 | HE-B-04 | Loot greed | J | `{location}` | "The secret pocket returned no prize for my trouble at {location}." | pocket | no | HE: The Raider reacts to the empty hidden pocket without inventing a saved item. |  |  |
@@ -2195,14 +2229,14 @@ invents a saved item, transfer, or other settlement outcome.
 |---|---|---|---|---|---|---|---|---|
 | HE-C-01 | Genre tension | J | `{location}` | "My hidden pocket has cast absence in the starring role at {location}." | pocket | no | HE: The theatrical absence is the committed empty pocket, not a saved item. |  |  |
 | HE-C-02 | Loot greed | M | `{location}` | "The compartment at {location} has offered precisely nothing worth saving." | compartment | no | HE: The Raider reacts to the empty hidden pocket without claiming a transfer. |  |  |
-| HE-C-03 | Overconfidence | O | - | "The empty pocket is no reason to panic about my secret storage." | pocket | no | HE: The understatement concerns the empty hidden pocket without asserting an item. |  |  |
+| HE-C-03 | Overconfidence | O | - | "The empty pocket is no reason to panic about my secret storage." | pocket | no | HE: The understatement concerns the empty hidden pocket without asserting an item. | approved | Human review 2026-11-29 |
 | HE-C-04 | Gear obsession | J | `{location}` | "There's no saved prize hiding behind that seam at {location}." | seam | no | HE: The seam metaphor describes the hidden pocket's emptiness, not an item recovered later. |  |  |
 
 ### Gadgeteer
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| HE-G-01 | Gear obsession | J | `{location}` | "That compartment has optimized itself for emptiness at {location}." | compartment | no | HE: The optimization joke describes the empty hidden pocket, not an item saved. |  |  |
+| HE-G-01 | Gear obsession | J | `{location}` | "That compartment has optimized itself for emptiness at {location}." | compartment | no | HE: The optimization joke describes the empty hidden pocket, not an item saved. | approved | Human review 2026-11-29 |
 | HE-G-02 | Genre tension | M | `{location}` | "The hidden pocket at {location} has achieved a beautifully uninformative result: nothing." | pocket | no | HE: The technical understatement refers to the empty secret pocket, not a discovery. |  |  |
 | HE-G-03 | Overconfidence | O | - | "Even an empty seam can disappoint with impressive precision." | seam | no | HE: The boast concerns the hidden pocket being empty, not a saved item. |  |  |
 | HE-G-04 | Loot greed | J | `{location}` | "Even containment theory can't invent cargo for an empty pocket at {location}." | pocket | no | HE: The boast reacts to the empty hidden pocket without claiming an acquisition. |  |  |
@@ -2214,7 +2248,7 @@ invents a saved item, transfer, or other settlement outcome.
 | HE-H-01 | Loot greed | J | `{location}` | "That empty compartment is a personal insult at {location}." | compartment | no | HE: Appetite protests the empty hidden pocket without claiming a saved item. |  |  |
 | HE-H-02 | Genre tension | M | `{location}` | "The hidden compartment at {location} offers my hunger nothing." | compartment | no | HE: Hunger reacts to the empty secret pocket without a transfer. |  |  |
 | HE-H-03 | Gear obsession | O | - | "Vacant secret storage is an architectural insult to a collector." | storage | no | HE: The architectural metaphor describes the empty hidden pocket, not an inventory change. |  |  |
-| HE-H-04 | Overconfidence | J | `{location}` | "Even I can't make an empty hidden pocket produce a keepsake at {location}." | pocket | no | HE: The boast acknowledges the hidden pocket is empty without asserting a later search or find. |  |  |
+| HE-H-04 | Overconfidence | J | `{location}` | "Even I can't make an empty hidden pocket produce a keepsake at {location}." | pocket | no | HE: The boast acknowledges the hidden pocket is empty without asserting a later search or find. | approved | Human review 2026-11-29 |
 
 ## Automated review checks
 

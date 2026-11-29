@@ -11,11 +11,13 @@ namespace AFKRaiders.Server.Content;
 internal sealed record AsideGate(string Type, string Value);
 internal sealed record AsideLine(string Id, string EventKind, string SubFamily, string Trait,
     string Shape, IReadOnlyDictionary<string, string> RequiredSlots, AsideGate? Gate,
-    string Rarity, string Mode, string Status, string? Reviewer, string? ApprovalDate, string Text);
+    bool SelectionReady, string Rarity, string Mode, string Status, string? Reviewer,
+    string? ApprovalDate, string Text);
 
 internal sealed class AsidePoolContent
 {
     private const string Source = "aside-pool catalog";
+    private const string BundledFile = "aside-pool-catalog.json";
     private static readonly JsonSerializerOptions Options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -26,6 +28,7 @@ internal sealed class AsidePoolContent
     };
 
     internal static AsidePoolContent Empty { get; } = new([], new Dictionary<string, string>());
+    internal static AsidePoolContent Default { get; } = LoadBundled();
     internal IReadOnlyList<AsideLine> ApprovedLines { get; }
     internal IReadOnlyDictionary<string, string> OpportunityNames { get; }
 
@@ -52,8 +55,15 @@ internal sealed class AsidePoolContent
         var lines = document.Lines.Select(line => new AsideLine(line.Id, line.EventKind, line.SubFamily,
             line.Trait, line.Shape, line.RequiredSlots.ToFrozenDictionary(StringComparer.Ordinal),
             line.Gate is null ? null : new AsideGate(line.Gate.Type, line.Gate.Value),
-            line.Rarity, line.Mode, line.Status, line.Reviewer, line.ApprovalDate, line.Text));
+            line.SelectionReady, line.Rarity, line.Mode, line.Status, line.Reviewer,
+            line.ApprovalDate, line.Text));
         return new AsidePoolContent(lines, document.OpportunityNames);
+    }
+
+    private static AsidePoolContent LoadBundled()
+    {
+        using var stream = CatalogContent.OpenBundled(BundledFile);
+        return Read(stream);
     }
 }
 
@@ -76,6 +86,7 @@ internal sealed class AsideLineDocument
     public string Rarity { get; init; } = "common";
     public required string Mode { get; init; }
     public required string Status { get; init; }
+    public bool SelectionReady { get; init; } = true;
     public string? Reviewer { get; init; }
     public string? ApprovalDate { get; init; }
     public required string Text { get; init; }

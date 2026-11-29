@@ -132,11 +132,14 @@ public sealed class AsidePoolContentTests
     }
 
     [Fact]
-    public void ProductionHasNoNewPoolAndFixedSeedNarrationIsUnchanged()
+    public void ProductionPoolIsLoadedSeparatelyAndNarrationCatalogIsUnchanged()
     {
         using var stream = CatalogContent.OpenBundled("narration-catalog.json");
         var production = JsonNode.Parse(stream)!.AsObject();
         Assert.False(production.ContainsKey("asidePools"));
+        Assert.Equal(152, AsidePoolContent.Default.ApprovedLines.Count);
+        Assert.Equal(17, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
+        Assert.Empty(AsidePoolContent.Default.OpportunityNames);
         Assert.Empty(AsidePoolContent.Empty.ApprovedLines);
         Assert.Empty(AsidePoolContent.Empty.OpportunityNames);
         var narrator = new TemplateRaidNarrator();
@@ -151,6 +154,15 @@ public sealed class AsidePoolContentTests
         _ = Read(Fixture());
         var after = events.Select(evt => narrator.FormatEvent(evt, raider)).ToArray();
         Assert.Equal(before, after);
+    }
+
+    [Fact]
+    public void ProductionPoolKeepsApprovedDependencyBlockedLinesIneligible()
+    {
+        var production = AsidePoolContent.Default;
+        Assert.All(production.ApprovedLines, line => Assert.Equal("approved", line.Status));
+        Assert.False(production.ApprovedLines.Single(line => line.Id == "SX-C-01").SelectionReady);
+        Assert.True(production.ApprovedLines.Single(line => line.Id == "AI-C-08").SelectionReady);
     }
 
     private static JsonObject Fixture() =>

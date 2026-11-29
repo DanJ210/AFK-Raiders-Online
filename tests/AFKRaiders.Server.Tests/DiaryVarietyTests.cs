@@ -118,7 +118,7 @@ public sealed class DiaryVarietyTests
     {
         var legacy = Run(trait, seed, false, 1);
         var disabled = Run(trait, seed, false, 1,
-            new DiaryAsideSelector(false, ReadFixture()));
+            new DiaryAsideSelector(false, AsidePoolContent.Default));
         var enabledEmpty = Run(trait, seed, false, 1,
             new DiaryAsideSelector(true, AsidePoolContent.Empty));
         Assert.Equal(legacy.FullJournal!.Select(evt => evt.Text),
