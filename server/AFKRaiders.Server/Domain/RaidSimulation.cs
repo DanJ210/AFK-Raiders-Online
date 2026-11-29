@@ -1360,11 +1360,11 @@ public sealed class RaidSimulation
             var recipients = raiders.Where(r => participants.Contains(r.PlayerId)).ToArray();
             var primaryTrait = participants.Length == 1 ? participant.PrimaryTrait : null;
             var memories = recipients.Select(recipient => recipient.NarrationMemory).ToArray();
+            var legacyLines = RaiderCommsContent.EligibleLines(kind, activity, primaryTrait);
             var voice = participants.Length == 1 && primaryTrait is not null
-                ? diaryAsideSelector.TrySelect(evt, participant.PlayerId, primaryTrait, memories)
+                ? diaryAsideSelector.TrySelect(evt, participant.PlayerId, primaryTrait, memories, legacyLines)
                 : null;
-            voice ??= NarrationSelectionMemory.Select(
-                RaiderCommsContent.EligibleLines(kind, activity, primaryTrait), memories);
+            voice ??= NarrationSelectionMemory.Select(legacyLines, memories);
             details = new Dictionary<string, string> { ["SelectedLine"] = voice };
         }
         evt = evt with { Details = details };

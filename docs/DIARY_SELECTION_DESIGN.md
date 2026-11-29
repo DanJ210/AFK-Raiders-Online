@@ -345,20 +345,36 @@ Other SI fact/check cells do use “visible awarded item/find” wording; those
 must be rewritten to refer to the private `ItemAllocated.ItemName` and the
 event’s sole participant, not shared receipt text. “Recovered”/“find” wording
 is consistent with the committed allocation receipt. The exact-name gates for
-SI-B/C/G/H-02 and -05 remain necessary; slotless O lines still require a real
+SI-B/C/G/H-02 and -05 remain necessary for their original drafts, except that
+E2 removes them from SI-B-02, SI-C-05, SI-G-05 and SI-H-05 after their
+approved generic-item rewrites. Slotless O lines still require a real
 `ItemAllocated` event and may not name an unverified item or recipient.
 
-## D2 aside catalog contract
+## D2 aside catalog contract (historical, superseded by E1/E2)
 
-The production narration catalog has no aside-pool section and remains
-unchanged. The separate version-1 aside catalog reader accepts an empty
-`lines` array and empty `opportunityNames` object; its only populated catalog
-is a test-only placeholder fixture. The reader exposes approved lines only;
-there is no runtime selection, rendering, new governor or feature flag in D2.
+At D2, the production narration catalog had no aside-pool section and the
+separate version-1 aside catalog's only populated document was a test fixture.
+That historical phase added no runtime selection, rendering, governor or flag.
+E1 later populated the separate production aside catalog while leaving the
+narration catalog and its content version unchanged. The reader exposes
+approved lines only;
 Absent production pools and opportunity mappings therefore preserve the
 existing narration path. Opportunity names must be lowercase noun phrases with
 an article (for example `the lost-and-found`), keyed by exact opportunity ID.
 No name is approved or enabled.
+
+### E2 Part A sparse-pool blend
+
+`DiaryVariety:NewPoolLegacyWeight` is the named legacy weight `K`, default `8`.
+For a private event and trait with `L` eligible new lines, the selector gives
+the existing governor `L` new-line channels plus `K` legacy-pool channels.
+The intended steady-state new share is therefore `L / (L + K)`. A legacy
+channel is resolved through the full existing pool with that same
+`NarrationSelectionMemory`; no second repetition governor or random gameplay
+source is introduced. The weighted path is skipped entirely while
+`DiaryVariety:NewPoolEnabled` is false, preserving byte-identical legacy
+output. This blend is presentation-only and leaves missing slots/gates
+ineligible before the channel set is formed.
 
 Each line has a stable ID, event kind and valid sub-family, trait, J/M/O shape,
 exactly declared slot tokens with their required forms, optional typed fact
@@ -383,10 +399,10 @@ those contracts are not changed here.
 
 ## D3 selector integration (2026-11-28)
 
-`DiaryAsideSelector` now implements the D3 path without loading any pilot line.
-`DiaryVariety:NewPoolEnabled` defaults to false, and startup registers the
-separately versioned production `AsidePoolContent` as empty. Disabled selection
-does not inspect the catalog or slots and therefore records no new memory.
+`DiaryAsideSelector` implements the D3 path. E1 later loads the separately
+versioned production pool; `DiaryVariety:NewPoolEnabled` remains false.
+Disabled selection does not inspect the catalog or slots and therefore records
+no new memory.
 Enabled selection accepts only a singleton participant and matching recipient
 trait, filters to the reader's approved lines, checks event/sub-family and
 typed gates, fills every declared D1 slot from the event, and passes the
@@ -398,6 +414,7 @@ The fixture-only SI row targets private `ItemAllocated` and fills the exact
 structured `ItemName`. The approved opportunity mapping remains empty, so
 `{opportunity}` is always ineligible. Outcome, direction and positive
 shield-loss gate validation supports focused fixture coverage; the C5 pilot
-remains unchanged and unloaded. The 24-hour three-seed/four-trait on/off
+was originally unchanged and unloaded; E1 approvals supersede that sentence.
+The 24-hour three-seed/four-trait on/off
 measurements, gameplay-identity checks and the 29 no-match recommendations are
 in the [D3 report](DIARY_VARIETY_D3_REPORT.md).

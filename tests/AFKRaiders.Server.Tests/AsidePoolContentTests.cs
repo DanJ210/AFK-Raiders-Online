@@ -138,7 +138,7 @@ public sealed class AsidePoolContentTests
         var production = JsonNode.Parse(stream)!.AsObject();
         Assert.False(production.ContainsKey("asidePools"));
         Assert.Equal(152, AsidePoolContent.Default.ApprovedLines.Count);
-        Assert.Equal(17, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
+        Assert.Equal(21, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
         Assert.Empty(AsidePoolContent.Default.OpportunityNames);
         Assert.Empty(AsidePoolContent.Empty.ApprovedLines);
         Assert.Empty(AsidePoolContent.Empty.OpportunityNames);

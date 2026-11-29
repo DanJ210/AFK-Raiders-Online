@@ -5,18 +5,27 @@ namespace AFKRaiders.Server.Content;
 
 internal sealed class DiaryAsideSelector
 {
+    private const int DefaultNewPoolLegacyWeight = 8;
+    private const string LegacyChannelPrefix = "__diary_variety_legacy__:";
     private static readonly Regex SlotToken = new(@"\{([A-Za-z]+)\}", RegexOptions.CultureInvariant);
     private readonly bool enabled;
     private readonly AsidePoolContent content;
+    private readonly int legacyWeight;
 
-    internal DiaryAsideSelector(bool enabled, AsidePoolContent? content = null)
+    internal DiaryAsideSelector(bool enabled, AsidePoolContent? content = null,
+        int newPoolLegacyWeight = DefaultNewPoolLegacyWeight)
     {
+        if (newPoolLegacyWeight <= 0)
+            throw new ArgumentOutOfRangeException(nameof(newPoolLegacyWeight),
+                "The new-pool legacy blend weight must be positive.");
         this.enabled = enabled;
         this.content = content ?? AsidePoolContent.Empty;
+        legacyWeight = newPoolLegacyWeight;
     }
 
     internal string? TrySelect(RaidEvent evt, string speakerId, string primaryTrait,
-        IReadOnlyList<NarrationSelectionMemory> recipients)
+        IReadOnlyList<NarrationSelectionMemory> recipients,
+        IReadOnlyList<string>? legacyLines = null)
     {
         if (!enabled || evt.ParticipantIds.Count != 1 ||
             !string.Equals(evt.ParticipantIds[0], speakerId, StringComparison.Ordinal) ||
@@ -35,8 +44,26 @@ internal sealed class DiaryAsideSelector
             .ToArray();
         if (eligible.Length == 0) return null;
 
-        var template = NarrationSelectionMemory.Select(
-            eligible.Select(line => line.Text).ToArray(), recipients);
+        var newTemplates = eligible.Select(line => line.Text).ToArray();
+        if (legacyLines is not { Count: > 0 }) return SelectNew(newTemplates, eligible, slots, recipients);
+
+        var channels = newTemplates.Concat(Enumerable.Range(0, legacyWeight)
+            .Select(index => $"{LegacyChannelPrefix}{evt.Kind}:{primaryTrait}:{index}"))
+            .ToArray();
+        var selectedChannel = NarrationSelectionMemory.Select(channels, recipients);
+        if (!selectedChannel.StartsWith(LegacyChannelPrefix, StringComparison.Ordinal))
+            return SelectNew([selectedChannel], eligible, slots, recipients,
+                alreadyRecorded: true);
+
+        return NarrationSelectionMemory.Select(legacyLines, recipients);
+    }
+
+    private static string SelectNew(string[] templates, AsideLine[] eligible, DiarySlots slots,
+        IReadOnlyList<NarrationSelectionMemory> recipients, bool alreadyRecorded = false)
+    {
+        var template = alreadyRecorded
+            ? templates[0]
+            : NarrationSelectionMemory.Select(templates, recipients);
         var selected = eligible.Single(line => line.Text == template);
         return FillSlots(selected, slots);
     }

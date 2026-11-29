@@ -369,7 +369,7 @@
       "eventKind": "DeadlineExpired",
       "subFamily": "default",
       "trait": "Gadgeteer",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -378,7 +378,7 @@
       "selectionReady": false,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
-      "text": "At {location}, the deadline arrived before my calculations did."
+      "text": "The deadline arrived at {location} before my calculations did."
     },
     {
       "id": "DL-H-01",
@@ -535,7 +535,7 @@
       "eventKind": "ExtractionDecision",
       "subFamily": "heading",
       "trait": "Cautious",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -1447,7 +1447,7 @@
       "eventKind": "PackingStarted",
       "subFamily": "started",
       "trait": "Brawler",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -1463,7 +1463,7 @@
       "eventKind": "PackingStarted",
       "subFamily": "started",
       "trait": "Cautious",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -1509,7 +1509,7 @@
       "eventKind": "PackingStarted",
       "subFamily": "started",
       "trait": "Hoarder",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -1619,7 +1619,7 @@
       "eventKind": "RobotDefeated",
       "subFamily": "default",
       "trait": "Brawler",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "robot": "exact"
       },
@@ -1659,7 +1659,7 @@
       "eventKind": "RobotDefeated",
       "subFamily": "default",
       "trait": "Cautious",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "robot": "exact"
       },
@@ -1757,7 +1757,7 @@
       "eventKind": "Resilience",
       "subFamily": "default",
       "trait": "Brawler",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "source": "exact"
       },
@@ -2261,7 +2261,7 @@
       "eventKind": "ItemAllocated",
       "subFamily": "default",
       "trait": "Brawler",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "item": "exact"
       },
@@ -2277,17 +2277,13 @@
       "eventKind": "ItemAllocated",
       "subFamily": "default",
       "trait": "Brawler",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "item": "exact"
       },
-      "gate": {
-        "type": "itemName",
-        "value": "Single Sock"
-      },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "{item} is mine now; I'll pretend I fought for it."
@@ -2301,13 +2297,9 @@
       "requiredSlots": {
         "item": "exact"
       },
-      "gate": {
-        "type": "itemName",
-        "value": "Left Boot"
-      },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "{item} is awarded to me; I'll check it twice before celebrating."
@@ -2337,13 +2329,9 @@
       "requiredSlots": {
         "item": "exact"
       },
-      "gate": {
-        "type": "itemName",
-        "value": "Broken Servo"
-      },
       "mode": "Gear obsession",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "Receiving {item} has me wondering how it works inside."
@@ -2357,13 +2345,9 @@
       "requiredSlots": {
         "item": "exact"
       },
-      "gate": {
-        "type": "itemName",
-        "value": "Rusted Spork"
-      },
       "mode": "Loot greed",
       "status": "approved",
-      "selectionReady": false,
+      "selectionReady": true,
       "reviewer": "Human review 2026-11-29",
       "approvalDate": "2026-11-29",
       "text": "An award of {item} goes straight into the collection, pending a debate on its merits."
@@ -2449,7 +2433,7 @@
       "eventKind": "SearchCompleted",
       "subFamily": "default",
       "trait": "Hoarder",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },
@@ -2507,7 +2491,7 @@
       "eventKind": "OpportunityExhausted",
       "subFamily": "default",
       "trait": "Cautious",
-      "shape": "J",
+      "shape": "M",
       "requiredSlots": {
         "location": "exact"
       },

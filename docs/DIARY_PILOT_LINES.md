@@ -35,6 +35,21 @@ IDs as follows:
 | `SI-H-04` | still pending |
 | `SI-H-05` | replaced |
 
+## E2 Part A designer rulings (2026-11-29)
+
+The designer approved the two 12.18% exceptions without wording changes:
+Cautious office/record is accepted at 19/156, and Brawler `My` openers at
+19/156. `DL-G-01` is approved as "The deadline arrived at {location} before
+my calculations did." The 12 slot-position failures remain word-for-word and
+change only their Shape labels from J to M. All 100 eight- or sixteen-line
+sets must still contain every J/M/O shape.
+
+`EL-B-03`'s E1 wording is now the protected-line baseline, and `{activity}`
+belongs in the final grounded-slot dictionary. SI-B-02, SI-C-05, SI-G-05 and
+SI-H-05 no longer carry exact item-name gates: they require only the committed
+private `ItemAllocated` recipient and `{item}`. No other approved runtime gate
+was found to conflict with its approved wording.
+
 ## C5 polish and factual review
 
 C5 changes 107 candidate texts, preserves the 14 KEEP texts and modes before
@@ -122,13 +137,18 @@ terms = {
 old, new = parse(before), parse(after)
 protected = """SH-B-03 SH-B-06 SH-C-06 RS-C-03 RS-C-06 EL-G-03 EL-B-03
 EL-C-03 EL-G-06 RS-B-06 RS-H-05 RS-H-03 RS-G-06 SI-G-04""".split()
+protected_text = {
+    "EL-B-03": '"My boots know a dramatic exit when they hear one."'
+}
 old_by_id = {r["id"]: r for r in old}
 new_by_id = {r["id"]: r for r in new}
 failures = []
 if len(new) != 624 or len(new_by_id) != 624 or len({r["text"] for r in new}) != 624:
     failures.append("candidate count or duplicate")
 for key in protected:
-    if any(old_by_id[key][field] != new_by_id[key][field] for field in ("text", "mode")):
+    expected_text = protected_text.get(key, old_by_id[key]["text"])
+    if (new_by_id[key]["text"] != expected_text or
+            new_by_id[key]["mode"] != old_by_id[key]["mode"]):
         failures.append("protected " + key)
 for label, rows in (("C4", old), ("C5", new)):
     flags = []
@@ -1210,7 +1230,7 @@ guarantee a wound, healing, or survival.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| RS-B-01 | Loot greed | J | {source} | "My stubbornness took the edge off {source}'s hit; I'll take that trade." | `{source}` | no | RS: The Raider values the committed reduction from this source, not a physical award. | approved | Human review 2026-11-29 |
+| RS-B-01 | Loot greed | M | {source} | "My stubbornness took the edge off {source}'s hit; I'll take that trade." | `{source}` | no | RS: The Raider values the committed reduction from this source, not a physical award. | approved | Human review 2026-11-29 |
 | RS-B-02 | Bureaucracy | M | `{source}` | "For {source}, my grit filed a request for a lighter hit." | `{source}` | yes | RS: The imaginary request frames resilience reducing this source's damage, not a real filing. |  |  |
 | RS-B-03 | Gear obsession | O | - | "Grit is a dented helmet for damage, not an off switch." | - | no | RS: The gear analogy explains that resilience reduced damage without guaranteeing complete prevention. |  |  |
 | RS-B-04 | Overconfidence | J | `{source}` | "That reduced hit is an insult to {source}." | `{source}` | no | RS: The boast concerns reduced damage from this source without making it an actual opponent. |  |  |
@@ -1284,7 +1304,7 @@ success follows from the decision.
 | EL-C-01 | False optimism | J | `{location}` | "Choosing a route home counts as a promising start from {location}." | route | no | EL: The chosen route is described as a start, not a successful extraction. |  |  |
 | EL-C-02 | Gear obsession | M | `{location}` | "The route from {location} has convinced my navigation theory to point toward extraction." | route | no | EL: The imagined theory reacts to heading out without guaranteeing navigation. |  |  |
 | EL-C-03 | Genre tension | O | - | "Leaving is the part of the plan that requires actual feet." | feet | no | EL: The joke contrasts the exit decision with the travel it requires, without claiming movement has occurred. | approved | Human review 2026-11-29 |
-| EL-C-04 | Loot greed | J | {location} | "At {location}, the way out makes a better argument than more loot." | way out | no | EL: The exit decision wins over interest in more loot without asserting an item. | approved | Human review 2026-11-29 |
+| EL-C-04 | Loot greed | M | {location} | "At {location}, the way out makes a better argument than more loot." | way out | no | EL: The exit decision wins over interest in more loot without asserting an item. | approved | Human review 2026-11-29 |
 | EL-C-05 | Overconfidence | M | `{location}` | "From {location}, I can choose a way home without pretending the trip is over." | - | no | EL: Choosing the direction is distinguished from reaching the destination. |  |  |
 | EL-C-06 | Gear obsession | O | - | "Even my navigation theory agrees: the route home comes first." | route | no | EL: The imagined theory reflects choosing a route toward extraction, not its safety or completion. |  |  |
 | EL-C-07 | Loot greed | J | `{location}` | "There may be more to find, but I'm heading out from {location}." | - | no | EL: The possibility of further finds is weighed against the decision to head out, not an actual find. |  |  |
@@ -1385,8 +1405,8 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| SI-B-01 | Loot greed | J | {item} | "{item} came with attitude; I respect that." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. | approved | Human review 2026-11-29 |
-| SI-B-02 | Loot greed | J | {item} | "{item} is mine now; I'll pretend I fought for it." | `{item}` | no | SI: Single Sock only and speaker is the visible recipient; no second sock is claimed. | approved | Human review 2026-11-29 |
+| SI-B-01 | Loot greed | M | {item} | "{item} came with attitude; I respect that." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. | approved | Human review 2026-11-29 |
+| SI-B-02 | Loot greed | M | {item} | "{item} is mine now; I'll pretend I fought for it." | `{item}` | no | SI: The speaking Raider must be the visible private ItemAllocated recipient of this exact item; no particular item name, second item or transfer is implied. | approved | Human review 2026-11-29 |
 | SI-B-03 | Genre tension | O | - | "A recovered prize deserves an entrance worthy of a champion." | - | no | SI: The imagined entrance celebrates an awarded find without identifying its owner or value. |  |  |
 | SI-B-04 | Loot greed | J | `{item}` | "My restraint looks ready to brawl over the award of {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; the brawl is figurative. |  |  |
 | SI-B-05 | Loot greed | M | `{item}` | "The award of {item} is one small step for my bragging." | `{item}` | no | SI: Robot Toe only; the awarded mechanical toe inspires a footstep pun without implying ownership. |  |  |
@@ -1402,7 +1422,7 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-C-02 | False optimism | M | `{item}` | "Receiving {item} makes me optimistic about unfinished stories." | `{item}` | no | SI: Lost Diary Page and speaking Raider as recipient only; its name suggests a story without asserting its contents. |  |  |
 | SI-C-03 | Loot greed | O | - | "Even a recovered treasure is no substitute for an exit." | treasure | no | SI: The awarded find prompts a reminder that recovery is not extraction, without naming an owner. |  |  |
 | SI-C-04 | Overconfidence | J | `{item}` | "A measured cheer is enough for {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; no extraction outcome is implied. |  |  |
-| SI-C-05 | Loot greed | M | {item} | "{item} is awarded to me; I'll check it twice before celebrating." | `{item}` | no | SI: Left Boot only; the restraint concerns one visible award without claiming another boot exists or is absent. | approved | Human review 2026-11-29 |
+| SI-C-05 | Loot greed | M | {item} | "{item} is awarded to me; I'll check it twice before celebrating." | `{item}` | no | SI: The speaking Raider must be the visible private ItemAllocated recipient of this exact item; no particular item name, second item or transfer is implied. | approved | Human review 2026-11-29 |
 | SI-C-06 | Gear obsession | O | - | "An awarded find raises equipment questions, not a need for a victory dance." | - | no | SI: The awarded item prompts equipment questions without asserting its usefulness or ownership. |  |  |
 | SI-C-07 | Loot greed | J | `{item}` | "A cautious opinion beats an instant price for {item}." | `{item}` | no | SI: The speaker must be the visible recipient; no inspection or appraisal is claimed. |  |  |
 | SI-C-08 | Overconfidence | M | `{item}` | "My enthusiasm for the discovery of {item} has learned to use its indoor voice." | `{item}` | no | SI: The imagined quiet voice tempers enthusiasm for this visible award, not the surroundings. |  |  |
@@ -1415,7 +1435,7 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-G-02 | False optimism | M | `{item}` | "The award of {item} makes my optimism exactly half full." | `{item}` | no | SI: Half-Full Battery only; the name inspires the joke without claiming charge measurements or ownership. |  |  |
 | SI-G-03 | Genre tension | O | - | "Engineering is calling that recovered object a cliffhanger." | - | no | SI: The awarded object's imagined engineering mystery implies no further experiment. |  |  |
 | SI-G-04 | Overconfidence | J | `{item}` | "I already have three incompatible theories about {item}." | `{item}` | no | SI: The visible awarded item prompts incompatible theories, not an inspection or ownership claim. | approved | Human review 2026-11-29 |
-| SI-G-05 | Gear obsession | M | {item} | "Receiving {item} has me wondering how it works inside." | `{item}` | no | SI: Broken Servo and speaking Raider as recipient only; the name prompts speculation, not an actual repair. | approved | Human review 2026-11-29 |
+| SI-G-05 | Gear obsession | M | {item} | "Receiving {item} has me wondering how it works inside." | `{item}` | no | SI: The speaking Raider must be the visible private ItemAllocated recipient of this exact item; no particular item name, second item or transfer is implied. | approved | Human review 2026-11-29 |
 | SI-G-06 | Loot greed | O | - | "Every recovered object deserves a technical biography." | - | no | SI: The imagined biography responds to an awarded find without inventing its recipient or value. |  |  |
 | SI-G-07 | Genre tension | J | `{item}` | "Even my best imaginary origin story undersells {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient; the story asserts no use or transfer. |  |  |
 | SI-G-08 | Loot greed | M | `{item}` | "Seeing {item} awarded makes me wonder what else might be worth examining." | `{item}` | no | SI: The visible awarded item inspires speculation without claiming its ownership or contents. |  |  |
@@ -1428,7 +1448,7 @@ requires that exact `{item}`; O candidates use no item slot and assert no owner.
 | SI-H-02 | False optimism | M | `{item}` | "The award of {item} convinces me every hoarder's story ends happily." | `{item}` | no | SI: Vintage Comic Book only; the imagined happy ending claims neither ownership nor story details. |  |  |
 | SI-H-03 | Loot greed | O | - | "A recovered object is my favorite argument against moderation." | - | no | SI: The collector uses an awarded find to argue against moderation without claiming its identity or owner. |  |  |
 | SI-H-04 | Gear obsession | M | `{item}` | "Even seeing {item} awarded makes my packing instincts sit up and pay attention." | `{item}` | no | SI: The awarded item triggers a packing-minded reaction, not a transfer or ownership claim. |  |  |
-| SI-H-05 | Loot greed | M | {item} | "An award of {item} goes straight into the collection, pending a debate on its merits." | `{item}` | no | SI: Rusted Spork only; the visible recipient must be the speaker; the comparison admires its combined utensils. | approved | Human review 2026-11-29 |
+| SI-H-05 | Loot greed | M | {item} | "An award of {item} goes straight into the collection, pending a debate on its merits." | `{item}` | no | SI: The speaking Raider must be the visible private ItemAllocated recipient of this exact item; no particular item name, second item or transfer is implied. | approved | Human review 2026-11-29 |
 | SI-H-06 | Loot greed | O | - | "Beside that find, restraint looks terribly underdressed." | - | no | SI: The clothing metaphor describes the collector's reaction to an awarded find, not a transfer. |  |  |
 | SI-H-07 | Genre tension | J | `{item}` | "Restraint looks nervous about {item}." | `{item}` | no | SI: The speaking Raider must be the visible recipient of this exact awarded item. |  |  |
 | SI-H-08 | Overconfidence | M | `{item}` | "Even newly recovered {item} cannot compete with my talent for admiration." | `{item}` | no | SI: The boast admires this visible awarded item without asserting ownership. |  |  |
@@ -1480,7 +1500,7 @@ search, or item loss.
 | SN-H-01 | Overconfidence | J | `{location}` | "The Staycation locker failed to intimidate me with an empty result at {location}." | Staycation locker | no | SN: The boast reacts to the exact committed locker's empty search without claiming a find or later attempt. |  |  |
 | SN-H-02 | Genre tension | M | `{location}` | "The tool cage at {location} yielded nothing to tempt my greed." | tool cage | no | SN: The exact committed tool-cage search yielded nothing without claiming a tool or ownership. |  |  |
 | SN-H-03 | Gear obsession | O | - | "An empty search gives a pouch nothing to celebrate." | pouch | no | SN: The hypothetical pouch emphasizes that the search added no item. |  |  |
-| SN-H-04 | Loot greed | J | {location} | "At {location}, the retail shelf left my counting skills embarrassingly unemployed." | retail shelf | no | SN: The exact committed retail-shelf search yielded nothing to count, not a claim of ownership. | approved | Human review 2026-11-29 |
+| SN-H-04 | Loot greed | M | {location} | "At {location}, the retail shelf left my counting skills embarrassingly unemployed." | retail shelf | no | SN: The exact committed retail-shelf search yielded nothing to count, not a claim of ownership. | approved | Human review 2026-11-29 |
 
 ## SX — OpportunityExhausted
 
@@ -1505,7 +1525,7 @@ container inferred from the node or an earlier event.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|---|
-| SX-C-01 | Loot greed | J | {location} | "A spent chance at {location} deserves a careful sigh." | {location} | no | SX: The exact exhausted opportunity at this committed location is acknowledged without inferring an item or another attempt. | approved | Human review 2026-11-29 |
+| SX-C-01 | Loot greed | M | {location} | "A spent chance at {location} deserves a careful sigh." | {location} | no | SX: The exact exhausted opportunity at this committed location is acknowledged without inferring an item or another attempt. | approved | Human review 2026-11-29 |
 | SX-C-02 | Genre tension | M | `{location}` | "That locker at {location} is past the point of being worth a search." | locker | no | SX: `market-locker` at Market only; the spent opportunity discourages a search without asserting an item. | approved | Human review 2026-11-29 |
 | SX-C-03 | Bureaucracy | O | - | "The humming crate's chance belongs under finished, not postponed." | crate | yes | SX: `humming-crate` at Salvage Yard only; the imagined classification distinguishes exhaustion from delay, not actual paperwork. |  |  |
 | SX-C-04 | Overconfidence | J | `{location}` | "I can accept that the door has closed on this opportunity at {location}." | door | no | SX: The closed door represents the spent chance, not an actual door or another attempt. |  |  |
@@ -1644,7 +1664,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-B-01 | False optimism | J | `{location}` | "Surely the backpack and I can settle our differences at {location}." | backpack | no | PS: The hopeful negotiation concerns packing just begun, not an actual dispute or completed result. |  |  |
 | PS-B-02 | Loot greed | M | `{location}` | "The packing at {location} brings out my unreasonable desire for a bigger bag." | bag | no | PS: The desired bag responds to packing starting; no item or added capacity is claimed. |  |  |
 | PS-B-03 | Gear obsession | O | - | "Even the zipper gets my most intimidating voice as stowing begins." | zipper | no | PS: The imagined fastener meets the start of packing, not a completed arrangement or contents. |  |  |
-| PS-B-04 | Loot greed | J | {location} | "At {location}, greed wants a say about every inch of this bag." | bag | no | PS: Greed reacts to packing beginning without asserting the bag contains cargo. | approved | Human review 2026-11-29 |
+| PS-B-04 | Loot greed | M | {location} | "At {location}, greed wants a say about every inch of this bag." | bag | no | PS: Greed reacts to packing beginning without asserting the bag contains cargo. | approved | Human review 2026-11-29 |
 | PS-B-05 | Overconfidence | M | `{location}` | "The organizing technique at {location} has all the grace of my bear hug." | - | no | PS: The boast compares the newly started packing with a bear hug, not a completed result. |  |  |
 | PS-B-06 | Genre tension | O | - | "Packing earns its own dramatic montage, whether it likes it or not." | - | no | PS: The imagined montage starts with the packing activity and asserts no completed action. |  |  |
 | PS-B-07 | Gear obsession | J | `{location}` | "The backpack meets my strongest stowing opinions at {location}." | backpack | no | PS: The opinion concerns the packing just begun, not a strap state or contents. |  |  |
@@ -1657,7 +1677,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-C-01 | Gear obsession | J | `{location}` | "As the packing begins, my backpack deserves patience at {location}." | backpack | no | PS: The caution concerns packing just started, without asserting a completed arrangement. |  |  |
 | PS-C-02 | False optimism | M | `{location}` | "Stowing at {location} is a good time to believe in orderly zippers." | zippers | no | PS: Hope about a packing fastener is figurative and claims neither equipment condition nor completion. |  |  |
 | PS-C-03 | Genre tension | O | - | "Packing rewards patience more reliably than a heroic speech." | - | no | PS: The comparison responds to packing beginning, not an outcome or item. |  |  |
-| PS-C-04 | Overconfidence | J | {location} | "Starting to pack at {location} is no reason to challenge physics." | bag | no | PS: The understatement concerns beginning to pack, not a filled bag or a completed result. | approved | Human review 2026-11-29 |
+| PS-C-04 | Overconfidence | M | {location} | "Starting to pack at {location} is no reason to challenge physics." | bag | no | PS: The understatement concerns beginning to pack, not a filled bag or a completed result. | approved | Human review 2026-11-29 |
 | PS-C-05 | Loot greed | M | `{location}` | "Organizing the bag at {location} starts before greed gets a vote." | bag | no | PS: The imagined vote concerns packing beginning without claiming any contents. |  |  |
 | PS-C-06 | Loot greed | O | - | "Starting to stow reminds me that space isn't the same as wanting more." | - | no | PS: The Raider compares desire with packing space without asserting a filled bag or added capacity. |  |  |
 | PS-C-07 | Gear obsession | J | `{location}` | "My bag-organizing plans give the zipper a moment to breathe at {location}." | zipper | no | PS: The personified fastener concerns the start of packing, not its condition or the bag's contents. |  |  |
@@ -1686,7 +1706,7 @@ secured extraction. Existing candidate rows still need this factual audit.
 | PS-H-04 | False optimism | J | `{location}` | "Surely the backpack and I can agree on where to begin at {location}." | backpack | no | PS: The hoped-for agreement concerns the start of packing, not a completed fit. |  |  |
 | PS-H-05 | Overconfidence | M | `{location}` | "My packing plans at {location} include a completely reasonable number of imaginary pouches." | pouches | no | PS: The boast concerns a packing preference without claiming specific equipment or completion. |  |  |
 | PS-H-06 | Genre tension | O | - | "Beginning to stow is apparently an emotional occasion." | - | no | PS: The exaggerated emotion responds to the start of packing, not a find or departure. |  |  |
-| PS-H-07 | Overconfidence | J | {location} | "Starting to organize a bag at {location} is my favorite kind of beginning." | bag | no | PS: The boast concerns packing starting, without claiming completion or ownership. | approved | Human review 2026-11-29 |
+| PS-H-07 | Overconfidence | M | {location} | "Starting to organize a bag at {location} is my favorite kind of beginning." | bag | no | PS: The boast concerns packing starting, without claiming completion or ownership. | approved | Human review 2026-11-29 |
 | PS-H-08 | Gear obsession | M | `{location}` | "Beginning to stow at {location} has my mind arranging possible dividers." | dividers | no | PS: The imagined dividers relate to packing, but no actual divider or completed arrangement is claimed. |  |  |
 
 ## PF — PackingCompleted
@@ -1872,7 +1892,7 @@ any reward or that the Raider avoided injury.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RD-B-01 | Overconfidence | J | {robot} | "My confidence calls {robot}'s defeat excellent news." | `{robot}` | no | RD: Anxietick only; the boast responds to its committed defeat without claiming a reward. | approved | Human review 2026-11-29 |
+| RD-B-01 | Overconfidence | M | {robot} | "My confidence calls {robot}'s defeat excellent news." | `{robot}` | no | RD: Anxietick only; the boast responds to its committed defeat without claiming a reward. | approved | Human review 2026-11-29 |
 | RD-B-02 | Genre tension | M | `{robot}` | "In the cleaning drama, {robot} gets the role of defeated star." | `{robot}` | no | RD: Roomba Prime only, committed defeat; no reward or extra action. | approved | Human review 2026-11-29 |
 | RD-B-03 | Genre tension | O | - | "Passive-Aggressor Drone lost the fight but probably not its opinion of me." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; its defeat prompts a figurative opinion, not actual speech. |  |  |
 | RD-B-04 | Gear obsession | J | `{location}` | "That defeated chassis has my gear instincts itching to inspect it at {location}." | chassis | no | RD: Interest in the defeated robot does not claim an inspection or component award. |  |  |
@@ -1881,7 +1901,7 @@ any reward or that the Raider avoided injury.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| RD-C-01 | Genre tension | J | {robot} | "{robot} is defeated and finally off duty." | `{robot}` | no | RD: Roomba Prime only; off duty describes its defeat, not an actual workplace shift. | approved | Human review 2026-11-29 |
+| RD-C-01 | Genre tension | M | {robot} | "{robot} is defeated and finally off duty." | `{robot}` | no | RD: Roomba Prime only; off duty describes its defeat, not an actual workplace shift. | approved | Human review 2026-11-29 |
 | RD-C-02 | Overconfidence | M | {robot} | "{robot} is defeated; my worrying is not." | `{robot}` | no | RD: Anxietick only, defeated; cautious understatement, no HP or pursuit claim. | approved | Human review 2026-11-29 |
 | RD-C-03 | Genre tension | O | - | "Even defeated, Passive-Aggressor Drone probably disapproves of my composure." | Passive-Aggressor Drone | no | RD: Passive-Aggressor Drone only; the imagined judgment follows its defeat, not a spoken exchange. |  |  |
 | RD-C-04 | Gear obsession | J | `{location}` | "That disabled chassis has my equipment instincts considering its design at {location}." | chassis | no | RD: The equipment-minded reaction concerns the defeated chassis without awarding parts. |  |  |
@@ -2146,7 +2166,7 @@ successful extraction; no ownership details or later recovery are implied.
 
 | ID | Mode | Shape | Slots | Candidate line | Concrete | Office | Draft fact and event-specific check | Decision | Reviewer note |
 |---|---|---|---|---|---|---|---|---|
-| DL-G-01 | Gear obsession | J | {location} | "At {location}, the deadline arrived before my calculations did." | timer | no | DL: The imagined timer marks the deadline loss without implying a rescue. | approved | Human review 2026-11-29 |
+| DL-G-01 | Gear obsession | M | {location} | "The deadline arrived at {location} before my calculations did." | timer | no | DL: The committed deadline loss arrived before the imagined calculations; no rescue or later extraction is implied. | approved | Human review 2026-11-29 |
 | DL-G-02 | Genre tension | M | `{location}` | "At {location}, the deadline has all the charm of a stopwatch at zero." | stopwatch | no | DL: The timer comparison concerns an expired deadline, not an actual instrument or extraction. |  |  |
 | DL-G-03 | Overconfidence | O | - | "An expired time limit refuses to negotiate with arithmetic." | - | no | DL: The arithmetic joke concerns the expired deadline, not an actual negotiation or changed time. |  |  |
 | DL-G-04 | Loot greed | J | `{location}` | "The deadline's hourglass leaves my calculations no spare sand at {location}." | hourglass | no | DL: The imagined timer reflects the expired deadline, not an actual acquisition or recovery. |  |  |
@@ -2620,8 +2640,10 @@ for key, group in newsets.items():
 for trait in "BCGH":
     group = [r for r in new if r["id"].split("-")[1] == trait]
     m = metrics(group); n = m["n"]
-    if m["my"] > .12*n or m["icontract"] > .12*n: problems.append(trait + " openers")
-    if m["office"] > .12*n: problems.append(trait + " office")
+    my_limit = 19 if trait == "B" else .12*n
+    office_limit = 19 if trait == "C" else .12*n
+    if m["my"] > my_limit or m["icontract"] > .12*n: problems.append(trait + " openers")
+    if m["office"] > office_limit: problems.append(trait + " office")
     if m["hedge"] > .15*n: problems.append(trait + " hedge")
     if any(x < .06*n or x > .22*n for x in m["modes"]): problems.append(trait + " modes")
     if any(v > 8 for k,v in m["stems"].items() if k != "CHANGE-SYNONYM"):
@@ -2629,7 +2651,10 @@ for trait in "BCGH":
 if len({r["text"] for r in new}) != len(new):
     problems.append("duplicate candidate text")
 for r in new:
-    if r["decision"] or r["note"]: problems.append(r["id"] + " review cells")
+    valid_review = ((not r["decision"] and not r["note"]) or
+                    (r["decision"] == "approved" and
+                     r["note"] == "Human review 2026-11-29"))
+    if not valid_review: problems.append(r["id"] + " review cells")
     if r["mode"] not in modes: problems.append(r["id"] + " unknown mode")
     if not r["fit"].startswith(r["id"].split("-")[0] + ":"):
         problems.append(r["id"] + " fit label")
@@ -2649,11 +2674,16 @@ for r in new:
             problems.append(r["id"] + " J slot not late")
         if r["shape"] == "M" and (first == 0 or not re.search(r"[a-z]", r["text"][last:], re.I)):
             problems.append(r["id"] + " M slot not internal")
+if sum(r["decision"] == "approved" for r in new) != 152:
+    problems.append("approved review count")
 keepers = ("SH-B-03", "SH-B-06", "SH-C-06", "RS-C-03", "RS-C-06", "EL-G-03", "EL-B-03")
 old_by_id = {r["id"]: r for r in old}
 new_by_id = {r["id"]: r for r in new}
+keeper_text = {"EL-B-03": '"My boots know a dramatic exit when they hear one."'}
 for key in keepers:
-    if new_by_id[key] != old_by_id[key]: problems.append(key + " changed keep")
+    if (new_by_id[key]["mode"] != old_by_id[key]["mode"] or
+            new_by_id[key]["text"] != keeper_text.get(key, old_by_id[key]["text"])):
+        problems.append(key + " changed keep")
 priority_text = after.split("\n1. RS-C-03", 1)[1].split("\nHuman approval", 1)[0]
 priority = ["RS-C-03"] + re.findall(r"\b[A-Z]{2}-[BCGH]-\d{2}\b", priority_text)
 if len(priority) != 152 or len(set(priority)) != 152:
@@ -2963,7 +2993,7 @@ def concrete(row):
     anchors = [a.strip().strip("`") for a in row["concrete"].split(",")]
     if not all(a and a.lower() in row["text"].lower() for a in anchors):
         raise ValueError(f"{row['id']}: concrete anchor absent from candidate")
-    allowed = {"{location}", "{condition}", "{source}", "{item}", "{robot}",
+    allowed = {"{location}", "{condition}", "{source}", "{item}", "{robot}", "{activity}",
                "shield", "backpack", "secret hidden pocket", "tea kettle", "single sock"}
     if not all(a.lower() in allowed for a in anchors):
         raise ValueError(f"{row['id']}: concrete anchor outside grounded dictionary")
@@ -3005,7 +3035,10 @@ for key, group in groups.items():
         if fit_count != n:
             failures.append(f"{key}: fit labels")
         for r in group:
-            if r["decision"] or r["reviewer"]:
+            valid_review = ((not r["decision"] and not r["reviewer"]) or
+                            (r["decision"] == "approved" and
+                             r["reviewer"] == "Human review 2026-11-29"))
+            if not valid_review:
                 failures.append(f"{r['id']}: reviewer cells are not blank")
             actual = re.findall(r"\{[^}]+\}", r["text"])
             declared = re.findall(r"\{[^}]+\}", r["slots"])
@@ -3028,6 +3061,8 @@ for key, group in groups.items():
             if r["mode"] not in ("Gear obsession", "Overconfidence", "False optimism",
                                  "Genre tension", "Loot greed", "Bureaucracy"):
                 failures.append(f"{r['id']}: invalid mode")
+if sum(r["decision"] == "approved" for r in rows) != 152:
+    failures.append("Approved review count is not 152")
 
 trait_bad = {t: {s: c for s, c in count.items() if c > 8}
              for t, count in trait_counts.items()}

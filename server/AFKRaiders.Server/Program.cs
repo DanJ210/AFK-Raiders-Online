@@ -33,7 +33,8 @@ builder.Services.AddSingleton<IRaidNarrator>(sp =>
 });
 builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
     builder.Configuration.GetValue("DiaryVariety:NewPoolEnabled", false),
-    AFKRaiders.Server.Content.AsidePoolContent.Default));
+    AFKRaiders.Server.Content.AsidePoolContent.Default,
+    builder.Configuration.GetValue("DiaryVariety:NewPoolLegacyWeight", 8)));
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);

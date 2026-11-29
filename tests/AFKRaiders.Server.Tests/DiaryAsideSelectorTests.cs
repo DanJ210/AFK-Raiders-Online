@@ -100,6 +100,26 @@ public sealed class DiaryAsideSelectorTests
             .TrySelect(evt, "one", "Cautious", [new()]));
     }
 
+    [Fact]
+    public void SparseNewPoolBlendsWithLegacyLinesThroughTheExistingGovernor()
+    {
+        var selector = new DiaryAsideSelector(true, Fixture(), 2);
+        var memory = new NarrationSelectionMemory();
+        var legacy = new[] { "LEGACY A", "LEGACY B", "LEGACY C" };
+        var selected = Enumerable.Range(0, 100)
+            .Select(_ => selector.TrySelect(ItemAllocated("Single Sock"), "one",
+                "Brawler", [memory], legacy))
+            .ToArray();
+
+        var newCount = selected.Count(line =>
+            line?.StartsWith("TEST LINE", StringComparison.Ordinal) == true);
+        Assert.All(selected, line => Assert.NotNull(line));
+        Assert.InRange(newCount, 55, 65);
+        Assert.Contains(selected, line => legacy.Contains(line, StringComparer.Ordinal));
+        Assert.DoesNotContain(selected, line =>
+            line?.Contains("draft only", StringComparison.Ordinal) == true);
+    }
+
     private static string Select(DiaryAsideSelector selector, RaidEvent evt, NarrationSelectionMemory memory) =>
         selector.TrySelect(evt, "one", "Brawler", [memory])
             ?? throw new InvalidOperationException("Expected a fixture line.");
