@@ -17,4 +17,28 @@
     <PackageReference Include="Microsoft.ML.OnnxRuntimeGenAI" Version="0.17.1" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <WebClientDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\web'))</WebClientDirectory>
+  </PropertyGroup>
+
+  <Target Name="BuildWebClient" BeforeTargets="Publish"
+          Condition="'$(BuildWebClient)' != 'false'">
+    <Exec Condition="!Exists('$(WebClientDirectory)\node_modules\.package-lock.json')"
+          WorkingDirectory="$(WebClientDirectory)"
+          Command="npm ci" />
+    <Exec WorkingDirectory="$(WebClientDirectory)" Command="npm run build" />
+  </Target>
+
+  <Target Name="CopyWebClientToPublish" AfterTargets="Publish"
+          Condition="'$(BuildWebClient)' != 'false'">
+    <ItemGroup>
+      <WebClientPublishFiles Include="$(WebClientDirectory)\dist\**\*" />
+    </ItemGroup>
+    <Error Condition="!Exists('$(WebClientDirectory)\dist\index.html')"
+           Text="The Vue build did not produce web\dist\index.html." />
+    <Copy SourceFiles="@(WebClientPublishFiles)"
+          DestinationFiles="@(WebClientPublishFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

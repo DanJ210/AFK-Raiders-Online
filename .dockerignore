@@ -1,0 +1,13 @@
+.git
+.github
+.vs
+.idea
+**/bin
+**/obj
+artifacts
+docs
+server/AFKRaiders.Server/artifacts
+tests
+tools
+web/dist
+web/node_modules

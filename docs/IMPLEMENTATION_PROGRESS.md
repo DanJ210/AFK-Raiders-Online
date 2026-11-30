@@ -10,8 +10,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | DIARY VARIETY F2 (2026-11-29): the 128 F1 high-volume rows were redrafted in place for concrete, trait-specific wording. Twelve designated rows remain word-for-word; the other 116 are replaced, all stay `draft`, and no runtime/catalog/contract surface changed. The 12 Area trait/kind sets have valid activity gates and the four PC2 sets explicitly report the Reason-dependent gate blocker; see the [F1/F2 report](DIARY_VARIETY_F1_REPORT.md). |
-| Active implementation | None. F2 is stopped for designer review. The production pool remains the 152 approved E1 rows with 87 selection-ready and 65 dependency-blocked; `DiaryVariety:NewPoolEnabled` remains false, `NewPoolLegacyWeight` remains 8, and the 128 F1/F2 rows remain documentation-only drafts. No deferred gate, non-F1 pilot row, code, catalog, gameplay, payload, rule version, fingerprint, journal/snapshot/thread contract, commit or push changed by F2. |
+| Last verified step | OPS-1 private live-test hosting deployed and smoke-verified (2026-11-30): combined ASP.NET/Vue deployment, `LiveTesting` fail-closed guards, private ingress, one-replica Container Apps hosting, CI/CD definitions and smoke tooling are verified. The last verified gameplay/content step remains DIARY VARIETY F2, separately stopped for designer review: 128 draft-only rows, no runtime/catalog/contract change; see the [F1/F2 report](DIARY_VARIETY_F1_REPORT.md). |
+| Active implementation | **None.** OPS-1 is deployed, cloud-smoke verified and its protected GitHub OIDC environment is configured. Gameplay, content, balance, timing, ownership, settlement, Signal, narration, F1/F2 wording, rules versions and fingerprints were not changed. DIARY VARIETY F2 remains separately stopped for designer review: the production pool remains the 152 approved E1 rows with 87 selection-ready and 65 dependency-blocked; `DiaryVariety:NewPoolEnabled` remains false, `NewPoolLegacyWeight` remains 8, and the 128 F1/F2 rows remain documentation-only drafts. No commit or push occurred. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -25,18 +25,131 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Decision authority (2026-11-06) | Designer decision: remove the categorical rule that AI cannot decide outcomes, direct systems, or act as agents; future AI participation, including AI-controlled Handlers or Raiders, is allowed subject to approved designs. Remove the offline/zero-cost/no-API-key constraint; cloud-hosted models and paid APIs are allowed. This is permission, not implementation approval. This supersedes the earlier “no AI outcome authority,” “deterministic utility policy,” and “AI voices but never decides” constraints, which remain in the dated ledger history only. Everything else in the frozen list remains unchanged, including trader-only Temptrest, once-per-raid weapon wear, ownership/allocation, once-only settlement, no PvP/theft, no saved opponents as live participants, extraction/KO/pocket semantics, and no Handler economy controls. |
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
-| Current phase | DIARY VARIETY F2 designer review stop. All 116 rejected F1 wordings were replaced with shorter concrete gear/prop lines while 12 protected rows stayed exact. Final checks pass except the explicitly reported PC2 activity-gate target: valid gates would require prohibited personality `Reason` dependence. No approval or runtime work occurred. |
-| Next proposed step | Designer line-by-line review of the F2 rows through the review spreadsheet, including a decision on the PC2 gate requirement. Approvals, replacements, loading and measurement require a later explicit instruction. |
+| Current phase | OPS-1 live-test operation. The active Container App is healthy and two-session smoke-verified behind an exact operator IP allowlist; the protected GitHub environment and OIDC identity are configured. DIARY VARIETY F2 remains at its separate designer review stop. |
+| Next proposed step | Merge/push through the normal review process when authorized, run the required `main` CI/CD once, and approve the `live-test` environment deployment. F2 review is unrelated and remains pending separately. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands |
-| Next action | Await F2 designer review. Do not approve draft rows, load the catalog, enable production selection, build deferred dependencies, edit non-F1 pilot rows, change runtime behavior, or commit/push. |
+| Next action | When code is authorized to push, let the `main` CI upload the exact artifact, approve the protected `live-test` deployment, and verify the same image from GitHub CD. Until then, use the already-running live URL. Keep the current IP `/32` rule updated if the operator IP changes. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
 | Decision authority (BAL-4, 2026-11-04) | Designer decisions: (1) accept 25% overflow sell-back as standing experimental value; a no-cash sink is a possible later arm, not this task; (2) keep High robot HP/raw/rounds 45/18/4 and cap four; (3) mature High KO about 24-25% counts as in band even when the interval straddles the 25% floor; do not tune mature High risk and do not chase differences under ~2 percentage points; (4) [0,8) High KO 55-61% is unacceptable; test the Arm 5 early-High block; (5) run the Arm 4 jackpot re-check as one lever, in independent candidates 4A and 4B; (6) Medium stats, shields and Arm 3 kit gate stay unchanged except Arm 5's explicit age rule; Medium hazard work remains BAL-3; (7) each arm is a separate delta from Arm 3, not stacked. Frozen: trader-only Temptrest, once-per-raid weapon wear, deterministic ownership/allocation, once-only settlement, two shared defeat-reward slots/world, 12% single-weapon slot chance and weapon rules, no Handler economy controls, no PvP/theft, no AI outcome authority, and extraction/KO/pocket semantics. |
 | Decision authority | **2026-11-03: designer set the BAL-4 follow-up contract**: (1) KO targets use two experimental bands — mature play (settlement time 48h+): Low <=10%, Medium 15-25%, High 25-40%; onboarding (first 24h, softer): High <=45%, Medium <=30%, Low <=10%; a 20-30% High participant-fight defeat rate over 96h is the accepted provisional target. (2) Medical ranges stay Low 0-1, Medium 1-2, High 2-4 per raid in the mature window. (3) "Value order" means secured loot value per raid (High > Medium > Low) in the mature window, with a report-only guardrail that High mean net asset change must not stay negative in the mature window (report, do not tune to it yet). (4) Medium robot stats are not staged or retuned in BAL-4; Medium's hazard-driven early/late conflict is deferred to BAL-3; Medium stays 22/12/3. (5) Shields held (price 300, 60% curve, wear x1/x1.5/x2). (6) Keep the four-weapon cap and deterministic ranking. (7) Keep High reward weights 25/25/15/35 and re-measure after Arm 1 before judging them. (8) One lever per experiment arm; no bundling. Earlier: **2026-11-01: user approved the revised BAL-2 proposal**: experimental robot profiles, two shared defeat rewards replacing Depot loot, contribution-ranked round-robin allocation, existing extraction/pocket/KO semantics, removal of the Depot search delay/personality gain, preserved weapon inventory (caps and liquidation deferred to BAL-4), and the "best healing only" solo-High reading as a **balance aspiration** (lesser-loadout wins remain legal; no equipment gate or nonlethal floor). BAL-1/BAL-1S values, trader-only Temptrest, once-per-raid weapon wear, deterministic ownership/allocation and once-only settlement remain frozen. Earlier: 2026-10-17 user confirmed the autonomous Raider economy (Godville-style; Raider sells/buys/equips/repairs/departs; Handler acts only via Signal; deterministic utility policy; AI voices but never decides) as game direction, not an experiment. Exact numbers remain unvalidated balance. Prior HUB-3/HUB-4 choices remain as recorded below. Timing and Signal cost remain experimental; S6 remains design-only |
-| Decisions still open | BAL-4: select Arm 3 weights, 4A, or 4B (or defer the jackpot decision); decide whether Arm 5 replaces Arm 3's under-24h behavior; separately authorize or decline a combined 4B+5 confirmation. No combined arm is authorized. The no-cash sink remains a possible later arm. All balance remains experimental. Medium hazards remain deferred to BAL-3; Medium staging/shared-world clock and shield price/repair/wear changes remain deferred. See [BAL-4 arms](balance/BAL-4-arms.md) and the [BAL-4 proposal](balance/BAL-4-proposal.md). Shield display names remain placeholders; shield and Raider persistence is in-memory only. Robot damage is per round, per active Raider. BAL-1S values remain experimental; other open product decisions remain as recorded below. |
-| Known technical blockers | No known blocker. Balance acceptance choices remain unresolved; persistence/accounts and restart recovery remain prerequisites for external release. Do not restart a user-managed backend for verification |
-| Latest evidence | F2 redraft (2026-11-29): 116 rejected F1 rows replaced, 12 protected exact, 128/128 remain `draft`, all 12 Area trait/kind sets pass 3/3/2 shapes and valid Surveying/Checking/Rummaging gates, and the final lexical/length screens pass. The four PC2 sets have a reported 0/3 activity-gate exception because a valid gate would require prohibited personality `Reason`. E2 Part B remains the last runtime implementation; F2 changed documentation only and is uncommitted/unpushed. |
+| Decisions still open | None for the active live-test deployment. The operator IP allowlist is the active private-ingress model. A later change back to Easy Auth/App Service would require new quota and identity validation. BAL-4/F2 decisions remain unchanged and are outside this slice. Shield and Raider persistence remain in-memory only. |
+| Known technical blockers | No hosting blocker. App Service B1/F1 quota remained zero across tested regions/subscriptions, so the active target is Container Apps. GitHub OIDC/CD is configured with required reviewer DanJ210 and scoped roles, but no remote workflow has run because no commit/push was authorized. Accounts, durable state and restart recovery remain S6 prerequisites for external release. |
+| Latest evidence | OPS-1 deployed live-test verification (2026-11-30): 620/620 Release server tests and 28/28 web tests passed; combined artifact and workflow/Bicep checks passed. Azure subscription 1 hosts one 0.5 CPU / 1 GiB Container App replica at `https://afk-raiders-live-test.graysky-c3b9c7e8.eastus2.azurecontainerapps.io`, protected by an exact operator IPv4 `/32` ingress allowlist. Two independent browser sessions enrolled different development identities, joined one actual two-Raider raid, reported `Connected live`, advanced through autonomous revisions, and owner-authenticated snapshot polling returned 200 for the same shared raid. App Service B1/F1 were blocked by zero operational quota in tested subscriptions/US regions, so the live fallback is Container Apps rather than the reviewed App Service Bicep. F2 evidence is unchanged. |
+
+### OPS-1 private live-test hosting (2026-11-29)
+
+Status: **Live-test deployed and smoke-verified; Container Apps IP allowlist is
+the active private-ingress gate. GitHub OIDC/CD environment setup remains
+pending.**
+
+- Bounded scope: one combined same-origin ASP.NET/Vue deployment artifact; explicit
+  `LiveTesting` environment and `LiveTesting:Enabled` guard; one-replica live
+  Azure Container Apps deployment plus retained App Service definition;
+  reproducible GitHub Actions CI; review-gated OIDC deployment of the tested
+  artifact; private-ingress gate; operational smoke
+  checks; README and handoff updates.
+- Explicit exclusions: no gameplay, economy, combat, balance, timing, outcome,
+  ownership, settlement, Signal, F1/F2 diary content, AI prompt, narration
+  fingerprint, rules version, account, durable-state, SQL, migration, recovery,
+  public matching, PvP/theft or saved-opponent work. The local ONNX model remains
+  external/unbundled. Development identities and in-memory gameplay endpoints
+  remain unavailable in ASP.NET `Production`.
+- Prerequisites satisfied: server-authoritative C# rules, existing SignalR and
+  Development two-identity flow, relative `/api` and `/hubs` client requests,
+  established current rule version, .NET 10 target, and a separately unresolved
+  S6 persistence/account milestone.
+- Azure live target is now fixed: subscription
+  `a88e8a15-c451-4d02-9290-f590345dd878`, resource group
+  `rg-afk-raiders-live-test`, one Container App replica and the operator IP
+  `107.209.11.183/32`. GitHub environment/OIDC protection remains unresolved.
+- Exact next action: create/protect the GitHub `live-test` environment, configure
+  scoped OIDC/CD values, then validate the workflow on a protected `main` run.
+- Stop/handoff rule: stop before provisioning if the private-ingress gate cannot
+  be satisfied. A generated Bicep template is not evidence of a protected live
+  endpoint and does not constitute Production readiness.
+
+Implementation and verification:
+
+- [x] Combined ASP.NET/Vue publish: [server project](../server/AFKRaiders.Server/AFKRaiders.Server.csproj),
+  [startup/static hosting](../server/AFKRaiders.Server/Program.cs), and
+  [artifact verifier](../tools/verify-combined-artifact.mjs).
+- [x] Explicit runtime gate: [runtime policy](../server/AFKRaiders.Server/Hosting/InMemoryGameplayRuntimePolicy.cs),
+  [focused integration tests](../tests/AFKRaiders.Server.Tests/HostingGuardTests.cs),
+  and default-off [configuration](../server/AFKRaiders.Server/appsettings.json).
+  Development remains enabled; only `LiveTesting + LiveTesting:Enabled=true`
+  adds the bounded endpoints/clock; Production stays closed.
+- [x] One-instance protected topology: [Bicep](../infra/live-test/main.bicep)
+  and [operator gate/values](../infra/live-test/README.md). It uses Linux
+  App Service, .NET 10, Always On, WebSockets, client affinity, AVM modules and
+  required Entra Easy Auth authorization. No SQL, identity database grant,
+  autoscale or model bundle is included.
+- [x] CI and deployment definitions: [CI](../.github/workflows/ci.yml) and
+  [live-test CD](../.github/workflows/deploy-live-test.yml), with pinned
+  actions, least workflow permissions, exact-artifact reuse and OIDC. CD now
+  packages the tested release directory into ACR and updates the one-replica
+  Container App after enforcing its private IP rule. The immutable OIDC prefix
+  and exact environment subject are documented.
+- [x] Operational smoke tooling: [live-test smoke](../tools/live-test-smoke.mjs)
+  supports anonymous-ingress rejection and approved separate-session checks for
+  SPA/health, two identities, WebSocket SignalR, polling and an autonomous
+  revision advance.
+- [x] Documentation updated in [README](../README.md), including commands,
+  private ingress, OIDC, restart loss and the non-Production boundary.
+- [x] Verification completed 2026-11-29: `dotnet test ... -c Release`
+  (620/620), all seven `web/tests/*.test.mjs` files (28/28), `npm --prefix web
+  run build`, combined `dotnet publish`, artifact inspection, focused
+  Production/LiveTesting isolated process checks, actionlint 1.7.12 (0 errors)
+  and `az bicep build` (0 errors; four BCP081 upstream type warnings).
+- [x] Cloud deployment and smoke completed 2026-11-30. Resources:
+  subscription `a88e8a15-c451-4d02-9290-f590345dd878`, resource group
+  `rg-afk-raiders-live-test`, Container App `afk-raiders-live-test`,
+  environment `afk-raiders-live-test-env`, ACR `ca731a1a61abacr`, one warm
+  replica, 0.5 CPU / 1 GiB, operator IP allow rule `107.209.11.183/32`.
+- [x] GitHub setup: `live-test` exists with DanJ210 required; all seven
+  `AZURE_*` / `AZURE_CONTAINER_*` environment variables are set; repository
+  approval variable is true; OIDC app
+  `3674676f-07cc-42d1-b91a-e13f6b34ca06` uses the exact immutable environment
+  subject and holds only Reader/AcrPush/Container Apps Contributor at the three
+  required scopes.
+- [x] Rotated/deleted both unused Easy Auth investigation registrations and
+  removed their temporary secret artifacts. Easy Auth is disabled on the active
+  Container App; the IP allowlist is authoritative.
+
+Changed-file handoff:
+
+- Hosting/artifact: [Program.cs](../server/AFKRaiders.Server/Program.cs),
+  [AFKRaiders.Server.csproj](../server/AFKRaiders.Server/AFKRaiders.Server.csproj),
+  [appsettings.json](../server/AFKRaiders.Server/appsettings.json),
+  [runtime policy](../server/AFKRaiders.Server/Hosting/InMemoryGameplayRuntimePolicy.cs),
+  [hosting tests](../tests/AFKRaiders.Server.Tests/HostingGuardTests.cs),
+  [test project](../tests/AFKRaiders.Server.Tests/AFKRaiders.Server.Tests.csproj).
+- Automation/operations: [CI](../.github/workflows/ci.yml),
+  [CD](../.github/workflows/deploy-live-test.yml),
+  [Bicep](../infra/live-test/main.bicep),
+  [infra runbook](../infra/live-test/README.md),
+  [artifact verifier](../tools/verify-combined-artifact.mjs),
+  [Azure smoke](../tools/live-test-smoke.mjs).
+- Handoff/documentation: [README](../README.md) and this ledger.
+
+Limitations and blockers:
+
+- The active Container Apps live test incurs Container App, ACR and Log
+  Analytics charges. It is not a free/zero-cost path. App Service quota blocked
+  the intended B1 plan across tested regions/subscriptions.
+- The protected GitHub `live-test` environment now exists with DanJ210 as a
+  required reviewer, OIDC variables and scoped Azure roles. It has not run a
+  remote workflow because no commit/push was authorized.
+- Easy Auth remains an App Service-ready option but the active Container Apps
+  path uses an exact IP allowlist because the personal-account guest callback
+  returned 401. Only traffic from the recorded operator IP can reach the app.
+- This environment remains one-process, one-instance and fully volatile.
+  Redeploy/restart invalidates access and erases all game state. S6 accounts,
+  durable ownership/state and recovery remain required before external release.
+- No remote GitHub CI/CD run has executed because no commit/push was authorized.
+  The exact same combined-release packaging path was tested directly through
+  ACR and deployed to the live app.
 
 ### DIARY VARIETY F2 high-volume redraft review handoff (2026-11-29)
 

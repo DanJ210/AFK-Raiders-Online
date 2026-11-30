@@ -101,9 +101,107 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 
 Each browser stores its access token per development identity so it can reconnect while the in-memory server state remains alive; enrollment retries reuse a request ID. A server restart erases that state and invalidates access. If the page reports an unavailable or outdated server, restart the server from this checkout and reload the browser. The Vite API proxy defaults to `http://127.0.0.1:5029`; set `VITE_API_PROXY_TARGET` in the environment before starting Vite to target a different local server.
 
-Development identities, enrollment, raid creation, and the in-memory raid service are available only in the ASP.NET Core Development environment. Do not expose this server as a production deployment.
+Development identities, enrollment, raid creation, and the in-memory raid service are available in ASP.NET Core Development and in `LiveTesting` only when its explicit flag is enabled. They are unavailable in Production. Do not expose either in-memory environment without the approved private-ingress gate.
 
 The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it yourself when ready (in-memory sessions/results are lost).
+
+## Combined artifact and private Azure live-test hosting
+
+OPS-1 packages the existing bounded, in-memory game as one same-origin
+ASP.NET artifact. The Vue/Vite app uses the existing relative `/api` and `/hubs`
+requests; no second browser-side simulation is introduced. `dotnet publish`
+builds `web/dist`, copies it into the publish output's `wwwroot`, and the ASP.NET
+host serves the SPA at `/` with static-file/default/fallback behavior. Service
+metadata moved to `/health`; it reports the service name, environment, current
+rules version, volatile persistence type and whether gameplay endpoints are
+enabled, without player state.
+
+From the repository root:
+
+```powershell
+npm --prefix web ci
+node --test web\tests\*.test.mjs
+npm --prefix web run build
+dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release
+dotnet publish server\AFKRaiders.Server\AFKRaiders.Server.csproj -c Release -o artifacts\combined
+node tools\verify-combined-artifact.mjs artifacts\combined
+```
+
+The publish target also runs the Vue build and installs locked web dependencies
+only when `web/node_modules` is absent, so a standalone publish does not omit the
+SPA. The verifier rejects a missing Vue entry point/static asset, a
+server/client/README rules-version mismatch, or a bundled ONNX/GGUF model.
+
+The normal Development experience remains unchanged. A separate
+`LiveTesting` environment enables the existing development identities and
+in-memory SignalR/gameplay only when `LiveTesting:Enabled` is explicitly true.
+For isolated local checks:
+
+```powershell
+$env:ASPNETCORE_ENVIRONMENT = 'LiveTesting'
+$env:LiveTesting__Enabled = 'true'
+dotnet artifacts\combined\AFKRaiders.Server.dll
+```
+
+Do not expose that local command over an unprotected network. In `Production`,
+development enrollment/status/catalog/gameplay routes and the SignalR hub are
+not mapped, and `RaidClock` is not registered, even if `LiveTesting__Enabled` is
+set. The release guard is covered by focused ASP.NET integration tests.
+
+The preferred Azure target is a Linux .NET 10 App Service. The Bicep in
+[infra/live-test/main.bicep](infra/live-test/main.bicep) remains the reviewed
+App Service definition. During the 2026-11-30 deployment, all available
+subscriptions/US regions reported zero operational App Service quota for both
+B1 and F1 and no self-service quota request path was available. The actual live
+test therefore uses one **Azure Container App** replica on one Container Apps
+environment, with external HTTPS ingress restricted to the operator's single
+public IPv4 `/32`. This preserves one in-process server, private ingress and
+WebSocket-capable live traffic while remaining restart-destructive. No
+autoscale, multi-replica deployment, Azure SQL, database grants, migrations or
+model upload is used. Structured Container Apps/Log Analytics logging is
+enabled without gameplay or secret-management coupling. See
+[infra/live-test/README.md](infra/live-test/README.md) for the required Azure
+inputs, current resource names and deployment commands.
+
+CI runs for `main` and pull requests, builds the combined artifact once, tests
+both layers and uploads that exact artifact. The live-test deployment workflow
+downloads that artifact from a successful `main` CI run rather than rebuilding;
+it is additionally blocked on the repository Actions variable
+`LIVE_TEST_DEPLOYMENT_APPROVED=true`. It verifies the Container App has an
+allowlisted private ingress rule, LiveTesting settings, one minimum/maximum
+replica and port 8080, packages the exact tested artifact into ACR, updates the
+Container App, and rechecks the ingress rule. Configure required reviewers on
+the GitHub `live-test` environment before setting the approval variable.
+
+The repository's OIDC customization was read before this configuration was
+documented: `use_immutable_subject=true` and the prefix is
+`repo:DanJ210@16159685/AFK-Raiders-Online@1421607075`. The federated credential
+subject for the environment job is therefore exactly
+`repo:DanJ210@16159685/AFK-Raiders-Online@1421607075:environment:live-test`.
+The deployment identity receives only Container Apps Contributor on the target
+app, AcrPush on the existing registry, and Reader on the environment. Azure
+client secrets are not used by GitHub; a separate app-only Entra secret is not
+required for the active IP-restricted ingress model.
+
+From an allowlisted operator network, run the operational smoke:
+
+```powershell
+$env:AFK_LIVE_TEST_URL = 'https://<approved-live-test-host>'
+node tools\live-test-smoke.mjs
+```
+
+The current script still supports Easy Auth cookies for the preferred future
+App Service path. For the active IP-allowlist path, use two normal private
+browser sessions as verified during deployment. A separate focused server test
+confirms an access token from one
+in-memory process receives `401` after an isolated process restart.
+
+This is restart-destructive staging, not Production readiness. A process
+restart, deployment, revision recycle or scale operation invalidates every
+development access token and erases Raiders, Hub duty, inventory, raid state,
+results and statistics. Reconnect restores nothing and must not be presented as
+recovery. Accounts, durable authoritative state, identity, crash recovery and
+public matching remain S6 release prerequisites.
 
 ## G6: autonomous risk, residence and shared conditions (2026-10-14)
 
