@@ -88,9 +88,9 @@ for (const session of [first, second]) {
   }
 }
 
-const { HubConnectionBuilder, HttpTransportType } = await import(
-  '../web/node_modules/@microsoft/signalr/dist/esm/index.js'
-)
+const { HubConnectionBuilder, HttpTransportType } = (await import(
+  '../web/node_modules/@microsoft/signalr/dist/cjs/index.js'
+)).default
 const startedAt = Date.now()
 let liveConnectionVerified = false
 let pollingSnapshotVerified = false
