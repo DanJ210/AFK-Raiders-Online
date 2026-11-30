@@ -19,6 +19,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [DIARY_SELECTION_DESIGN.md](DIARY_SELECTION_DESIGN.md) | D1 narration slot sources, privacy rules, and proposed opportunity display mapping. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_SELECTION_DESIGN.md) |
 | [DIARY_VARIETY_E2B_REPORT.md](DIARY_VARIETY_E2B_REPORT.md) | E2 Part B slot/gate unlocks, fixed-seed measurements, grammar audit, blockers, and review-stop evidence. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_VARIETY_E2B_REPORT.md) |
 | [DIARY_VARIETY_F1_REPORT.md](DIARY_VARIETY_F1_REPORT.md) | F1/F2 high-volume draft inventory, activity reach, lexical results, rejection redraft and review-stop evidence. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_VARIETY_F1_REPORT.md) |
+| [DIARY_VARIETY_F3_REPORT.md](DIARY_VARIETY_F3_REPORT.md) | F2 review decisions, 54-line load, exact activity gate, fixed-seed repetition measurement and contextual samples. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_VARIETY_F3_REPORT.md) |
 | [DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md) | Proposed uneven diary pacing, unified raid/Hub activity thread, Hub visits, short thoughts, future perks, and story-only leveling; no implementation authorized. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md) |
 
 ### docs/balance/
@@ -60,6 +61,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_VARIETY_PROPOSAL.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_VARIETY_E2B_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_VARIETY_F1_REPORT.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_VARIETY_F3_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-0-baseline.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-1-measurements.md

@@ -4,9 +4,27 @@ import { randomUUID } from 'node:crypto'
 const baseUrl = process.env.AFK_LIVE_TEST_URL?.replace(/\/$/, '')
 if (!baseUrl) throw new Error('AFK_LIVE_TEST_URL is required')
 
-const easyAuthCookieOne = process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE_ONE
-  ?? process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE
-const easyAuthCookieTwo = process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE_TWO
+const mode = process.env.AFK_LIVE_TEST_MODE ?? process.argv[2]
+const supportedModes = [
+  'ip-allowlist',
+  'ip-allowlist-blocked',
+  'easy-auth',
+  'easy-auth-rejection'
+]
+if (!supportedModes.includes(mode)) {
+  throw new Error(
+    `AFK_LIVE_TEST_MODE must be one of: ${supportedModes.join(', ')}`
+  )
+}
+
+const isEasyAuthFunctionalMode = mode === 'easy-auth'
+const easyAuthCookieOne = isEasyAuthFunctionalMode
+  ? process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE_ONE
+    ?? process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE
+  : undefined
+const easyAuthCookieTwo = isEasyAuthFunctionalMode
+  ? process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE_TWO
+  : undefined
 const expectedRulesVersion = 'desperanza-bal-4-arm3-v1'
 const requestTimeoutMs = Number(process.env.AFK_LIVE_TEST_TIMEOUT_MS ?? 150000)
 
@@ -21,21 +39,33 @@ async function fetchText(path, options = {}, easyAuthCookie = easyAuthCookieOne)
   return { response, text: await response.text() }
 }
 
-if (!easyAuthCookieOne) {
+if (mode === 'ip-allowlist-blocked') {
   const { response } = await fetchText('/')
-  assert.ok([401, 302, 303, 307].includes(response.status),
-    `Anonymous root must be protected; received HTTP ${response.status}`)
-  console.log('Private ingress verified: anonymous access is rejected.')
+  assert.equal(response.status, 403,
+    `Blocked network must be rejected by the IP allowlist; received HTTP ${response.status}`)
+  console.log('Private ingress verified: blocked network is rejected with HTTP 403.')
   process.exit(0)
 }
 
-if (!easyAuthCookieTwo) {
+if (mode === 'easy-auth-rejection') {
+  const { response } = await fetchText('/')
+  assert.ok([401, 302, 303, 307].includes(response.status),
+    `Anonymous Easy Auth root must be rejected; received HTTP ${response.status}`)
+  console.log('Easy Auth ingress verified: anonymous access is rejected.')
+  process.exit(0)
+}
+
+if (isEasyAuthFunctionalMode && !easyAuthCookieOne) {
+  throw new Error('AFK_LIVE_TEST_EASY_AUTH_COOKIE_ONE is required for easy-auth mode')
+}
+
+if (isEasyAuthFunctionalMode && !easyAuthCookieTwo) {
   throw new Error('AFK_LIVE_TEST_EASY_AUTH_COOKIE_TWO is required for independent protected sessions')
 }
 
 const { response: rootResponse, text: root } = await fetchText('/')
-assert.equal(rootResponse.status, 200, 'Authenticated root did not return 200')
-assert.match(root, /<div[^>]+id=["']app["']/, 'Authenticated root is not the SPA')
+assert.equal(rootResponse.status, 200, 'Functional root did not return 200')
+assert.match(root, /<div[^>]+id=["']app["']/, 'Functional root is not the SPA')
 
 const { response: healthResponse, text: healthText } = await fetchText('/health')
 assert.equal(healthResponse.status, 200)
@@ -88,9 +118,10 @@ for (const session of [first, second]) {
   }
 }
 
-const { HubConnectionBuilder, HttpTransportType } = await import(
-  '../web/node_modules/@microsoft/signalr/dist/esm/index.js'
+const signalR = await import(
+  '../web/node_modules/@microsoft/signalr/dist/cjs/index.js'
 )
+const { HubConnectionBuilder, HttpTransportType } = signalR.default ?? signalR
 const startedAt = Date.now()
 let liveConnectionVerified = false
 let pollingSnapshotVerified = false
@@ -112,13 +143,20 @@ while (Date.now() - startedAt < requestTimeoutMs) {
   }
 
   if (raidId && !liveConnectionVerified) {
+    const connectionOptions = {
+      accessTokenFactory: () => first.accessToken,
+      transport: HttpTransportType.WebSockets,
+      skipNegotiation: false
+    }
+    if (first.easyAuthCookie) {
+      connectionOptions.headers = { Cookie: first.easyAuthCookie }
+    }
+
     const connection = new HubConnectionBuilder()
-      .withUrl(`${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}`, {
-        accessTokenFactory: () => first.accessToken,
-        headers: { Cookie: first.easyAuthCookie },
-        transport: HttpTransportType.WebSockets,
-        skipNegotiation: false
-      })
+      .withUrl(
+        `${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}`,
+        connectionOptions
+      )
       .build()
     await connection.start()
     assert.equal(connection.state, 'Connected')
@@ -135,7 +173,8 @@ assert.ok(pollingSnapshotVerified, 'Snapshot polling fallback did not return own
 assert.ok(autonomousRevisionVerified, 'No autonomous server revision advanced during the smoke window')
 
 console.log(JSON.stringify({
-  privateIngress: 'authenticated',
+  mode,
+  privateIngress: isEasyAuthFunctionalMode ? 'easy-auth' : 'ip-allowlist',
   root: 'spa',
   health: 'LiveTesting/in-memory',
   identities: 2,

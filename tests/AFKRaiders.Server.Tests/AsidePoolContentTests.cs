@@ -137,8 +137,8 @@ public sealed class AsidePoolContentTests
         using var stream = CatalogContent.OpenBundled("narration-catalog.json");
         var production = JsonNode.Parse(stream)!.AsObject();
         Assert.False(production.ContainsKey("asidePools"));
-        Assert.Equal(152, AsidePoolContent.Default.ApprovedLines.Count);
-        Assert.Equal(87, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
+        Assert.Equal(206, AsidePoolContent.Default.ApprovedLines.Count);
+        Assert.Equal(141, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
         Assert.Empty(AsidePoolContent.Default.OpportunityNames);
         Assert.Empty(AsidePoolContent.Empty.ApprovedLines);
         Assert.Empty(AsidePoolContent.Empty.OpportunityNames);
@@ -163,6 +163,26 @@ public sealed class AsidePoolContentTests
         Assert.All(production.ApprovedLines, line => Assert.Equal("approved", line.Status));
         Assert.False(production.ApprovedLines.Single(line => line.Id == "SX-C-01").SelectionReady);
         Assert.True(production.ApprovedLines.Single(line => line.Id == "AI-C-08").SelectionReady);
+    }
+
+    [Fact]
+    public void ProductionPoolLoadsOnlyTheFiftyFourApprovedF3Rows()
+    {
+        var f3 = AsidePoolContent.Default.ApprovedLines
+            .Where(line => line.Id.StartsWith("AD2-", StringComparison.Ordinal)
+                || line.Id.StartsWith("PC2-", StringComparison.Ordinal)
+                || line.Id.StartsWith("AS-", StringComparison.Ordinal)
+                || line.Id.StartsWith("AC-", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(54, f3.Length);
+        Assert.All(f3, line => Assert.True(line.SelectionReady));
+        Assert.DoesNotContain(f3, line => line.Id == "AD2-B-05" || line.Id == "AD2-B-02");
+        Assert.Equal(14, f3.Count(line =>
+            line.Reviewer == "Human review 2026-11-30; designer rewrite"
+            && line.Shape == "O" && line.RequiredSlots.Count == 0));
+        Assert.Equal(new AsideGate("activity", "Surveying"),
+            f3.Single(line => line.Id == "AD2-B-01").Gate);
     }
 
     private static JsonObject Fixture() =>

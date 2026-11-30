@@ -2,7 +2,7 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-11-29
+Last updated: 2026-11-30
 
 ## Agent handoff checkpoint
 
@@ -10,8 +10,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | OPS-1 private live-test hosting deployed and smoke-verified (2026-11-30): combined ASP.NET/Vue deployment, `LiveTesting` fail-closed guards, private ingress, one-replica Container Apps hosting, CI/CD definitions and smoke tooling are verified. The last verified gameplay/content step remains DIARY VARIETY F2, separately stopped for designer review: 128 draft-only rows, no runtime/catalog/contract change; see the [F1/F2 report](DIARY_VARIETY_F1_REPORT.md). |
-| Active implementation | **None.** OPS-1 is deployed, cloud-smoke verified and its protected GitHub OIDC environment is configured. Gameplay, content, balance, timing, ownership, settlement, Signal, narration, F1/F2 wording, rules versions and fingerprints were not changed. DIARY VARIETY F2 remains separately stopped for designer review: the production pool remains the 152 approved E1 rows with 87 selection-ready and 65 dependency-blocked; `DiaryVariety:NewPoolEnabled` remains false, `NewPoolLegacyWeight` remains 8, and the 128 F1/F2 rows remain documentation-only drafts. No commit or push occurred. |
+| Last verified step | DIARY VARIETY F3 verified and stopped for designer review (2026-11-30): all 128 F2 decisions are recorded, exactly 54 approved rows are loaded, exact `Activity` gating supports Area diary/start/completion, all 54 F2 IDs fire in the 24-hour cohort, all four traits improve versus E2B, and all 12 gameplay-identity pairs remain identical. See the [F3 report](DIARY_VARIETY_F3_REPORT.md). OPS-1 private live-test hosting remains deployed and smoke-verified independently. |
+| Active implementation | **None.** The OPS-1 smoke mode repair is verified (2026-11-30): IP-allowlist functional checks are cookie-free, and blocked-network, Easy Auth functional and Easy Auth rejection checks use separate explicit modes. F3 remains verified and stopped for designer review with `DiaryVariety:NewPoolEnabled` false and `NewPoolLegacyWeight` 8. No gameplay, simulation state, timing, Raider decisions, items, rewards, Signal, balance, outcomes, event payloads, rules versions, fingerprints or journal/snapshot/thread contracts changed. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -22,13 +22,14 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Decision authority (DIARY VARIETY D3, 2026-11-23) | Selection is enabled only by an opt-in setting that is off by default; only approved fixture lines may be selected during D3 and the production pool remains empty. Private singleton events evaluate event/trait, status, committed slots, outcome/fact/sign gates and the existing Part B governor before seeded selection. Missing slots and failed gates are ineligible without placeholders. Shared events retain the current shared aside. Empty or ineligible new pools fall back exactly to the current path. SI uses private `ItemAllocated` and structured `ItemName` only in the test fixture; the pilot wording stays unchanged pending approval. |
 | Decision authority (DIARY VARIETY E1, 2026-11-29) | Human review approves exactly 114 priority lines as written and 38 with supplied replacement text, all with `Human review 2026-11-29`; the other 472 remain unapproved. Load those 152 lines to the versioned production aside pool, keep the production flag off, and run local-only on/off measurements. Keep `EL-B-03` protected with its new wording and `SX-C-01` on `{location}` with the opportunity mapping empty. Preserve D3 private-event/approved-only selection and leave S/G/U and item/robot-gated lines selection-ineligible until their missing dependencies are approved/built. Report rather than fix any content check failure; stop uncommitted for review. |
 | Decision authority (DIARY VARIETY E2 Part A, 2026-11-29) | Apply E1 review rulings exactly: approve Cautious office/record 19/156 and Brawler `My` 19/156 exceptions; replace DL-G-01 only with the supplied text; relabel the 12 J-shape failures without wording changes and verify set-shape coverage; update the EL-B-03 protected baseline and `{activity}` grounded-slot checker. Remove exact item gates from SI-B-02/SI-C-05/SI-G-05/SI-H-05 while retaining private ItemAllocated/{item} eligibility. Blend sparse eligible new pools with the legacy pool per event kind/trait using the existing governor, keeping the flag off and stopping after measurement/checks. Part B slot building is not authorized. |
+| Decision authority (DIARY VARIETY F3, 2026-11-30) | Record the designer's line-by-line review of all 128 F2 rows: 40 approved as written, 14 approved with exact rewrites, 73 rejected, and `AD2-B-05` undecided/draft. Load only the 54 approved lines, preserve each row's existing Gate, remove slots from and relabel the 14 rewritten lines as Shape O, and keep rejected/undecided rows as history but never load them. Add `Activity = <value>` gating only for the three Area event kinds by exact committed `Activity`; missing or different activity is ineligible. Keep production selection off and K=8, private-only trait voice and all frozen contracts unchanged. Approved sets may be smaller than eight or lack shapes; report counts/shapes rather than treating that as failure. Measure locally against E2B and stop for designer review. |
 | Decision authority (2026-11-06) | Designer decision: remove the categorical rule that AI cannot decide outcomes, direct systems, or act as agents; future AI participation, including AI-controlled Handlers or Raiders, is allowed subject to approved designs. Remove the offline/zero-cost/no-API-key constraint; cloud-hosted models and paid APIs are allowed. This is permission, not implementation approval. This supersedes the earlier “no AI outcome authority,” “deterministic utility policy,” and “AI voices but never decides” constraints, which remain in the dated ledger history only. Everything else in the frozen list remains unchanged, including trader-only Temptrest, once-per-raid weapon wear, ownership/allocation, once-only settlement, no PvP/theft, no saved opponents as live participants, extraction/KO/pocket semantics, and no Handler economy controls. |
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
-| Current phase | OPS-1 live-test operation. The active Container App is healthy and two-session smoke-verified behind an exact operator IP allowlist; the protected GitHub environment and OIDC identity are configured. DIARY VARIETY F2 remains at its separate designer review stop. |
-| Next proposed step | Merge/push through the normal review process when authorized, run the required `main` CI/CD once, and approve the `live-test` environment deployment. F2 review is unrelated and remains pending separately. |
+| Current phase | DIARY VARIETY F3 is verified and stopped for designer review. OPS-1 remains deployed and healthy independently of this local-only, default-off narration-content work. |
+| Next proposed step | Designer reviews the F3 report, contextual samples and measurement. Do not enable the production flag, change K, alter gameplay or commit/push during this stop. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands |
-| Next action | When code is authorized to push, let the `main` CI upload the exact artifact, approve the protected `live-test` deployment, and verify the same image from GitHub CD. Until then, use the already-running live URL. Keep the current IP `/32` rule updated if the operator IP changes. |
+| Next action | Review [DIARY_VARIETY_F3_REPORT.md](DIARY_VARIETY_F3_REPORT.md). Keep the default-off catalog and K=8 unchanged until a later explicit decision. OPS-1 deployment authorization remains a separate action. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
@@ -92,9 +93,17 @@ Implementation and verification:
   Container App after enforcing its private IP rule. The immutable OIDC prefix
   and exact environment subject are documented.
 - [x] Operational smoke tooling: [live-test smoke](../tools/live-test-smoke.mjs)
-  supports anonymous-ingress rejection and approved separate-session checks for
-  SPA/health, two identities, WebSocket SignalR, polling and an autonomous
+  provides separate IP-allowlist and Easy Auth functional modes, plus distinct
+  blocked-network and anonymous Easy Auth rejection checks. Functional checks
+  cover SPA/health, two identities, WebSocket SignalR, polling and an autonomous
   revision advance.
+- [x] Smoke mode repair verified 2026-11-30 against an isolated Release
+  combined publish: `ip-allowlist` completed cookie-free SPA/health,
+  two-identity, WebSocket, polling and revision-advance checks while an Easy
+  Auth cookie variable was present but deliberately unused.
+  `ip-allowlist-blocked` accepted a mock HTTP 403 independently, and
+  `easy-auth-rejection` accepted a mock login redirect independently.
+  `node --check` and `git diff --check` passed.
 - [x] Documentation updated in [README](../README.md), including commands,
   private ingress, OIDC, restart loss and the non-Production boundary.
 - [x] Verification completed 2026-11-29: `dotnet test ... -c Release`
@@ -141,6 +150,11 @@ Limitations and blockers:
 - The protected GitHub `live-test` environment now exists with DanJ210 as a
   required reviewer, OIDC variables and scoped Azure roles. It has not run a
   remote workflow because no commit/push was authorized.
+- The repaired smoke harness was verified locally against an isolated
+  published LiveTesting server. A fresh operator allowlist run against Azure
+  and a genuinely blocked external network remain separate deployment-time
+  checks; the local rejection checks prove the two mode contracts with fixed
+  HTTP responses.
 - Easy Auth remains an App Service-ready option but the active Container Apps
   path uses an exact IP allowlist because the personal-account guest callback
   returned 401. Only traffic from the recorded operator IP can reach the app.
@@ -150,6 +164,27 @@ Limitations and blockers:
 - No remote GitHub CI/CD run has executed because no commit/push was authorized.
   The exact same combined-release packaging path was tested directly through
   ACR and deployed to the live app.
+
+### DIARY VARIETY F3 review handoff (2026-11-30)
+
+- [x] Record the 40 approved-as-written, 14 approved-with-rewrite, 73 rejected
+  and 1 undecided F2 rows without changing a non-F1/F2 row or the seven pending
+  SI wording changes.
+- [x] Load exactly 54 approved F2 rows and leave rejected/undecided history
+  unloaded; the 14 rewrites have no slots and Shape `O`.
+- [x] Add and test exact committed `Activity` gating for Area diary,
+  activity-start and activity-completion lines, including match, mismatch and
+  missing cases.
+- [x] Measure the same 24-hour / seeds 101/202/303 / four-trait cohort: all 54 F2
+  IDs fire, every trait improves versus E2B and all 12 gameplay-identity pairs
+  match.
+- [x] Focused diary tests: 103/103. Full server rerun: 624/624. Web tests:
+  28/28. Vue build, changed-doc local links and `git diff --check`: pass.
+  The first full server run had one unrelated cancellation-timing failure that
+  passed immediately in isolation; the complete rerun was clean.
+- [x] Verify flag-off 24-hour journal text byte-for-byte for 12/12 fixed-seed
+  pairs and keep production flag false with K=8.
+- [ ] Designer review of [the F3 report](DIARY_VARIETY_F3_REPORT.md).
 
 ### DIARY VARIETY F2 high-volume redraft review handoff (2026-11-29)
 

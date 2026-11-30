@@ -43,10 +43,14 @@ can select approved asides behind the default-off
 E1 loaded 152 approved production rows for local measurement, and E2 Part B
 brought committed location/activity/source, extraction-outcome and positive
 shield-loss gates to 87 selection-ready rows with 65 still dependency-blocked.
-The blend keeps `NewPoolLegacyWeight` at 8, missing facts or gates fall back,
-and gameplay/rules/fingerprints are unchanged. See the
+F3 records the 2026-11-30 F2 review and loads 54 approved Area
+diary/activity/personality rows, bringing the off-by-default production pool
+to 206 approved rows with 141 selection-ready and 65 dependency-blocked.
+The blend keeps `NewPoolLegacyWeight` at 8, missing facts or failed exact
+activity gates fall back, and gameplay/rules/fingerprints are unchanged. See the
 [D3 report](docs/DIARY_VARIETY_D3_REPORT.md) and
-[E2 Part B report](docs/DIARY_VARIETY_E2B_REPORT.md).
+[E2 Part B](docs/DIARY_VARIETY_E2B_REPORT.md) and
+[F3 reports](docs/DIARY_VARIETY_F3_REPORT.md).
 
 - [Implementation progress](docs/IMPLEMENTATION_PROGRESS.md): authoritative agent handoff checkpoint, marked step checklists, milestone status, verification evidence, and next actions.
 - [Main-game coverage map](docs/IMPLEMENTATION_PROGRESS.md#main-game-design-coverage-map-2026-10-12): implemented/partial/missing original systems, multiplayer adaptations, and proposed G1-G7 delivery beginning with complete Comms and the loot/value/home loop. This is a roadmap, not new runtime behavior.
@@ -187,14 +191,27 @@ From an allowlisted operator network, run the operational smoke:
 
 ```powershell
 $env:AFK_LIVE_TEST_URL = 'https://<approved-live-test-host>'
+$env:AFK_LIVE_TEST_MODE = 'ip-allowlist'
 node tools\live-test-smoke.mjs
 ```
 
-The current script still supports Easy Auth cookies for the preferred future
-App Service path. For the active IP-allowlist path, use two normal private
-browser sessions as verified during deployment. A separate focused server test
-confirms an access token from one
-in-memory process receives `401` after an isolated process restart.
+`ip-allowlist` runs the functional SPA, health, two-identity, SignalR, polling
+and autonomous-cycle checks without sending Easy Auth cookies. Rejection checks
+are intentionally separate: run `ip-allowlist-blocked` only from a network that
+should receive HTTP 403, and run `easy-auth-rejection` anonymously against an
+Easy Auth-protected host to verify HTTP 401 or a login redirect.
+
+The preferred future App Service path uses:
+
+```powershell
+$env:AFK_LIVE_TEST_MODE = 'easy-auth'
+$env:AFK_LIVE_TEST_EASY_AUTH_COOKIE_ONE = '<first-session-cookie>'
+$env:AFK_LIVE_TEST_EASY_AUTH_COOKIE_TWO = '<second-session-cookie>'
+node tools\live-test-smoke.mjs
+```
+
+A separate focused server test confirms an access token from one in-memory
+process receives `401` after an isolated process restart.
 
 This is restart-destructive staging, not Production readiness. A process
 restart, deployment, revision recycle or scale operation invalidates every
