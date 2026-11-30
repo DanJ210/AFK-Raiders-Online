@@ -113,7 +113,7 @@ while (Date.now() - startedAt < requestTimeoutMs) {
 
   if (raidId && !liveConnectionVerified) {
     const connection = new HubConnectionBuilder()
-      .withUrl(`${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}`, {
+      .withUrl(`${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}&access_token=${encodeURIComponent(first.accessToken)}`, {
         accessTokenFactory: () => first.accessToken,
         headers: { Cookie: first.easyAuthCookie },
         transport: HttpTransportType.WebSockets,
