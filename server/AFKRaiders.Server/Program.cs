@@ -1,10 +1,20 @@
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Hosting;
 using AFKRaiders.Server.Realtime;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.Extensions.FileProviders;
 using System.Threading.Channels;
 
 var builder = WebApplication.CreateBuilder(args);
+var publishedWebRoot = Path.Combine(AppContext.BaseDirectory, "wwwroot");
+if (Directory.Exists(publishedWebRoot))
+{
+    builder.Environment.WebRootPath = publishedWebRoot;
+    builder.Environment.WebRootFileProvider = new PhysicalFileProvider(publishedWebRoot);
+}
+var gameplayRuntime = new InMemoryGameplayRuntimePolicy(builder.Environment, builder.Configuration);
+builder.Services.AddSingleton(gameplayRuntime);
 
 var narrativeChannel = Channel.CreateBounded<NarrativeEnrichmentRequest>(new BoundedChannelOptions(8)
 {
@@ -54,7 +64,7 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>()));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
-if (builder.Environment.IsDevelopment())
+if (gameplayRuntime.IsGameplayEnabled)
 {
     builder.Services.AddHostedService<RaidClock>();
 }
@@ -69,16 +79,47 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
-app.MapGet("/", () => Results.Ok(new
+app.UseDefaultFiles();
+app.UseStaticFiles();
+app.Use(async (context, next) =>
+{
+    await next();
+
+    if (context.Response.HasStarted
+        || context.Request.Method is not ("GET" or "HEAD")
+        || context.Request.Path.StartsWithSegments("/api")
+        || context.Request.Path.StartsWithSegments("/hubs"))
+    {
+        return;
+    }
+
+    var webRoot = app.Environment.WebRootPath
+        ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+    var indexPath = Path.Combine(webRoot, "index.html");
+    if (context.Response.StatusCode == StatusCodes.Status404NotFound && File.Exists(indexPath))
+    {
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(indexPath, context.RequestAborted);
+    }
+});
+
+app.MapGet("/health", () => Results.Ok(new
 {
     service = "AFK Raiders Online",
     environment = app.Environment.EnvironmentName,
-    rulesVersion = RaidSimulation.RulesVersion
+    rulesVersion = RaidSimulation.RulesVersion,
+    statePersistence = "InMemory",
+    gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled
 }));
 
-if (app.Environment.IsDevelopment())
+if (gameplayRuntime.IsDevelopment)
 {
     app.UseCors();
+}
+
+if (gameplayRuntime.IsGameplayEnabled)
+{
     app.MapGet("/api/dev/status", (INarrativeGenerator generator) => Results.Ok(new
     {
         rulesVersion = RaidSimulation.RulesVersion,
