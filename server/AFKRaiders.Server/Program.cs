@@ -96,8 +96,10 @@ app.Use(async (context, next) =>
     var webRoot = app.Environment.WebRootPath
         ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
     var indexPath = Path.Combine(webRoot, "index.html");
-    if (File.Exists(indexPath))
+    if (context.Response.StatusCode == StatusCodes.Status404NotFound && File.Exists(indexPath))
     {
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        context.Response.ContentType = "text/html; charset=utf-8";
         await context.Response.SendFileAsync(indexPath, context.RequestAborted);
     }
 });

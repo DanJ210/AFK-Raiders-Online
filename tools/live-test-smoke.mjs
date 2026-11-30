@@ -154,7 +154,7 @@ while (Date.now() - startedAt < requestTimeoutMs) {
 
     const connection = new HubConnectionBuilder()
       .withUrl(
-        `${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}`,
+        `${baseUrl}/hubs/raid?raidId=${encodeURIComponent(raidId)}&access_token=${encodeURIComponent(first.accessToken)}`,
         connectionOptions
       )
       .build()

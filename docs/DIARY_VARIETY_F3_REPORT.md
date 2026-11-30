@@ -16,8 +16,8 @@ flag remains `false`; `DiaryVariety:NewPoolLegacyWeight` remains `8`.
   Signal, balance, outcome, event-payload, rules-version, fingerprint,
   journal/snapshot/thread or narrator-contract behavior.
 - The seven pending SI wording changes remain pending. No catalog text contains
-  the periodless acronym; A.R.C. spelling remains perioded.
-- No F3 commit is present in the worktree history, and no push occurred.
+  raw `ARC`; A.R.C. spelling remains perioded.
+- No push occurred after the local F3 stop-for-review handoff.
 
 ## Human-review decisions
 

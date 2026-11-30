@@ -173,9 +173,10 @@ downloads that artifact from a successful `main` CI run rather than rebuilding;
 it is additionally blocked on the repository Actions variable
 `LIVE_TEST_DEPLOYMENT_APPROVED=true`. It verifies the Container App has an
 allowlisted private ingress rule, LiveTesting settings, one minimum/maximum
-replica and port 8080, packages the exact tested artifact into ACR, updates the
-Container App, and rechecks the ingress rule. Configure required reviewers on
-the GitHub `live-test` environment before setting the approval variable.
+replica and port 8080, builds and pushes a container image from the exact tested
+artifact on the GitHub runner, updates the Container App, and rechecks the
+ingress rule. Configure required reviewers on the GitHub `live-test` environment
+before setting the approval variable.
 
 The repository's OIDC customization was read before this configuration was
 documented: `use_immutable_subject=true` and the prefix is

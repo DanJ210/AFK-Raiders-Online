@@ -19,6 +19,9 @@ jobs:
     if: >-
       ${{
         github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.head_branch == 'main' &&
         vars.LIVE_TEST_DEPLOYMENT_APPROVED == 'true'
       }}
     runs-on: ubuntu-latest
@@ -51,7 +54,7 @@ jobs:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          auth-type: OIDC
+          auth-type: SERVICE_PRINCIPAL
 
       - name: Enforce Container Apps and private-ingress gates
         shell: bash
@@ -105,16 +108,18 @@ jobs:
 
           printf 'Private IP ingress, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build exact tested artifact into container image
+      - name: Build and push exact tested container image on runner
         shell: bash
         run: |
           set -euo pipefail
-          image="afk-raiders-live-test:${GITHUB_SHA}"
-          az acr build \
-            --registry "${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}" \
-            --image "$image" \
-            deployment
-          echo "DEPLOY_IMAGE=${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}.azurecr.io/$image" >> "$GITHUB_ENV"
+          registry_name="${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}"
+          image="$registry_name.azurecr.io/afk-raiders-live-test:${{ github.event.workflow_run.head_sha }}-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}"
+
+          az acr login --name "$registry_name"
+          docker build --tag "$image" deployment
+          docker push "$image"
+
+          printf 'DEPLOY_IMAGE=%s\n' "$image" >> "$GITHUB_ENV"
 
       - name: Deploy exact tested image
         shell: bash

@@ -136,9 +136,12 @@ The CD workflow fails before deployment unless:
 - port is 8080 and external ingress is enabled;
 - at least one IP allow rule exists.
 
-It never rebuilds during deployment. It downloads the `combined-release`
-artifact from the successful `main` CI run that triggered it and uses ACR to
-package that exact directory into an image.
+It never rebuilds the application during deployment. It downloads the
+`combined-release` artifact from the successful `main` CI run that triggered
+it, builds the container image on the GitHub-hosted runner from that exact
+directory and its included Dockerfile, and pushes the image to ACR. The
+existing `AcrPush` role authorizes that registry login and push; ACR does not
+schedule a separate build task.
 
 ## Smoke and restart limitation
 

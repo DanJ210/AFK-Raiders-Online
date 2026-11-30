@@ -11,7 +11,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | DIARY VARIETY F3 verified and stopped for designer review (2026-11-30): all 128 F2 decisions are recorded, exactly 54 approved rows are loaded, exact `Activity` gating supports Area diary/start/completion, all 54 F2 IDs fire in the 24-hour cohort, all four traits improve versus E2B, and all 12 gameplay-identity pairs remain identical. See the [F3 report](DIARY_VARIETY_F3_REPORT.md). OPS-1 private live-test hosting remains deployed and smoke-verified independently. |
-| Active implementation | **None.** The OPS-1 smoke mode repair is verified (2026-11-30): IP-allowlist functional checks are cookie-free, and blocked-network, Easy Auth functional and Easy Auth rejection checks use separate explicit modes. F3 remains verified and stopped for designer review with `DiaryVariety:NewPoolEnabled` false and `NewPoolLegacyWeight` 8. No gameplay, simulation state, timing, Raider decisions, items, rewards, Signal, balance, outcomes, event payloads, rules versions, fingerprints or journal/snapshot/thread contracts changed. |
+| Active implementation | **None.** The OPS-1 deployment packaging repair is verified (2026-11-30): the GitHub runner builds the exact tested artifact's container image locally, authenticates to ACR with the existing OIDC identity, pushes with `AcrPush`, and deploys the resulting unique image. The runbook and README now describe that packaging location. No gameplay, infrastructure roles, application runtime, rules version, or deployment target changed. F3 remains verified and stopped for designer review. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -89,9 +89,15 @@ Implementation and verification:
 - [x] CI and deployment definitions: [CI](../.github/workflows/ci.yml) and
   [live-test CD](../.github/workflows/deploy-live-test.yml), with pinned
   actions, least workflow permissions, exact-artifact reuse and OIDC. CD now
-  packages the tested release directory into ACR and updates the one-replica
-  Container App after enforcing its private IP rule. The immutable OIDC prefix
-  and exact environment subject are documented.
+  builds the image from the tested release directory on the GitHub runner,
+  pushes it to ACR with `AcrPush`, and updates the one-replica Container App
+  after enforcing its private IP rule. The immutable OIDC prefix and exact
+  environment subject are documented.
+- [x] Runner packaging repair verified 2026-11-30: the deployment workflow
+  no longer calls `az acr build`; its packaging step uses `az acr login`,
+  `docker build` and `docker push` against the included artifact Dockerfile.
+  Targeted `git diff --check` and VS Code workflow diagnostics passed; the
+  corrected remote workflow has not executed yet.
 - [x] Operational smoke tooling: [live-test smoke](../tools/live-test-smoke.mjs)
   provides separate IP-allowlist and Easy Auth functional modes, plus distinct
   blocked-network and anonymous Easy Auth rejection checks. Functional checks
@@ -162,8 +168,9 @@ Limitations and blockers:
   Redeploy/restart invalidates access and erases all game state. S6 accounts,
   durable ownership/state and recovery remain required before external release.
 - No remote GitHub CI/CD run has executed because no commit/push was authorized.
-  The exact same combined-release packaging path was tested directly through
-  ACR and deployed to the live app.
+  The prior combined-release image was tested through `az acr build` and
+  deployed to the live app; the corrected runner-local build/push path remains
+  workflow-validated but has not executed remotely.
 
 ### DIARY VARIETY F3 review handoff (2026-11-30)
 
