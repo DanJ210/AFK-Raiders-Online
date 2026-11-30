@@ -112,7 +112,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          image="afk-raiders-live-test:${GITHUB_SHA}"
+          image="afk-raiders-live-test:${{ github.event.workflow_run.head_sha }}-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}"
           az acr build \
             --registry "${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}" \
             --image "$image" \
