@@ -96,6 +96,8 @@ internal sealed class DiaryAsideSelector
             "robotName" => slots.Robot == gate.Value,
             "itemName" => slots.Item == gate.Value,
             "location" => slots.Location == gate.Value,
+            "activity" => evt.Kind is "AreaDiary" or "AreaActivityStarted" or "AreaActivityCompleted"
+                && evt.Activity == gate.Value,
             "opportunityId" => evt.OpportunityId == gate.Value,
             "outcome" => gate.Value switch
             {

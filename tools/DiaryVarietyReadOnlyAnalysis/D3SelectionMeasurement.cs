@@ -79,6 +79,9 @@ internal static class D3SelectionMeasurement
             .Distinct(StringComparer.Ordinal)
             .Order()
             .ToArray();
+        var f3Lines = poolContent.ApprovedLines.Where(IsF3).ToArray();
+        var f3Quotes = runs.SelectMany(run => run.On.Quotes)
+            .Where(quote => quote.NewLineId is not null && IsF3Id(quote.NewLineId)).ToArray();
         var grammarSlotValues = GrammarSlotValues(runs.SelectMany(run => run.On.Journal));
 
         Console.WriteLine(JsonSerializer.Serialize(new
@@ -92,6 +95,43 @@ internal static class D3SelectionMeasurement
             SelectionReadyLines = poolContent.ApprovedLines.Count(line => line.SelectionReady),
             OpportunityNames = poolContent.OpportunityNames.Count,
             FiredLineIds = firedLineIds,
+            F3ApprovedLines = f3Lines.Length,
+            F3SelectionReadyLines = f3Lines.Count(line => line.SelectionReady),
+            F3FiredLineIds = f3Quotes.Select(quote => quote.NewLineId!)
+                .Distinct(StringComparer.Ordinal).Order().ToArray(),
+            F3NeverFired = f3Lines.Where(line =>
+                    !f3Quotes.Any(quote => quote.NewLineId == line.Id))
+                .Select(line => new
+                {
+                    line.Id,
+                    Reason = NeverFiredReason(line, runs)
+                }).ToArray(),
+            F3MostUsedByTraitKind = f3Quotes.GroupBy(quote => (quote.Trait, quote.Kind))
+                .OrderBy(group => group.Key.Trait, StringComparer.Ordinal)
+                .ThenBy(group => group.Key.Kind, StringComparer.Ordinal)
+                .Select(group => group.GroupBy(quote => (quote.NewLineId, quote.Text))
+                    .OrderByDescending(lines => lines.Count())
+                    .ThenBy(lines => lines.Key.NewLineId, StringComparer.Ordinal)
+                    .ThenBy(lines => lines.Key.Text, StringComparer.Ordinal)
+                    .Select(lines => new
+                    {
+                        Trait = group.Key.Trait,
+                        Kind = group.Key.Kind,
+                        Id = lines.Key.NewLineId,
+                        Rendered = lines.Key.Text,
+                        Count = lines.Count()
+                    }).First()).ToArray(),
+            F3ByKind = f3Quotes.GroupBy(quote => quote.Kind)
+                .OrderBy(group => group.Key, StringComparer.Ordinal)
+                .Select(group => new
+                {
+                    Kind = group.Key,
+                    NewPool = group.Count(),
+                    DistinctNewLines = group.Select(quote => quote.NewLineId)
+                        .Distinct(StringComparer.Ordinal).Count()
+                }).ToArray(),
+            Top20 = TopLinesByTrait(runs.SelectMany(run => run.On.Quotes), 20),
+            F3Samples = F3Samples(f3Quotes, 30),
             NeverFiredEligibleLineIds = poolContent.ApprovedLines
                 .Where(line => line.SelectionReady && !firedLineIds.Contains(line.Id, StringComparer.Ordinal))
                 .Select(line => line.Id).Order().ToArray(),
@@ -126,7 +166,7 @@ internal static class D3SelectionMeasurement
         var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
         var journal = projection.FullJournal ??
             throw new InvalidOperationException("D3 measurement requires the full journal.");
-        var quotes = MeasureQuotes(journal, matchers);
+        var quotes = MeasureQuotes(trait.ToString(), journal, matchers);
         return new RunResult(
             trait.ToString(),
             seed,
@@ -181,7 +221,8 @@ internal static class D3SelectionMeasurement
         };
     }
 
-    private static List<Quote> MeasureQuotes(IReadOnlyList<HandlerJournalEntryView> journal,
+    private static List<Quote> MeasureQuotes(string trait,
+        IReadOnlyList<HandlerJournalEntryView> journal,
         IReadOnlyList<(string Id, Regex Pattern)> matchers)
     {
         var quotes = new List<Quote>();
@@ -196,7 +237,10 @@ internal static class D3SelectionMeasurement
             if (matches.Length > 1)
                 throw new InvalidOperationException($"Rendered aside matches multiple IDs: {string.Join(", ", matches)}");
             var newLineId = matches.SingleOrDefault();
-            quotes.Add(new Quote(entry.Kind, text, newLineId is not null, newLineId,
+            var eventText = entry.FactsText ??
+                entry.Text[..index].TrimEnd();
+            quotes.Add(new Quote(trait, entry.Sequence, entry.At, entry.Kind, eventText, text,
+                newLineId is not null, newLineId,
                 quotes.TakeLast(20).Any(previous => previous.Text == text),
                 quotes.TakeLast(50).Any(previous => previous.Text == text)));
         }
@@ -225,8 +269,83 @@ internal static class D3SelectionMeasurement
             .OrderByDescending(group => group.Count())
             .ThenBy(group => group.Key, StringComparer.Ordinal)
             .Take(count)
-            .Select(group => (object)new { Text = group.Key, Count = group.Count() })
+            .Select(group => (object)new
+            {
+                Text = group.Key,
+                Count = group.Count(),
+                NewPool = group.Any(quote => quote.NewPool),
+                LineIds = group.Select(quote => quote.NewLineId).Where(id => id is not null)
+                    .Distinct(StringComparer.Ordinal).Order().ToArray()
+            })
             .ToArray();
+
+    private static object[] TopLinesByTrait(IEnumerable<Quote> quotes, int count) =>
+        quotes.GroupBy(quote => (quote.Trait, quote.Text))
+            .OrderByDescending(group => group.Count())
+            .ThenBy(group => group.Key.Trait, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Text, StringComparer.Ordinal)
+            .Take(count)
+            .Select(group => (object)new
+            {
+                Trait = group.Key.Trait,
+                Text = group.Key.Text,
+                Count = group.Count(),
+                NewPool = group.Any(quote => quote.NewPool),
+                LineIds = group.Select(quote => quote.NewLineId).Where(id => id is not null)
+                    .Distinct(StringComparer.Ordinal).Order().ToArray()
+            })
+            .ToArray();
+
+    private static object[] F3Samples(IEnumerable<Quote> source, int count)
+    {
+        var groups = source.GroupBy(quote => (quote.Trait, quote.Kind))
+            .OrderBy(group => group.Key.Trait, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Kind, StringComparer.Ordinal)
+            .Select(group => group.OrderBy(quote => quote.At).ThenBy(quote => quote.Sequence).ToArray())
+            .ToArray();
+        var result = new List<object>();
+        var round = 0;
+        while (result.Count < count && groups.Any(group => round < group.Length))
+        {
+            foreach (var group in groups)
+            {
+                if (round >= group.Length) continue;
+                var quote = group[round];
+                result.Add(new
+                {
+                    quote.Trait,
+                    quote.Kind,
+                    quote.NewLineId,
+                    Event = quote.EventText,
+                    Aside = quote.Text
+                });
+                if (result.Count == count) break;
+            }
+            round++;
+        }
+        return result.ToArray();
+    }
+
+    private static bool IsF3(AsideLine line) => IsF3Id(line.Id);
+
+    private static bool IsF3Id(string id) =>
+        id.StartsWith("AD2-", StringComparison.Ordinal) ||
+        id.StartsWith("PC2-", StringComparison.Ordinal) ||
+        id.StartsWith("AS-", StringComparison.Ordinal) ||
+        id.StartsWith("AC-", StringComparison.Ordinal);
+
+    private static string NeverFiredReason(AsideLine line, IReadOnlyList<Comparison> runs)
+    {
+        var entries = runs.SelectMany(run => run.On.Journal)
+            .Where(entry => entry.Kind == line.EventKind);
+        if (line.Gate?.Type == "activity")
+            entries = entries.Where(entry => entry.Activity == line.Gate.Value);
+        if (!entries.Any())
+            return line.Gate?.Type == "activity"
+                ? $"No {line.EventKind} event with exact Activity '{line.Gate.Value}' occurred."
+                : $"No {line.EventKind} event occurred.";
+        return "Eligible events occurred, but the K=8 blend and LRU selection did not select this line in the cohort.";
+    }
 
     private static double Share(int numerator, int denominator) =>
         denominator == 0 ? 0 : numerator / (double)denominator;
@@ -381,8 +500,8 @@ internal static class D3SelectionMeasurement
         public override DateTimeOffset GetUtcNow() => Now;
     }
 
-    private sealed record Quote(string Kind, string Text, bool NewPool, string? NewLineId,
-        bool Repeat20, bool Repeat50);
+    private sealed record Quote(string Trait, long Sequence, DateTimeOffset At, string Kind,
+        string EventText, string Text, bool NewPool, string? NewLineId, bool Repeat20, bool Repeat50);
     private sealed record RunResult(string Trait, int Seed, int JournalEntries,
         List<Quote> Quotes, HandlerJournalEntryView[] Journal, string AuthoritativeJson, string EventLogJson,
         int RewardValue, int Knockouts, int Extractions)

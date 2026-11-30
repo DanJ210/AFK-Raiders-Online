@@ -210,6 +210,22 @@ public sealed class DiarySlotExtractorTests
             "one", "Brawler", [new NarrationSelectionMemory()]));
     }
 
+    [Theory]
+    [InlineData("AreaDiary")]
+    [InlineData("AreaActivityStarted")]
+    [InlineData("AreaActivityCompleted")]
+    public void ActivityGateRequiresTheExactCommittedAreaActivity(string eventKind)
+    {
+        var selector = Selector(eventKind, "default", gateType: "activity", gateValue: "Surveying");
+        var memory = new NarrationSelectionMemory();
+        var surveying = Event(eventKind, "One surveys the area.", activity: "Surveying");
+
+        Assert.Equal("TEST outcome.", selector.TrySelect(surveying, "one", "Brawler", [memory]));
+        Assert.Null(selector.TrySelect(surveying with { Activity = "surveying" }, "one", "Brawler", [memory]));
+        Assert.Null(selector.TrySelect(surveying with { Activity = "Checking" }, "one", "Brawler", [memory]));
+        Assert.Null(selector.TrySelect(surveying with { Activity = null }, "one", "Brawler", [memory]));
+    }
+
     [Fact]
     public void KnockoutSentenceCauseIsIneligibleWhenTheTemplateNeedsANounPhrase()
     {

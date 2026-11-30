@@ -122,7 +122,8 @@ internal static partial class NarrationContracts
         ["RobotDefeatCargoResolved"] = ["default"], ["RecoveryStarted"] = ["started"],
         ["RecoveryCompleted"] = ["completed"], ["Downed"] = ["default"], ["KnockedOut"] = ["default"],
         ["DeadlineExpired"] = ["default"], ["HiddenPocketSalvaged"] = ["default"],
-        ["HiddenPocketEmpty"] = ["default"]
+        ["HiddenPocketEmpty"] = ["default"], ["AreaDiary"] = ["default"],
+        ["AreaActivityStarted"] = ["default"], ["AreaActivityCompleted"] = ["default"]
     };
 
     internal static void ValidateAsideDocument(AsideDocument document)
@@ -181,8 +182,8 @@ internal static partial class NarrationContracts
             Require(used.SetEquals(line.RequiredSlots.Keys), $"Line '{line.Id}' must declare exactly its used slots.");
             if (line.Gate is { } gate)
             {
-                Require(gate.Type is "conditionId" or "robotName" or "itemName" or "location" or "opportunityId"
-                        or "outcome" or "greedDirection" or "moodDirection" or "positiveShieldLoss"
+                Require(gate.Type is "conditionId" or "robotName" or "itemName" or "location" or "activity"
+                        or "opportunityId" or "outcome" or "greedDirection" or "moodDirection" or "positiveShieldLoss"
                     && !string.IsNullOrWhiteSpace(gate.Value) && gate.Value == gate.Value.Trim()
                     && !gate.Value.Any(char.IsControl), $"Line '{line.Id}' has an invalid gate.");
                 if (gate.Type is "greedDirection" or "moodDirection")
