@@ -13,9 +13,10 @@ Last updated: 2026-11-30
 
 ### CI inference-cancellation test fix (2026-12-01)
 
-- **In progress:** Fix the cancellation test race reported in CI run 46574787086. Scope is the test's inference mock and synchronization; preserve native cancellation, exclusive gate behavior, gameplay, and the P1/P2 designer-review checkpoint.
+- **Verified locally 2026-12-01:** Fixed the cancellation test race reported in CI runs 46574787086 and 46575082101. The cancellation-aware delay could complete and dispose the earlier termination registration before its callback ran. The mock now waits for an explicit exit signal after cancellation, preserving the assertion that active inference receives termination and holds the gate until exit; a second inference must wait. Native cancellation, gameplay, and the P1/P2 designer-review checkpoint remain unchanged.
 - **Prerequisites and decisions:** The failing assertion must still verify that cancellation reaches an active inference, which exits before its gate is released. No gameplay or AI-design changes are authorized.
-- **Next action:** Replace the racing mock with explicit termination and exit signals, then run focused and Release server tests.
+- **Evidence:** All three focused cancellation/gate tests passed, the affected test passed 20 separate runs, and the Release server suite passed 633/633. The earlier web and combined-artifact checks remain applicable because this fix changes only a server test.
+- **Next action:** Approve and confirm the new GitHub Actions run; run 46581126018 reported `action_required` for the first fix commit. The prior P1/P2 designer-review next step remains unchanged.
 
 ## Agent handoff checkpoint
 
