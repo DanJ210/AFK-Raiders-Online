@@ -4,6 +4,12 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-11-30
 
+### CI fingerprint compatibility fix (2026-12-01)
+
+- **In progress:** Fix the failing Release fingerprint tests only. Their existing baselines match `en-US`; the Ubuntu CI host uses a different culture. Pin the culture within the affected tests, retaining every expected hash and leaving gameplay unchanged.
+- **Prerequisites and decisions:** The existing compatibility baselines are authoritative; no gameplay or pacing decisions are in scope. The P1/P2 designer-review checkpoint below remains unchanged.
+- **Next action:** Verify both fingerprint gates under multiple host cultures, then run the applicable CI checks and record results.
+
 ## Agent handoff checkpoint
 
 This ledger is the source of truth for implementation progress across agents. Update this checkpoint when work starts, pauses, is blocked, or is verified; chat summaries and session-local todos are not substitutes.

@@ -214,6 +214,7 @@ public sealed class DiaryVarietyTests
     public void EightHourGameplayOutcomesMatchPreSliceBaseline(RaiderPrimaryTrait trait, int seed, string expected)
     {
         // Captured from untouched e1dfa85 with the same clock/cohort and canonicalization.
+        using var culture = new FingerprintCulture();
         var actual = Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(AuthoritativeJson(Run(trait, seed, false, 8)))));
         Assert.Equal(expected, actual);
