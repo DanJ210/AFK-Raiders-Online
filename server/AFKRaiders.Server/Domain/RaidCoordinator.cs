@@ -159,7 +159,7 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
-            return state.DiaryPacing?.Telemetry() ?? new(0, [], 0, 0);
+            return state.DiaryPacing?.Telemetry() ?? new(0, [], [], 0, 0);
         }
     }
 
@@ -177,11 +177,7 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
-            var now = time.GetUtcNow();
-            return raids.Values
-                .Where(world => world.Simulation.HasRaider(state.PlayerId))
-                .SelectMany(world => world.Simulation.Project(state.PlayerId, now).Events
-                    .Select(evt => new CommittedRaidEvent(world.Simulation.RaidId, evt)))
+            return state.CommittedRaidEvents.Values
                 .OrderBy(evt => evt.Event.At)
                 .ThenBy(evt => evt.RaidId, StringComparer.Ordinal)
                 .ThenBy(evt => evt.Event.Sequence)
@@ -1654,7 +1650,8 @@ public sealed class RaidCoordinator
                     if (handler.HubThread is { } thread && thread.StartedAt <= activityAt &&
                         activityAt < thread.ExpectedEndsAt)
                     {
-                        thread.Logs.Add(new HubThreadLog(activityAt, $"Raider: {flavor}"));
+                        thread.Logs.Add(new HubThreadLog(activityAt, flavor));
+                        handler.DiaryPacing?.TouchThreadLog(sourceEventId, "HubActivity", activityAt);
                     }
                 }
                 else
@@ -1741,7 +1738,7 @@ public sealed class RaidCoordinator
 
     private void StartHubActivity(HandlerState handler, DateTimeOffset at)
     {
-        if (handler.HomeAvailableAt is not { } availableAt || availableAt <= at)
+        if (handler.HomeAvailableAt is not { } availableAt)
             return;
 
         var trait = handler.PrimaryTrait;
@@ -1792,7 +1789,10 @@ public sealed class RaidCoordinator
             .ThenBy(candidate => candidate.Key, StringComparer.Ordinal)
             .ToArray();
         if (eligible.Length == 0)
+        {
+            StartHubCoverageThread(handler, at, availableAt);
             return;
+        }
 
         var choice = eligible[(int)(StableHash(
             $"hub:{handler.Slot}:{handler.HomeVisit}:{at.ToUnixTimeSeconds()}") % (uint)Math.Min(2, eligible.Length))];
@@ -1810,9 +1810,66 @@ public sealed class RaidCoordinator
             $"{DraftHubLine(handler.PrimaryTrait, choice.Key)} No gameplay effects.",
             $"[DRAFT] Finished {choice.Name.ToLowerInvariant()} at {choice.Place}. No gameplay effects.",
             DraftInterruptionLine(handler.PrimaryTrait));
-        thread.Logs.Add(new HubThreadLog(at, $"Raider: {thread.Summary}"));
+        thread.Logs.Add(new HubThreadLog(at, thread.Summary));
         handler.HubThread = thread;
         handler.HubPlacesVisitedThisStay.Add(choice.Place);
+        handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, "HubVisitStarted", at);
+        AddJournalEntry(
+            handler,
+            null,
+            at,
+            "HubVisitStarted",
+            "Hub",
+            thread.Summary,
+            $"hub:visit:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+            location: thread.Location,
+            activity: thread.Name,
+            threadId: thread.ActivityId,
+            factsText: $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+    }
+
+    private void StartHubCoverageThread(
+        HandlerState handler,
+        DateTimeOffset at,
+        DateTimeOffset availableAt)
+    {
+        var remaining = availableAt - at;
+        var settling = handler.PendingErrands.Count > 0;
+        var waiting = handler.DutyEnabled;
+        var key = settling ? "Settling" : waiting ? "Gate" : "Holding";
+        var title = settling
+            ? "Settling in"
+            : waiting
+                ? "Waiting at Desperanza gate"
+                : "Holding in Desperanza";
+        var location = settling
+            ? handler.HubErrandLabel ?? "Desperanza"
+            : "Hatch Outpost";
+        var expectedEndsAt = remaining > TimeSpan.Zero
+            ? (settling && handler.PendingErrands[0].DueAt > at
+                ? handler.PendingErrands[0].DueAt < availableAt
+                    ? handler.PendingErrands[0].DueAt
+                    : availableAt
+                : availableAt)
+            : at.AddSeconds(30);
+        var summary = settling
+            ? $"[PRESENTATION] Settling in after return; next committed preparation stop: {handler.PendingErrands[0].Label}."
+            : waiting
+                ? "[PRESENTATION] Waiting for the next server-owned admission pulse. No Handler action can extend this wait."
+                : "[PRESENTATION] Holding in Desperanza while autonomous duty is paused.";
+        var thread = new HubActivityThreadState(
+            $"hub:{handler.Slot}:{handler.HomeVisit}:{key}:{at.ToUnixTimeSeconds()}",
+            title,
+            location,
+            at,
+            expectedEndsAt,
+            Math.Max(1, (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes)),
+            summary,
+            $"[PRESENTATION] {title} finished in {location}. No gameplay effects.",
+            DraftInterruptionLine(handler.PrimaryTrait));
+        thread.Logs.Add(new HubThreadLog(at, summary));
+        handler.HubThread = thread;
+        handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, key == "Settling" ? "SettlingIn" : "HubGateWait", at);
     }
 
     private ActivityThreadView? ProjectHubActivity(HandlerState handler, DateTimeOffset at)
@@ -1921,7 +1978,7 @@ public sealed class RaidCoordinator
             {
                 raidProjection = raidProjection with
                 {
-                    CurrentThread = ProjectPacedRaidThread(raidProjection, raidThread, at)
+                    CurrentThread = ProjectPacedRaidThread(handler, raidProjection, raidThread, at)
                 };
             }
         }
@@ -1992,17 +2049,21 @@ public sealed class RaidCoordinator
     }
 
     private static ActivityThreadView ProjectPacedRaidThread(
+        HandlerState handler,
         RaidProjection raid,
         ActivityThreadView thread,
         DateTimeOffset at)
     {
         var routineLogs = raid.Events
-            .Where(evt => evt.Kind == "PersonalityChanged" &&
-                !DiaryPacingState.IsMeaningfulPersonalityChange(evt) &&
+            .Where(evt =>
+                handler.PacingEventTiers.GetValueOrDefault(
+                    $"raid:{raid.RaidId}:{evt.Sequence}",
+                    DiaryEventTier.Thread) == DiaryEventTier.Thread &&
                 evt.At >= thread.StartedAt &&
                 evt.At <= at)
-            .Select(evt => evt.NarrationText);
+            .Select(evt => evt.FactsText ?? FactsOnly(evt.Text));
         var logs = thread.Logs
+            .Select(FactsOnly)
             .Concat(routineLogs)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -2383,21 +2444,48 @@ public sealed class RaidCoordinator
         foreach (var evt in simulation.Project(handler.PlayerId, time.GetUtcNow()).Events)
             QueueLiveNarration(simulation, evt);
         var raidProj = simulation.Project(handler.PlayerId, time.GetUtcNow());
+        foreach (var evt in raidProj.Events)
+            handler.CommittedRaidEvents.TryAdd(
+                $"raid:{simulation.RaidId}:{evt.Sequence}",
+                new CommittedRaidEvent(simulation.RaidId, evt));
         var pacing = handler.DiaryPacing;
         if (pacingEnabled && pacing is not null)
         {
-            foreach (var evt in raidProj.Events.Where(evt => !IsDemotedRoutineBeat(evt)))
+            var lootedOpportunities = raidProj.Events
+                .Where(evt => evt.Kind == "ItemAllocated" && evt.OpportunityId is not null)
+                .Select(evt => evt.OpportunityId!)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var evt in raidProj.Events)
             {
-                pacing.Observe(evt, simulation.RaidId, simulation.PacingWorldSeed);
+                var sourceId = $"raid:{simulation.RaidId}:{evt.Sequence}";
+                if (!handler.PacingEventTiers.TryGetValue(sourceId, out var tier))
+                {
+                    var isNewLocation = evt.Kind == "Arrived" &&
+                        handler.PacingVisitedLocations.Add($"{simulation.RaidId}:{evt.Location}");
+                    var searchHasLoot = evt.Kind == "SearchCompleted" &&
+                        evt.OpportunityId is not null &&
+                        lootedOpportunities.Contains(evt.OpportunityId);
+                    tier = DiaryEventRouting.Raid(
+                        evt,
+                        DiaryPacingState.IsMeaningfulPersonalityChange(evt),
+                        isNewLocation,
+                        searchHasLoot);
+                    handler.PacingEventTiers[sourceId] = tier;
+                }
+                if (tier == DiaryEventTier.Diary)
+                    pacing.Observe(evt, simulation.RaidId, simulation.PacingWorldSeed);
+                else if (tier == DiaryEventTier.Thread)
+                    pacing.TouchThreadLog(sourceId, evt.Kind, evt.At);
             }
             pacing.ProcessDue(time.GetUtcNow(), simulation.PacingWorldSeed);
         }
 
         foreach (var evt in raidProj.Events)
         {
-            if (pacingEnabled && IsDemotedRoutineBeat(evt))
-                continue;
             var sourceId = $"raid:{simulation.RaidId}:{evt.Sequence}";
+            if (pacingEnabled &&
+                handler.PacingEventTiers.GetValueOrDefault(sourceId, DiaryEventTier.Thread) != DiaryEventTier.Diary)
+                continue;
             var hasAside = DiaryPacingState.TrySplitAside(evt.Text, out var factsOnly, out _);
             var released = !pacingEnabled || pacing is null || !hasAside ||
                 pacing.IsReleased(sourceId);
@@ -2448,10 +2536,6 @@ public sealed class RaidCoordinator
         }
     }
 
-    private static bool IsDemotedRoutineBeat(RaidEventView evt) =>
-        evt.Kind == "AreaDiary" ||
-        evt.Kind == "PersonalityChanged" && !DiaryPacingState.IsMeaningfulPersonalityChange(evt);
-
     private static void AddJournalEntry(
         HandlerState handler,
         string? raidId,
@@ -2480,6 +2564,20 @@ public sealed class RaidCoordinator
         string enrichmentStatus = "NotRequested",
         string? enrichmentReason = null)
     {
+        if (handler.DiaryPacing is not null &&
+            DiaryEventRouting.HubKinds.Contains(kind, StringComparer.Ordinal))
+        {
+            var tier = DiaryEventRouting.Hub(kind);
+            if (tier == DiaryEventTier.Thread)
+            {
+                handler.DiaryPacing?.TouchThreadLog(sourceEventId, kind, at);
+                handler.HubThread?.Logs.Add(new HubThreadLog(at, FactsOnly(text)));
+            }
+            if (tier == DiaryEventTier.Diary)
+                handler.DiaryPacing?.TouchJournal(at);
+            if (tier != DiaryEventTier.Diary)
+                return;
+        }
         if (handler.JournalIndexes.TryGetValue(sourceEventId, out var index))
         {
             var previous = handler.Journal[index];
@@ -2524,6 +2622,13 @@ public sealed class RaidCoordinator
         handler.JournalIndexes.Add(sourceEventId, handler.Journal.Count);
         handler.Journal.Add(entry);
     }
+
+    private static string FactsOnly(string text) =>
+        DiaryPacingState.TrySplitAside(text, out var facts, out _)
+            ? facts
+            : text.StartsWith("Raider: ", StringComparison.Ordinal)
+                ? text["Raider: ".Length..]
+                : text;
 
     private static string DisplayName(string slot) =>
         slot == "raider-one" ? "Mira \"Refund\" Malone" : "Dev \"Wet Socks\" Kowalski";
@@ -2646,6 +2751,10 @@ public sealed class RaidCoordinator
         public DateTimeOffset? NextHubActivityAt { get; set; }
         public int HubActivitySequence { get; set; }
         public DiaryPacingState? DiaryPacing { get; set; }
+        public Dictionary<string, DiaryEventTier> PacingEventTiers { get; } = new(StringComparer.Ordinal);
+        public HashSet<string> PacingVisitedLocations { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, CommittedRaidEvent> CommittedRaidEvents { get; } =
+            new(StringComparer.Ordinal);
         public HubActivityThreadState? HubThread { get; set; }
         public List<HubActivityCommit> HubActivityCommits { get; } = [];
         public HashSet<string> HubPlacesVisitedThisStay { get; } = new(StringComparer.Ordinal);

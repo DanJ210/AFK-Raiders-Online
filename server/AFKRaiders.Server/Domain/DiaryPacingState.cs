@@ -6,17 +6,17 @@ namespace AFKRaiders.Server.Domain;
 
 internal sealed partial class DiaryPacingState(string seedIdentity)
 {
-    internal const double OrdinaryReleaseThreshold = 1.50;
+    internal const double OrdinaryReleaseThreshold = 3.00;
     internal const double BigMomentThreshold = 3.00;
     internal const double PressureCap = 6.00;
-    internal static readonly TimeSpan OrdinaryMinimumGap = TimeSpan.FromSeconds(20);
+    internal static readonly TimeSpan OrdinaryMinimumGap = TimeSpan.FromSeconds(60);
     internal static readonly TimeSpan HardSilenceCap = TimeSpan.FromSeconds(120);
-    private static readonly TimeSpan MinimumQuietGap = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan MaximumQuietGap = TimeSpan.FromSeconds(105);
+    private static readonly TimeSpan MinimumQuietGap = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan MaximumQuietGap = TimeSpan.FromSeconds(180);
     private static readonly TimeSpan BigFollowUpMinimum = TimeSpan.FromSeconds(8);
     private static readonly TimeSpan BigFollowUpMaximum = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(90);
-    private const int MaximumBurstEntries = 3;
+    private const int MaximumBurstEntries = 2;
     private const double ReleaseCost = 1.50;
 
     private readonly string seedIdentity = seedIdentity;
@@ -25,9 +25,12 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
     private readonly List<PendingReaction> pending = [];
     private readonly List<DateTimeOffset> burstReleases = [];
     private readonly List<DiaryPacingRelease> releases = [];
+    private readonly HashSet<string> threadLogSourceIds = new(StringComparer.Ordinal);
+    private readonly List<DiaryPacingThreadLog> threadLogs = [];
     private readonly List<string> releasedAsides = [];
     private DateTimeOffset? firstCommittedEventAt;
     private DateTimeOffset? lastVisibleAt;
+    private DateTimeOffset? lastThreadLogAt;
     private DateTimeOffset? nextSoftReleaseAt;
     private DateTimeOffset? nextBigFollowUpAt;
     private int remainingBigFollowUps;
@@ -113,6 +116,14 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
     internal bool IsReleased(string sourceId) => releasedSourceIds.Contains(sourceId);
 
     internal void Touch(DateTimeOffset at) => firstCommittedEventAt ??= at;
+    internal void TouchThreadLog(string sourceId, string kind, DateTimeOffset at)
+    {
+        if (!threadLogSourceIds.Add(sourceId))
+            return;
+        lastThreadLogAt = at;
+        threadLogs.Add(new DiaryPacingThreadLog(sourceId, kind, at));
+    }
+    internal void TouchJournal(DateTimeOffset at) => lastVisibleAt = at;
 
     internal QuietCapEntry? MaybeQuietCap(
         DateTimeOffset at,
@@ -121,7 +132,7 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
     {
         if (currentThread is null ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
-            at - (lastVisibleAt ?? firstCommittedEventAt!.Value) < HardSilenceCap)
+            at - LatestVisibleOrLog()!.Value < HardSilenceCap)
         {
             return null;
         }
@@ -136,14 +147,27 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         if (eligible.Length == 0)
+        {
+            eligible = pending
+                .Where(reaction => string.Equals(
+                    reaction.ThreadId,
+                    currentThread.ThreadId,
+                    StringComparison.Ordinal))
+                .Select(reaction => reaction.Aside)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+        }
+        if (eligible.Length == 0)
             return null;
 
         var ordinal = ++quietCapSequence;
         var aside = eligible[(int)(Roll(worldSeed, $"quiet-cap:{ordinal}:{currentThread.ThreadId}") % (uint)eligible.Length)];
         RecordVisible(at, null, aside);
         QuietCapFires++;
+        var sourceId = $"quiet-cap:{seedIdentity}:{ordinal}";
+        releases[^1] = releases[^1] with { Kind = "QuietCap", SourceEventId = sourceId };
         return new QuietCapEntry(
-            $"quiet-cap:{seedIdentity}:{ordinal}",
+            sourceId,
             at,
             aside,
             currentThread.ThreadId,
@@ -153,6 +177,7 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
     internal DiaryPacingTelemetry Telemetry() => new(
         Pressure,
         releases.ToArray(),
+        threadLogs.ToArray(),
         QuietCapFires,
         BurstCapBlocks);
 
@@ -202,6 +227,7 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
         RecordVisible(at, reaction.SourceId, reaction.Aside);
         releases.Add(new DiaryPacingRelease(
             reaction.SourceId,
+            reaction.Kind,
             reaction.EventAt,
             at,
             isBig));
@@ -217,10 +243,19 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
         if (releasedAsides.Count > 100)
             releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
         if (sourceId is null)
-            releases.Add(new DiaryPacingRelease($"quiet-cap:{quietCapSequence}", at, at, false));
+            releases.Add(new DiaryPacingRelease($"quiet-cap:{quietCapSequence}", "QuietCap", at, at, false));
     }
 
     private DateTimeOffset baseline(DateTimeOffset at) => lastVisibleAt ?? at;
+
+    private DateTimeOffset? LatestVisibleOrLog()
+    {
+        if (lastVisibleAt is not { } visible)
+            return lastThreadLogAt ?? firstCommittedEventAt;
+        if (lastThreadLogAt is not { } threadLog)
+            return visible;
+        return visible > threadLog ? visible : threadLog;
+    }
 
     private TimeSpan QuietGap(int worldSeed, string discriminator) =>
         TimeSpan.FromSeconds(MinimumQuietGap.TotalSeconds +
@@ -271,6 +306,7 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
 
 internal sealed record DiaryPacingRelease(
     string SourceEventId,
+    string Kind,
     DateTimeOffset EventAt,
     DateTimeOffset VisibleAt,
     bool Burst);
@@ -278,8 +314,14 @@ internal sealed record DiaryPacingRelease(
 internal sealed record DiaryPacingTelemetry(
     double Pressure,
     IReadOnlyList<DiaryPacingRelease> Releases,
+    IReadOnlyList<DiaryPacingThreadLog> ThreadLogs,
     int QuietCapFires,
     int BurstCapBlocks);
+
+internal sealed record DiaryPacingThreadLog(
+    string SourceEventId,
+    string Kind,
+    DateTimeOffset At);
 
 internal sealed record QuietCapEntry(
     string SourceEventId,
