@@ -6,9 +6,10 @@ Last updated: 2026-11-30
 
 ### CI fingerprint compatibility fix (2026-12-01)
 
-- **In progress:** Fix the failing Release fingerprint tests only. Their existing baselines match `en-US`; the Ubuntu CI host uses a different culture. Pin the culture within the affected tests, retaining every expected hash and leaving gameplay unchanged.
+- **Verified 2026-12-01:** Fixed the failing Release fingerprint tests only. Their existing baselines match `en-US`; the Ubuntu CI host uses a different culture. The affected tests scope and restore `en-US`, retaining every expected hash and leaving gameplay unchanged.
 - **Prerequisites and decisions:** The existing compatibility baselines are authoritative; no gameplay or pacing decisions are in scope. The P1/P2 designer-review checkpoint below remains unchanged.
-- **Next action:** Verify both fingerprint gates under multiple host cultures, then run the applicable CI checks and record results.
+- **Evidence:** All 15 focused tests passed under the default, `fr-FR`, and `en-US` host cultures; Release server tests passed 633/633; web tests passed 29/29 and the web build succeeded. The combined Release artifact published and passed its verifier. Local Node was 22 rather than CI's 24; remote CI and artifact upload remain to be confirmed. An initial full-suite run had one unrelated inference-cancellation test failure during concurrent builds; it passed in isolation and on the subsequent full run, without an identified cause.
+- **Next action:** Confirm the updated GitHub Actions run; retain the P1/P2 designer-review next step below.
 
 ## Agent handoff checkpoint
 
