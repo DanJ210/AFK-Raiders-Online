@@ -1,0 +1,279 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using AFKRaiders.Server.AI;
+using AFKRaiders.Server.Content;
+using AFKRaiders.Server.Domain;
+
+namespace AFKRaiders.Server.Tests;
+
+public sealed class DiaryPacingTests
+{
+    private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-11-30T00:00:00Z");
+
+    [Fact]
+    public void DisabledPacingIsPollingStableAndAddsNoProjectionSurface()
+    {
+        var first = Run(RaiderPrimaryTrait.Cautious, 101, false, false, 2);
+        var second = Run(RaiderPrimaryTrait.Cautious, 101, true, false, 2);
+        Assert.Equal(Normalize(first.Projection), Normalize(second.Projection));
+        using var json = JsonDocument.Parse(JsonSerializer.Serialize(first.Projection));
+        Assert.False(json.RootElement.TryGetProperty("CurrentThread", out _));
+        Assert.Empty(first.Telemetry.Releases);
+        Assert.DoesNotContain(first.Projection.FullJournal!, entry => entry.Kind is "QuietCap" or "HubActivityInterrupted");
+    }
+
+    [Fact]
+    public void FixedSeedPacingReplaysAndPollingDoesNotReroll()
+    {
+        var first = Run(RaiderPrimaryTrait.Hoarder, 202, false, true, 4);
+        var second = Run(RaiderPrimaryTrait.Hoarder, 202, true, true, 4);
+        Assert.Equal(Normalize(first.Projection), Normalize(second.Projection));
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Telemetry),
+            JsonSerializer.Serialize(second.Telemetry));
+    }
+
+    [Fact]
+    public void PacingNeverConsumesGameplayRandomnessOrChangesCommittedOutcomes()
+    {
+        var off = Run(RaiderPrimaryTrait.Gadgeteer, 303, false, false, 8);
+        var on = Run(RaiderPrimaryTrait.Gadgeteer, 303, false, true, 8);
+
+        Assert.Equal(GameplayOnly(off.Projection), GameplayOnly(on.Projection));
+        Assert.Equal(off.HubCommits, on.HubCommits);
+    }
+
+    [Fact]
+    public void BurstCapAllowsAtMostThreePacedReactionsPerNinetySeconds()
+    {
+        var run = Run(RaiderPrimaryTrait.Brawler, 101, false, true, 8);
+        var releases = run.Telemetry.Releases
+            .Where(release => !release.SourceEventId.StartsWith("quiet-cap:", StringComparison.Ordinal))
+            .OrderBy(release => release.VisibleAt)
+            .ToArray();
+        Assert.NotEmpty(releases);
+        for (var index = 0; index < releases.Length; index++)
+        {
+            var count = releases.Skip(index)
+                .TakeWhile(release => release.VisibleAt - releases[index].VisibleAt <= TimeSpan.FromSeconds(90))
+                .Count();
+            Assert.True(count <= 3, $"{count} paced reactions released in one 90-second window.");
+        }
+    }
+
+    [Fact]
+    public void QuietCapKeepsHubThreadJournalSilenceAtOrBelowOneHundredTwentySeconds()
+    {
+        var run = Run(RaiderPrimaryTrait.Cautious, 202, false, true, 2);
+        var visible = run.Telemetry.Releases
+            .Select(release => release.VisibleAt)
+            .Concat(run.Projection.FullJournal!
+                .Where(entry => entry.Kind == "QuietCap")
+                .Select(entry => entry.At))
+            .Distinct()
+            .Order()
+            .ToArray();
+        Assert.NotEmpty(visible);
+        Assert.True(run.Telemetry.QuietCapFires > 0);
+        for (var index = 1; index < visible.Length; index++)
+        {
+            var gap = visible[index] - visible[index - 1];
+            Assert.True(gap <= TimeSpan.FromSeconds(120), $"Observed {gap} between quiet-cap-visible entries.");
+        }
+    }
+
+    [Fact]
+    public void HubAdmissionInterruptsTheCurrentVisitWithoutChangingDutyTiming()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 303, true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "hub-interruption");
+        var initial = enrolled.Projection;
+        Assert.NotNull(initial.CurrentThread);
+        Assert.StartsWith("[DRAFT]", initial.CurrentThread!.InterruptedLine);
+        var availableAt = initial.HomeAvailableAt;
+
+        clock.Now = availableAt!.Value.AddSeconds(5);
+        coordinator.AdvanceRaids();
+        var after = coordinator.GetHandlerProjection(enrolled.AccessToken);
+
+        Assert.Equal(availableAt, initial.HomeAvailableAt);
+        Assert.False(after.IsHome);
+        Assert.Null(after.CurrentThread);
+        Assert.NotNull(after.Raid?.CurrentThread);
+        Assert.Contains(after.FullJournal!,
+            entry => entry.Kind == "HubActivityInterrupted" &&
+                     entry.Text == initial.CurrentThread.InterruptedLine &&
+                     entry.FactsText!.Contains("No gameplay effects.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void PacingKeepsSharedAndOwnerPrivateJournalVisibilityBoundaries()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true);
+        var one = coordinator.EnrollHandler("raider-one", "private-one");
+        var two = coordinator.EnrollHandler("raider-two", "private-two");
+        for (var seconds = 0; seconds <= 35 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+        }
+
+        var oneJournal = coordinator.GetHandlerProjection(one.AccessToken).FullJournal!;
+        var twoJournal = coordinator.GetHandlerProjection(two.AccessToken).FullJournal!;
+        var onePrivate = oneJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
+        var twoPrivate = twoJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
+        Assert.NotEmpty(onePrivate);
+        Assert.All(onePrivate, entry => Assert.DoesNotContain(
+            twoJournal, other => other.SourceEventId == entry.SourceEventId));
+        Assert.All(twoPrivate, entry => Assert.DoesNotContain(
+            oneJournal, other => other.SourceEventId == entry.SourceEventId));
+
+        var commonSources = oneJournal
+            .Select(entry => entry.SourceEventId)
+            .Intersect(twoJournal.Select(entry => entry.SourceEventId), StringComparer.Ordinal)
+            .Where(source => source.StartsWith("raid:", StringComparison.Ordinal));
+        foreach (var source in commonSources)
+        {
+            var left = oneJournal.Single(entry => entry.SourceEventId == source);
+            var right = twoJournal.Single(entry => entry.SourceEventId == source);
+            Assert.Equal(left.FactsText, right.FactsText);
+            DiaryPacingState.TrySplitAside(left.Text, out var leftFacts, out _);
+            DiaryPacingState.TrySplitAside(right.Text, out var rightFacts, out _);
+            Assert.Equal(leftFacts, rightFacts);
+            Assert.Equal(left.Flavor, right.Flavor);
+        }
+    }
+
+    private static RunResult Run(
+        RaiderPrimaryTrait trait,
+        int seed,
+        bool poll,
+        bool pacingEnabled,
+        int hours)
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, trait, seed, pacingEnabled);
+        var enrolled = coordinator.EnrollHandler("raider-one", $"pacing-{trait}-{seed}");
+        for (var seconds = 0; seconds <= hours * 3600; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            if (poll)
+            {
+                coordinator.GetHandlerProjection(enrolled.AccessToken);
+                coordinator.GetHandlerProjection(enrolled.AccessToken);
+            }
+        }
+        return new RunResult(
+            coordinator.GetHandlerProjection(enrolled.AccessToken),
+            coordinator.GetDiaryPacingTelemetry(enrolled.AccessToken),
+            coordinator.GetHubActivityCommits(enrolled.AccessToken));
+    }
+
+    private static RaidCoordinator CreateCoordinator(
+        FixedClock clock,
+        RaiderPrimaryTrait trait,
+        int seed,
+        bool pacingEnabled)
+    {
+        var nextSeed = 0;
+        var nextId = 0;
+        return new RaidCoordinator(
+            clock,
+            new TemplateRaidNarrator(),
+            null,
+            new TemplateNarrativeGenerator(),
+            false,
+            () => nextSeed++ == 0 ? (int)trait : seed * 1000 + nextSeed,
+            seed,
+            () => $"pacing-{seed}-{nextId++:D4}",
+            BalanceExperimentArm.Arm3Baseline,
+            new DiaryAsideSelector(false),
+            pacingEnabled);
+    }
+
+    private static string Normalize(HandlerProjection projection)
+    {
+        var node = JsonSerializer.SerializeToNode(projection)!;
+        RemoveGeneratedPresentation(node);
+        var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        return Regex.Replace(node.ToJsonString(), @"wpn_tea_kettle_[a-f0-9]{5}(?![a-z0-9])", match =>
+        {
+            if (!weaponIds.TryGetValue(match.Value, out var id))
+                weaponIds.Add(match.Value, id = $"starter-kettle-{weaponIds.Count}");
+            return id;
+        });
+    }
+
+    private static string GameplayOnly(HandlerProjection projection)
+    {
+        var node = JsonSerializer.SerializeToNode(projection)!;
+        RemovePacedPresentation(node);
+        RemoveGeneratedPresentation(node);
+        var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
+        return Regex.Replace(node.ToJsonString(), @"wpn_tea_kettle_[a-f0-9]{5}(?![a-z0-9])", match =>
+        {
+            if (!weaponIds.TryGetValue(match.Value, out var id))
+                weaponIds.Add(match.Value, id = $"starter-kettle-{weaponIds.Count}");
+            return id;
+        });
+    }
+
+    private static void RemoveGeneratedPresentation(JsonNode node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var key in new[]
+            {
+                "GeneratedAt", "AccessToken", "DevelopmentAccessToken", "DebriefSummary",
+                "Highlights", "AarDebrief", "TopItemAppraisal"
+            })
+                obj.Remove(key);
+            foreach (var child in obj.ToArray())
+                if (child.Value is not null)
+                    RemoveGeneratedPresentation(child.Value);
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (var child in array.ToArray())
+                if (child is not null)
+                    RemoveGeneratedPresentation(child);
+        }
+    }
+
+    private static void RemovePacedPresentation(JsonNode node)
+    {
+        if (node is JsonObject obj)
+        {
+            foreach (var key in new[]
+            {
+                "FullJournal", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
+                "EnrichmentStatus", "EnrichmentReason", "Comms"
+            })
+                obj.Remove(key);
+            foreach (var child in obj.ToArray())
+                if (child.Value is not null)
+                    RemovePacedPresentation(child.Value);
+        }
+        else if (node is JsonArray array)
+        {
+            foreach (var child in array.ToArray())
+                if (child is not null)
+                    RemovePacedPresentation(child);
+        }
+    }
+
+    private sealed record RunResult(
+        HandlerProjection Projection,
+        DiaryPacingTelemetry Telemetry,
+        IReadOnlyList<RaidCoordinator.HubActivityCommit> HubCommits);
+
+    private sealed class FixedClock(DateTimeOffset initial) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = initial;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+}

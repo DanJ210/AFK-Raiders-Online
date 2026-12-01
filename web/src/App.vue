@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel } from './journal'
+import { enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, serverTickProgressPercent } from './journal'
 import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -23,9 +23,11 @@ type RobotEncounterView = {
   encounterId: string; startedAt: string; resolvedAt: string; location: string; resolution: string
   participantIds: string[]; damage: { playerId: string; damageDealt: number; damageTaken: number }[]; reason: string
 }
-type ActiveThreadView = {
+type ActivityThreadView = {
   threadId: string; kind: string; title: string; location: string; status: string
   startedAt: string; endsAt: string | null; totalSeconds: number; summary: string; logs: string[]
+  expectedEndsAt?: string | null; progressTicks?: number | null; totalTicks?: number | null
+  endingLine?: string | null; interruptedLine?: string | null
 }
 type StashGroupView = {
   catalogId: string; name: string; unitValue: number; quantity: number
@@ -125,8 +127,8 @@ type Projection = {
   myInventory: ItemView[]; myExtractedLoot: ItemView[]; encounters: EncounterView[]
   robotEncounter: RobotEncounterView | null
   events: { sequence: number; at: string; kind: string; text: string }[]
-  currentThread: ActiveThreadView | null
-  recentThreads: ActiveThreadView[]
+  currentThread: ActivityThreadView | null
+  recentThreads: ActivityThreadView[]
 }
 type HandlerAccess = { slot: string; playerId: string; accessToken: string }
 type HandlerProjection = {
@@ -160,6 +162,7 @@ type HandlerProjection = {
   traderStock?: TraderStockView | null
   stats?: RaiderStatsView | null
   shield?: OwnedShieldView | null
+  currentThread?: ActivityThreadView | null
 }
 type OwnedShieldView = {
   tier: string; catalogId: string | null; name: string | null; color: string | null
@@ -207,7 +210,9 @@ let refreshTimer: ReturnType<typeof setInterval> | undefined
 let displayTimer: ReturnType<typeof setInterval> | undefined
 
 const me = computed(() => projection.value?.players.find(player => player.playerId === session.value?.playerId))
-const currentThread = computed(() => projection.value?.currentThread ?? null)
+const currentThread = computed(() => handlerProjection.value?.currentThread
+  ?? projection.value?.currentThread
+  ?? null)
 const recentThreads = computed(() => projection.value?.recentThreads ?? [])
 const hubResidents = computed(() => handlerProjection.value?.hubResidents ?? [])
 const recentHubComms = computed(() => journalEntries.value
@@ -405,7 +410,9 @@ const filteredComms = computed(() => {
   return journalEntries.value.filter(event => matchesJournalFilter(event, commsFilter.value))
 })
 
-function threadProgressPercent(thread: ActiveThreadView) {
+function threadProgressPercent(thread: ActivityThreadView) {
+  const serverTicks = serverTickProgressPercent(thread)
+  if (serverTicks !== null) return serverTicks
   if (!thread.endsAt) return 100
   const total = thread.totalSeconds || 1
   const remaining = secondsRemaining(thread.endsAt)
@@ -1235,6 +1242,37 @@ onBeforeUnmount(() => {
           <RaiderStatsPanel :stats="handlerProjection?.stats" />
         </CollapsiblePanel>
       </div>
+      <CollapsiblePanel v-if="currentThread" class="panel thread-panel" :label="`Active thread: ${currentThread.title}`">
+        <div class="thread-header">
+          <div>
+            <p class="eyebrow">ACTIVE THREAD / {{ currentThread.kind.toUpperCase() }}</p>
+            <h2>{{ currentThread.title }}</h2>
+            <p class="subhead">{{ currentThread.summary }}</p>
+            <small class="thread-meta">Location: {{ currentThread.location }}<span v-if="currentThread.endsAt"> / Ends in {{ secondsRemaining(currentThread.endsAt) }}s</span></small>
+          </div>
+          <div v-if="currentThread.endsAt" class="thread-countdown">
+            <span class="countdown-number">{{ secondsRemaining(currentThread.endsAt) }}s</span>
+            <span class="label">REMAINING</span>
+          </div>
+        </div>
+        <div class="progress-container">
+          <div class="progress-bar" :style="{ width: `${threadProgressPercent(currentThread)}%` }"></div>
+        </div>
+        <p v-if="currentThread.progressTicks != null && currentThread.totalTicks != null" class="thread-tick-label">
+          {{ currentThread.progressTicks }} / {{ currentThread.totalTicks }} server ticks
+        </p>
+        <div v-if="currentThread.logs.length" class="thread-logs">
+          <p class="eyebrow">THREAD PROGRESSION</p>
+          <div v-for="(log, idx) in currentThread.logs" :key="idx" class="thread-log-entry">
+            <span>{{ log }}</span>
+          </div>
+        </div>
+        <details v-if="currentThread.endingLine || currentThread.interruptedLine" class="thread-boundaries">
+          <summary>Thread boundary lines</summary>
+          <p v-if="currentThread.endingLine">{{ currentThread.endingLine }}</p>
+          <p v-if="currentThread.interruptedLine">{{ currentThread.interruptedLine }}</p>
+        </details>
+      </CollapsiblePanel>
       <div v-if="projection && isRaidActive" class="active-raid">
         <div class="raid-world-heading">
           <div>
@@ -1382,31 +1420,6 @@ onBeforeUnmount(() => {
               </div>
               <p>Greed +10, Mood -2: more valuable-item appetite, less exit willingness and resilience. Existing shared loot stays finite.</p>
             </button>
-          </div>
-        </CollapsiblePanel>
-
-        <!-- ACTIVE THREAD SPOTLIGHT -->
-        <CollapsiblePanel v-if="currentThread" class="panel thread-panel" :label="`Active thread: ${currentThread.title}`">
-          <div class="thread-header">
-            <div>
-              <p class="eyebrow">ACTIVE THREAD / {{ currentThread.kind.toUpperCase() }}</p>
-              <h2>{{ currentThread.title }}</h2>
-              <p class="subhead">{{ currentThread.summary }}</p>
-              <small class="thread-meta">Location: {{ currentThread.location }}<span v-if="currentThread.endsAt"> / Ends in {{ secondsRemaining(currentThread.endsAt) }}s</span></small>
-            </div>
-            <div v-if="currentThread.endsAt" class="thread-countdown">
-              <span class="countdown-number">{{ secondsRemaining(currentThread.endsAt) }}s</span>
-              <span class="label">REMAINING</span>
-            </div>
-          </div>
-          <div class="progress-container">
-            <div class="progress-bar" :style="{ width: `${threadProgressPercent(currentThread)}%` }"></div>
-          </div>
-          <div v-if="currentThread.logs.length" class="thread-logs">
-            <p class="eyebrow">THREAD PROGRESSION</p>
-            <div v-for="(log, idx) in currentThread.logs" :key="idx" class="thread-log-entry">
-              <span>{{ log }}</span>
-            </div>
           </div>
         </CollapsiblePanel>
 

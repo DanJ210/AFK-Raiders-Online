@@ -2,6 +2,7 @@ using AFKRaiders.Server.Content;
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Serialization;
 
 namespace AFKRaiders.Server.Domain;
 
@@ -10,6 +11,7 @@ public sealed class RaidSimulation
     public const string RulesVersion = "desperanza-bal-4-arm3-v1";
     public static readonly TimeSpan AdmissionWindow = TimeSpan.FromSeconds(20);
     public const int MaxRaiders = 2;
+    internal int PacingWorldSeed => seed;
     private const int PodDeploymentSeconds = 60;
     private const int ExtractionVehicleArrivalSeconds = 60;
     private const int ExtractionBoardingWindowSeconds = 30;
@@ -1454,10 +1456,10 @@ public sealed class RaidSimulation
         return true;
     }
 
-    private ActiveThreadView? BuildActiveThread(SimRaider raider, DateTimeOffset serverTime)
+    private ActivityThreadView? BuildActiveThread(SimRaider raider, DateTimeOffset serverTime)
     {
         if (raider.Activity == "WaitingForExitDecision")
-            return new ActiveThreadView($"area:{raider.PlayerId}:{raider.AreaVisit}:{raider.AreaBeat}",
+            return new ActivityThreadView($"area:{raider.PlayerId}:{raider.AreaVisit}:{raider.AreaBeat}",
                 "AreaActivity", "Weighing the exit", raider.Location, "Active",
                 raider.ActivityStartedAt, raider.ActivityEndsAt, 30,
                 NarrationContent.Default.Format("simulation.no-new-rewards-greed-check"),
@@ -1470,7 +1472,7 @@ public sealed class RaidSimulation
         if (activeOpportunity is null && (raider.Activity is "Surveying" or "Checking" or "Rummaging"))
         {
             var threadId = $"area:{raider.PlayerId}:{raider.AreaVisit}:{raider.AreaBeat}";
-            return new ActiveThreadView(threadId, "AreaActivity", raider.Activity, raider.Location, "Active",
+            return new ActivityThreadView(threadId, "AreaActivity", raider.Activity, raider.Location, "Active",
                 raider.ActivityStartedAt, raider.ActivityEndsAt,
                 (int)((raider.ActivityEndsAt!.Value - raider.ActivityStartedAt).TotalSeconds),
                 NarrationContent.Default.Format("simulation.nonreward-reconnaissance-shared-loot-remains"),
@@ -1486,7 +1488,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => (e.ThreadId == threadId || e.Destination == raider.Destination) && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Travel", $"Travel to {raider.Destination}", raider.Location,
+            return new ActivityThreadView(threadId, "Travel", $"Travel to {raider.Destination}", raider.Location,
                 "Active", raider.ActivityStartedAt, raider.ActivityEndsAt, total,
                 NarrationContent.Default.Format("simulation.eta-s-navigation-guided-by", remaining), logs);
         }
@@ -1500,7 +1502,7 @@ public sealed class RaidSimulation
             var logs = events.Where(e => (e.ThreadId == threadId || e.OpportunityId == opportunity.Id) && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
             var threadKind = opportunity.Activity == OpportunityActivity.Searching ? "Search" : opportunity.Activity;
-            return new ActiveThreadView(threadId, threadKind, opportunity.Title, raider.Location,
+            return new ActivityThreadView(threadId, threadKind, opportunity.Title, raider.Location,
                 "Active", raider.ActivityStartedAt, opportunity.ClosesAt ?? raider.ActivityEndsAt,
                 opportunity.SearchSeconds,
                 NarrationContent.Default.Format("simulation.field-activity-deadline-in-s", remaining), logs);
@@ -1513,7 +1515,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => (e.ThreadId == threadId || e.Kind.StartsWith("Robot", StringComparison.Ordinal)) && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "RobotCombat", NarrationContent.Default.Format("simulation.combat-round", robot.Name, robot.RoundsResolved + 1), robot.Location,
+            return new ActivityThreadView(threadId, "RobotCombat", NarrationContent.Default.Format("simulation.combat-round", robot.Name, robot.RoundsResolved + 1), robot.Location,
                 "Active", robot.StartedAt ?? raider.ActivityStartedAt, robot.NextRoundAt, 5,
                 NarrationContent.Default.Format("simulation.round-in-s-hp", robot.RoundsResolved + 1, remaining, robot.Name, robot.Health, robot.MaxHealth), logs);
         }
@@ -1526,7 +1528,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => e.ThreadId == threadId && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Packing", "Securing Salvage", raider.Location,
+            return new ActivityThreadView(threadId, "Packing", "Securing Salvage", raider.Location,
                 "Active", raider.ActivityStartedAt, raider.ActivityEndsAt, total,
                 NarrationContent.Default.Format("simulation.packing-backpack-complete-in-s", remaining), logs);
         }
@@ -1539,7 +1541,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => e.ThreadId == threadId && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Recovery", "Contest Recovery", raider.Location,
+            return new ActivityThreadView(threadId, "Recovery", "Contest Recovery", raider.Location,
                 "Active", raider.ActivityStartedAt, raider.ActivityEndsAt, total,
                 NarrationContent.Default.Format("simulation.recovering-breath-after-salvage-contest", remaining), logs);
         }
@@ -1553,7 +1555,7 @@ public sealed class RaidSimulation
                 .Select(e => e.NarrationText).ToArray();
             var calling = raider.Activity == "CallingExtraction";
             var waitingForVehicle = raider.Activity == "WaitingForVehicle";
-            return new ActiveThreadView(threadId, "Extraction",
+            return new ActivityThreadView(threadId, "Extraction",
                 calling ? "Calling Train / Service Elevator" : waitingForVehicle ? "Joining Shared Extraction" : "Vehicle Arrived / Departing",
                 raider.Location, "Active", raider.ActivityStartedAt, raider.ActivityEndsAt,
                 calling || waitingForVehicle ? ExtractionVehicleArrivalSeconds : ExtractionBoardingWindowSeconds,
@@ -1571,7 +1573,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => e.ThreadId == threadId && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Extraction", "Extraction in Progress", raider.Location,
+            return new ActivityThreadView(threadId, "Extraction", "Extraction in Progress", raider.Location,
                 "Active", raider.ActivityStartedAt, raider.ActivityEndsAt, total,
                 NarrationContent.Default.Format("simulation.extraction-shuttle-landing-in-s", remaining), logs);
         }
@@ -1584,7 +1586,7 @@ public sealed class RaidSimulation
                 : 0;
             var logs = events.Where(e => e.ParticipantIds.Contains(raider.PlayerId) && (e.Kind == "Downed" || e.Kind == "UnmitigatedDamage" || e.Kind == "ShieldAbsorbed"))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Survival", "CRITICAL: Raider Downed", raider.Location,
+            return new ActivityThreadView(threadId, "Survival", "CRITICAL: Raider Downed", raider.Location,
                 "Active", raider.ActivityStartedAt, raider.ActivityEndsAt, total,
                 NarrationContent.Default.Format("simulation.vital-signs-failing-medbay-recovery", remaining), logs);
         }
@@ -1593,7 +1595,7 @@ public sealed class RaidSimulation
             var threadId = $"knockedout:{raider.PlayerId}";
             var logs = events.Where(e => e.ParticipantIds.Contains(raider.PlayerId) && (e.Kind == "KnockedOut" || e.Kind.StartsWith("HiddenPocket")))
                 .Select(e => e.NarrationText).ToArray();
-            return new ActiveThreadView(threadId, "Survival", NarrationContent.Default.Format("simulation.terminal-raider-knocked-out"), raider.Location,
+            return new ActivityThreadView(threadId, "Survival", NarrationContent.Default.Format("simulation.terminal-raider-knocked-out"), raider.Location,
                 "Completed", raider.ActivityStartedAt, raider.ActivityEndsAt, 0,
                 NarrationContent.Default.Format("simulation.chassis-recovered-by-medbay-terminal"), logs);
         }
@@ -1631,7 +1633,7 @@ public sealed class RaidSimulation
             "Survival" => threadId.StartsWith("downed", StringComparison.Ordinal) ? "Raider Downed" : "Terminal Defeat",
             _ => threadId
         };
-        raider.CompletedThreads.Add(new ActiveThreadView(threadId, kind, title, raider.Location,
+        raider.CompletedThreads.Add(new ActivityThreadView(threadId, kind, title, raider.Location,
             "Completed", raider.ActivityStartedAt, raider.ActivityEndsAt, 0, outcomeSummary, threadLogs));
     }
 
@@ -2006,7 +2008,7 @@ public sealed class RaidSimulation
         public int LostHaulCount { get; set; }
         public List<ItemView> Backpack { get; } = [];
         public List<ItemView> Extracted { get; } = [];
-        public List<ActiveThreadView> CompletedThreads { get; } = [];
+        public List<ActivityThreadView> CompletedThreads { get; } = [];
     }
 }
 
@@ -2016,8 +2018,8 @@ public sealed record RaidProjection(string RaidId, int Revision, string RulesVer
     int MyHealth, int MyMaxHealth, IReadOnlyList<ItemView> MyInventory, IReadOnlyList<ItemView> MyExtractedLoot,
     IReadOnlyList<EncounterView> Encounters, RobotEncounterView? RobotEncounter, IReadOnlyList<RaidEventView> Events,
     IReadOnlyList<OpportunityView> Opportunities,
-    ActiveThreadView? CurrentThread = null,
-    IReadOnlyList<ActiveThreadView>? RecentThreads = null,
+    ActivityThreadView? CurrentThread = null,
+    IReadOnlyList<ActivityThreadView>? RecentThreads = null,
     int MyShieldCharge = 0,
     int MyShieldMaxCharge = 40,
     double MyShieldDurability = 100.0,
@@ -2087,7 +2089,7 @@ public sealed record RaidEventView(
     public string NarrationText => Flavor is null ? Text : $"{Text}\nOptional Raider aside [Generated]: {Flavor}";
 }
 
-public sealed record ActiveThreadView(
+public sealed record ActivityThreadView(
     string ThreadId,
     string Kind,
     string Title,
@@ -2097,5 +2099,15 @@ public sealed record ActiveThreadView(
     DateTimeOffset? EndsAt,
     int TotalSeconds,
     string Summary,
-    IReadOnlyList<string> Logs
+    IReadOnlyList<string> Logs,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? ExpectedEndsAt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? ProgressTicks = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? TotalTicks = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? EndingLine = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? InterruptedLine = null
 );

@@ -72,6 +72,12 @@ The Handler console shows home/hanging-out, queued, paused, and in-raid status; 
 
 Large Hub, raid, encounter-receipt, and Comms panels can be collapsed with their triangle controls and expanded again as needed. Panels start open; a reserved header gap keeps content clear of the control. Comms appears immediately above the shared Raider, map, and backpack panels. Collapse state lasts only while that panel remains mounted.
 
+Diary pacing and the unified raid/Hub activity-thread presentation are available
+behind `DiaryVariety:PacingEnabled`, default `false`. With it off, journal,
+source-ID, timestamp and thread projection behavior remain on the established
+path. The setting is presentation-only; it does not advance simulation, choose
+outcomes or add Handler-controlled gameplay.
+
 Backpack item descriptions keep readable space at narrow panel widths; compact Pocket/Appraise actions wrap beneath the description when needed rather than squeezing it. Layout rule regression tests run with `node --test web\tests\backpackLayout.test.mjs`.
 
 Item cards and rows use a left-edge rarity bar from authoritative catalog metadata, independent of price: **1 Uncommon - gray, 2 Common - green, 3 Rare - blue, 4 Epic - purple, 5 Legendary - yellow, 6 Augmented - orange**. This applies to loot, safe-pocket contents, stash, equipment, supplies/staging, and item summaries/dialogs. Hover text names the rarity; equipment badges also show its name. Augmented is a reserved display tier, not newly implemented loot. Missing/unsupported rarity uses a dashed neutral bar and an unavailable tooltip; catalog loading failures show a retryable warning. Pocket protection remains a separate shield/tag, not a rarity.

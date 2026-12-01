@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel } from '../src/journal.ts'
+import { diaryPresentation, enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, serverTickProgressPercent } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -109,4 +109,12 @@ test('the diary uses native expandable records and wraps long populated content'
   assert.match(component, /\{\{ presentation.record \}\}/)
   assert.match(app, /<DiaryEntryText :event="event"\s*\/>/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
+})
+
+test('server ticks, not a client clock, drive paced activity progress', () => {
+  const thread = { totalSeconds: 180, progressTicks: 1, totalTicks: 3 }
+  assert.equal(serverTickProgressPercent(thread), 33)
+  thread.progressTicks = 2
+  assert.equal(serverTickProgressPercent(thread), 67)
+  assert.equal(serverTickProgressPercent({ totalSeconds: 180 }), null)
 })

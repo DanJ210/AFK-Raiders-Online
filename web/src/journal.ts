@@ -48,6 +48,17 @@ export function mergeJournal<T extends { sourceEventId: string; sequence: number
 
 export type DiaryTextEvent = { kind: string; text: string; factsText?: string | null; reason?: string | null }
 
+export type ActivityThreadProgress = {
+  totalSeconds: number
+  progressTicks?: number | null
+  totalTicks?: number | null
+}
+
+export function serverTickProgressPercent(thread: ActivityThreadProgress): number | null {
+  if (thread.progressTicks == null || thread.totalTicks == null || thread.totalTicks <= 0) return null
+  return Math.min(100, Math.max(0, Math.round(thread.progressTicks / thread.totalTicks * 100)))
+}
+
 export function diaryPresentation(event: DiaryTextEvent): { main: string; record: string; changed: boolean } {
   const marker = '\nRaider: '
   const asideIndex = event.text.lastIndexOf(marker)

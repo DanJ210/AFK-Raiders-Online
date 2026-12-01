@@ -1,0 +1,289 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace AFKRaiders.Server.Domain;
+
+internal sealed partial class DiaryPacingState(string seedIdentity)
+{
+    internal const double OrdinaryReleaseThreshold = 1.50;
+    internal const double BigMomentThreshold = 3.00;
+    internal const double PressureCap = 6.00;
+    internal static readonly TimeSpan OrdinaryMinimumGap = TimeSpan.FromSeconds(20);
+    internal static readonly TimeSpan HardSilenceCap = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan MinimumQuietGap = TimeSpan.FromSeconds(45);
+    private static readonly TimeSpan MaximumQuietGap = TimeSpan.FromSeconds(105);
+    private static readonly TimeSpan BigFollowUpMinimum = TimeSpan.FromSeconds(8);
+    private static readonly TimeSpan BigFollowUpMaximum = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(90);
+    private const int MaximumBurstEntries = 3;
+    private const double ReleaseCost = 1.50;
+
+    private readonly string seedIdentity = seedIdentity;
+    private readonly HashSet<string> seenSourceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> releasedSourceIds = new(StringComparer.Ordinal);
+    private readonly List<PendingReaction> pending = [];
+    private readonly List<DateTimeOffset> burstReleases = [];
+    private readonly List<DiaryPacingRelease> releases = [];
+    private readonly List<string> releasedAsides = [];
+    private DateTimeOffset? firstCommittedEventAt;
+    private DateTimeOffset? lastVisibleAt;
+    private DateTimeOffset? nextSoftReleaseAt;
+    private DateTimeOffset? nextBigFollowUpAt;
+    private int remainingBigFollowUps;
+    private int quietCapSequence;
+
+    internal double Pressure { get; private set; }
+    internal int BurstCapBlocks { get; private set; }
+    internal int QuietCapFires { get; private set; }
+
+    internal void Observe(RaidEventView evt, string raidId, int worldSeed)
+    {
+        var sourceId = $"raid:{raidId}:{evt.Sequence}";
+        if (!seenSourceIds.Add(sourceId))
+            return;
+
+        firstCommittedEventAt ??= evt.At;
+        Pressure = Math.Min(PressureCap, Pressure + Weight(evt.Kind));
+        if (TrySplitAside(evt.Text, out var facts, out var aside) == false)
+            return;
+
+        var reaction = new PendingReaction(
+            sourceId,
+            evt.Sequence,
+            evt.At,
+            evt.Kind,
+            evt.Channel,
+            evt.ThreadId,
+            facts,
+            aside,
+            Weight(evt.Kind) >= 1.80);
+        pending.Add(reaction);
+        nextSoftReleaseAt ??= baseline(evt.At) + QuietGap(worldSeed, $"soft:{evt.Sequence}:{evt.Kind}");
+
+        if (reaction.BigEvent && Pressure >= BigMomentThreshold &&
+            Release(reaction, evt.At, worldSeed, isBig: true))
+        {
+            remainingBigFollowUps = 2;
+            nextBigFollowUpAt = evt.At + BigFollowUpGap(worldSeed, evt.Sequence);
+            return;
+        }
+
+        ProcessDue(evt.At, worldSeed);
+    }
+
+    internal void ProcessDue(DateTimeOffset at, int worldSeed)
+    {
+        if (nextBigFollowUpAt is { } followUpAt && followUpAt <= at && remainingBigFollowUps > 0)
+        {
+            var followUp = pending.FirstOrDefault();
+            if (followUp is null)
+            {
+                nextBigFollowUpAt = null;
+                remainingBigFollowUps = 0;
+            }
+            else
+            {
+                Release(followUp, at, worldSeed, isBig: true);
+                remainingBigFollowUps--;
+                nextBigFollowUpAt = remainingBigFollowUps > 0
+                    ? at + BigFollowUpGap(worldSeed, followUp.Sequence + remainingBigFollowUps)
+                    : null;
+                return;
+            }
+        }
+
+        if (Pressure >= OrdinaryReleaseThreshold &&
+            (lastVisibleAt is null || at - lastVisibleAt >= OrdinaryMinimumGap))
+        {
+            var reaction = pending.FirstOrDefault();
+            if (reaction is not null && Release(reaction, at, worldSeed, isBig: false))
+                return;
+        }
+
+        if (nextSoftReleaseAt is { } softAt && softAt <= at)
+        {
+            var reaction = pending.FirstOrDefault();
+            if (reaction is not null)
+                Release(reaction, at, worldSeed, isBig: false);
+            nextSoftReleaseAt = at + QuietGap(worldSeed, $"soft-after:{at.ToUnixTimeSeconds()}");
+        }
+    }
+
+    internal bool IsReleased(string sourceId) => releasedSourceIds.Contains(sourceId);
+
+    internal void Touch(DateTimeOffset at) => firstCommittedEventAt ??= at;
+
+    internal QuietCapEntry? MaybeQuietCap(
+        DateTimeOffset at,
+        ActivityThreadView? currentThread,
+        int worldSeed)
+    {
+        if (currentThread is null ||
+            lastVisibleAt is null && firstCommittedEventAt is null ||
+            at - (lastVisibleAt ?? firstCommittedEventAt!.Value) < HardSilenceCap)
+        {
+            return null;
+        }
+
+        var eligible = currentThread.Logs
+            .Select(log =>
+                log.StartsWith("Raider: ", StringComparison.Ordinal)
+                    ? log["Raider: ".Length..]
+                    : TrySplitAside(log, out _, out var aside) ? aside : null)
+            .Where(aside => aside is not null)
+            .Select(aside => aside!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (eligible.Length == 0)
+            return null;
+
+        var ordinal = ++quietCapSequence;
+        var aside = eligible[(int)(Roll(worldSeed, $"quiet-cap:{ordinal}:{currentThread.ThreadId}") % (uint)eligible.Length)];
+        RecordVisible(at, null, aside);
+        QuietCapFires++;
+        return new QuietCapEntry(
+            $"quiet-cap:{seedIdentity}:{ordinal}",
+            at,
+            aside,
+            currentThread.ThreadId,
+            currentThread.Location);
+    }
+
+    internal DiaryPacingTelemetry Telemetry() => new(
+        Pressure,
+        releases.ToArray(),
+        QuietCapFires,
+        BurstCapBlocks);
+
+    internal static bool IsMeaningfulPersonalityChange(RaidEventView evt)
+    {
+        var match = PersonalityValues().Match(evt.FactsText ?? evt.Text);
+        if (!match.Success ||
+            !int.TryParse(match.Groups["oldGreed"].Value, out var oldGreed) ||
+            !int.TryParse(match.Groups["newGreed"].Value, out var newGreed) ||
+            !int.TryParse(match.Groups["oldMood"].Value, out var oldMood) ||
+            !int.TryParse(match.Groups["newMood"].Value, out var newMood))
+        {
+            return true;
+        }
+
+        return oldGreed / 10 != newGreed / 10 ||
+               RaidConditions.Resilience(oldMood) != RaidConditions.Resilience(newMood);
+    }
+
+    internal static bool TrySplitAside(string text, out string facts, out string aside)
+    {
+        const string marker = "\nRaider: ";
+        var index = text.LastIndexOf(marker, StringComparison.Ordinal);
+        if (index < 0)
+        {
+            facts = text;
+            aside = string.Empty;
+            return false;
+        }
+
+        facts = text[..index];
+        aside = text[(index + marker.Length)..];
+        return true;
+    }
+
+    private bool Release(PendingReaction reaction, DateTimeOffset at, int worldSeed, bool isBig)
+    {
+        if (!pending.Contains(reaction))
+            return false;
+        burstReleases.RemoveAll(releasedAt => releasedAt < at - BurstWindow);
+        if (burstReleases.Count >= MaximumBurstEntries)
+            return false;
+
+        pending.Remove(reaction);
+        releasedSourceIds.Add(reaction.SourceId);
+        Pressure = Math.Max(0, Pressure - ReleaseCost);
+        RecordVisible(at, reaction.SourceId, reaction.Aside);
+        releases.Add(new DiaryPacingRelease(
+            reaction.SourceId,
+            reaction.EventAt,
+            at,
+            isBig));
+        burstReleases.Add(at);
+        nextSoftReleaseAt = at + QuietGap(worldSeed, $"soft:{reaction.SourceId}:{releasedSourceIds.Count}");
+        return true;
+    }
+
+    private void RecordVisible(DateTimeOffset at, string? sourceId, string aside)
+    {
+        lastVisibleAt = at;
+        releasedAsides.Add(aside);
+        if (releasedAsides.Count > 100)
+            releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
+        if (sourceId is null)
+            releases.Add(new DiaryPacingRelease($"quiet-cap:{quietCapSequence}", at, at, false));
+    }
+
+    private DateTimeOffset baseline(DateTimeOffset at) => lastVisibleAt ?? at;
+
+    private TimeSpan QuietGap(int worldSeed, string discriminator) =>
+        TimeSpan.FromSeconds(MinimumQuietGap.TotalSeconds +
+            Roll(worldSeed, discriminator) % (uint)(MaximumQuietGap.TotalSeconds - MinimumQuietGap.TotalSeconds + 1));
+
+    private TimeSpan BigFollowUpGap(int worldSeed, int sequence) =>
+        TimeSpan.FromSeconds(BigFollowUpMinimum.TotalSeconds +
+            Roll(worldSeed, $"big-follow-up:{sequence}") % (uint)(BigFollowUpMaximum.TotalSeconds - BigFollowUpMinimum.TotalSeconds + 1));
+
+    private uint Roll(int worldSeed, string discriminator) =>
+        StableHash($"{seedIdentity}:{worldSeed}:{discriminator}");
+
+    private static uint StableHash(string value) =>
+        BitConverter.ToUInt32(SHA256.HashData(Encoding.UTF8.GetBytes(value)), 0);
+
+    private static double Weight(string kind) => kind switch
+    {
+        "AreaActivityStarted" or "AreaActivityCompleted" or "Travel" or "Arrived" => 0.35,
+        "AreaDiary" => 0.25,
+        "PreparationRecover" or "PreparationRest" or "HubActivity" or "Preparation" => 0.30,
+        "PersonalityChanged" or "ExtractionDecision" => 0.60,
+        "ItemAllocated" or "SearchCompleted" => 1.20,
+        "ShieldAbsorbed" or "Resilience" or "ConsumableUsed" => 1.40,
+        "RobotStarted" or "RobotJoined" or "RobotRound" => 1.20,
+        "RobotDefeated" or "RobotEscaped" or "DefeatCargoResolved" => 2.40,
+        "HazardWarning" or "ConditionImpact" => 1.80,
+        "Downed" or "UnmitigatedDamage" => 2.80,
+        "KnockedOut" or "HiddenPocketSalvaged" => 3.20,
+        "ExtractionStarted" or "Extracted" or "DeadlineExpired" => 2.20,
+        _ => 0.35
+    };
+
+    [GeneratedRegex(@"Greed (?<oldGreed>-?\d+) -> (?<newGreed>-?\d+); Mood (?<oldMood>-?\d+) -> (?<newMood>-?\d+)",
+        RegexOptions.CultureInvariant)]
+    private static partial Regex PersonalityValues();
+
+    private sealed record PendingReaction(
+        string SourceId,
+        int Sequence,
+        DateTimeOffset EventAt,
+        string Kind,
+        string Channel,
+        string? ThreadId,
+        string Facts,
+        string Aside,
+        bool BigEvent);
+}
+
+internal sealed record DiaryPacingRelease(
+    string SourceEventId,
+    DateTimeOffset EventAt,
+    DateTimeOffset VisibleAt,
+    bool Burst);
+
+internal sealed record DiaryPacingTelemetry(
+    double Pressure,
+    IReadOnlyList<DiaryPacingRelease> Releases,
+    int QuietCapFires,
+    int BurstCapBlocks);
+
+internal sealed record QuietCapEntry(
+    string SourceEventId,
+    DateTimeOffset At,
+    string Aside,
+    string? ThreadId,
+    string? Location);

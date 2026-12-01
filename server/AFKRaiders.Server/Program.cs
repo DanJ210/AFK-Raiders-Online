@@ -61,7 +61,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     traderSeed: null,
     nextId: null,
     BalanceExperimentArm.Arm3Baseline,
-    sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>()));
+    sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>(),
+    builder.Configuration.GetValue("DiaryVariety:PacingEnabled", false)));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
 if (gameplayRuntime.IsGameplayEnabled)
