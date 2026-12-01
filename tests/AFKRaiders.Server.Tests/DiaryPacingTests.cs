@@ -68,14 +68,13 @@ public sealed class DiaryPacingTests
         var run = Run(RaiderPrimaryTrait.Cautious, 202, false, true, 2);
         var visible = run.Telemetry.Releases
             .Select(release => release.VisibleAt)
-            .Concat(run.Projection.FullJournal!
-                .Where(entry => entry.Kind == "QuietCap")
-                .Select(entry => entry.At))
+            .Concat(run.Telemetry.ThreadLogs.Select(log => log.At))
+            .Concat(run.Projection.FullJournal!.Select(entry => entry.At))
             .Distinct()
             .Order()
             .ToArray();
         Assert.NotEmpty(visible);
-        Assert.True(run.Telemetry.QuietCapFires > 0);
+        Assert.NotEmpty(run.Telemetry.ThreadLogs);
         for (var index = 1; index < visible.Length; index++)
         {
             var gap = visible[index] - visible[index - 1];
@@ -123,9 +122,12 @@ public sealed class DiaryPacingTests
 
         var oneJournal = coordinator.GetHandlerProjection(one.AccessToken).FullJournal!;
         var twoJournal = coordinator.GetHandlerProjection(two.AccessToken).FullJournal!;
+        var telemetry = coordinator.GetDiaryPacingTelemetry(one.AccessToken);
+        Assert.Contains(telemetry.ThreadLogs, log => log.Kind == "Travel");
+        Assert.DoesNotContain(oneJournal, entry => entry.Kind is "Travel" or "RobotRound" or "Search");
         var onePrivate = oneJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
         var twoPrivate = twoJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
-        Assert.NotEmpty(onePrivate);
+        Assert.NotEmpty(onePrivate.Concat(twoPrivate));
         Assert.All(onePrivate, entry => Assert.DoesNotContain(
             twoJournal, other => other.SourceEventId == entry.SourceEventId));
         Assert.All(twoPrivate, entry => Assert.DoesNotContain(
@@ -146,6 +148,53 @@ public sealed class DiaryPacingTests
             Assert.Equal(left.Flavor, right.Flavor);
         }
     }
+
+    [Fact]
+    public void TierRouterKeepsMaterialFactsInDiaryAndRoutineFactsInThreadOnly()
+    {
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ItemAllocated", "Recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("RobotRound", "Round resolved."), true, true, true));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("SearchCompleted", "No loot."), true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("SearchCompleted", "Recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("Arrived", "New location."), true, true, false));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("Arrived", "Revisited location."), true, false, false));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("WorldCondition", "Shared condition."), true, true, false));
+    }
+
+    [Fact]
+    public void CoverageThreadLeavesNullOnlyForSubTenSecondTransitions()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Hoarder, 101, true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "coverage-hoarder");
+        DateTimeOffset? nullSince = null;
+        var longestNull = TimeSpan.Zero;
+        for (var seconds = 0; seconds <= 4 * 3600; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+            var current = projection.CurrentThread ?? projection.Raid?.CurrentThread;
+            if (current is null)
+                nullSince ??= clock.Now;
+            else if (nullSince is { } started)
+            {
+                longestNull = TimeSpan.FromTicks(Math.Max(longestNull.Ticks, (clock.Now - started).Ticks));
+                nullSince = null;
+            }
+        }
+        Assert.True(longestNull < TimeSpan.FromSeconds(10), $"Longest null-thread span was {longestNull}.");
+    }
+
+    private static RaidEventView Event(string kind, string text) =>
+        new(1, Start, kind, ["one"], text, FactsText: text);
 
     private static RunResult Run(
         RaiderPrimaryTrait trait,

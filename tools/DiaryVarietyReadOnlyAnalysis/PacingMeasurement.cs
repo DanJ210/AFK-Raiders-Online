@@ -83,7 +83,10 @@ internal static class PacingMeasurement
         var lastExcerptThread = string.Empty;
         var excerptStarted = false;
         var activeIntervals = new List<ActiveInterval>();
+        var nullThreadSpans = new List<NullThreadSpan>();
         DateTimeOffset? activeSince = null;
+        DateTimeOffset? nullSince = null;
+        string? nullState = null;
         for (var seconds = 0; seconds <= Hours * 3600; seconds += 5)
         {
             clock.Now = Start.AddSeconds(seconds);
@@ -94,11 +97,29 @@ internal static class PacingMeasurement
             if (current is not null)
                 threadPresent++;
             if (current is not null && activeSince is null)
+            {
                 activeSince = clock.Now;
+                if (nullSince is { } nullStart)
+                {
+                    nullThreadSpans.Add(new NullThreadSpan(nullStart, clock.Now, nullState ?? "Unknown"));
+                    nullSince = null;
+                    nullState = null;
+                }
+            }
             else if (current is null && activeSince is { } intervalStart)
             {
                 activeIntervals.Add(new ActiveInterval(intervalStart, clock.Now));
                 activeSince = null;
+            }
+            if (current is null && nullSince is null)
+            {
+                nullSince = clock.Now;
+                nullState = projection.IsHome
+                    ? $"{projection.Status} / {projection.HubErrand ?? "no Hub errand"}"
+                    : projection.Raid is { } raid
+                        ? $"{raid.Status} / {string.Join(", ", raid.Players.Select(player =>
+                            $"{player.Activity}@{player.Location}"))}"
+                        : "No raid and no Home thread";
             }
 
             if (captureExcerpt && seconds >= 10 * 60 && seconds <= 40 * 60 && seconds % 60 == 0)
@@ -160,8 +181,11 @@ internal static class PacingMeasurement
         var telemetry = coordinator.GetDiaryPacingTelemetry(enrolled.AccessToken);
         if (activeSince is { } finalActiveSince)
             activeIntervals.Add(new ActiveInterval(finalActiveSince, clock.Now));
+        if (nullSince is { } finalNullSince)
+            nullThreadSpans.Add(new NullThreadSpan(finalNullSince, clock.Now, nullState ?? "Unknown"));
         var visibleTimes = journal.Select(entry => entry.At)
             .Concat(telemetry.Releases.Select(release => release.VisibleAt))
+            .Concat(telemetry.ThreadLogs.Select(log => log.At))
             .Distinct()
             .ToArray();
         return new PacingRun(
@@ -179,15 +203,26 @@ internal static class PacingMeasurement
             telemetry.Releases.Count(release => release.Burst),
             telemetry.Releases.Count,
             telemetry.QuietCapFires,
+            telemetry.ThreadLogs.Count,
             RepeatRate(visibleAsides, 20),
             RepeatRate(visibleAsides, 50),
+            TopLines(visibleAsides),
             final.Stats?.Total.ValueSecured ?? 0,
             final.Stats?.Total.KnockOuts ?? 0,
             final.Stats?.Total.Extractions ?? 0,
             coordinator.GetCommittedRaidEvents(enrolled.AccessToken),
             coordinator.GetHubActivityCommits(enrolled.AccessToken),
             final,
-            excerpt.ToArray());
+            excerpt.ToArray(),
+            AggregateKinds([journal.GroupBy(entry => entry.Kind).ToDictionary(
+                group => group.Key,
+                group => group.Count(),
+                StringComparer.Ordinal)]),
+            AggregateKinds([telemetry.Releases.GroupBy(release => release.Kind).ToDictionary(
+                group => group.Key,
+                group => group.Count(),
+                StringComparer.Ordinal)]),
+            nullThreadSpans.ToArray());
     }
 
     private static object Summarize(IReadOnlyList<PacingRun> runs) => new
@@ -204,9 +239,36 @@ internal static class PacingMeasurement
         BurstWindows = Mean(runs.Select(run => run.BurstWindows)),
         BurstReactions = Mean(runs.Select(run => run.BurstReactions)),
         PacingReleases = Mean(runs.Select(run => run.PacingReleases)),
+        JournalKinds = AggregateKinds(runs.Select(run => run.JournalKinds)),
+        ReleaseKinds = AggregateKinds(runs.Select(run => run.ReleaseKinds)),
         QuietCapFires = Mean(runs.Select(run => run.QuietCapFires)),
+        ThreadLogLinesPerDay = Mean(runs.Select(run => run.ThreadLogLines)),
         RepeatPrevious20 = Mean(runs.Select(run => run.Repeat20Percent)),
         RepeatPrevious50 = Mean(runs.Select(run => run.Repeat50Percent)),
+        Top10Lines = runs.SelectMany(run => run.TopLines)
+            .GroupBy(pair => pair.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                Line = group.Key,
+                Count = group.Sum(pair => pair.Value)
+            })
+            .OrderByDescending(item => item.Count)
+            .ThenBy(item => item.Line, StringComparer.Ordinal)
+            .Take(10)
+            .ToArray(),
+        NullThreadStates = runs.SelectMany(run => run.NullThreadSpans)
+            .GroupBy(span => span.State, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                State = group.Key,
+                Spans = group.Count(),
+                TotalSeconds = group.Sum(span => (span.End - span.Start).TotalSeconds) / runs.Count,
+                ShareOfNullTime = group.Sum(span => (span.End - span.Start).TotalSeconds) /
+                    Math.Max(1, runs.Sum(run => run.NullThreadSpans.Sum(span =>
+                        (span.End - span.Start).TotalSeconds))) * 100
+            })
+            .OrderByDescending(item => item.TotalSeconds)
+            .ToArray(),
         RewardValue = runs.Select(run => run.RewardValue).ToArray(),
         KnockedOut = runs.Select(run => run.KnockedOut).ToArray(),
         Extractions = runs.Select(run => run.Extracted).ToArray()
@@ -214,6 +276,32 @@ internal static class PacingMeasurement
 
     private static double Mean(IEnumerable<int> values) => values.Select(value => (double)value).Average();
     private static double Mean(IEnumerable<double> values) => values.Average();
+
+    private static IReadOnlyDictionary<string, double> AggregateKinds(
+        IEnumerable<IReadOnlyDictionary<string, int>> sources)
+    {
+        var values = sources.ToArray();
+        return values
+            .SelectMany(source => source.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(
+                kind => kind,
+                kind => values.Average(source => source.GetValueOrDefault(kind, 0)),
+                StringComparer.Ordinal);
+    }
+
+    private static IReadOnlyDictionary<string, double> AggregateKinds(
+        IEnumerable<IReadOnlyDictionary<string, double>> sources)
+    {
+        var values = sources.ToArray();
+        return values
+            .SelectMany(source => source.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .ToDictionary(
+                kind => kind,
+                kind => values.Average(source => source.GetValueOrDefault(kind, 0)),
+                StringComparer.Ordinal);
+    }
 
     private static double Percentile(double[] values, double percentile)
     {
@@ -275,6 +363,13 @@ internal static class PacingMeasurement
                 .Skip(Math.Max(0, index - window)).Take(Math.Min(window, index))
                 .Contains(line, StringComparer.Ordinal))
             .Count(repeat => repeat) / (double)lines.Length * 100;
+
+    private static IReadOnlyDictionary<string, int> TopLines(string[] lines) =>
+        lines.GroupBy(line => line, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Count(),
+                StringComparer.Ordinal);
 
     private static string? Aside(string text)
     {
@@ -353,15 +448,24 @@ internal static class PacingMeasurement
         int BurstReactions,
         int PacingReleases,
         int QuietCapFires,
+        int ThreadLogLines,
         double Repeat20Percent,
         double Repeat50Percent,
+        IReadOnlyDictionary<string, int> TopLines,
         int RewardValue,
         int KnockedOut,
         int Extracted,
         IReadOnlyList<RaidCoordinator.CommittedRaidEvent> CommittedEvents,
         IReadOnlyList<RaidCoordinator.HubActivityCommit> HubCommits,
         HandlerProjection Projection,
-        IReadOnlyList<object> Excerpt);
+        IReadOnlyList<object> Excerpt,
+        IReadOnlyDictionary<string, double> JournalKinds,
+        IReadOnlyDictionary<string, double> ReleaseKinds,
+        IReadOnlyList<NullThreadSpan> NullThreadSpans);
 
     private sealed record ActiveInterval(DateTimeOffset Start, DateTimeOffset End);
+    private sealed record NullThreadSpan(
+        DateTimeOffset Start,
+        DateTimeOffset End,
+        string State);
 }
