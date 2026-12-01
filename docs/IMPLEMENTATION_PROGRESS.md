@@ -4,6 +4,20 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-11-30
 
+### CI fingerprint compatibility fix (2026-12-01)
+
+- **Verified 2026-12-01:** Fixed the failing Release fingerprint tests only. Their existing baselines match `en-US`; the Ubuntu CI host uses a different culture. The affected tests scope and restore `en-US`, retaining every expected hash and leaving gameplay unchanged.
+- **Prerequisites and decisions:** The existing compatibility baselines are authoritative; no gameplay or pacing decisions are in scope. The P1/P2 designer-review checkpoint below remains unchanged.
+- **Evidence:** All 15 focused tests passed under the default, `fr-FR`, and `en-US` host cultures; Release server tests passed 633/633; web tests passed 29/29 and the web build succeeded. The combined Release artifact published and passed its verifier. Local Node was 22 rather than CI's 24; remote CI and artifact upload remain to be confirmed. An initial full-suite run had one unrelated inference-cancellation test failure during concurrent builds; it passed in isolation and on the subsequent full run, without an identified cause.
+- **Next action:** Confirm the updated GitHub Actions run; retain the P1/P2 designer-review next step below.
+
+### CI inference-cancellation test fix (2026-12-01)
+
+- **Verified locally 2026-12-01:** Fixed the cancellation test race reported in CI runs 46574787086 and 46575082101. The cancellation-aware delay could complete and dispose the earlier termination registration before its callback ran. The mock now waits for an explicit exit signal after cancellation, preserving the assertion that active inference receives termination and holds the gate until exit; a second inference must wait. Native cancellation, gameplay, and the P1/P2 designer-review checkpoint remain unchanged.
+- **Prerequisites and decisions:** The failing assertion must still verify that cancellation reaches an active inference, which exits before its gate is released. No gameplay or AI-design changes are authorized.
+- **Evidence:** All three focused cancellation/gate tests passed, the affected test passed 20 separate runs, and the Release server suite passed 633/633. GitHub Actions run [46581126018](https://github.com/DanJ210/AFK-Raiders-Online/actions/runs/46581126018), attempt 2, passed all steps including artifact upload for test-fix commit `05426c9`.
+- **Next action:** The prior P1/P2 designer-review next step remains unchanged.
+
 ## Agent handoff checkpoint
 
 This ledger is the source of truth for implementation progress across agents. Update this checkpoint when work starts, pauses, is blocked, or is verified; chat summaries and session-local todos are not substitutes.

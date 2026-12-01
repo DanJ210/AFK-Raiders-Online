@@ -11,6 +11,7 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
     [Fact]
     public void EachBalanceArmHasAStableCompatibilityFingerprint()
     {
+        using var culture = new FingerprintCulture();
         var fingerprints = Enum.GetValues<BalanceExperimentArm>()
             .ToDictionary(arm => arm, ComputeFingerprint);
         foreach (var (arm, fingerprint) in fingerprints)
