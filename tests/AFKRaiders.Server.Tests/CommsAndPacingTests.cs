@@ -350,24 +350,44 @@ public sealed class CommsAndPacingTests
         using var gate = new SemaphoreSlim(1, 1);
         using var cancellation = new CancellationTokenSource();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var terminated = false;
+        var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowExit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nextStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var exited = false;
         var inference = OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromSeconds(10), async token =>
             {
-                using var registration = token.Register(() => terminated = true);
+                using var registration = token.Register(() => terminated.TrySetResult());
                 started.SetResult();
-                try { await Task.Delay(Timeout.InfiniteTimeSpan, token); }
+                try
+                {
+                    await allowExit.Task;
+                    token.ThrowIfCancellationRequested();
+                }
                 finally { exited = true; }
                 return "unreachable";
             }, cancellation.Token);
         await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
-        cancellation.Cancel();
+        Task<string>? next = null;
+        try
+        {
+            cancellation.Cancel();
+            await terminated.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            next = OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromSeconds(10), _ =>
+            {
+                Assert.True(exited);
+                nextStarted.SetResult();
+                return Task.FromResult("next");
+            }, CancellationToken.None);
+            Assert.False(inference.IsCompleted);
+            Assert.False(exited);
+            Assert.Equal(0, gate.CurrentCount);
+            Assert.False(nextStarted.Task.IsCompleted);
+        }
+        finally { allowExit.TrySetResult(); }
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inference);
-        Assert.True(terminated);
         Assert.True(exited);
+        Assert.Equal("next", await next!);
         Assert.Equal(1, gate.CurrentCount);
-        Assert.Equal("next", await OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromSeconds(1),
-            _ => Task.FromResult("next"), CancellationToken.None));
     }
 
     [Fact]

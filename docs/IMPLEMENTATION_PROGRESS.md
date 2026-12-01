@@ -11,6 +11,12 @@ Last updated: 2026-11-30
 - **Evidence:** All 15 focused tests passed under the default, `fr-FR`, and `en-US` host cultures; Release server tests passed 633/633; web tests passed 29/29 and the web build succeeded. The combined Release artifact published and passed its verifier. Local Node was 22 rather than CI's 24; remote CI and artifact upload remain to be confirmed. An initial full-suite run had one unrelated inference-cancellation test failure during concurrent builds; it passed in isolation and on the subsequent full run, without an identified cause.
 - **Next action:** Confirm the updated GitHub Actions run; retain the P1/P2 designer-review next step below.
 
+### CI inference-cancellation test fix (2026-12-01)
+
+- **In progress:** Fix the cancellation test race reported in CI run 46574787086. Scope is the test's inference mock and synchronization; preserve native cancellation, exclusive gate behavior, gameplay, and the P1/P2 designer-review checkpoint.
+- **Prerequisites and decisions:** The failing assertion must still verify that cancellation reaches an active inference, which exits before its gate is released. No gameplay or AI-design changes are authorized.
+- **Next action:** Replace the racing mock with explicit termination and exit signals, then run focused and Release server tests.
+
 ## Agent handoff checkpoint
 
 This ledger is the source of truth for implementation progress across agents. Update this checkpoint when work starts, pauses, is blocked, or is verified; chat summaries and session-local todos are not substitutes.
