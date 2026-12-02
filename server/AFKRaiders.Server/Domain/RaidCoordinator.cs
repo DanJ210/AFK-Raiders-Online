@@ -17,6 +17,7 @@ public sealed class RaidCoordinator
     private const string RaidersOwnOutpostName = "Raider's Own Outpost";
     private static readonly string[] SaleDesks = ["Pawn Desk", "Coupon Barons", "OopsAll Claims Window"];
     private const int ReadyUpSignalCost = 2;
+    private const int EconomyNudgeReserveShiftPercent = 20;
     private readonly TimeProvider time;
     private readonly IRaidNarrator narrator;
     private readonly INarrativeGenerator narrativeGenerator;
@@ -35,6 +36,7 @@ public sealed class RaidCoordinator
     private readonly BalanceExperimentArm balanceExperimentArm;
     private readonly DiaryAsideSelector diaryAsideSelector;
     private readonly bool pacingEnabled;
+    private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private DateTimeOffset nextAdmissionAt;
     private string? activeAutonomousRaidId;
 
@@ -55,7 +57,8 @@ public sealed class RaidCoordinator
         Func<string>? nextId,
         BalanceExperimentArm balanceExperimentArm,
         DiaryAsideSelector? diaryAsideSelector = null,
-        bool pacingEnabled = false)
+        bool pacingEnabled = false,
+        Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -65,6 +68,7 @@ public sealed class RaidCoordinator
         this.balanceExperimentArm = balanceExperimentArm;
         this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.pacingEnabled = pacingEnabled;
+        this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
         this.nextSeed = nextSeed ?? (() => RandomNumberGenerator.GetInt32(int.MaxValue));
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         this.narrativeGenerator = narrativeGenerator ?? new TemplateNarrativeGenerator();
@@ -151,6 +155,14 @@ public sealed class RaidCoordinator
                 state.GateBlockedHighRaidIds.Count,
                 state.AgeBlockedHighRaidIds.Count,
                 state.HighAdmissionEvents.ToArray());
+        }
+    }
+
+    internal IReadOnlyList<EconomyNudgeTelemetry> GetEconomyNudgeTelemetry(string accessToken)
+    {
+        lock (gate)
+        {
+            return GetAuthorizedHandler(accessToken).EconomyNudgeOutcomes.ToArray();
         }
     }
 
@@ -568,6 +580,7 @@ public sealed class RaidCoordinator
         if (pacingEnabled)
             InterruptHubActivity(handler, at);
         handler.IsHome = false;
+        ExpirePendingEconomyNudge(handler, world.Simulation.RaidId, at);
         handler.HomeAvailableAt = null;
         handler.NextHubActivityAt = null;
         handler.HubErrandLabel = null;
@@ -933,16 +946,20 @@ public sealed class RaidCoordinator
 
         if (handler.PreparationStartedVisit != handler.HomeVisit)
         {
+            var arrivedAt = handler.HomeArrivedAt
+                ?? throw new InvalidOperationException("A home visit must have an arrival time before preparation.");
+            beforeAutonomousEconomyDecision?.Invoke(
+                handler.AccessToken, handler.Slot, handler.PlayerId, handler.HomeVisit, arrivedAt);
             handler.PreparationStartedVisit = handler.HomeVisit;
             handler.LatestPreparationDecisions.Clear();
             handler.PendingErrands.Clear();
             handler.HubErrandLabel = null;
+            var reserveShiftPercent = ApplyPendingEconomyNudge(handler, arrivedAt);
             NormalizeAndLiquidateOverflow(
                 handler,
-                handler.HomeArrivedAt
-                    ?? throw new InvalidOperationException("A home visit must have an arrival time before normalization."),
+                arrivedAt,
                 $"preparation:{handler.HomeVisit}");
-            ScheduleArrivalErrands(handler, paced && !fastPacing);
+            ScheduleArrivalErrands(handler, paced && !fastPacing, reserveShiftPercent);
         }
 
         if (handler.PendingErrands.Count > 0 && !handler.PendingErrands[0].Paced)
@@ -953,7 +970,8 @@ public sealed class RaidCoordinator
         HandlerState handler,
         DateTimeOffset at,
         int? reserveFloorOverride = null,
-        IReadOnlyDictionary<string, int>? availableStock = null)
+        IReadOnlyDictionary<string, int>? availableStock = null,
+        int reserveShiftPercent = 0)
     {
         var currentStaging = handler.StagedSupplies.Select(entry =>
         {
@@ -978,7 +996,51 @@ public sealed class RaidCoordinator
             Domain.ShopCatalog.Supplies,
             availableStock ?? TraderStockAt(at).AvailableQuantities,
             reserveFloorOverride,
-            handler.Shield);
+            handler.Shield,
+            reserveShiftPercent);
+    }
+
+    private int ApplyPendingEconomyNudge(HandlerState handler, DateTimeOffset at)
+    {
+        if (handler.PendingEconomyNudge is not { } pending)
+            return 0;
+
+        handler.PendingEconomyNudge = null;
+        var shift = pending.ActionType == "Spend"
+            ? -EconomyNudgeReserveShiftPercent
+            : EconomyNudgeReserveShiftPercent;
+        RecordEconomyNudgeOutcome(handler, pending, "applied", at, null);
+        return shift;
+    }
+
+    private void ExpirePendingEconomyNudge(HandlerState handler, string raidId, DateTimeOffset at)
+    {
+        if (handler.PendingEconomyNudge is not { } pending)
+            return;
+
+        handler.PendingEconomyNudge = null;
+        handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + 1);
+        RecordEconomyNudgeOutcome(handler, pending, "expired: no decision before raid", at, raidId);
+    }
+
+    private static void RecordEconomyNudgeOutcome(
+        HandlerState handler,
+        PendingEconomyNudge pending,
+        string outcome,
+        DateTimeOffset at,
+        string? raidId)
+    {
+        var message = outcome switch
+        {
+            "applied" => $"{pending.ActionType} nudge applied to this economy pass: reserve shifted {(pending.ActionType == "Spend" ? -EconomyNudgeReserveShiftPercent : EconomyNudgeReserveShiftPercent)} percentage points.",
+            "expired: no decision before raid" => "expired: no decision before raid. Refunded 1 Signal.",
+            _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown economy nudge outcome.")
+        };
+        handler.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
+            pending.CommandId, pending.ActionType, outcome, at));
+        handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "HandlerSupportAction", message));
+        AddJournalEntry(handler, raidId, at, "HandlerSupportAction", "Support", message,
+            $"hub:economy-nudge:{pending.CommandId}:{outcome}");
     }
 
     private static void CommitShieldDecision(HandlerState handler, DateTimeOffset at, ShieldPreparationPlan decision)
@@ -1232,11 +1294,11 @@ public sealed class RaidCoordinator
                 ? supply.Name
                 : catalogId;
 
-    private void ScheduleArrivalErrands(HandlerState handler, bool paced)
+    private void ScheduleArrivalErrands(HandlerState handler, bool paced, int reserveShiftPercent = 0)
     {
         var arrivedAt = handler.HomeArrivedAt
             ?? throw new InvalidOperationException("A home visit must have an arrival time before preparation.");
-        var plan = DecidePreparation(handler, arrivedAt);
+        var plan = DecidePreparation(handler, arrivedAt, reserveShiftPercent: reserveShiftPercent);
         if (plan.RepairSkippedUnaffordable)
             handler.Stats.RecordEconomy(e => e with { FailedRepairs = e.FailedRepairs + 1 });
 
@@ -1304,7 +1366,8 @@ public sealed class RaidCoordinator
                 var stock = TraderStockAt(at);
                 var selectedId = CanBuyWeapon(handler, stock, weaponCatalogId, plan.ReserveFloor)
                     ? weaponCatalogId
-                    : DecidePreparation(handler, at, plan.ReserveFloor, stock.AvailableQuantities)
+                    : DecidePreparation(handler, at, plan.ReserveFloor, stock.AvailableQuantities,
+                        reserveShiftPercent)
                         .WeaponCatalogIdToBuy;
                 if (selectedId is null
                     || !CanBuyWeapon(handler, stock, selectedId, plan.ReserveFloor))
@@ -1391,7 +1454,8 @@ public sealed class RaidCoordinator
                 {
                     var selectedId = CanBuySupply(handler, stock, purchase.CatalogId, plan.ReserveFloor)
                         ? purchase.CatalogId
-                        : DecidePreparation(handler, at, plan.ReserveFloor, stock.AvailableQuantities)
+                        : DecidePreparation(handler, at, plan.ReserveFloor, stock.AvailableQuantities,
+                            reserveShiftPercent)
                             .SupplyPurchases.FirstOrDefault()?.CatalogId;
                     if (selectedId is null || !CanBuySupply(handler, stock, selectedId, plan.ReserveFloor))
                         break;
@@ -1443,7 +1507,7 @@ public sealed class RaidCoordinator
             stops.Add(("Packing supplies at the Field Depot Counter", at =>
             {
                 var actualStaging = DecidePreparation(handler, at, plan.ReserveFloor,
-                    new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase));
+                    new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase), reserveShiftPercent);
                 var medicalCount = 0;
                 var rechargerCount = 0;
                 foreach (var item in actualStaging.StagedSupplies)
@@ -2045,7 +2109,8 @@ public sealed class RaidCoordinator
             traderStockView,
             handler.Stats.Project(),
             ShieldRules.Project(handler.Shield),
-            currentThread);
+            currentThread,
+            handler.PendingEconomyNudge?.ActionType);
     }
 
     private static ActivityThreadView ProjectPacedRaidThread(
@@ -2247,11 +2312,6 @@ public sealed class RaidCoordinator
             throw new RaidCommandException("InvalidCommandId");
         }
 
-        if (request.ActionType is not ("CallExtract" or "DepartExtraction" or "Calm" or "Pressure"))
-        {
-            throw new RaidCommandException("InvalidActionType");
-        }
-
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
@@ -2261,6 +2321,49 @@ public sealed class RaidCoordinator
             if (state.ProcessedSupportCommands.TryGetValue(request.CommandId, out var existing))
             {
                 return existing;
+            }
+
+            if (request.ActionType is "Spend" or "Save")
+            {
+                if (state.PendingEconomyNudge is not null)
+                {
+                    const string outcome = "rejected: nudge already pending";
+                    var rejectionMessage = outcome;
+                    var rejected = new HandlerSupportActionResponse(
+                        request.CommandId, request.ActionType, false, state.SignalCurrent, rejectionMessage, outcome);
+                    state.ProcessedSupportCommands[request.CommandId] = rejected;
+                    state.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
+                        request.CommandId, request.ActionType, outcome, now));
+                    state.Events.Add(new HandlerEventView(
+                        state.Events.Count + 1, now, "HandlerSupportAction", rejectionMessage));
+                    AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support", rejectionMessage,
+                        $"hub:economy-nudge:{request.CommandId}:rejected");
+                    return rejected;
+                }
+
+                if (state.CurrentRaidId is null && !state.IsHome)
+                    throw new RaidCommandException("RaiderNotAtHubOrInRaid");
+                if (state.SignalCurrent < 1)
+                    throw new RaidCommandException("InsufficientSignal");
+
+                state.SignalCurrent--;
+                state.PendingEconomyNudge = new PendingEconomyNudge(request.CommandId, request.ActionType, now);
+                var message = $"{request.ActionType} accepted (1 Signal spent). It shifts the reserve by " +
+                    $"{(request.ActionType == "Spend" ? -EconomyNudgeReserveShiftPercent : EconomyNudgeReserveShiftPercent)} " +
+                    "percentage points for the next economy decision pass only.";
+                var accepted = new HandlerSupportActionResponse(
+                    request.CommandId, request.ActionType, true, state.SignalCurrent, message, "pending");
+                state.ProcessedSupportCommands[request.CommandId] = accepted;
+                state.Events.Add(new HandlerEventView(
+                    state.Events.Count + 1, now, "HandlerSupportAction", message));
+                AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support", message,
+                    $"hub:economy-nudge:{request.CommandId}:pending");
+                return accepted;
+            }
+
+            if (request.ActionType is not ("CallExtract" or "DepartExtraction" or "Calm" or "Pressure"))
+            {
+                throw new RaidCommandException("InvalidActionType");
             }
 
             if (state.CurrentRaidId is null || !raids.TryGetValue(state.CurrentRaidId, out var world))
@@ -2287,7 +2390,7 @@ public sealed class RaidCoordinator
                 "DepartExtraction" => 0,
                 "Calm" => 1,
                 "Pressure" => 1,
-                _ => 1
+                _ => throw new RaidCommandException("InvalidActionType")
             };
 
             if (state.SignalCurrent < cost)
@@ -2787,9 +2890,13 @@ public sealed class RaidCoordinator
         public RaiderVoiceState? VoiceState { get; set; }
         public int SignalMax { get; set; } = 5;
         public DateTimeOffset LastSignalRegenAt { get; set; }
+        public PendingEconomyNudge? PendingEconomyNudge { get; set; }
+        public List<EconomyNudgeTelemetry> EconomyNudgeOutcomes { get; } = [];
         public Dictionary<string, HandlerSupportActionResponse> ProcessedSupportCommands { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, DesignateHiddenPocketResponse> ProcessedPocketCommands { get; } = new(StringComparer.Ordinal);
     }
+
+    private sealed record PendingEconomyNudge(string CommandId, string ActionType, DateTimeOffset RequestedAt);
 }
 
 public sealed record RaidRevision(string RaidId, int Revision);
@@ -2836,7 +2943,10 @@ public sealed record HandlerProjection(
     RaiderStatsView? Stats = null,
     OwnedShieldView? Shield = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    ActivityThreadView? CurrentThread = null);
+    ActivityThreadView? CurrentThread = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? PendingEconomyNudge = null);
+internal sealed record EconomyNudgeTelemetry(string CommandId, string ActionType, string Outcome, DateTimeOffset At);
 public sealed record TraderStockView(long CycleIndex, IReadOnlyList<TraderStockItemView> Items);
 public sealed record TraderStockItemView(string CatalogId, string Name, string Category, int? Quantity, int UnitPrice);
 public sealed record HubResidentView(string Slot, string DisplayName, string Status, DateTimeOffset? HomeAvailableAt);

@@ -14,7 +14,7 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
     [Fact]
     public void RulesVersionAdvertisesBal4()
     {
-        Assert.Equal("desperanza-bal-4-arm3-v1", RaidSimulation.RulesVersion);
+        Assert.Equal("desperanza-bal-4-arm3-econ3-v1", RaidSimulation.RulesVersion);
         Assert.Equal("bal-4-defeat-v1", RobotDefeatRewards.RewardsVersion);
         Assert.Equal("desperanza-bal-4-arm4a-v1",
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4A));
@@ -22,12 +22,18 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4B));
         Assert.Equal("desperanza-bal-4-arm5-v1",
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm5));
+        Assert.Equal("desperanza-bal-4-arm4b-plus-arm5-econ3-measurement-v1",
+            BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4BPlusArm5Measurement));
+        Assert.NotEqual(RaidSimulation.RulesVersion,
+            BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4BPlusArm5Measurement));
         Assert.Equal("bal-4-defeat-arm4a-v1",
             RobotDefeatRewards.RewardsVersionFor(BalanceExperimentArm.Arm4A));
         Assert.Equal("bal-4-defeat-arm4b-v1",
             RobotDefeatRewards.RewardsVersionFor(BalanceExperimentArm.Arm4B));
+        Assert.Equal("bal-4-defeat-arm4b-v1",
+            RobotDefeatRewards.RewardsVersionFor(BalanceExperimentArm.Arm4BPlusArm5Measurement));
         Assert.Equal(
-            4,
+            5,
             Enum.GetValues<BalanceExperimentArm>()
                 .Select(BalanceExperimentRules.RulesVersion)
                 .Distinct(StringComparer.Ordinal)
@@ -121,6 +127,7 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
     [InlineData("Arm4A", 465.18)]
     [InlineData("Arm4B", 546.49)]
     [InlineData("Arm5", 695.95)]
+    [InlineData("Arm4BPlusArm5Measurement", 546.49)]
     public void HighRewardExpectedBundleValueMatchesEachArm(
         string armName, double expectedHighBundle)
     {
@@ -164,6 +171,9 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
                 new RobotDefeatEntry("arc_data_shard_legendary", 25)
             },
             BalanceExperimentRules.CargoTable("High", BalanceExperimentArm.Arm4B));
+        Assert.Equal(
+            BalanceExperimentRules.CargoTable("High", BalanceExperimentArm.Arm4B),
+            BalanceExperimentRules.CargoTable("High", BalanceExperimentArm.Arm4BPlusArm5Measurement));
     }
 
     [Theory]

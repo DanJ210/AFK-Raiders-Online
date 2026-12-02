@@ -14,6 +14,15 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
     private static readonly string[] Slots = ["raider-one", "raider-two"];
     public const string ReportPathVariable = "AFK_BALANCE_REPORT_PATH";
     public const string ArmVariable = "AFK_BALANCE_ARM";
+    public const string Econ3ReportPathVariable = "AFK_ECON3_REPORT_PATH";
+
+    private enum NudgePolicy
+    {
+        None,
+        AlwaysSpend,
+        AlwaysSave,
+        Alternate
+    }
 
     private sealed class Clock : TimeProvider
     {
@@ -24,22 +33,52 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
     private sealed record CohortResult(
         IReadOnlyList<RaiderStatsView> Stats,
         IReadOnlyDictionary<string, (int Extracted, int KnockedOut)> ObservedSettlements,
-        IReadOnlyList<RaiderTelemetry> Telemetry);
+        IReadOnlyList<RaiderTelemetry> Telemetry,
+        IReadOnlyList<EconomyNudgeTelemetry> NudgeOutcomes,
+        int SkippedNudgeRequests);
 
     private static CohortResult RunRecurringCohort(
         int seed,
         int hours,
         int pollSeconds,
-        BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline)
+        BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline,
+        NudgePolicy nudgePolicy = NudgePolicy.None)
     {
         var clock = new Clock();
         var nextSeed = seed;
         var nextId = 0;
+        var skippedNudgeRequests = 0;
+        RaidCoordinator? coordinator = null;
+        Action<string, string, string, int, DateTimeOffset>? beforeDecision =
+            nudgePolicy == NudgePolicy.None
+                ? null
+                : (token, _, playerId, homeStayIndex, _) =>
+                {
+                    var action = nudgePolicy switch
+                    {
+                        NudgePolicy.AlwaysSpend => "Spend",
+                        NudgePolicy.AlwaysSave => "Save",
+                        NudgePolicy.Alternate => homeStayIndex % 2 == 1 ? "Spend" : "Save",
+                        _ => throw new ArgumentOutOfRangeException(nameof(nudgePolicy))
+                    };
+                    if (coordinator!.GetHandlerProjection(token).SignalCurrent < 1)
+                    {
+                        skippedNudgeRequests++;
+                        return;
+                    }
+
+                    var requestId = $"econ3:{seed}:{playerId}:{homeStayIndex}";
+                    var response = coordinator.ExecuteSupportAction(token, new(requestId, action));
+                    if (!response.Success)
+                        throw new InvalidOperationException(
+                            $"The scripted {action} request {requestId} was rejected: {response.Outcome}.");
+                };
         // Pinned trader stock and IDs: player IDs are the deterministic tie-break for shared trader stock.
-        var coordinator = new RaidCoordinator(
+        coordinator = new RaidCoordinator(
             clock, narrator: null, catalog: null, narrativeGenerator: null, fastPacing: false,
             nextSeed: () => nextSeed++, traderSeed: seed,
-            nextId: () => $"id{seed}x{nextId++:D4}", balanceExperimentArm: arm);
+            nextId: () => $"id{seed}x{nextId++:D4}", balanceExperimentArm: arm,
+            beforeAutonomousEconomyDecision: beforeDecision);
         var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var observed = enrolled.ToDictionary(h => h.Projection.Slot, _ => (Extracted: 0, KnockedOut: 0));
@@ -72,7 +111,10 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             var run = coordinator.GetSettlementTelemetry(handler.AccessToken);
             return new RaiderTelemetry(seed, Slots[index], run);
         }).ToArray();
-        return new CohortResult(second, observed, telemetry);
+        var nudgeOutcomes = enrolled
+            .SelectMany(handler => coordinator.GetEconomyNudgeTelemetry(handler.AccessToken))
+            .ToArray();
+        return new CohortResult(second, observed, telemetry, nudgeOutcomes, skippedNudgeRequests);
     }
 
     [Fact]
@@ -207,6 +249,111 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             }));
         }
         output.WriteLine(report);
+    }
+
+    [Fact]
+    public void WriteEconomyNudgeBalanceReportWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(Econ3ReportPathVariable);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            output.WriteLine($"Set {Econ3ReportPathVariable} to run the ECON-3 balance arms.");
+            return;
+        }
+
+        const int seeds = 64;
+        var configurations = new[]
+        {
+            (Name: "Served Arm 3", Arm: BalanceExperimentArm.Arm3Baseline),
+            (Name: "Combined Arm 4B + Arm 5 (measurement only)",
+                Arm: BalanceExperimentArm.Arm4BPlusArm5Measurement)
+        };
+        var policies = Enum.GetValues<NudgePolicy>();
+        var report = new StringBuilder(
+            "# ECON-3 Signal nudge balance measurements\n\n" +
+            "**Experimental measurements only; no balance retuning.** Served rules remain " +
+            $"`{RaidSimulation.RulesVersion}`. The combined Arm 4B + Arm 5 configuration is measurement-only.\n\n" +
+            "- Rules version: `desperanza-bal-4-arm3-v1` -> " +
+            $"`{RaidSimulation.RulesVersion}`\n" +
+            "- Arm 3 compatibility fingerprint: " +
+            "`5B1952FBA537B825876C72B31472E6BEC949287B171723F0D3114FAB44E523A4` -> " +
+            "`86CF4245F2F158631E711355DEB6EE48F2986A0C5D70EE33A9DF431CDE07DE69`\n\n" +
+            $"Seeds: 1-64; two Raiders per seed; horizons: 24h and 96h; same seed, IDs, trader seed, " +
+            "scheduler, and recurring-economy protocol across each matched set.\n");
+        var rawPath = Environment.GetEnvironmentVariable("AFK_ECON3_RAW_PATH");
+        var rawRuns = string.IsNullOrWhiteSpace(rawPath) ? null : new List<object>();
+
+        foreach (var configuration in configurations)
+        foreach (var policy in policies)
+        foreach (var hours in new[] { 24, 96 })
+        {
+            var cohorts = Enumerable.Range(1, seeds)
+                .AsParallel().AsOrdered()
+                .Select(seed => RunRecurringCohort(seed, hours, pollSeconds: int.MaxValue,
+                    arm: configuration.Arm, nudgePolicy: policy))
+                .ToArray();
+            var raiders = cohorts.SelectMany(cohort => cohort.Stats).ToArray();
+            var telemetry = cohorts.SelectMany(cohort => cohort.Telemetry).ToArray();
+            var outcomes = cohorts.SelectMany(cohort => cohort.NudgeOutcomes).ToArray();
+            var skipped = cohorts.Sum(cohort => cohort.SkippedNudgeRequests);
+            var rulesVersion = BalanceExperimentRules.RulesVersion(configuration.Arm);
+
+            report.AppendLine($"\n## {configuration.Name} / {policy} / {hours}h\n");
+            report.AppendLine($"Rules: `{rulesVersion}`; reward table: " +
+                $"`{RobotDefeatRewards.RewardsVersionFor(configuration.Arm)}`.\n");
+            report.Append(BalanceReport.Render(raiders, seeds, hours, rulesVersion,
+                RobotDefeatRewards.RewardsVersionFor(configuration.Arm), policy.ToString()));
+            if (configuration.Arm == BalanceExperimentArm.Arm4BPlusArm5Measurement
+                && policy == NudgePolicy.None)
+                report.AppendLine("**Combined Arm 4B + Arm 5 no-Signal baseline.**\n");
+            report.Append(BalanceReport.RenderWindows(telemetry, Start, hours));
+            report.Append(RenderNudgeOutcomes(skipped, outcomes));
+            rawRuns?.Add(new
+            {
+                Configuration = configuration.Name,
+                Arm = configuration.Arm.ToString(),
+                Policy = policy.ToString(),
+                RulesVersion = rulesVersion,
+                RewardsVersion = RobotDefeatRewards.RewardsVersionFor(configuration.Arm),
+                Seeds = seeds,
+                Hours = hours,
+                SkippedRequests = skipped,
+                Outcomes = outcomes,
+                Telemetry = telemetry
+            });
+        }
+
+        report.AppendLine("""
+
+## Harness choices
+
+- Enrollment's initial Hub preparation and raid-return preparation can occur in the same scheduler transaction as Hub entry. The measurement harness uses a test-only pre-decision callback to submit the scripted request first, matching the ruling's same-tick order without changing production scheduling.
+- The combined Arm 4B + Arm 5 no-Signal result is the `None` control for that configuration and horizon; it is called out as the combined baseline rather than run as a duplicate cohort.
+- The nudge outcomes count each request's terminal `applied`, `expired: no decision before raid`, or `rejected: nudge already pending` status. Signal-insufficient opportunities are counted as skipped by the harness and never call the action endpoint.
+""");
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, report.ToString());
+        if (rawRuns is not null && !string.IsNullOrWhiteSpace(rawPath))
+        {
+            var fullRawPath = Path.GetFullPath(rawPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullRawPath)!);
+            File.WriteAllText(fullRawPath, System.Text.Json.JsonSerializer.Serialize(rawRuns));
+        }
+        output.WriteLine($"Wrote ECON-3 report to {fullPath}");
+    }
+
+    private static string RenderNudgeOutcomes(
+        int skipped,
+        IReadOnlyList<EconomyNudgeTelemetry> outcomes)
+    {
+        var applied = outcomes.Count(outcome => outcome.Outcome == "applied");
+        var expired = outcomes.Count(outcome => outcome.Outcome == "expired: no decision before raid");
+        var rejected = outcomes.Count(outcome => outcome.Outcome == "rejected: nudge already pending");
+        return "\n### Signal nudge request outcomes\n\n" +
+            "| Skipped (insufficient Signal) | Applied | Expired and refunded | Rejected |\n" +
+            "|---:|---:|---:|---:|\n" +
+            $"| {skipped} | {applied} | {expired} | {rejected} |\n";
     }
 
     private static BalanceExperimentArm ParseArm(string? value) => value switch
@@ -350,7 +497,8 @@ public static class BalanceReport
         int seeds,
         int hours,
         string rulesVersion,
-        string rewardsVersion)
+        string rewardsVersion,
+        string signalPolicy = "None")
     {
         var dangers = raiders.SelectMany(r => r.ByDanger)
             .GroupBy(d => d.Danger)
@@ -372,7 +520,8 @@ public static class BalanceReport
         sb.AppendLine();
         sb.AppendLine($"- Rules version: `{rulesVersion}`");
         sb.AppendLine($"- Reward version: `{rewardsVersion}`");
-        sb.AppendLine($"- Cohort: {seeds} seeds x 2 unattended Raiders x {hours} simulated hours (recurring coordinator, autonomous economy, no Handler Signal use)");
+        sb.AppendLine($"- Cohort: {seeds} seeds x 2 Raiders x {hours} simulated hours (recurring coordinator, autonomous economy)");
+        sb.AppendLine($"- Scripted Handler Signal policy: `{signalPolicy}`");
         sb.AppendLine($"- Settled raids: {total.Raids}");
         sb.AppendLine("- Targets (experimental, BAL-4 2026-11-03): mature (48h+) KO Low <=10%, Medium 15-25%, High 25-40%; onboarding (first 24h) Low <=10%, Medium <=30%, High <=45%; medical used per raid (mature) Low 0-1, Medium 1-2, High 2-4.");
         sb.AppendLine("- Danger is chosen by the coordinator per world, so per-danger sample sizes differ. Small samples are noisy.");

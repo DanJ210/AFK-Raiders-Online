@@ -199,21 +199,21 @@ public sealed class DiaryVarietyTests
     }
 
     [Theory]
-    [InlineData(RaiderPrimaryTrait.Cautious, 101, "779BF840A4B9EEDE74C4CBA4B8DEA217AF2A83EE5FB37124CDCAD4732D801744")]
-    [InlineData(RaiderPrimaryTrait.Cautious, 202, "1B5DD5DEC6ABBFC966A903D4D752E3DDFA3A8536E92231570610E44F191C7728")]
-    [InlineData(RaiderPrimaryTrait.Cautious, 303, "3E35BD2469BA194C34889E457BB7F6E47B48EB37ABF83B489A96D466B51A486B")]
-    [InlineData(RaiderPrimaryTrait.Hoarder, 101, "897B6CE33C6C4245E06944A1DDF112BC0234F2F6A71DB161966B2D4CC8229AE5")]
+    [InlineData(RaiderPrimaryTrait.Cautious, 101, "A969AF888744BB8B8719CD2FB28C7C3DFE25D21362D3082CECC26638295BA431")]
+    [InlineData(RaiderPrimaryTrait.Cautious, 202, "28BEBA7C9FF19252ECBAC5391334B3169AB143827CED569D9DF13F587C064638")]
+    [InlineData(RaiderPrimaryTrait.Cautious, 303, "D93CFA78EE313BFC26F62D57C2021C39A1BB5FE8CF56D534947E65A081144C10")]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 101, "E142461E31F15827E8EF88298AA0CE62363CC6EDAC36CA48457D8CA3F4002A35")]
     [InlineData(RaiderPrimaryTrait.Hoarder, 202, "8DA9D514FE47482B3A6EB24169964702B089EDDF7589F78CD9E3588EAD5EFA8B")]
     [InlineData(RaiderPrimaryTrait.Hoarder, 303, "ACDF75C2BC66803C914A76D8D703C2BB3B1A8987787792F9B0D7D13569317958")]
     [InlineData(RaiderPrimaryTrait.Brawler, 101, "C6B745A63428214B3B46494F3A0B9403BE405AB0A58E6AA62DCF375F799CD1F0")]
-    [InlineData(RaiderPrimaryTrait.Brawler, 202, "52266B94E71CC5BF58857BD9D2E430F344EBFE4BB215EF8F2B246BF9E379ABC0")]
-    [InlineData(RaiderPrimaryTrait.Brawler, 303, "030DAC439CE90DFB2566048DA5D757FD0BBAA691C2E3EB01202D22FD6C6F1560")]
+    [InlineData(RaiderPrimaryTrait.Brawler, 202, "92C879B5B5A63F8B74615C2EF5F1CA44FF9BE4BB1FECF1C1345AE13AF75743EE")]
+    [InlineData(RaiderPrimaryTrait.Brawler, 303, "B898B322733AB5B407C876968BF96D5778BE5CD51C564B60CD6F2672BD341242")]
     [InlineData(RaiderPrimaryTrait.Gadgeteer, 101, "0EA6F95A27311D82EF151346152A3E8EAA0461D3403D44BA78FE9F448AAD17E9")]
     [InlineData(RaiderPrimaryTrait.Gadgeteer, 202, "A32B6E1B4C1AFDDD0EED03780217F4257A45F17335E636187BFAC9E12974529C")]
     [InlineData(RaiderPrimaryTrait.Gadgeteer, 303, "A0882EB97A080B2D7FC30F4006F9720E0C01CAA6CF6D1FBA5C354655E5865BFB")]
     public void EightHourGameplayOutcomesMatchPreSliceBaseline(RaiderPrimaryTrait trait, int seed, string expected)
     {
-        // Captured from untouched e1dfa85 with the same clock/cohort and canonicalization.
+        // The fingerprint includes the rules-version tag; active-raid snapshots are re-fingerprinted for ECON-3.
         using var culture = new FingerprintCulture();
         var actual = Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(AuthoritativeJson(Run(trait, seed, false, 8)))));

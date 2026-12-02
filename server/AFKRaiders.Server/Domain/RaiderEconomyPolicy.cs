@@ -96,7 +96,8 @@ public static class RaiderEconomyPolicy
         IReadOnlyList<SupplyDefinition> supplyCatalog,
         IReadOnlyDictionary<string, int>? traderStock = null,
         int? reserveFloorOverride = null,
-        ShieldLoadout? shield = null)
+        ShieldLoadout? shield = null,
+        int reserveShiftPercent = 0)
     {
         var trait = TraitFromSeed(traitSeed);
         var weights = Weights(trait);
@@ -124,8 +125,11 @@ public static class RaiderEconomyPolicy
         var saleValue = stash.Where(item => itemsToSell.Contains(item.InstanceId, StringComparer.Ordinal))
             .Sum(item => item.Value);
         var postSaleCoins = checked(coins + saleValue);
+        var reservePercent = reserveShiftPercent == 0
+            ? weights.ReservePercent
+            : AdjustedReservePercent(trait, reserveShiftPercent) / 100d;
         var percentageReserve = Math.Max(
-            (int)Math.Ceiling(postSaleCoins * weights.ReservePercent),
+            (int)Math.Ceiling(postSaleCoins * reservePercent),
             reserveFloorOverride ?? 0);
 
         var weapons = ownedWeapons
@@ -415,6 +419,9 @@ public static class RaiderEconomyPolicy
         RaiderPrimaryTrait.Gadgeteer => Gadgeteer,
         _ => throw new ArgumentOutOfRangeException(nameof(trait))
     };
+
+    internal static int AdjustedReservePercent(RaiderPrimaryTrait trait, int reserveShiftPercent) =>
+        Math.Clamp((int)(Weights(trait).ReservePercent * 100) + reserveShiftPercent, 0, 80);
 
     private static bool IsRepairDue(OwnedWeapon weapon, int thresholdPercent) =>
         weapon.CurrentDurability < weapon.MaxDurability

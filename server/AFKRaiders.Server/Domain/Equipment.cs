@@ -102,7 +102,8 @@ public sealed record HandlerSupportActionResponse(
     string ActionType,
     bool Success,
     int RemainingSignal,
-    string Message
+    string Message,
+    string? Outcome = null
 );
 
 /// <summary>

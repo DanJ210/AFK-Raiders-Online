@@ -61,6 +61,27 @@ public sealed class RaiderEconomyTests
         Assert.Equal(new string?[] { "blade_60", "blade_50", "blade_80", "blade_70" }, choices);
     }
 
+    [Theory]
+    [InlineData(0, -20, 20)]
+    [InlineData(0, 20, 60)]
+    [InlineData(1, -20, 30)]
+    [InlineData(1, 50, 80)]
+    [InlineData(2, -20, 0)]
+    [InlineData(2, 20, 35)]
+    [InlineData(3, -20, 5)]
+    [InlineData(3, 20, 45)]
+    public void ReserveNudgesShiftTraitReserveAndClampItToZeroThroughEighty(
+        int seed, int shift, int expectedReservePercent)
+    {
+        var plan = Decide(seed, coins: 100,
+            traderStock: new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase),
+            reserveShiftPercent: shift);
+
+        Assert.Equal(expectedReservePercent,
+            RaiderEconomyPolicy.AdjustedReservePercent(RaiderEconomyPolicy.TraitFromSeed(seed), shift));
+        Assert.Equal(Math.Max(expectedReservePercent, ShopCatalog.GetStarterWeapon().RepairCost), plan.ReserveFloor);
+    }
+
     [Fact]
     public void HoarderKeepsExactlyItsThreeMostValuableItemsWithStableTies()
     {
@@ -272,7 +293,8 @@ public sealed class RaiderEconomyTests
         IReadOnlyDictionary<string, int>? supplyStock = null,
         IReadOnlyList<WeaponDefinition>? weaponCatalog = null,
         IReadOnlyList<SupplyDefinition>? supplyCatalog = null,
-        IReadOnlyDictionary<string, int>? traderStock = null)
+        IReadOnlyDictionary<string, int>? traderStock = null,
+        int reserveShiftPercent = 0)
     {
         var ownedWeapons = weapons ?? [ShopCatalog.CreateWeaponInstance(ShopCatalog.GetStarterWeapon(), "starter")];
         var equipped = ownedWeapons.Any(weapon => weapon.InstanceId == equippedWeaponId)
@@ -292,7 +314,8 @@ public sealed class RaiderEconomyTests
             LootCatalog.Default,
             weaponCatalog ?? ShopCatalog.Weapons,
             supplyCatalog ?? ShopCatalog.Supplies,
-            traderStock);
+            traderStock,
+            reserveShiftPercent: reserveShiftPercent);
     }
 
     private static IReadOnlyList<ItemView> SampleStash() =>
