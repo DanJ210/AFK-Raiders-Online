@@ -5,7 +5,8 @@ internal enum BalanceExperimentArm
     Arm3Baseline,
     Arm4A,
     Arm4B,
-    Arm5
+    Arm5,
+    Arm4BPlusArm5Measurement
 }
 
 internal static class BalanceExperimentRules
@@ -28,10 +29,12 @@ internal static class BalanceExperimentRules
 
     public static string RulesVersion(BalanceExperimentArm arm) => arm switch
     {
-        BalanceExperimentArm.Arm3Baseline => "desperanza-bal-4-arm3-v1",
+        BalanceExperimentArm.Arm3Baseline => "desperanza-bal-4-arm3-econ3-v1",
         BalanceExperimentArm.Arm4A => "desperanza-bal-4-arm4a-v1",
         BalanceExperimentArm.Arm4B => "desperanza-bal-4-arm4b-v1",
         BalanceExperimentArm.Arm5 => "desperanza-bal-4-arm5-v1",
+        BalanceExperimentArm.Arm4BPlusArm5Measurement =>
+            "desperanza-bal-4-arm4b-plus-arm5-econ3-measurement-v1",
         _ => throw new ArgumentOutOfRangeException(nameof(arm))
     };
 
@@ -41,6 +44,7 @@ internal static class BalanceExperimentRules
         BalanceExperimentArm.Arm4A => "bal-4-defeat-arm4a-v1",
         BalanceExperimentArm.Arm4B => "bal-4-defeat-arm4b-v1",
         BalanceExperimentArm.Arm5 => "bal-4-defeat-v1",
+        BalanceExperimentArm.Arm4BPlusArm5Measurement => "bal-4-defeat-arm4b-v1",
         _ => throw new ArgumentOutOfRangeException(nameof(arm))
     };
 
@@ -53,7 +57,8 @@ internal static class BalanceExperimentRules
             return arm switch
             {
                 BalanceExperimentArm.Arm4A => Arm4AHighCargo,
-                BalanceExperimentArm.Arm4B => Arm4BHighCargo,
+                BalanceExperimentArm.Arm4B or BalanceExperimentArm.Arm4BPlusArm5Measurement =>
+                    Arm4BHighCargo,
                 BalanceExperimentArm.Arm3Baseline or BalanceExperimentArm.Arm5 =>
                     RobotDefeatRewards.CargoByDanger[danger],
                 _ => throw new ArgumentOutOfRangeException(nameof(arm))
@@ -63,7 +68,8 @@ internal static class BalanceExperimentRules
         return arm switch
         {
             BalanceExperimentArm.Arm3Baseline or BalanceExperimentArm.Arm4A
-                or BalanceExperimentArm.Arm4B or BalanceExperimentArm.Arm5 =>
+                or BalanceExperimentArm.Arm4B or BalanceExperimentArm.Arm5
+                or BalanceExperimentArm.Arm4BPlusArm5Measurement =>
                 RobotDefeatRewards.CargoByDanger.TryGetValue(danger, out var table)
                     ? table
                     : throw new InvalidOperationException($"No robot defeat cargo table exists for danger '{danger}'."),
@@ -73,7 +79,8 @@ internal static class BalanceExperimentRules
 
     public static bool BlocksHigh(BalanceExperimentArm arm, TimeSpan age, bool highReady)
     {
-        if (arm == BalanceExperimentArm.Arm5 && age < TimeSpan.FromHours(8))
+        if ((arm is BalanceExperimentArm.Arm5 or BalanceExperimentArm.Arm4BPlusArm5Measurement)
+            && age < TimeSpan.FromHours(8))
             return true;
 
         return age < TimeSpan.FromHours(24) && !highReady;

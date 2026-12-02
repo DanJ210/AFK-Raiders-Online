@@ -6,8 +6,9 @@ Every arm is experimental and nothing here is balance-certified.** Arms 4A,
 they are not stacked on each other. Each new arm has its own rules version,
 compatibility fingerprint and matched-seed 8h/96h measurement.
 
-**Current served rules version:** `desperanza-bal-4-arm3-v1`, matching the
-web client's compatibility check. Arms 4A, 4B and 5 remain independent
+**Current served rules version:** `desperanza-bal-4-arm3-econ3-v1`, matching
+the web client's compatibility check. This retains the Arm 3 BAL-4 rules and
+adds ECON-3 nudges; see the [ECON-3 measurements](ECON-3-report.md). Arms 4A, 4B and 5 remain independent
 measurement candidates, not the default served rules. Earlier versions below
 identify historical measurement baselines.
 
@@ -593,8 +594,10 @@ candidate); the 96h windows include no events at or beyond 96h. A deterministic
 20261103) produced the intervals. The separate 8h and 96h [0,8) settlement
 counts matched for every candidate. No backend restart, commit, or push.
 
-## Out of scope
+## Out of scope for the BAL-4 implementation
 
-No combined confirmation run, BAL-3 shared-hazard work, ECON-3, shield
-retuning, Medium staging, Handler economy controls, persistence/lore work,
-or browser multiplayer verification.
+The BAL-4 implementation did not include a combined confirmation run,
+BAL-3 shared-hazard work, ECON-3, shield retuning, Medium staging, Handler
+economy controls, persistence/lore work, or browser multiplayer verification.
+A combined Arm 4B + Arm 5 measurement-only run was later authorized with the
+ECON-3 experiments; it does not select or serve those rules.

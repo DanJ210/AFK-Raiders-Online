@@ -163,6 +163,7 @@ type HandlerProjection = {
   stats?: RaiderStatsView | null
   shield?: OwnedShieldView | null
   currentThread?: ActivityThreadView | null
+  pendingEconomyNudge?: string | null
 }
 type OwnedShieldView = {
   tier: string; catalogId: string | null; name: string | null; color: string | null
@@ -173,7 +174,8 @@ type HandlerSupportActionResponse = {
   actionType: string
   success: boolean
   message: string
-  signalRemaining: number
+  remainingSignal: number
+  outcome?: string | null
 }
 type DesignateHiddenPocketResponse = {
   commandId: string
@@ -183,7 +185,7 @@ type DesignateHiddenPocketResponse = {
 }
 type EnrollResponse = { accessToken: string; projection: HandlerProjection }
 
-const expectedRulesVersion = 'desperanza-bal-4-arm3-v1'
+const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
 const slot = ref<'raider-one' | 'raider-two'>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
 const session = shallowRef<HandlerAccess | null>(null)
@@ -261,7 +263,7 @@ const myHiddenPocketInstanceId = computed(() => projection.value?.myHiddenPocket
 const pocketedItem = computed(() => loot.value.find(item => item.instanceId === myHiddenPocketInstanceId.value) ?? null)
 const activeFieldSupplies = computed(() => projection.value?.myFieldSupplies ?? [])
 
-async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure') {
+async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value
   if (!access || supportActionPending.value) return
   supportActionPending.value = true
@@ -274,6 +276,7 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
       body: JSON.stringify({ commandId, actionType })
     })
     supportActionFeedback.value = res.message
+    supportActionError.value = !res.success
     await refreshProjection()
     setTimeout(() => {
       if (supportActionFeedback.value === res.message) {
@@ -1366,6 +1369,9 @@ onBeforeUnmount(() => {
           <p v-if="supportActionFeedback" class="support-feedback" :class="{ error: supportActionError }">
             {{ supportActionFeedback }}
           </p>
+          <p v-if="handlerProjection?.pendingEconomyNudge" class="support-feedback">
+            {{ handlerProjection.pendingEconomyNudge }} nudge pending for the next Hub economy decision.
+          </p>
 
           <div class="support-buttons-grid">
             <button
@@ -1419,6 +1425,32 @@ onBeforeUnmount(() => {
                 <span class="cost-tag">1 ⚡</span>
               </div>
               <p>Greed +10, Mood -2: more valuable-item appetite, less exit willingness and resilience. Existing shared loot stays finite.</p>
+            </button>
+
+            <button
+              type="button"
+              class="support-btn calm-btn"
+              :disabled="supportActionPending || signalCurrent < 1 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
+              @click="triggerSupportAction('Spend')"
+            >
+              <div class="btn-top">
+                <strong>SPEND</strong>
+                <span class="cost-tag">1 ⚡</span>
+              </div>
+              <p>Lower the Raider's cash reserve by 20 percentage points for the next Hub economy decision only.</p>
+            </button>
+
+            <button
+              type="button"
+              class="support-btn pressure-btn"
+              :disabled="supportActionPending || signalCurrent < 1 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
+              @click="triggerSupportAction('Save')"
+            >
+              <div class="btn-top">
+                <strong>SAVE</strong>
+                <span class="cost-tag">1 ⚡</span>
+              </div>
+              <p>Raise the Raider's cash reserve by 20 percentage points for the next Hub economy decision only.</p>
             </button>
           </div>
         </CollapsiblePanel>

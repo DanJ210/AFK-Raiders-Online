@@ -509,7 +509,7 @@ Tier 2 for designer review.
 
 | Tier | Event kinds |
 |---|---|
-| Tier 1 DIARY | `DutyEnabled`, `DutyPaused`, `HandlerReadyUp`, `HandlerSupportAction`, `HiddenPocketDesignated`, `HubActivityInterrupted`, `HubVisitStarted`, `KnockedOutReturn`, `RaidAdmission`, `ReturnedHome`, `ShieldLost`, `StashOverflow`, `WeaponLost` |
+| Tier 1 DIARY | `DutyEnabled`, `DutyPaused`, `FoundWeapon`, `HandlerReadyUp`, `HandlerSupportAction`, `HiddenPocketDesignated`, `HubActivityInterrupted`, `HubVisitStarted`, `KnockedOutReturn`, `RaidAdmission`, `ReturnedHome`, `ShieldLost`, `StashOverflow`, `WeaponLost` |
 | Tier 2 THREAD | `HubActivity`, `HubReady`, `PreparationPurchaseSubstitute`, `PreparationPurchaseUnavailable`, `PreparationReady`, `PreparationRecover`, `PreparationRepair`, `PreparationRest`, `PreparationSale`, `PreparationShieldPurchase`, `PreparationShieldRepair`, `PreparationShieldUnaffordable`, `PreparationSuppliesStaged`, `PreparationSupplyPurchase`, `PreparationWeaponEquipped`, `PreparationWeaponFallback`, `PreparationWeaponPurchase`, `WeaponLiquidated` |
 | Tier 3 DETAILS | `ItemAppraisal`, `RaidWorldClosed` |
 
@@ -531,6 +531,24 @@ P3 adds these server-timestamp-only presentation states:
 Existing raid threads cover packing, recovery, extraction, combat and movement.
 The new coverage states are effect-free and cannot be started or extended by a
 Handler. Null is allowed only for transitions under 10 seconds.
+
+### Special diary exceptions
+
+Material diary facts are never limited to one entry per pacing period. The
+ordinary/burst pressure cap limits only the timing of optional Raider asides;
+it never merges or suppresses committed Tier 1 rows. Multiple healing uses,
+item allocations or weapon discoveries at one server timestamp therefore each
+remain separate diary entries.
+
+The explicit special cases are:
+
+- `ConsumableUsed` for committed healing, revival or shield recharge;
+- `ItemAllocated` for any committed owner-private recovery/allocation;
+- `FoundWeapon` for a committed weapon retained at return;
+- `HiddenPocketSalvaged` for the exceptional KO-pocket recovery.
+
+New exceptional committed outcome kinds should be added to Tier 1 explicitly
+with a focused factual/privacy test rather than folded into a routine catch-all.
 
 ## Part D - bounded pacing retune
 
@@ -674,6 +692,9 @@ content were identical 12/12.
 ## Verification
 
 - Tier-router tests for material, routine and details classes.
+- Special material receipts (`ConsumableUsed`, `ItemAllocated`, `FoundWeapon`)
+  can coexist at one committed timestamp; they are not collapsed to one message
+  per pacing period.
 - No-hidden-fact test: Tier 2 `Travel`/`Search`/`RobotRound` remained in committed
   thread-log telemetry and absent from the journal.
 - Owner-private `ItemAllocated` rows remained owner-only; shared facts/flavor
@@ -681,7 +702,7 @@ content were identical 12/12.
 - Coverage test: Hoarder had no null span of 10 seconds or longer.
 - Fixed-seed replay, burst cap, no-gameplay-RNG, Hub interruption and flag-off
   polling stability remain covered.
-- Focused pacing suite: 9/9.
+- Focused pacing suite: 10/10.
 - Full server run: 632/633 on the first pass; the known
   `CancellationTerminatesStartedInferenceAndDoesNotOrphanOrOverlapIt` timing
   test failed, then passed immediately in isolation. No P3 test failed.

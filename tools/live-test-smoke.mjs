@@ -25,7 +25,7 @@ const easyAuthCookieOne = isEasyAuthFunctionalMode
 const easyAuthCookieTwo = isEasyAuthFunctionalMode
   ? process.env.AFK_LIVE_TEST_EASY_AUTH_COOKIE_TWO
   : undefined
-const expectedRulesVersion = 'desperanza-bal-4-arm3-v1'
+const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3-v1'
 const requestTimeoutMs = Number(process.env.AFK_LIVE_TEST_TIMEOUT_MS ?? 150000)
 
 async function fetchText(path, options = {}, easyAuthCookie = easyAuthCookieOne) {

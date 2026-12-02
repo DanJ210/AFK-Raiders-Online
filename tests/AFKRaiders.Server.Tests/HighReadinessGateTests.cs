@@ -125,6 +125,11 @@ public sealed class HighReadinessGateTests
     [InlineData("arm5", 23.999, false, true)]
     [InlineData("arm5", 24, false, false)]
     [InlineData("arm5", 25, false, false)]
+    [InlineData("combined", 7.999, true, true)]
+    [InlineData("combined", 8, true, false)]
+    [InlineData("combined", 8, false, true)]
+    [InlineData("combined", 23.999, false, true)]
+    [InlineData("combined", 24, false, false)]
     public void HighAdmissionAgeRuleHasExactBoundaries(
         string armName, double ageHours, bool ready, bool expectedBlocked)
     {
@@ -132,6 +137,7 @@ public sealed class HighReadinessGateTests
         {
             "arm3" => BalanceExperimentArm.Arm3Baseline,
             "arm5" => BalanceExperimentArm.Arm5,
+            "combined" => BalanceExperimentArm.Arm4BPlusArm5Measurement,
             _ => throw new ArgumentOutOfRangeException(nameof(armName))
         };
         Assert.Equal(expectedBlocked,

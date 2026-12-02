@@ -17,8 +17,7 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
         foreach (var (arm, fingerprint) in fingerprints)
             output.WriteLine($"{arm} ({BalanceExperimentRules.RulesVersion(arm)}): {fingerprint}");
 
-        // DIARY VARIETY changes authored routing/selection only; gameplay has a separate matched gate.
-        Assert.Equal("5B1952FBA537B825876C72B31472E6BEC949287B171723F0D3114FAB44E523A4",
+        Assert.Equal("86CF4245F2F158631E711355DEB6EE48F2986A0C5D70EE33A9DF431CDE07DE69",
             fingerprints[BalanceExperimentArm.Arm3Baseline]);
         Assert.Equal("7DF539331C26D1DBD89BCB3C499AD7BFC4DB8C0C322641BDE842EAA6F24880CC",
             fingerprints[BalanceExperimentArm.Arm4A]);
@@ -26,7 +25,9 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
             fingerprints[BalanceExperimentArm.Arm4B]);
         Assert.Equal("30D651C3F659502A7FBD23177EB75CFA3ED8E761BD934E246E7F7AC0E234B1CE",
             fingerprints[BalanceExperimentArm.Arm5]);
-        Assert.Equal(4, fingerprints.Values.Distinct(StringComparer.Ordinal).Count());
+        Assert.Equal("E41E5F461B46BE45EDF7827401FF7D49F9826F2BE7B27613FEB4C4B5D962D563",
+            fingerprints[BalanceExperimentArm.Arm4BPlusArm5Measurement]);
+        Assert.Equal(5, fingerprints.Values.Distinct(StringComparer.Ordinal).Count());
 
         string ComputeFingerprint(BalanceExperimentArm arm)
         {
