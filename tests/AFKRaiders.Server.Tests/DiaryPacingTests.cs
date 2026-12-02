@@ -166,6 +166,32 @@ public sealed class DiaryPacingTests
             Event("Arrived", "Revisited location."), true, false, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("WorldCondition", "Shared condition."), true, true, false));
+        Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ConsumableUsed"));
+        Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ItemAllocated"));
+        Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("FoundWeapon"));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("FoundWeapon"));
+    }
+
+    [Fact]
+    public void MultipleSpecialMaterialEventsAtOneTimestampAllRemainInTheDiary()
+    {
+        var at = Start.AddMinutes(12);
+        var events = new[]
+        {
+            Event("ConsumableUsed", "Healed 8 HP."),
+            Event("ItemAllocated", "Recovered a rare item."),
+            Event("FoundWeapon", "Found a weapon.")
+        }.Select(evt => evt with { At = at }).ToArray();
+
+        Assert.All(events, evt =>
+        {
+            var tier = evt.Kind == "FoundWeapon"
+                ? DiaryEventRouting.Hub(evt.Kind)
+                : DiaryEventRouting.Raid(evt, true, true, true);
+            Assert.Equal(DiaryEventTier.Diary, tier);
+            Assert.True(DiaryEventRouting.IsSpecialDiaryEvent(evt.Kind));
+        });
+        Assert.Equal(3, events.Count(evt => evt.At == at));
     }
 
     [Fact]

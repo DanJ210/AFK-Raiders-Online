@@ -50,6 +50,7 @@ internal static class DiaryEventRouting
         "WeaponLost",
         "ShieldLost",
         "StashOverflow",
+        "FoundWeapon",
         "HubActivityInterrupted",
         "HubVisitStarted",
         "HandlerSupportAction",
@@ -81,7 +82,7 @@ internal static class DiaryEventRouting
     internal static readonly string[] HubKinds =
     [
         "DutyEnabled", "DutyPaused", "HandlerReadyUp", "HandlerSupportAction",
-        "HiddenPocketDesignated", "HubActivity", "HubActivityInterrupted", "HubReady",
+        "HiddenPocketDesignated", "FoundWeapon", "HubActivity", "HubActivityInterrupted", "HubReady",
         "HubVisitStarted", "ItemAppraisal", "KnockedOutReturn", "PreparationPurchaseSubstitute",
         "PreparationPurchaseUnavailable", "PreparationReady", "PreparationRecover",
         "PreparationRepair", "PreparationRest", "PreparationSale", "PreparationShieldPurchase",
@@ -118,4 +119,8 @@ internal static class DiaryEventRouting
             return DiaryEventTier.Details;
         return DiaryEventTier.Thread;
     }
+
+    internal static bool IsSpecialDiaryEvent(string kind) =>
+        kind is "ConsumableUsed" or "ItemAllocated" or "FoundWeapon" or
+            "HiddenPocketSalvaged";
 }
