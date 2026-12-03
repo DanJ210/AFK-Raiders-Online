@@ -185,7 +185,7 @@ type DesignateHiddenPocketResponse = {
 }
 type EnrollResponse = { accessToken: string; projection: HandlerProjection }
 
-const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3-v1'
+const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
 const slot = ref<'raider-one' | 'raider-two'>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
 const session = shallowRef<HandlerAccess | null>(null)
@@ -242,7 +242,7 @@ const pocketFeedback = ref('')
 
 const isRaidActive = computed(() => !!projection.value && me.value?.activity !== 'Extracted' && me.value?.activity !== 'KnockedOut')
 const signalCurrent = computed(() => handlerProjection.value?.signalCurrent ?? 3)
-const signalMax = computed(() => handlerProjection.value?.signalMax ?? 5)
+const signalMax = computed(() => handlerProjection.value?.signalMax ?? 9)
 
 const myHealth = computed(() => projection.value?.myHealth ?? 40)
 const myMaxHealth = computed(() => projection.value?.myMaxHealth ?? 40)
@@ -1357,12 +1357,12 @@ onBeforeUnmount(() => {
             <div>
               <p class="eyebrow">EMERGENCY INTERVENTION // HANDLER SUPPORT</p>
               <h3>Remote Tactical Directives</h3>
-              <p class="panel-note">Directives cost spendable Signal (+1 per 30s elapsed, max 5). Server-authoritative and non-blocking.</p>
+              <p class="panel-note">Directives cost spendable Signal (+1 per 60m elapsed, max 9). Server-authoritative and non-blocking.</p>
             </div>
             <div class="signal-budget-box">
               <span class="label">SIGNAL BUDGET</span>
               <strong class="signal-large">{{ signalCurrent }} / {{ signalMax }} ⚡</strong>
-              <small>Max 5 / Regen: +1/30s</small>
+              <small>Max 9 / Regen: +1/60m</small>
             </div>
           </div>
 
@@ -1430,12 +1430,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="support-btn calm-btn"
-              :disabled="supportActionPending || signalCurrent < 1 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
+              :disabled="supportActionPending || signalCurrent < 3 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
               @click="triggerSupportAction('Spend')"
             >
               <div class="btn-top">
                 <strong>SPEND</strong>
-                <span class="cost-tag">1 ⚡</span>
+                <span class="cost-tag">3 ⚡</span>
               </div>
               <p>Lower the Raider's cash reserve by 20 percentage points for the next Hub economy decision only.</p>
             </button>
@@ -1443,12 +1443,12 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="support-btn pressure-btn"
-              :disabled="supportActionPending || signalCurrent < 1 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
+              :disabled="supportActionPending || signalCurrent < 3 || !!handlerProjection?.pendingEconomyNudge || me?.activity === 'Extracted' || me?.activity === 'KnockedOut'"
               @click="triggerSupportAction('Save')"
             >
               <div class="btn-top">
                 <strong>SAVE</strong>
-                <span class="cost-tag">1 ⚡</span>
+                <span class="cost-tag">3 ⚡</span>
               </div>
               <p>Raise the Raider's cash reserve by 20 percentage points for the next Hub economy decision only.</p>
             </button>

@@ -213,10 +213,11 @@ public sealed class DiaryVarietyTests
     [InlineData(RaiderPrimaryTrait.Gadgeteer, 303, "A0882EB97A080B2D7FC30F4006F9720E0C01CAA6CF6D1FBA5C354655E5865BFB")]
     public void EightHourGameplayOutcomesMatchPreSliceBaseline(RaiderPrimaryTrait trait, int seed, string expected)
     {
-        // The fingerprint includes the rules-version tag; active-raid snapshots are re-fingerprinted for ECON-3.
+        // Normalize authorized Signal metadata and version so this remains a no-Signal gameplay comparison.
         using var culture = new FingerprintCulture();
         var actual = Convert.ToHexString(SHA256.HashData(
-            Encoding.UTF8.GetBytes(AuthoritativeJson(Run(trait, seed, false, 8)))));
+            Encoding.UTF8.GetBytes(AuthoritativeJson(Run(trait, seed, false, 8),
+                normalizeSignalEconomy: true))));
         Assert.Equal(expected, actual);
     }
 
@@ -250,10 +251,13 @@ public sealed class DiaryVarietyTests
         return AsidePoolContent.Read(stream);
     }
 
-    internal static string AuthoritativeJson(HandlerProjection projection)
+    internal static string AuthoritativeJson(HandlerProjection projection,
+        bool normalizeSignalEconomy = false)
     {
         var node = JsonSerializer.SerializeToNode(projection)!;
         RemovePresentation(node);
+        if (normalizeSignalEconomy)
+            NormalizeEconomy3SignalMetadata(node);
         // Only free starter IDs are GUID-derived; retain their reference relationships.
         var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
         return Regex.Replace(node.ToJsonString(), @"wpn_tea_kettle_[a-f0-9]{5}(?![a-z0-9])", match =>
@@ -262,6 +266,26 @@ public sealed class DiaryVarietyTests
                 weaponIds.Add(match.Value, id = $"starter-kettle-{weaponIds.Count}");
             return id;
         });
+    }
+
+    private static void NormalizeEconomy3SignalMetadata(JsonNode node)
+    {
+        if (node is JsonObject obj)
+        {
+            if (obj.ContainsKey("RulesVersion"))
+                obj["RulesVersion"] = "desperanza-bal-4-arm3-econ3-v1";
+            if (obj.ContainsKey("SignalCurrent"))
+                obj["SignalCurrent"] = 5;
+            if (obj.ContainsKey("SignalMax"))
+                obj["SignalMax"] = 5;
+            foreach (var child in obj.ToArray())
+                if (child.Value is not null)
+                    NormalizeEconomy3SignalMetadata(child.Value);
+        }
+        else if (node is JsonArray array)
+            foreach (var child in array.ToArray())
+                if (child is not null)
+                    NormalizeEconomy3SignalMetadata(child);
     }
 
     private static void RemovePresentation(JsonNode node)

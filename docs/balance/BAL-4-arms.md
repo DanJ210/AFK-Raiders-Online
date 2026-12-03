@@ -6,7 +6,7 @@ Every arm is experimental and nothing here is balance-certified.** Arms 4A,
 they are not stacked on each other. Each new arm has its own rules version,
 compatibility fingerprint and matched-seed 8h/96h measurement.
 
-**Current served rules version:** `desperanza-bal-4-arm3-econ3-v1`, matching
+**Current served rules version:** `desperanza-bal-4-arm3-econ3b-v1`, matching
 the web client's compatibility check. This retains the Arm 3 BAL-4 rules and
 adds ECON-3 nudges; see the [ECON-3 measurements](ECON-3-report.md). Arms 4A, 4B and 5 remain independent
 measurement candidates, not the default served rules. Earlier versions below

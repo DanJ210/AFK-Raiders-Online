@@ -357,16 +357,16 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             coordinator.ReadyUp(handler.AccessToken, new("ready"));
             clock.Now = Start;
             coordinator.AdvanceRaids();
-            coordinator.SetSignalForTesting(handler.AccessToken, 5);
-            clock.Now = Start.AddSeconds(65);
+            coordinator.SetSignalForTesting(handler.AccessToken, 9);
+            clock.Now = Start.AddMinutes(60);
             coordinator.AdvanceRaids();
             if (reads) _ = coordinator.GetHandlerProjection(handler.AccessToken);
-            clock.Now = Start.AddSeconds(75);
+            clock.Now = Start.AddMinutes(61);
             coordinator.ExecuteSupportAction(handler.AccessToken, new("calm", "Calm"));
-            clock.Now = Start.AddSeconds(90);
+            clock.Now = Start.AddMinutes(62);
             return coordinator.GetHandlerProjection(handler.AccessToken).SignalCurrent;
         }
-        Assert.Equal(5, Play(false));
+        Assert.Equal(8, Play(false));
         Assert.Equal(Play(false), Play(true));
     }
 

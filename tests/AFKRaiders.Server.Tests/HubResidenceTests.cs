@@ -150,7 +150,7 @@ public sealed class HubResidenceTests
         Assert.Equal(deadline, rejected.HomeAvailableAt);
         Assert.DoesNotContain(rejected.Comms, e => e.Kind == "HandlerReadyUp");
 
-        clock.Now += TimeSpan.FromSeconds(30);
+        clock.Now += TimeSpan.FromMinutes(60);
         var ready = coordinator.ReadyUp(handler.AccessToken, new("cost"));
         Assert.Equal(0, ready.SignalCurrent);
         Assert.True(ready.DutyEnabled);
