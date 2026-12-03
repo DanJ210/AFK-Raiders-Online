@@ -1021,8 +1021,12 @@ public sealed class RaidCoordinator
             return;
 
         handler.PendingEconomyNudge = null;
-        handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + EconomyNudgeSignalCost);
-        RecordEconomyNudgeOutcome(handler, pending, "expired: no decision before raid", at, raidId);
+        var refundedSignal = Math.Min(
+            EconomyNudgeSignalCost,
+            handler.SignalMax - handler.SignalCurrent);
+        handler.SignalCurrent += refundedSignal;
+        RecordEconomyNudgeOutcome(
+            handler, pending, "expired: no decision before raid", at, raidId, refundedSignal);
     }
 
     private static void RecordEconomyNudgeOutcome(
@@ -1030,13 +1034,14 @@ public sealed class RaidCoordinator
         PendingEconomyNudge pending,
         string outcome,
         DateTimeOffset at,
-        string? raidId)
+        string? raidId,
+        int refundedSignal = 0)
     {
         var message = outcome switch
         {
             "applied" => $"{pending.ActionType} nudge applied to this economy pass: reserve shifted {(pending.ActionType == "Spend" ? -EconomyNudgeReserveShiftPercent : EconomyNudgeReserveShiftPercent)} percentage points.",
             "expired: no decision before raid" =>
-                $"expired: no decision before raid. Refunded {EconomyNudgeSignalCost} Signal.",
+                $"expired: no decision before raid. Refunded {refundedSignal} Signal.",
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown economy nudge outcome.")
         };
         handler.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(

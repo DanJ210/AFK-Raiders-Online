@@ -75,7 +75,8 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         int hours,
         int pollSeconds,
         BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline,
-        NudgePolicy nudgePolicy = NudgePolicy.None)
+        NudgePolicy nudgePolicy = NudgePolicy.None,
+        bool sampleSignal = false)
     {
         var clock = new Clock();
         var nextSeed = seed;
@@ -113,7 +114,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         {
             clock.Now = Start.AddSeconds(t);
             coordinator.AdvanceRaids();
-            if (t % 300 == 0)
+            if (sampleSignal && t % 300 == 0)
                 signalSamples.AddRange(enrolled.Select(handler =>
                     coordinator.GetHandlerProjection(handler.AccessToken).SignalCurrent));
             if (t % pollSeconds != 0) continue;
@@ -193,6 +194,30 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         Assert.Equal(
             System.Text.Json.JsonSerializer.Serialize(polled.Telemetry),
             System.Text.Json.JsonSerializer.Serialize(absent.Telemetry));
+        Assert.Empty(absent.SignalSamples);
+    }
+
+    [Fact]
+    public void SignalSamplingIsOptIn()
+    {
+        var sampled = RunRecurringCohort(seed: 13, hours: 1, pollSeconds: int.MaxValue,
+            sampleSignal: true);
+
+        Assert.NotEmpty(sampled.SignalSamples);
+        Assert.All(sampled.SignalSamples, sample => Assert.InRange(sample, 0, 9));
+    }
+
+    [Fact]
+    public void EconomyReportCountsInsufficientNudgesByReason()
+    {
+        var report = RenderNudgeOutcomes(
+        [
+            new("insufficient", "Spend", "insufficient_signal", Start),
+            new("pending", "Save", "rejected: nudge already pending", Start)
+        ]);
+
+        Assert.Contains("Rejected: insufficient_signal", report, StringComparison.Ordinal);
+        Assert.Contains("| 0 | 0 | 1 | 1 |", report, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -325,7 +350,6 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             var raiders = cohorts.SelectMany(cohort => cohort.Stats).ToArray();
             var telemetry = cohorts.SelectMany(cohort => cohort.Telemetry).ToArray();
             var outcomes = cohorts.SelectMany(cohort => cohort.NudgeOutcomes).ToArray();
-            const int skipped = 0;
             var rulesVersion = BalanceExperimentRules.RulesVersion(configuration.Arm);
 
             report.AppendLine($"\n## {configuration.Name} / {policy} / {hours}h\n");
@@ -337,7 +361,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                 && policy == NudgePolicy.None)
                 report.AppendLine("**Combined Arm 4B + Arm 5 no-Signal baseline.**\n");
             report.Append(BalanceReport.RenderWindows(telemetry, Start, hours));
-            report.Append(RenderNudgeOutcomes(skipped, outcomes));
+            report.Append(RenderNudgeOutcomes(outcomes));
             rawRuns?.Add(new
             {
                 Configuration = configuration.Name,
@@ -347,7 +371,6 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                 RewardsVersion = RobotDefeatRewards.RewardsVersionFor(configuration.Arm),
                 Seeds = seeds,
                 Hours = hours,
-                SkippedRequests = skipped,
                 Outcomes = outcomes,
                 Telemetry = telemetry
             });
@@ -359,7 +382,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
 
 - Enrollment's initial Hub preparation and raid-return preparation can occur in the same scheduler transaction as Hub entry. The measurement harness uses a test-only pre-decision callback to submit the scripted request first, matching the ruling's same-tick order without changing production scheduling.
 - The combined Arm 4B + Arm 5 no-Signal result is the `None` control for that configuration and horizon; it is called out as the combined baseline rather than run as a duplicate cohort.
-- The nudge outcomes count each request's terminal `applied`, `expired: no decision before raid`, or `rejected: nudge already pending` status. Signal-insufficient opportunities are counted as skipped by the harness and never call the action endpoint.
+- The nudge outcomes count each request's terminal `applied`, `expired: no decision before raid`, `rejected: nudge already pending`, or `insufficient_signal` status. Signal-insufficient opportunities are submitted and recorded by reason rather than skipped.
 """);
         var fullPath = Path.GetFullPath(path);
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
@@ -373,17 +396,16 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         output.WriteLine($"Wrote ECON-3 report to {fullPath}");
     }
 
-    private static string RenderNudgeOutcomes(
-        int skipped,
-        IReadOnlyList<EconomyNudgeTelemetry> outcomes)
+    private static string RenderNudgeOutcomes(IReadOnlyList<EconomyNudgeTelemetry> outcomes)
     {
         var applied = outcomes.Count(outcome => outcome.Outcome == "applied");
         var expired = outcomes.Count(outcome => outcome.Outcome == "expired: no decision before raid");
-        var rejected = outcomes.Count(outcome => outcome.Outcome == "rejected: nudge already pending");
+        var insufficient = outcomes.Count(outcome => outcome.Outcome == "insufficient_signal");
+        var pending = outcomes.Count(outcome => outcome.Outcome == "rejected: nudge already pending");
         return "\n### Signal nudge request outcomes\n\n" +
-            "| Skipped (insufficient Signal) | Applied | Expired and refunded | Rejected |\n" +
+            "| Applied | Expired and refunded | Rejected: insufficient_signal | Rejected: nudge pending |\n" +
             "|---:|---:|---:|---:|\n" +
-            $"| {skipped} | {applied} | {expired} | {rejected} |\n";
+            $"| {applied} | {expired} | {insufficient} | {pending} |\n";
     }
 
     [Fact]
@@ -445,7 +467,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             var cohorts = Enumerable.Range(1, seeds)
                 .AsParallel().AsOrdered()
                 .Select(seed => RunRecurringCohort(seed, hours, pollSeconds: int.MaxValue,
-                    arm: configuration.Arm, nudgePolicy: policy))
+                    arm: configuration.Arm, nudgePolicy: policy, sampleSignal: true))
                 .ToArray();
             var raiders = cohorts.SelectMany(cohort => cohort.Stats).ToArray();
             var telemetry = cohorts.SelectMany(cohort => cohort.Telemetry).ToArray();

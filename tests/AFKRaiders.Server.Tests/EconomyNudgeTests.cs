@@ -115,6 +115,29 @@ public sealed class EconomyNudgeTests
     }
 
     [Fact]
+    public void AdmissionRefundJournalsOnlyTheSignalCreditedBelowTheCap()
+    {
+        var time = new ManualTime();
+        var coordinator = new RaidCoordinator(time, nextSeed: () => 0);
+        var enrolled = coordinator.EnrollHandler("raider-one", "nudge-capped-refund");
+        coordinator.SetSignalForTesting(enrolled.AccessToken, 9);
+
+        var accepted = coordinator.ExecuteSupportAction(enrolled.AccessToken,
+            new("capped-refund-id", "Spend"));
+        Assert.Equal(6, accepted.RemainingSignal);
+        coordinator.SetSignalForTesting(enrolled.AccessToken, 9);
+        Assert.Equal(7, coordinator.ReadyUp(enrolled.AccessToken, new("ready")).SignalCurrent);
+
+        time.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var admitted = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Equal(9, admitted.SignalCurrent);
+        Assert.Single(admitted.FullJournal!, entry =>
+            entry.Text == "expired: no decision before raid. Refunded 2 Signal.");
+    }
+
+    [Fact]
     public void UnaffordableNudgeIsIdempotentlyRejectedWithoutChargeOrPendingSlot()
     {
         var time = new ManualTime();
