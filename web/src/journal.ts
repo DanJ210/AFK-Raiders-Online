@@ -17,6 +17,12 @@ export function matchesJournalFilter(event: { channel: string; kind: string }, f
   return journalCategories(event).some(value => value.toLowerCase() === category)
 }
 
+export function newestJournalEntries<T extends { channel: string; kind: string }>(
+  entries: readonly T[], filter: string,
+): T[] {
+  return entries.filter(event => matchesJournalFilter(event, filter)).reverse()
+}
+
 export function narrationLabel(source = 'CanonFallback'): string {
   if (source === 'Generated') return 'AI-enhanced'
   if (source === 'CanonFallback' || source === 'ArchivalLog') return 'Authored'

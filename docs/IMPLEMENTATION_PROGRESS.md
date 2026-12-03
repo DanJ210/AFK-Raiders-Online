@@ -3,6 +3,13 @@
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-02
+### Handler Channel newest-first presentation (2026-12-02)
+
+- **Status:** Verified 2026-12-02.
+- **Bounded scope:** Reverse only the continuous Handler Channel presentation so newest diary/journal messages render at the top. Preserve authoritative journal order, event content, filters and simulation behavior. Update scroll/unread behavior so newly received entries return to or link back to the top.
+- **Prerequisites and decisions:** No gameplay, rules-version, catalog or fingerprint change is authorized. Existing journal sequence remains the source of display chronology.
+- **Evidence:** Focused journal tests passed 11/11, covering newest-first all/Diary/Hub/Encounter filters, immutable chronological storage and top-edge unread behavior. `npm run build` passed.
+- **Limitations and next action:** Presentation-only; reconnect timing and the authoritative server journal are unchanged. Active implementation is cleared; return to the existing DIARY PACING P3 designer review.
 
 ### ECON-3 implementation and measurement (2026-12-01; ECON-3b verified 2026-12-02)
 
@@ -51,6 +58,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
+| Last verified step | Handler Channel newest-first presentation verified 2026-12-02; see the [entry](#handler-channel-newest-first-presentation-2026-12-02). ECON-3 remains verified with served Arm 3 rules. DIARY PACING P3 remains unchanged and stopped for designer review; its authorized routing, coverage, bounded retunes and 24-hour cohort remain as recorded below. |
+| Active implementation | **None.** Handler Channel newest-first presentation and ECON-3 are verified; authoritative journal order and served Arm 3 rules remain unchanged. DIARY PACING P3 remains stopped for designer review. |
 | Last verified step | ECON-3b Signal scarcity and matched measurement verified 2026-12-02 on `pacing-activity-thread`; see the [ECON-3b report](balance/ECON-3b-report.md) and [entry](#econ-3-implementation-and-measurement-2026-12-01-econ-3b-verified-2026-12-02). Served rules remain Arm 3 at 8.00 applied nudges/Raider/day for AlwaysSpend/AlwaysSave at 96h. DIARY PACING P3 remains unchanged and stopped for designer review. |
 | Active implementation | **None.** ECON-3b is implemented, measured and stopped uncommitted for designer review. Served rules stay Arm 3; combined Arm 4B+5 remains measurement-only. Other Signal costs and frozen gameplay/balance systems are unchanged. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
