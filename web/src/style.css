@@ -437,7 +437,7 @@ th { color: var(--muted); }
     margin: 20px 0 14px;
     padding: 12px;
   }
-  .session-bar > div:nth-child(n + 5) { display: none; }
+  .session-bar > div:nth-child(n + 6) { display: none; }
   .session-bar strong, .session-bar code { font-size: 11px; }
   .notice { line-height: 1.5; }
 
