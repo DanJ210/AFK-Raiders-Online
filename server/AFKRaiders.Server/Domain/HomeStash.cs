@@ -16,6 +16,12 @@ public sealed class HomeStash
     public int TotalValue => items.Sum(item => item.Value);
     public IReadOnlyList<ItemView> Items => items.AsReadOnly();
 
+    internal void ReplaceItems(IEnumerable<ItemView> replacement)
+    {
+        items.Clear();
+        items.AddRange(replacement);
+    }
+
     public HaulTransferResult TransferHaul(IReadOnlyList<ItemView> haul)
     {
         var incoming = haul.ToArray();

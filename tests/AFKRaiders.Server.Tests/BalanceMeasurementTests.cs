@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Diagnostics;
 using System.Text;
 using System.Text.RegularExpressions;
 using AFKRaiders.Server.Domain;
@@ -17,6 +18,8 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
     public const string ArmVariable = "AFK_BALANCE_ARM";
     public const string Econ3ReportPathVariable = "AFK_ECON3_REPORT_PATH";
     public const string Econ3BReportPathVariable = "AFK_ECON3B_REPORT_PATH";
+    public const string S61ParityReportPathVariable = "AFK_S61_PARITY_PATH";
+    public const string S61PerformancePathVariable = "AFK_S61_PERF_PATH";
 
     private enum NudgePolicy
     {
@@ -406,6 +409,117 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             "| Applied | Expired and refunded | Rejected: insufficient_signal | Rejected: nudge pending |\n" +
             "|---:|---:|---:|---:|\n" +
             $"| {applied} | {expired} | {insufficient} | {pending} |\n";
+    }
+
+    [Fact]
+    public void WriteS61SingleCohortPerformanceWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(S61PerformancePathVariable);
+        if (Environment.GetEnvironmentVariable("AFK_S61_SINGLE_ONLY") is null
+            || string.IsNullOrWhiteSpace(path))
+            return;
+        var hours = int.Parse(Environment.GetEnvironmentVariable("AFK_S61_HOURS") ?? "24",
+            CultureInfo.InvariantCulture);
+        _ = RunRecurringCohort(
+            seed: 1, hours: 1, pollSeconds: int.MaxValue,
+            arm: BalanceExperimentArm.Arm3Baseline, nudgePolicy: NudgePolicy.None);
+        var timer = Stopwatch.StartNew();
+        _ = RunRecurringCohort(
+            seed: 1, hours, pollSeconds: int.MaxValue,
+            arm: BalanceExperimentArm.Arm3Baseline, nudgePolicy: NudgePolicy.None);
+        timer.Stop();
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(path,
+            $"single_cohort_ms={Math.Round(timer.Elapsed.TotalMilliseconds)}\n");
+    }
+
+    [Fact]
+    public void WriteS61ParityReportWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(S61ParityReportPathVariable);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            output.WriteLine($"Set {S61ParityReportPathVariable} to run the S6-1 parity matrix.");
+            return;
+        }
+
+        var seeds = int.Parse(Environment.GetEnvironmentVariable("AFK_S61_SEEDS") ?? "8",
+            CultureInfo.InvariantCulture);
+        var hours = int.Parse(Environment.GetEnvironmentVariable("AFK_S61_HOURS") ?? "24",
+            CultureInfo.InvariantCulture);
+        const BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline;
+        var report = new StringBuilder(
+            "# S6-1 in-memory parity measurements\n\n" +
+            $"Seeds: 1-{seeds}; two Raiders per seed; {hours} simulated hours; served Arm 3; " +
+            "no storage or database implementation.\n\n");
+
+        var policies = Enum.GetValues<NudgePolicy>().AsEnumerable();
+        if (Environment.GetEnvironmentVariable("AFK_S61_POLICY") is { } selectedPolicy
+            && Enum.TryParse<NudgePolicy>(selectedPolicy, out var parsedPolicy))
+            policies = [parsedPolicy];
+
+        var detailRuns = Environment.GetEnvironmentVariable("AFK_S61_DETAIL_PATH") is null
+            ? null
+            : new List<object>();
+        foreach (var policy in policies)
+        {
+            var cohorts = Enumerable.Range(1, seeds)
+                .AsParallel().AsOrdered()
+                .Select(seed => RunRecurringCohort(
+                    seed, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: policy))
+                .ToArray();
+            var rulesVersion = BalanceExperimentRules.RulesVersion(arm);
+            var rewardVersion = RobotDefeatRewards.RewardsVersionFor(arm);
+            report.AppendLine($"## Served Arm 3 / {policy} / {hours}h\n");
+            report.Append(BalanceReport.Render(
+                cohorts.SelectMany(cohort => cohort.Stats).ToArray(),
+                seeds, hours, rulesVersion, rewardVersion, policy.ToString()));
+            report.Append(BalanceReport.RenderWindows(
+                cohorts.SelectMany(cohort => cohort.Telemetry).ToArray(), Start, hours));
+            report.Append(RenderNudgeOutcomes(
+                cohorts.SelectMany(cohort => cohort.NudgeOutcomes).ToArray()));
+            if (detailRuns is not null)
+            {
+                detailRuns.Add(new
+                {
+                    Policy = policy.ToString(),
+                    Cohorts = cohorts.Select((cohort, index) => new
+                    {
+                        Seed = index + 1,
+                        Stats = cohort.Stats,
+                        Telemetry = cohort.Telemetry,
+                        NudgeOutcomes = cohort.NudgeOutcomes
+                    })
+                });
+            }
+        }
+
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, report.ToString());
+        if (detailRuns is not null
+            && Environment.GetEnvironmentVariable("AFK_S61_DETAIL_PATH") is { } detailPath)
+        {
+            var fullDetailPath = Path.GetFullPath(detailPath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullDetailPath)!);
+            File.WriteAllText(fullDetailPath,
+                System.Text.Json.JsonSerializer.Serialize(detailRuns));
+        }
+
+        var performancePath = Environment.GetEnvironmentVariable(S61PerformancePathVariable);
+        if (!string.IsNullOrWhiteSpace(performancePath))
+        {
+            var timer = Stopwatch.StartNew();
+            _ = RunRecurringCohort(
+                seed: 1, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: NudgePolicy.None);
+            timer.Stop();
+            var fullPerformancePath = Path.GetFullPath(performancePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(fullPerformancePath)!);
+            File.WriteAllText(fullPerformancePath,
+                $"single_cohort_ms={Math.Round(timer.Elapsed.TotalMilliseconds)}\n");
+        }
+
+        output.WriteLine($"Wrote S6-1 parity report to {fullPath}");
     }
 
     [Fact]
