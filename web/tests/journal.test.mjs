@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, serverTickProgressPercent } from '../src/journal.ts'
+import { diaryPresentation, enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -57,6 +57,28 @@ test('enrichment replaces an existing source without duplicate entries or losing
   assert.equal(merged[1].enrichmentStatus, 'Ready')
   assert.equal(merged[1].enrichmentReason, null)
   assert.deepEqual(mergeJournal(merged, incoming), merged)
+})
+
+test('the Handler Channel displays newest journal entries first without mutating chronological storage', () => {
+  const entries = [
+    { sequence: 1, sourceEventId: 'one', channel: 'Diary', kind: 'Travel' },
+    { sequence: 2, sourceEventId: 'two', channel: 'Hub', kind: 'ReturnedHome' },
+    { sequence: 3, sourceEventId: 'three', channel: 'Diary', kind: 'RobotRound' },
+  ]
+
+  assert.deepEqual(newestJournalEntries(entries, 'all').map(entry => entry.sequence), [3, 2, 1])
+  assert.deepEqual(newestJournalEntries(entries, 'diary').map(entry => entry.sequence), [3, 2, 1])
+  assert.deepEqual(newestJournalEntries(entries, 'hub').map(entry => entry.sequence), [2])
+  assert.deepEqual(newestJournalEntries(entries, 'encounters').map(entry => entry.sequence), [3])
+  assert.deepEqual(entries.map(entry => entry.sequence), [1, 2, 3])
+})
+
+test('the Handler Channel tracks scroll position and unread jumps from the newest-first top edge', () => {
+  const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  assert.match(app, /const isNearTop = el\.scrollTop < 40/)
+  assert.match(app, /el\.scrollTop = 0/)
+  assert.match(app, /@click="scrollToTop"/)
+  assert.match(app, /↑ New transmission received/)
 })
 
 test('failure reason updates survive source-id merging without changing facts', () => {

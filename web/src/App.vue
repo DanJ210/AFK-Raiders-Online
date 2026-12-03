@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, serverTickProgressPercent } from './journal'
+import { enrichmentExplanation, journalCategories, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent } from './journal'
 import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -410,7 +410,7 @@ function closeAppraisalModal() {
 }
 
 const filteredComms = computed(() => {
-  return journalEntries.value.filter(event => matchesJournalFilter(event, commsFilter.value))
+  return newestJournalEntries(journalEntries.value, commsFilter.value)
 })
 
 function threadProgressPercent(thread: ActivityThreadView) {
@@ -426,17 +426,17 @@ function threadProgressPercent(thread: ActivityThreadView) {
 function onCommsScroll() {
   const el = commsContainerRef.value
   if (!el) return
-  const isNearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40
-  userHoldingScroll.value = !isNearBottom
-  if (isNearBottom) {
+  const isNearTop = el.scrollTop < 40
+  userHoldingScroll.value = !isNearTop
+  if (isNearTop) {
     hasNewUnreadComms.value = false
   }
 }
 
-function scrollToBottom() {
+function scrollToTop() {
   const el = commsContainerRef.value
   if (!el) return
-  el.scrollTop = el.scrollHeight
+  el.scrollTop = 0
   userHoldingScroll.value = false
   hasNewUnreadComms.value = false
 }
@@ -538,7 +538,7 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
       if (userHoldingScroll.value) {
         hasNewUnreadComms.value = true
       } else {
-        setTimeout(scrollToBottom, 30)
+        setTimeout(scrollToTop, 30)
       }
     }
   } else {
@@ -1502,8 +1502,8 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="hasNewUnreadComms" class="unread-banner">
-          <button class="unread-jump" @click="scrollToBottom">
-            ↓ New transmission received (Click to jump to latest)
+          <button class="unread-jump" @click="scrollToTop">
+            ↑ New transmission received (Click to jump to latest)
           </button>
         </div>
       </CollapsiblePanel>
