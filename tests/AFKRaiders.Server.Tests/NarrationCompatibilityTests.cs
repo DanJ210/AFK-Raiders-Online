@@ -17,7 +17,7 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
         foreach (var (arm, fingerprint) in fingerprints)
             output.WriteLine($"{arm} ({BalanceExperimentRules.RulesVersion(arm)}): {fingerprint}");
 
-        Assert.Equal("86CF4245F2F158631E711355DEB6EE48F2986A0C5D70EE33A9DF431CDE07DE69",
+        Assert.Equal("43D906B7DC6035420036908C62B9B109ECF21443BA4517269133571C8C10E4EF",
             fingerprints[BalanceExperimentArm.Arm3Baseline]);
         Assert.Equal("7DF539331C26D1DBD89BCB3C499AD7BFC4DB8C0C322641BDE842EAA6F24880CC",
             fingerprints[BalanceExperimentArm.Arm4A]);
@@ -25,7 +25,7 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
             fingerprints[BalanceExperimentArm.Arm4B]);
         Assert.Equal("30D651C3F659502A7FBD23177EB75CFA3ED8E761BD934E246E7F7AC0E234B1CE",
             fingerprints[BalanceExperimentArm.Arm5]);
-        Assert.Equal("E41E5F461B46BE45EDF7827401FF7D49F9826F2BE7B27613FEB4C4B5D962D563",
+        Assert.Equal("EC80B57B3FF383C240BABF5DB6A1DB101E3BA8B86C47802DC85F3D185EF64163",
             fingerprints[BalanceExperimentArm.Arm4BPlusArm5Measurement]);
         Assert.Equal(5, fingerprints.Values.Distinct(StringComparer.Ordinal).Count());
 

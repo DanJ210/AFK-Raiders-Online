@@ -288,10 +288,10 @@ public sealed class SurvivalMechanicsTests
         var enrolled = coordinator.EnrollHandler("raider-one");
         var token = enrolled.AccessToken;
 
-        // Handler starts with 3 signal, max 5
+        // Handler starts with 3 signal, max 9
         var proj = coordinator.GetHandlerProjection(token);
         Assert.Equal(3, proj.SignalCurrent);
-        Assert.Equal(5, proj.SignalMax);
+        Assert.Equal(9, proj.SignalMax);
 
         // Start a raid
         clock.Now += TimeSpan.FromSeconds(35);
@@ -320,12 +320,12 @@ public sealed class SurvivalMechanicsTests
             coordinator.ExecuteSupportAction(token, new HandlerSupportActionRequest("calm-fail", "Calm")));
         Assert.Equal("InsufficientSignal", ex.Reason);
 
-        // Advance clock by 30 seconds to regenerate 1 signal
-        clock.Now += TimeSpan.FromSeconds(30);
+        // Advance clock by 60 minutes to regenerate 1 signal
+        clock.Now += TimeSpan.FromMinutes(60);
         coordinator.AdvanceRaids();
 
         var regenProj = coordinator.GetHandlerProjection(token);
-        Assert.True(regenProj.SignalCurrent >= 1, "Signal should regenerate after 30 seconds");
+        Assert.True(regenProj.SignalCurrent >= 1, "Signal should regenerate after 60 minutes");
     }
 
     [Fact]
