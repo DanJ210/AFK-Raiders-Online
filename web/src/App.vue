@@ -538,7 +538,13 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
       if (userHoldingScroll.value) {
         hasNewUnreadComms.value = true
       } else {
-        setTimeout(scrollToTop, 30)
+        setTimeout(() => {
+          if (userHoldingScroll.value) {
+            hasNewUnreadComms.value = true
+          } else {
+            scrollToTop()
+          }
+        }, 30)
       }
     }
   } else {
