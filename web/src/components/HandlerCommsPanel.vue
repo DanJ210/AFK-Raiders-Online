@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { enrichmentExplanation, journalCategories, narrationLabel, newestJournalEntries } from '../journal'
+import { canClearCommsUnread, shouldMarkCommsUnread } from '../mobileTabs'
 import CollapsiblePanel from './CollapsiblePanel.vue'
 import DiaryEntryText from './DiaryEntryText.vue'
 
@@ -36,6 +37,7 @@ type JournalEntry = {
 const props = defineProps<{
   entries: JournalEntry[]
   transport: string
+  visible: boolean
 }>()
 
 const emit = defineEmits<{
@@ -61,13 +63,22 @@ watch(() => props.entries, async entries => {
     return
   }
   if (additions.length === 0) return
-  if (userHoldingScroll.value) {
+  if (shouldMarkCommsUnread(props.visible, !userHoldingScroll.value)) {
     setUnread(true)
     return
   }
   await nextTick()
   scrollToTop()
 }, { immediate: true })
+
+watch(() => props.visible, async visible => {
+  if (!visible) return
+  await nextTick()
+  const element = container.value
+  if (element && canClearCommsUnread(visible, element.scrollTop < 40)) {
+    scrollToTop()
+  }
+})
 
 function setUnread(unread: boolean) {
   hasUnread.value = unread
@@ -79,7 +90,7 @@ function onScroll() {
   if (!element) return
   const nearTop = element.scrollTop < 40
   userHoldingScroll.value = !nearTop
-  if (nearTop) setUnread(false)
+  if (canClearCommsUnread(props.visible, nearTop)) setUnread(false)
 }
 
 function scrollToTop() {
@@ -87,7 +98,7 @@ function scrollToTop() {
   if (!element) return
   element.scrollTop = 0
   userHoldingScroll.value = false
-  setUnread(false)
+  if (props.visible) setUnread(false)
 }
 </script>
 

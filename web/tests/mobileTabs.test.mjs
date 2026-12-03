@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { isMobileTab, mobileTabs, useMobileTabs } from '../src/mobileTabs.ts'
+import {
+  canClearCommsUnread,
+  isMobileTab,
+  mobileTabs,
+  shouldMarkCommsUnread,
+  useMobileTabs,
+} from '../src/mobileTabs.ts'
 
 test('mobile tabs keep Comms in the center and default to it', () => {
   assert.deepEqual(mobileTabs.map(tab => tab.id), ['hub', 'raider', 'comms', 'signal', 'stash'])
@@ -54,4 +60,21 @@ test('Comms owns filters, unread state and scroll recovery in a reusable compone
   assert.match(component, /function scrollToTop/)
   assert.match(component, /newestJournalEntries\(props\.entries/)
   assert.match(component, /New transmission received/)
+})
+
+test('hidden Comms arrivals stay unread until the visible panel reaches newest', () => {
+  assert.equal(shouldMarkCommsUnread(false, true), true)
+  assert.equal(shouldMarkCommsUnread(true, true), false)
+  assert.equal(shouldMarkCommsUnread(true, false), true)
+  assert.equal(canClearCommsUnread(false, true), false)
+  assert.equal(canClearCommsUnread(true, false), false)
+  assert.equal(canClearCommsUnread(true, true), true)
+
+  const component = readFileSync(
+    new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(component, /shouldMarkCommsUnread\(props\.visible/)
+  assert.match(component, /canClearCommsUnread\(props\.visible/)
+  assert.match(component, /watch\(\(\) => props\.visible/)
 })

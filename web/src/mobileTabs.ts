@@ -1,4 +1,4 @@
-import { computed, ref } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 
 export const mobileTabs = [
   { id: 'hub', label: 'Hub', icon: '⌂' },
@@ -16,9 +16,22 @@ export function isMobileTab(value: unknown): value is MobileTabId {
 
 export function useMobileTabs(initialTab: MobileTabId = 'comms') {
   const activeTab = ref<MobileTabId>(initialTab)
+  const mobileQuery = typeof window === 'undefined'
+    ? null
+    : window.matchMedia('(max-width: 640px)')
+  const isMobileViewport = ref(mobileQuery?.matches ?? false)
   const activeTabDefinition = computed(
     () => mobileTabs.find(tab => tab.id === activeTab.value) ?? mobileTabs[2],
   )
+
+  const updateMobileViewport = (event: MediaQueryListEvent) => {
+    isMobileViewport.value = event.matches
+  }
+
+  if (getCurrentInstance()) {
+    onMounted(() => mobileQuery?.addEventListener('change', updateMobileViewport))
+    onBeforeUnmount(() => mobileQuery?.removeEventListener('change', updateMobileViewport))
+  }
 
   function selectTab(tab: MobileTabId) {
     if (!isMobileTab(tab)) return false
@@ -29,7 +42,22 @@ export function useMobileTabs(initialTab: MobileTabId = 'comms') {
   return {
     activeTab,
     activeTabDefinition,
+    isMobileViewport,
     selectTab,
     tabs: mobileTabs,
   }
+}
+
+export function shouldMarkCommsUnread(
+  panelVisible: boolean,
+  journalAtNewest: boolean,
+) {
+  return !panelVisible || !journalAtNewest
+}
+
+export function canClearCommsUnread(
+  panelVisible: boolean,
+  journalAtNewest: boolean,
+) {
+  return panelVisible && journalAtNewest
 }

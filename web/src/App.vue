@@ -205,7 +205,7 @@ const transport = ref('Disconnected')
 const now = ref(Date.now())
 const journalEntries = ref<HandlerJournalEntryView[]>([])
 const commsUnread = ref(false)
-const { activeTab, selectTab } = useMobileTabs()
+const { activeTab, isMobileViewport, selectTab } = useMobileTabs()
 let serverOffset = 0
 let connection: HubConnection | null = null
 let liveRaidId: string | null = null
@@ -1274,6 +1274,7 @@ onBeforeUnmount(() => {
         <HandlerCommsPanel
           :entries="journalEntries"
           :transport="transport"
+          :visible="!isMobileViewport || activeTab === 'comms'"
           @unread-change="commsUnread = $event"
         />
       </MobileTabPanel>
