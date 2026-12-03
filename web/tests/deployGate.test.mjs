@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 const workflow = readFileSync(new URL('../../.github/workflows/deploy-live-test.yml', import.meta.url), 'utf8')
+  .replace(/\r\n/g, '\n')
 const step = workflow.split('      - name: Enforce Container Apps and private-ingress gates\n')[1]
   .split('\n      - name: ')[0]
 const script = step.split('        run: |\n')[1]
@@ -51,12 +52,12 @@ esac
   }
 }
 
-test('deployment gate accepts the expected private live-test topology', () => {
+test('deployment gate accepts the expected private live-test topology', { skip: process.platform === 'win32' }, () => {
   const result = runGate()
   assert.equal(result.status, 0, result.stderr)
 })
 
-test('deployment gate identifies each failed check without printing its value', () => {
+test('deployment gate identifies each failed check without printing its value', { skip: process.platform === 'win32' }, () => {
   for (const [variable, message] of [
     ['MOCK_ENVIRONMENT', 'Container Apps environment not found'],
     ['MOCK_ASPNET', 'ASPNETCORE_ENVIRONMENT must be LiveTesting'],
