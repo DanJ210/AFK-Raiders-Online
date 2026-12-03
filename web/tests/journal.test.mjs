@@ -75,10 +75,15 @@ test('the Handler Channel displays newest journal entries first without mutating
 
 test('the Handler Channel tracks scroll position and unread jumps from the newest-first top edge', () => {
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
-  assert.match(app, /const isNearTop = el\.scrollTop < 40/)
-  assert.match(app, /el\.scrollTop = 0/)
-  assert.match(app, /@click="scrollToTop"/)
-  assert.match(app, /↑ New transmission received/)
+  const component = readFileSync(
+    new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(app, /<HandlerCommsPanel/)
+  assert.match(component, /const nearTop = element\.scrollTop < 40/)
+  assert.match(component, /element\.scrollTop = 0/)
+  assert.match(component, /@click="scrollToTop"/)
+  assert.match(component, /↑ New transmission received/)
 })
 
 test('failure reason updates survive source-id merging without changing facts', () => {
@@ -125,11 +130,13 @@ test('exit decisions, travel and activity duration keep their numbers available 
 test('the diary uses native expandable records and wraps long populated content', () => {
   const component = readFileSync(new URL('../src/components/DiaryEntryText.vue', import.meta.url), 'utf8')
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const comms = readFileSync(new URL('../src/components/HandlerCommsPanel.vue', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
   assert.match(component, /<details v-if="presentation.changed"/)
   assert.match(component, /<summary>Event details<\/summary>/)
   assert.match(component, /\{\{ presentation.record \}\}/)
-  assert.match(app, /<DiaryEntryText :event="event"\s*\/>/)
+  assert.match(app, /<HandlerCommsPanel/)
+  assert.match(comms, /<DiaryEntryText :event="event"\s*\/>/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })
 

@@ -2,7 +2,16 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-02
+Last updated: 2026-12-03
+### Mobile Handler tabs and component extraction (2026-12-03)
+
+- **Status:** Implemented and verified locally; presentation-only stop for designer review.
+- **Bounded scope:** At 640px and below, group the existing Handler console into Hub, Raider, Comms, Signal and Stash tabs. Comms is the larger center control and combines the active thread with the continuous journal. The Raider tab owns loadout, vitals, stats and world presence; Signal owns directives plus current raid backpack; Stash owns Home Stash. Desktop/tablet keeps the existing multi-panel layout.
+- **Components:** `MobileTabPanel`, `MobileTabNav` and the extracted `HandlerCommsPanel` share state through the `useMobileTabs` composable. The Comms component owns filters, unread state and scroll recovery; no server request or gameplay behavior moved into the browser.
+- **Verification:** All 36 web tests passed; `npm run build` passed. A populated isolated Development session was checked at 390x844 in Hub and active-raid states. Every tab showed only its mapped content, Signal showed directives plus backpack, Raider showed vitals/world presence, Comms showed the active thread and journal, horizontal overflow was 0px, and tab heights were Hub/Raider/Signal/Stash 52px and Comms 62px.
+- **Frozen invariants:** No rules version, fingerprint, API, balance, diary pacing, economy, ownership, settlement or Signal cost change.
+- **Next action:** Designer may reorder the mobile groupings and tab labels after the review. No commit or push.
+
 ### Handler Channel newest-first presentation (2026-12-02)
 
 - **Status:** Verified 2026-12-02.
@@ -58,9 +67,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | Handler Channel newest-first presentation verified 2026-12-02; see the [entry](#handler-channel-newest-first-presentation-2026-12-02). ECON-3 remains verified with served Arm 3 rules. DIARY PACING P3 remains unchanged and stopped for designer review; its authorized routing, coverage, bounded retunes and 24-hour cohort remain as recorded below. |
-| Active implementation | **None.** Handler Channel newest-first presentation and ECON-3 are verified; authoritative journal order and served Arm 3 rules remain unchanged. DIARY PACING P3 remains stopped for designer review. |
-| Last verified step | ECON-3b Signal scarcity and matched measurement verified 2026-12-02 on `pacing-activity-thread`; see the [ECON-3b report](balance/ECON-3b-report.md) and [entry](#econ-3-implementation-and-measurement-2026-12-01-econ-3b-verified-2026-12-02). Served rules remain Arm 3 at 8.00 applied nudges/Raider/day for AlwaysSpend/AlwaysSave at 96h. DIARY PACING P3 remains unchanged and stopped for designer review. |
+| Last verified step | Mobile Handler tabs verified 2026-12-03; see the [entry](#mobile-handler-tabs-and-component-extraction-2026-12-03). Handler Channel newest-first and ECON-3 remain verified with served Arm 3 rules. DIARY PACING P3 remains unchanged and stopped for designer review. |
+| Active implementation | **None.** Mobile tab presentation is implemented and stopped for designer review. Authoritative journal order, served Arm 3 rules and Signal costs remain unchanged. |
+| Last verified step | Mobile tab verification is presentation-only and separate from ECON-3b's stopped-for-review balance checkpoint. ECON-3b rules remain Arm 3; DIARY PACING P3 remains unchanged and stopped for designer review. |
 | Active implementation | **None.** ECON-3b is implemented, measured and stopped uncommitted for designer review. Served rules stay Arm 3; combined Arm 4B+5 remains measurement-only. Other Signal costs and frozen gameplay/balance systems are unchanged. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

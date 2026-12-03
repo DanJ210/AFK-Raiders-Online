@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { enrichmentExplanation, journalCategories, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent } from './journal'
+import { mergeJournal, serverTickProgressPercent } from './journal'
 import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
 import CollapsiblePanel from './components/CollapsiblePanel.vue'
-import DiaryEntryText from './components/DiaryEntryText.vue'
+import HandlerCommsPanel from './components/HandlerCommsPanel.vue'
+import MobileTabNav from './components/MobileTabNav.vue'
+import MobileTabPanel from './components/MobileTabPanel.vue'
 import RaiderStatsPanel, { type RaiderStatsView } from './components/RaiderStatsPanel.vue'
+import { type MobileTabId, useMobileTabs } from './mobileTabs'
 
 type PlayerView = {
   playerId: string; displayName: string; primaryTrait: string; location: string
@@ -201,10 +204,8 @@ const aiStatus = ref<{ generator: string; available: boolean; mode: string } | n
 const transport = ref('Disconnected')
 const now = ref(Date.now())
 const journalEntries = ref<HandlerJournalEntryView[]>([])
-const commsFilter = ref<'all' | 'diary' | 'hub' | 'encounters'>('all')
-const commsContainerRef = ref<HTMLElement | null>(null)
-const userHoldingScroll = ref(false)
-const hasNewUnreadComms = ref(false)
+const commsUnread = ref(false)
+const { activeTab, selectTab } = useMobileTabs()
 let serverOffset = 0
 let connection: HubConnection | null = null
 let liveRaidId: string | null = null
@@ -409,10 +410,6 @@ function closeAppraisalModal() {
   appraisalModal.value = null
 }
 
-const filteredComms = computed(() => {
-  return newestJournalEntries(journalEntries.value, commsFilter.value)
-})
-
 function threadProgressPercent(thread: ActivityThreadView) {
   const serverTicks = serverTickProgressPercent(thread)
   if (serverTicks !== null) return serverTicks
@@ -423,22 +420,17 @@ function threadProgressPercent(thread: ActivityThreadView) {
   return Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)))
 }
 
-function onCommsScroll() {
-  const el = commsContainerRef.value
-  if (!el) return
-  const isNearTop = el.scrollTop < 40
-  userHoldingScroll.value = !isNearTop
-  if (isNearTop) {
-    hasNewUnreadComms.value = false
-  }
-}
-
-function scrollToTop() {
-  const el = commsContainerRef.value
-  if (!el) return
-  el.scrollTop = 0
-  userHoldingScroll.value = false
-  hasNewUnreadComms.value = false
+function selectMobileTab(tab: MobileTabId) {
+  selectTab(tab)
+  requestAnimationFrame(() => {
+    const raid = document.querySelector<HTMLElement>('.raid')
+    if (raid && window.matchMedia('(max-width: 640px)').matches) {
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + raid.getBoundingClientRect().top - 8),
+        behavior: 'auto',
+      })
+    }
+  })
 }
 
 function secondsRemaining(deadline: string) {
@@ -525,28 +517,7 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
   projection.value = value.raid
 
   if (value.fullJournal && value.fullJournal.length > 0) {
-    const existingIds = new Set(journalEntries.value.map(e => e.sourceEventId))
-    const additions: HandlerJournalEntryView[] = []
-    for (const entry of value.fullJournal) {
-      if (!existingIds.has(entry.sourceEventId)) {
-        existingIds.add(entry.sourceEventId)
-        additions.push(entry)
-      }
-    }
     journalEntries.value = mergeJournal(journalEntries.value, value.fullJournal)
-    if (additions.length > 0) {
-      if (userHoldingScroll.value) {
-        hasNewUnreadComms.value = true
-      } else {
-        setTimeout(() => {
-          if (userHoldingScroll.value) {
-            hasNewUnreadComms.value = true
-          } else {
-            scrollToTop()
-          }
-        }, 30)
-      }
-    }
   } else {
     const fallbackEvents = [
       ...(value.comms ?? []).map((e, idx) => ({
@@ -912,7 +883,8 @@ onBeforeUnmount(() => {
       <p class="notice">Pausing affects future admissions only. A Raider already in a raid continues, resolves encounters without Handler input, and returns to Desperanza independently.</p>
 
       <div v-if="!isRaidActive" class="home-dashboard">
-        <CollapsiblePanel class="panel" label="Desperanza duty board">
+        <MobileTabPanel tab="hub" :active-tab="activeTab">
+          <CollapsiblePanel class="panel" label="Desperanza duty board">
           <p class="eyebrow">DESPERANZA / DUTY BOARD</p>
           <h2>{{ handlerProjection?.status }}</h2>
           <p class="panel-note">Your Raider hangs out in Desperanza for 10 minutes on enrollment and after every raid, with regular parody Comms. Duty then queues them automatically for free. Ready Up costs {{ handlerProjection?.readyUpSignalCost }} Signal to skip the rest of the stay and resume paused duty; admission still waits for the next eligible 30-second pulse. Surface pod travel takes 60 seconds.</p>
@@ -945,9 +917,11 @@ onBeforeUnmount(() => {
             </p>
             <p v-if="!recentHubComms.length" class="empty">Hub Comms arrive every minute while your Raider hangs out, even with the Handler offline.</p>
           </div>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
 
-        <CollapsiblePanel class="panel preparation-panel" label="Raider loadout and inventory">
+        <MobileTabPanel tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel preparation-panel" label="Raider loadout and inventory">
           <div class="preparation-header">
             <div>
               <p class="eyebrow">AUTONOMOUS PREPARATION / DESPERANZA</p>
@@ -1073,10 +1047,12 @@ onBeforeUnmount(() => {
               <p v-else class="empty">No preparation pass has been committed for this Desperanza stay yet.</p>
             </div>
           </div>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
 
         <!-- HOME STASH & VAULT PANEL -->
-        <CollapsiblePanel class="panel stash-panel" label="Home stash">
+        <MobileTabPanel tab="stash" :active-tab="activeTab">
+          <CollapsiblePanel class="panel stash-panel" label="Home stash">
           <div class="stash-header">
             <div>
               <p class="eyebrow">PERSISTENT REPOSITORY / DESPERANZA VAULT</p>
@@ -1109,9 +1085,11 @@ onBeforeUnmount(() => {
             </div>
           </div>
           <p v-else class="empty">Home stash is currently empty. Complete raids to accumulate salvage.</p>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
 
-        <CollapsiblePanel v-if="projection" class="panel" label="Ongoing world monitor">
+        <MobileTabPanel v-if="projection" tab="hub" :active-tab="activeTab">
+          <CollapsiblePanel class="panel" label="Ongoing world monitor">
           <p class="eyebrow">ONGOING WORLD / HANDLER MONITOR</p>
           <h2>{{ projection.status }} / {{ projection.players.length }} actual Raiders</h2>
           <div v-for="player in projection.players" :key="player.playerId" class="player-row">
@@ -1120,8 +1098,10 @@ onBeforeUnmount(() => {
               <small>{{ player.location }} / {{ player.activity }}<span v-if="player.destination"> to {{ player.destination }}</span></small></span>
           </div>
           <p class="privacy-note">Your Raider has returned. The shared world remains monitored until every admitted Raider returns.</p>
-        </CollapsiblePanel>
-        <CollapsiblePanel v-if="handlerProjection?.lastReturnSummary" class="panel debrief-panel" :class="{ 'ko-debrief': handlerProjection.lastReturnSummary.outcome === 'KnockedOut' }" label="Mission debrief">
+          </CollapsiblePanel>
+        </MobileTabPanel>
+        <MobileTabPanel v-if="handlerProjection?.lastReturnSummary" tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel debrief-panel" :class="{ 'ko-debrief': handlerProjection.lastReturnSummary.outcome === 'KnockedOut' }" label="Mission debrief">
           <!-- G5 TERMINAL KNOCKED OUT DEBRIEF -->
           <div v-if="handlerProjection.lastReturnSummary.outcome === 'KnockedOut'" class="ko-debrief-card">
             <div class="ko-header">
@@ -1238,21 +1218,27 @@ onBeforeUnmount(() => {
               <button class="secondary mini-btn appraise-btn" :disabled="appraising" @click="requestAppraisal(item.catalogId, item.name, item.value)">Appraise</button>
             </div>
           </div>
-        </CollapsiblePanel>
-        <CollapsiblePanel v-else class="panel" label="Last secured result">
+          </CollapsiblePanel>
+        </MobileTabPanel>
+        <MobileTabPanel v-else tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel" label="Last secured result">
           <p class="eyebrow">LAST SECURED RESULT / PRIVATE</p>
           <h2>{{ handlerProjection?.myLastExtractedLoot.length ?? 0 }} items / {{ handlerProjection?.myLastExtractedLoot.reduce((sum, item) => sum + item.value, 0) ?? 0 }} value</h2>
           <div v-for="item in handlerProjection?.myLastExtractedLoot ?? []" :key="item.instanceId" class="item-row" v-bind="itemRarity(item.catalogId)">
             <span><strong>{{ item.name }} / {{ item.value }}</strong><small>{{ item.flavor }}</small></span>
           </div>
           <p v-if="!handlerProjection?.myLastExtractedLoot.length" class="empty">No secured raid result yet.</p>
-        </CollapsiblePanel>
-        <CollapsiblePanel class="panel stats-panel" label="Raider stats">
-          <RaiderStatsPanel :stats="handlerProjection?.stats" />
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
+        <MobileTabPanel tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel stats-panel" label="Raider stats">
+            <RaiderStatsPanel :stats="handlerProjection?.stats" />
+          </CollapsiblePanel>
+        </MobileTabPanel>
       </div>
-      <CollapsiblePanel v-if="currentThread" class="panel thread-panel" :label="`Active thread: ${currentThread.title}`">
-        <div class="thread-header">
+      <MobileTabPanel v-if="currentThread" tab="comms" :active-tab="activeTab">
+        <CollapsiblePanel class="panel thread-panel" :label="`Active thread: ${currentThread.title}`">
+          <div class="thread-header">
           <div>
             <p class="eyebrow">ACTIVE THREAD / {{ currentThread.kind.toUpperCase() }}</p>
             <h2>{{ currentThread.title }}</h2>
@@ -1263,25 +1249,63 @@ onBeforeUnmount(() => {
             <span class="countdown-number">{{ secondsRemaining(currentThread.endsAt) }}s</span>
             <span class="label">REMAINING</span>
           </div>
-        </div>
-        <div class="progress-container">
-          <div class="progress-bar" :style="{ width: `${threadProgressPercent(currentThread)}%` }"></div>
-        </div>
-        <p v-if="currentThread.progressTicks != null && currentThread.totalTicks != null" class="thread-tick-label">
-          {{ currentThread.progressTicks }} / {{ currentThread.totalTicks }} server ticks
-        </p>
-        <div v-if="currentThread.logs.length" class="thread-logs">
-          <p class="eyebrow">THREAD PROGRESSION</p>
-          <div v-for="(log, idx) in currentThread.logs" :key="idx" class="thread-log-entry">
-            <span>{{ log }}</span>
           </div>
-        </div>
-        <details v-if="currentThread.endingLine || currentThread.interruptedLine" class="thread-boundaries">
-          <summary>Thread boundary lines</summary>
-          <p v-if="currentThread.endingLine">{{ currentThread.endingLine }}</p>
-          <p v-if="currentThread.interruptedLine">{{ currentThread.interruptedLine }}</p>
-        </details>
-      </CollapsiblePanel>
+          <div class="progress-container">
+            <div class="progress-bar" :style="{ width: `${threadProgressPercent(currentThread)}%` }"></div>
+          </div>
+          <p v-if="currentThread.progressTicks != null && currentThread.totalTicks != null" class="thread-tick-label">
+            {{ currentThread.progressTicks }} / {{ currentThread.totalTicks }} server ticks
+          </p>
+          <div v-if="currentThread.logs.length" class="thread-logs">
+            <p class="eyebrow">THREAD PROGRESSION</p>
+            <div v-for="(log, idx) in currentThread.logs" :key="idx" class="thread-log-entry">
+              <span>{{ log }}</span>
+            </div>
+          </div>
+          <details v-if="currentThread.endingLine || currentThread.interruptedLine" class="thread-boundaries">
+            <summary>Thread boundary lines</summary>
+            <p v-if="currentThread.endingLine">{{ currentThread.endingLine }}</p>
+            <p v-if="currentThread.interruptedLine">{{ currentThread.interruptedLine }}</p>
+          </details>
+        </CollapsiblePanel>
+      </MobileTabPanel>
+
+      <MobileTabPanel tab="comms" :active-tab="activeTab">
+        <HandlerCommsPanel
+          :entries="journalEntries"
+          :transport="transport"
+          @unread-change="commsUnread = $event"
+        />
+      </MobileTabPanel>
+
+      <MobileTabPanel v-if="!isRaidActive" tab="signal" :active-tab="activeTab" mobile-only>
+        <section class="panel mobile-tab-summary">
+          <p class="eyebrow">HANDLER SIGNAL / BETWEEN RAIDS</p>
+          <h2>{{ signalCurrent }} / {{ signalMax }} Signal available</h2>
+          <p class="panel-note">Field directives unlock when the Raider is admitted. Pending economy nudges and Signal regeneration remain visible here.</p>
+          <p v-if="handlerProjection?.pendingEconomyNudge" class="support-feedback">
+            {{ handlerProjection.pendingEconomyNudge }} nudge pending for the next Hub economy decision.
+          </p>
+        </section>
+      </MobileTabPanel>
+
+      <MobileTabPanel v-if="isRaidActive" tab="stash" :active-tab="activeTab" mobile-only>
+        <section class="panel mobile-tab-summary">
+          <p class="eyebrow">HOME STASH / DESPERANZA</p>
+          <h2>{{ stashCount }} / {{ stashCapacity }} stored</h2>
+          <p class="panel-note">The Home Stash stays in Desperanza while the Raider is in the field. Its current contents and coins become visible again on return.</p>
+          <p class="privacy-note">Current value: {{ stashValue }} scrap. Spendable coins: {{ coins }} ¢.</p>
+        </section>
+      </MobileTabPanel>
+
+      <MobileTabPanel v-if="isRaidActive" tab="hub" :active-tab="activeTab" mobile-only>
+        <section class="panel mobile-tab-summary">
+          <p class="eyebrow">DESPERANZA / AUTONOMOUS DUTY</p>
+          <h2>Your Raider is in the field</h2>
+          <p class="panel-note">Hub residency controls return after settlement. Pausing duty affects the next admission only; this raid continues independently.</p>
+        </section>
+      </MobileTabPanel>
+
       <div v-if="projection && isRaidActive" class="active-raid">
         <div class="raid-world-heading">
           <div>
@@ -1292,7 +1316,8 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- G5 RAIDER SURVIVAL & SHIELD HUD -->
-        <CollapsiblePanel class="panel survival-hud-panel" label="Raider vitals and shield telemetry">
+        <MobileTabPanel tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel survival-hud-panel" label="Raider vitals and shield telemetry">
           <div class="hud-header">
             <div>
               <p class="eyebrow">RAIDER VITALS &amp; SHIELD TELEMETRY // MAKESHIFT CONFIDENCE SHIELD</p>
@@ -1355,10 +1380,12 @@ onBeforeUnmount(() => {
               </span>
             </div>
           </div>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
 
         <!-- G5 HANDLER SUPPORT DIRECTIVES PANEL -->
-        <CollapsiblePanel class="panel handler-support-panel" label="Handler support directives">
+        <MobileTabPanel tab="signal" :active-tab="activeTab">
+          <CollapsiblePanel class="panel handler-support-panel" label="Handler support directives">
           <div class="support-header">
             <div>
               <p class="eyebrow">EMERGENCY INTERVENTION // HANDLER SUPPORT</p>
@@ -1459,63 +1486,21 @@ onBeforeUnmount(() => {
               <p>Raise the Raider's cash reserve by 20 percentage points for the next Hub economy decision only.</p>
             </button>
           </div>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
 
-        <div v-if="recentThreads.length" class="recent-threads-summary">
-          <span class="label">RECENT COMPLETED THREADS:</span>
-          <span v-for="t in recentThreads.slice(-3)" :key="t.threadId" class="recent-thread-chip">
-            ✓ {{ t.kind }}: {{ t.summary }}
-          </span>
-        </div>
-
-      <!-- CONTINUOUS HANDLER COMMS FEED -->
-      <CollapsiblePanel class="panel comms" label="Continuous Handler Comms journal">
-        <div class="comms-header">
-          <div>
-            <p class="eyebrow">CONTINUOUS COMMS JOURNAL / CROSS-RAID PARODY FEED</p>
-            <h2>Handler channel / {{ transport }}</h2>
+        <MobileTabPanel v-if="recentThreads.length" tab="comms" :active-tab="activeTab">
+          <div class="recent-threads-summary">
+            <span class="label">RECENT COMPLETED THREADS:</span>
+            <span v-for="t in recentThreads.slice(-3)" :key="t.threadId" class="recent-thread-chip">
+              ✓ {{ t.kind }}: {{ t.summary }}
+            </span>
           </div>
-          <div class="comms-filter-tabs">
-            <button :class="{ active: commsFilter === 'all' }" class="filter-tab" @click="commsFilter = 'all'">All ({{ journalEntries.length }})</button>
-            <button :class="{ active: commsFilter === 'diary' }" class="filter-tab" @click="commsFilter = 'diary'">Diary</button>
-            <button :class="{ active: commsFilter === 'hub' }" class="filter-tab" @click="commsFilter = 'hub'">Hub</button>
-            <button :class="{ active: commsFilter === 'encounters' }" class="filter-tab" @click="commsFilter = 'encounters'">Encounters</button>
-          </div>
-        </div>
-
-        <div ref="commsContainerRef" class="comms-scroll" @scroll="onCommsScroll">
-          <ol>
-            <li v-for="event in filteredComms" :key="event.sourceEventId" :class="`channel-${event.channel.toLowerCase()}`">
-              <div class="comms-meta">
-                <code>{{ new Date(event.at).toLocaleTimeString() }}</code>
-                <span v-for="category in journalCategories(event)" :key="category" class="channel-badge" :class="`badge-${category.toLowerCase()}`">{{ category }}</span>
-                <span class="kind-tag">{{ event.kind }}</span>
-                <details>
-                  <summary class="kind-tag" :title="enrichmentExplanation(event.enrichmentStatus, event.enrichmentReason)">
-                    {{ narrationLabel(event.narrativeSource) }}
-                  </summary>
-                  <p class="comms-text">{{ enrichmentExplanation(event.enrichmentStatus, event.enrichmentReason) }}</p>
-                  <p class="comms-text">Source: {{ event.narrativeSource || 'CanonFallback' }} / Status: {{ event.enrichmentStatus || 'NotRequested' }}</p>
-                  <p v-if="event.enrichmentReason" class="comms-text">Reason: {{ event.enrichmentReason }}</p>
-                </details>
-                <span v-if="event.raidId" class="raid-tag">#{{ event.raidId.slice(0, 6) }}</span>
-              </div>
-              <DiaryEntryText :event="event" />
-              <p v-if="event.flavor" class="comms-text">Optional Raider aside [Generated]: {{ event.flavor }}</p>
-            </li>
-          </ol>
-          <p v-if="!filteredComms.length" class="empty">No comms recorded in this channel yet.</p>
-        </div>
-
-        <div v-if="hasNewUnreadComms" class="unread-banner">
-          <button class="unread-jump" @click="scrollToTop">
-            ↑ New transmission received (Click to jump to latest)
-          </button>
-        </div>
-      </CollapsiblePanel>
+        </MobileTabPanel>
 
       <div class="raid-grid">
-        <CollapsiblePanel class="panel people" label="Raiders in this world">
+        <MobileTabPanel tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel people" label="Raiders in this world">
           <p class="eyebrow">ACTUAL RAIDERS / SHARED SESSION</p>
           <h2>Who's in the scrapyard?</h2>
           <div v-for="player in projection.players" :key="player.playerId" class="player-row">
@@ -1525,8 +1510,10 @@ onBeforeUnmount(() => {
               <small v-if="player.activityEndsAt">{{ secondsRemaining(player.activityEndsAt) }}s</small>
           </div>
           <p class="privacy-note">Only actual Raiders in this authoritative world participate. Handler connection is not Raider participation.</p>
-        </CollapsiblePanel>
-        <CollapsiblePanel class="panel" label="Shared map and independent journeys">
+          </CollapsiblePanel>
+        </MobileTabPanel>
+        <MobileTabPanel tab="raider" :active-tab="activeTab">
+          <CollapsiblePanel class="panel" label="Shared map and independent journeys">
           <p class="eyebrow">SHARED MAP / INDEPENDENT JOURNEYS</p>
           <h2>The scenic route to regret</h2>
           <ol class="route">
@@ -1553,8 +1540,10 @@ onBeforeUnmount(() => {
               Actual combat participants: {{ participantNames(projection.robot.participantIds) }}
             </div>
           </div>
-        </CollapsiblePanel>
-        <CollapsiblePanel class="panel backpack-panel" label="Your backpack">
+          </CollapsiblePanel>
+        </MobileTabPanel>
+        <MobileTabPanel tab="signal" :active-tab="activeTab">
+          <CollapsiblePanel class="panel backpack-panel" label="Your backpack">
           <p class="eyebrow">{{ me?.activity === 'Extracted' ? 'EXTRACTED THIS RAID' : 'YOUR BACKPACK / PRIVATE' }}</p>
           <h2>{{ loot.length }} items / {{ lootValue }} value</h2>
 
@@ -1612,40 +1601,50 @@ onBeforeUnmount(() => {
           <p v-if="!loot.length" class="empty">Nothing yet. The Raider is handling that. Allegedly.</p>
           <p class="privacy-note">Extracted loot is a session result, not persistent account inventory. Server restarts erase this local slice.</p>
           <p v-if="me?.activity === 'Extracted' && projection.status !== 'Completed'" class="privacy-note">Your Raider returned to Desperanza. Other actual Raiders are still completing this world.</p>
-        </CollapsiblePanel>
+          </CollapsiblePanel>
+        </MobileTabPanel>
       </div>
 
-      <CollapsiblePanel v-for="encounter in projection.encounters" :key="encounter.encounterId" class="panel receipt" :label="`Shared encounter receipt at ${encounter.location}`">
-        <p class="eyebrow">SHARED ENCOUNTER RECEIPT</p>
-        <h2>{{ encounter.location }} / {{ encounter.resolution }}</h2>
-        <p class="privacy-note">Actual participants: {{ participantNames(encounter.participantIds) }}</p>
-        <p class="subhead">{{ encounter.reason }}</p>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Raider</th><th>Primary trait</th><th>Greed</th><th>Aptitude</th><th>Bag value</th><th>Initiative</th><th>Score</th></tr></thead>
-            <tbody><tr v-for="factor in encounter.factors" :key="factor.playerId">
-              <td>{{ factor.displayName }}</td><td>{{ factor.primaryTrait }}</td><td>{{ factor.greed }}</td><td>{{ factor.aptitude }}</td>
-              <td>{{ factor.backpackValue }}</td><td>{{ factor.initiative }}</td><td>{{ factor.score }}</td>
-            </tr></tbody>
-          </table>
-        </div>
-        <p v-for="award in encounter.awards" :key="award.instanceId" class="award">{{ award.recipientName }} recovered {{ award.itemName }}</p>
-        <p class="privacy-note">Experimental salvage rules. Contesting costs eight seconds of recovery; cooperation takes two. No combat or theft yet.</p>
-      </CollapsiblePanel>
-      <CollapsiblePanel v-if="projection.robotEncounter" class="panel receipt" :label="`Robot encounter receipt at ${projection.robotEncounter.location}`">
-        <p class="eyebrow">SHARED ROBOT ENCOUNTER / PARTICIPANTS ONLY</p>
-        <h2>{{ projection.robotEncounter.location }} / {{ projection.robotEncounter.resolution }}</h2>
-        <p class="privacy-note">Actual participants: {{ participantNames(projection.robotEncounter.participantIds) }}</p>
-        <p class="subhead">{{ projection.robotEncounter.reason }}</p>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th>Raider</th><th>Damage to robot</th><th>Damage received</th></tr></thead>
-            <tbody><tr v-for="damage in projection.robotEncounter.damage" :key="damage.playerId">
-              <td>{{ participantNames([damage.playerId]) }}</td><td>{{ damage.damageDealt }}</td><td>{{ damage.damageTaken }}</td>
-            </tr></tbody>
-          </table>
-        </div>
-      </CollapsiblePanel>
+      <MobileTabPanel
+        v-for="encounter in projection.encounters"
+        :key="encounter.encounterId"
+        tab="comms"
+        :active-tab="activeTab"
+      >
+        <CollapsiblePanel class="panel receipt" :label="`Shared encounter receipt at ${encounter.location}`">
+          <p class="eyebrow">SHARED ENCOUNTER RECEIPT</p>
+          <h2>{{ encounter.location }} / {{ encounter.resolution }}</h2>
+          <p class="privacy-note">Actual participants: {{ participantNames(encounter.participantIds) }}</p>
+          <p class="subhead">{{ encounter.reason }}</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Raider</th><th>Primary trait</th><th>Greed</th><th>Aptitude</th><th>Bag value</th><th>Initiative</th><th>Score</th></tr></thead>
+              <tbody><tr v-for="factor in encounter.factors" :key="factor.playerId">
+                <td>{{ factor.displayName }}</td><td>{{ factor.primaryTrait }}</td><td>{{ factor.greed }}</td><td>{{ factor.aptitude }}</td>
+                <td>{{ factor.backpackValue }}</td><td>{{ factor.initiative }}</td><td>{{ factor.score }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+          <p v-for="award in encounter.awards" :key="award.instanceId" class="award">{{ award.recipientName }} recovered {{ award.itemName }}</p>
+          <p class="privacy-note">Experimental salvage rules. Contesting costs eight seconds of recovery; cooperation takes two. No combat or theft yet.</p>
+        </CollapsiblePanel>
+      </MobileTabPanel>
+      <MobileTabPanel v-if="projection.robotEncounter" tab="comms" :active-tab="activeTab">
+        <CollapsiblePanel class="panel receipt" :label="`Robot encounter receipt at ${projection.robotEncounter.location}`">
+          <p class="eyebrow">SHARED ROBOT ENCOUNTER / PARTICIPANTS ONLY</p>
+          <h2>{{ projection.robotEncounter.location }} / {{ projection.robotEncounter.resolution }}</h2>
+          <p class="privacy-note">Actual participants: {{ participantNames(projection.robotEncounter.participantIds) }}</p>
+          <p class="subhead">{{ projection.robotEncounter.reason }}</p>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Raider</th><th>Damage to robot</th><th>Damage received</th></tr></thead>
+              <tbody><tr v-for="damage in projection.robotEncounter.damage" :key="damage.playerId">
+                <td>{{ participantNames([damage.playerId]) }}</td><td>{{ damage.damageDealt }}</td><td>{{ damage.damageTaken }}</td>
+              </tr></tbody>
+            </table>
+          </div>
+        </CollapsiblePanel>
+      </MobileTabPanel>
       </div>
 
       <!-- ITEM APPRAISAL MODAL DIALOG (AI SYSTEMS DESIGN STEP 3) -->
@@ -1677,6 +1676,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </section>
+    <MobileTabNav
+      v-if="session"
+      :active-tab="activeTab"
+      :unread-comms="commsUnread"
+      :signal-pending="!!handlerProjection?.pendingEconomyNudge"
+      :stash-count="stashCount"
+      @select="selectMobileTab"
+    />
     <div v-if="catalogError" class="error" role="alert">
       {{ catalogError }}
       <button class="secondary mini-btn" :disabled="catalogLoading" @click="fetchItemCatalogs">Retry item catalogs</button>
