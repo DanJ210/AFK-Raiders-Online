@@ -14,9 +14,11 @@ public sealed class RaidCoordinator
     private static readonly TimeSpan ErrandRecovery = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ErrandStopDuration = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan ErrandRestMargin = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan SignalRegenerationInterval = TimeSpan.FromMinutes(60);
     private const string RaidersOwnOutpostName = "Raider's Own Outpost";
     private static readonly string[] SaleDesks = ["Pawn Desk", "Coupon Barons", "OopsAll Claims Window"];
     private const int ReadyUpSignalCost = 2;
+    private const int EconomyNudgeSignalCost = 3;
     private const int EconomyNudgeReserveShiftPercent = 20;
     private readonly TimeProvider time;
     private readonly IRaidNarrator narrator;
@@ -1019,7 +1021,7 @@ public sealed class RaidCoordinator
             return;
 
         handler.PendingEconomyNudge = null;
-        handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + 1);
+        handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + EconomyNudgeSignalCost);
         RecordEconomyNudgeOutcome(handler, pending, "expired: no decision before raid", at, raidId);
     }
 
@@ -1033,7 +1035,8 @@ public sealed class RaidCoordinator
         var message = outcome switch
         {
             "applied" => $"{pending.ActionType} nudge applied to this economy pass: reserve shifted {(pending.ActionType == "Spend" ? -EconomyNudgeReserveShiftPercent : EconomyNudgeReserveShiftPercent)} percentage points.",
-            "expired: no decision before raid" => "expired: no decision before raid. Refunded 1 Signal.",
+            "expired: no decision before raid" =>
+                $"expired: no decision before raid. Refunded {EconomyNudgeSignalCost} Signal.",
             _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown economy nudge outcome.")
         };
         handler.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
@@ -2287,11 +2290,12 @@ public sealed class RaidCoordinator
         }
 
         var elapsedSeconds = (now - handler.LastSignalRegenAt).TotalSeconds;
-        var pointsToAdd = (int)(elapsedSeconds / 30);
+        var pointsToAdd = (int)(elapsedSeconds / SignalRegenerationInterval.TotalSeconds);
         if (pointsToAdd > 0)
         {
             handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + pointsToAdd);
-            handler.LastSignalRegenAt = handler.LastSignalRegenAt.AddSeconds(pointsToAdd * 30);
+            handler.LastSignalRegenAt = handler.LastSignalRegenAt.AddSeconds(
+                pointsToAdd * SignalRegenerationInterval.TotalSeconds);
         }
     }
 
@@ -2343,12 +2347,28 @@ public sealed class RaidCoordinator
 
                 if (state.CurrentRaidId is null && !state.IsHome)
                     throw new RaidCommandException("RaiderNotAtHubOrInRaid");
-                if (state.SignalCurrent < 1)
-                    throw new RaidCommandException("InsufficientSignal");
+                if (state.SignalCurrent < EconomyNudgeSignalCost)
+                {
+                    const string outcome = "insufficient_signal";
+                    var rejectionMessage =
+                        $"insufficient_signal: {request.ActionType} requires {EconomyNudgeSignalCost} Signal.";
+                    var rejected = new HandlerSupportActionResponse(
+                        request.CommandId, request.ActionType, false, state.SignalCurrent,
+                        rejectionMessage, outcome);
+                    state.ProcessedSupportCommands[request.CommandId] = rejected;
+                    state.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
+                        request.CommandId, request.ActionType, outcome, now));
+                    state.Events.Add(new HandlerEventView(
+                        state.Events.Count + 1, now, "HandlerSupportAction", rejectionMessage));
+                    AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support",
+                        rejectionMessage, $"hub:economy-nudge:{request.CommandId}:insufficient_signal");
+                    return rejected;
+                }
 
-                state.SignalCurrent--;
+                state.SignalCurrent -= EconomyNudgeSignalCost;
                 state.PendingEconomyNudge = new PendingEconomyNudge(request.CommandId, request.ActionType, now);
-                var message = $"{request.ActionType} accepted (1 Signal spent). It shifts the reserve by " +
+                var message =
+                    $"{request.ActionType} accepted ({EconomyNudgeSignalCost} Signal spent). It shifts the reserve by " +
                     $"{(request.ActionType == "Spend" ? -EconomyNudgeReserveShiftPercent : EconomyNudgeReserveShiftPercent)} " +
                     "percentage points for the next economy decision pass only.";
                 var accepted = new HandlerSupportActionResponse(
@@ -2888,7 +2908,7 @@ public sealed class RaidCoordinator
         public Dictionary<string, int> StagedSupplies { get; } = new(StringComparer.OrdinalIgnoreCase);
         public int SignalCurrent { get; set; } = 3;
         public RaiderVoiceState? VoiceState { get; set; }
-        public int SignalMax { get; set; } = 5;
+        public int SignalMax { get; set; } = 9;
         public DateTimeOffset LastSignalRegenAt { get; set; }
         public PendingEconomyNudge? PendingEconomyNudge { get; set; }
         public List<EconomyNudgeTelemetry> EconomyNudgeOutcomes { get; } = [];
@@ -2930,7 +2950,7 @@ public sealed record HandlerProjection(
     IReadOnlyList<StagedSupplyItem>? StagedSupplies = null,
     ShopCatalogView? ShopCatalog = null,
     int SignalCurrent = 3,
-    int SignalMax = 5,
+    int SignalMax = 9,
     string? SecretHiddenPocketInstanceId = null,
     IReadOnlyList<HubResidentView>? HubResidents = null,
     bool IsHome = false,

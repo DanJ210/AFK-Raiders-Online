@@ -84,7 +84,7 @@ public sealed class HostingGuardTests
         Assert.NotNull(payload);
         Assert.Equal("AFK Raiders Online", payload.Service);
         Assert.Equal(environment, payload.Environment);
-        Assert.Equal("desperanza-bal-4-arm3-econ3-v1", payload.RulesVersion);
+        Assert.Equal("desperanza-bal-4-arm3-econ3b-v1", payload.RulesVersion);
         Assert.Equal("InMemory", payload.StatePersistence);
         Assert.Equal(gameplayEnabled, payload.GameplayEndpointsEnabled);
     }

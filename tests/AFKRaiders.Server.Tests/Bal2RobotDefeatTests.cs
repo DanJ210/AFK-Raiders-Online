@@ -14,7 +14,7 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
     [Fact]
     public void RulesVersionAdvertisesBal4()
     {
-        Assert.Equal("desperanza-bal-4-arm3-econ3-v1", RaidSimulation.RulesVersion);
+        Assert.Equal("desperanza-bal-4-arm3-econ3b-v1", RaidSimulation.RulesVersion);
         Assert.Equal("bal-4-defeat-v1", RobotDefeatRewards.RewardsVersion);
         Assert.Equal("desperanza-bal-4-arm4a-v1",
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4A));
@@ -22,7 +22,7 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4B));
         Assert.Equal("desperanza-bal-4-arm5-v1",
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm5));
-        Assert.Equal("desperanza-bal-4-arm4b-plus-arm5-econ3-measurement-v1",
+        Assert.Equal("desperanza-bal-4-arm4b-plus-arm5-econ3b-measurement-v1",
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4BPlusArm5Measurement));
         Assert.NotEqual(RaidSimulation.RulesVersion,
             BalanceExperimentRules.RulesVersion(BalanceExperimentArm.Arm4BPlusArm5Measurement));

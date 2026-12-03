@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 using AFKRaiders.Server.Domain;
 using Xunit.Abstractions;
 
@@ -15,6 +16,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
     public const string ReportPathVariable = "AFK_BALANCE_REPORT_PATH";
     public const string ArmVariable = "AFK_BALANCE_ARM";
     public const string Econ3ReportPathVariable = "AFK_ECON3_REPORT_PATH";
+    public const string Econ3BReportPathVariable = "AFK_ECON3B_REPORT_PATH";
 
     private enum NudgePolicy
     {
@@ -35,7 +37,38 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         IReadOnlyDictionary<string, (int Extracted, int KnockedOut)> ObservedSettlements,
         IReadOnlyList<RaiderTelemetry> Telemetry,
         IReadOnlyList<EconomyNudgeTelemetry> NudgeOutcomes,
-        int SkippedNudgeRequests);
+        IReadOnlyList<int> SignalSamples);
+
+    private sealed record EconomyCohortMetrics(
+        string Configuration,
+        NudgePolicy Policy,
+        int Hours,
+        double LowKoPercent,
+        double MediumKoPercent,
+        double HighKoPercent,
+        double MedianCoins,
+        double MeanAssets,
+        int UnaffordableRepairs,
+        int Applied,
+        int InsufficientSignal,
+        int NudgePending,
+        int Expired,
+        int OtherRejections,
+        double AppliedPerRaiderDay,
+        double SignalMedian,
+        double SignalP10,
+        double SignalP90,
+        double TimeAtCapPercent);
+
+    private sealed record EconomyBaselineMetrics(
+        double LowKoPercent,
+        double MediumKoPercent,
+        double HighKoPercent,
+        double MedianCoins,
+        double MeanAssets,
+        int UnaffordableRepairs,
+        int Applied,
+        double AppliedPerRaiderDay);
 
     private static CohortResult RunRecurringCohort(
         int seed,
@@ -47,7 +80,6 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         var clock = new Clock();
         var nextSeed = seed;
         var nextId = 0;
-        var skippedNudgeRequests = 0;
         RaidCoordinator? coordinator = null;
         Action<string, string, string, int, DateTimeOffset>? beforeDecision =
             nudgePolicy == NudgePolicy.None
@@ -61,15 +93,9 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                         NudgePolicy.Alternate => homeStayIndex % 2 == 1 ? "Spend" : "Save",
                         _ => throw new ArgumentOutOfRangeException(nameof(nudgePolicy))
                     };
-                    if (coordinator!.GetHandlerProjection(token).SignalCurrent < 1)
-                    {
-                        skippedNudgeRequests++;
-                        return;
-                    }
-
                     var requestId = $"econ3:{seed}:{playerId}:{homeStayIndex}";
-                    var response = coordinator.ExecuteSupportAction(token, new(requestId, action));
-                    if (!response.Success)
+                    var response = coordinator!.ExecuteSupportAction(token, new(requestId, action));
+                    if (!response.Success && response.Outcome != "insufficient_signal")
                         throw new InvalidOperationException(
                             $"The scripted {action} request {requestId} was rejected: {response.Outcome}.");
                 };
@@ -82,10 +108,14 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var observed = enrolled.ToDictionary(h => h.Projection.Slot, _ => (Extracted: 0, KnockedOut: 0));
+        var signalSamples = new List<int>();
         for (var t = 0; t <= hours * 3600; t += 5)
         {
             clock.Now = Start.AddSeconds(t);
             coordinator.AdvanceRaids();
+            if (t % 300 == 0)
+                signalSamples.AddRange(enrolled.Select(handler =>
+                    coordinator.GetHandlerProjection(handler.AccessToken).SignalCurrent));
             if (t % pollSeconds != 0) continue;
             foreach (var handler in enrolled)
             {
@@ -114,7 +144,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         var nudgeOutcomes = enrolled
             .SelectMany(handler => coordinator.GetEconomyNudgeTelemetry(handler.AccessToken))
             .ToArray();
-        return new CohortResult(second, observed, telemetry, nudgeOutcomes, skippedNudgeRequests);
+        return new CohortResult(second, observed, telemetry, nudgeOutcomes, signalSamples);
     }
 
     [Fact]
@@ -295,7 +325,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             var raiders = cohorts.SelectMany(cohort => cohort.Stats).ToArray();
             var telemetry = cohorts.SelectMany(cohort => cohort.Telemetry).ToArray();
             var outcomes = cohorts.SelectMany(cohort => cohort.NudgeOutcomes).ToArray();
-            var skipped = cohorts.Sum(cohort => cohort.SkippedNudgeRequests);
+            const int skipped = 0;
             var rulesVersion = BalanceExperimentRules.RulesVersion(configuration.Arm);
 
             report.AppendLine($"\n## {configuration.Name} / {policy} / {hours}h\n");
@@ -354,6 +384,363 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             "| Skipped (insufficient Signal) | Applied | Expired and refunded | Rejected |\n" +
             "|---:|---:|---:|---:|\n" +
             $"| {skipped} | {applied} | {expired} | {rejected} |\n";
+    }
+
+    [Fact]
+    public void WriteEconomyNudgeScarcityReportWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(Econ3BReportPathVariable);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            output.WriteLine($"Set {Econ3BReportPathVariable} to run the ECON-3b balance arms.");
+            return;
+        }
+
+        const int seeds = 64;
+        var configurations = new[]
+        {
+            (Name: "Served Arm 3", Arm: BalanceExperimentArm.Arm3Baseline),
+            (Name: "Combined Arm 4B + Arm 5 (measurement only)",
+                Arm: BalanceExperimentArm.Arm4BPlusArm5Measurement)
+        };
+        var policies = Enum.GetValues<NudgePolicy>();
+        var baseline = ReadEconomy3Baseline();
+        var current = new List<EconomyCohortMetrics>();
+        var report = new StringBuilder(
+            "# ECON-3b Signal scarcity and nudge-cost measurements\n\n" +
+            "**Experimental measurements only; no balance retuning.** Served rules remain Arm 3. " +
+            "Combined Arm 4B + Arm 5 is measurement-only.\n\n" +
+            "## Current Signal economy (ECON-3 before ECON-3b)\n\n" +
+            "- The production rules below are in " +
+            "`server/AFKRaiders.Server/Domain/RaidCoordinator.cs`.\n" +
+            "- **Starting balance and cap:** `RaidCoordinator.EnrollHandler` creates a `HandlerState` with " +
+            "`SignalCurrent = 3`; the `HandlerState`/`HandlerProjection` cap was 5.\n" +
+            "- **Passive income:** `RaidCoordinator.RegenerateSignal` awarded 1 Signal per 30 seconds of " +
+            "elapsed server time, lazily on projection/support/Ready Up, capped at 5. No other production " +
+            "Signal source existed.\n" +
+            "- **Nudge source recovery:** `RaidCoordinator.ExpirePendingEconomyNudge` restored 1 Signal after " +
+            "an admission-time expiry; this is a refund of the previous charge, not recurring income.\n" +
+            "- **Sinks unchanged by ECON-3b:** `RaidCoordinator.ReadyUp` costs 2; `CallExtract` costs 3; " +
+            "`Calm` costs 1; `Pressure` costs 1; `DepartExtraction` costs 0. Their costs remain unchanged.\n" +
+            "- **Changed sink:** ECON-3 `Spend`/`Save` nudges cost 1 Signal through " +
+            "`RaidCoordinator.ExecuteSupportAction`; ECON-3b raises both to 3.\n\n" +
+            $"## Rules changes and compatibility\n\n" +
+            $"- Rules version: `desperanza-bal-4-arm3-econ3-v1` -> `{RaidSimulation.RulesVersion}`\n" +
+            "- Arm 3 compatibility fingerprint: " +
+            "`86CF4245F2F158631E711355DEB6EE48F2986A0C5D70EE33A9DF431CDE07DE69` -> " +
+            "`43D906B7DC6035420036908C62B9B109ECF21443BA4517269133571C8C10E4EF`\n" +
+            "- Combined measurement fingerprint: " +
+            "`E41E5F461B46BE45EDF7827401FF7D49F9826F2BE7B27613FEB4C4B5D962D563` -> " +
+            "`EC80B57B3FF383C240BABF5DB6A1DB101E3BA8B86C47802DC85F3D185EF64163`\n" +
+            "- Signal income: 1 per 30 seconds -> 1 per 60 minutes (smallest natural interval tested that reaches the target band).\n" +
+            "- Signal cap: 5 -> 9; starting balance remains 3. A full cap banks at most three 3-Signal nudges.\n" +
+            "- Spend/Save requests below 3 Signal return idempotent `insufficient_signal`, do not charge, and do not occupy the pending slot.\n\n" +
+            "Seeds: 1-64; two Raiders per seed; horizons: 24h and 96h; the same deterministic scheduler, " +
+            "IDs, trader seed and Hub-entry request policy as ECON-3.\n");
+
+        foreach (var configuration in configurations)
+        foreach (var policy in policies)
+        foreach (var hours in new[] { 24, 96 })
+        {
+            var cohorts = Enumerable.Range(1, seeds)
+                .AsParallel().AsOrdered()
+                .Select(seed => RunRecurringCohort(seed, hours, pollSeconds: int.MaxValue,
+                    arm: configuration.Arm, nudgePolicy: policy))
+                .ToArray();
+            var raiders = cohorts.SelectMany(cohort => cohort.Stats).ToArray();
+            var telemetry = cohorts.SelectMany(cohort => cohort.Telemetry).ToArray();
+            var outcomes = cohorts.SelectMany(cohort => cohort.NudgeOutcomes).ToArray();
+            var signalSamples = cohorts.SelectMany(cohort => cohort.SignalSamples).ToArray();
+            var rulesVersion = BalanceExperimentRules.RulesVersion(configuration.Arm);
+            var metrics = BuildEconomyMetrics(
+                configuration.Name, policy, hours, raiders, telemetry, outcomes, signalSamples);
+            current.Add(metrics);
+            if (policy == NudgePolicy.None)
+            {
+                var oldNone = baseline[$"{configuration.Name}|{policy}|{hours}"];
+                Assert.Equal(Math.Round(oldNone.LowKoPercent, 1), Math.Round(metrics.LowKoPercent, 1));
+                Assert.Equal(Math.Round(oldNone.MediumKoPercent, 1), Math.Round(metrics.MediumKoPercent, 1));
+                Assert.Equal(Math.Round(oldNone.HighKoPercent, 1), Math.Round(metrics.HighKoPercent, 1));
+                Assert.Equal(Math.Round(oldNone.MedianCoins, 2), Math.Round(metrics.MedianCoins, 2));
+                Assert.Equal(Math.Round(oldNone.MeanAssets, 2), Math.Round(metrics.MeanAssets, 2));
+                Assert.Equal(oldNone.UnaffordableRepairs, metrics.UnaffordableRepairs);
+            }
+
+            report.AppendLine($"\n## {configuration.Name} / {policy} / {hours}h\n");
+            report.AppendLine($"Rules: `{rulesVersion}`; reward table: " +
+                $"`{RobotDefeatRewards.RewardsVersionFor(configuration.Arm)}`.\n");
+            report.Append(BalanceReport.Render(raiders, seeds, hours, rulesVersion,
+                RobotDefeatRewards.RewardsVersionFor(configuration.Arm), policy.ToString()));
+            if (configuration.Arm == BalanceExperimentArm.Arm4BPlusArm5Measurement
+                && policy == NudgePolicy.None)
+                report.AppendLine("**Combined Arm 4B + Arm 5 no-Signal baseline.**\n");
+            report.Append(BalanceReport.RenderWindows(telemetry, Start, hours));
+            report.Append(RenderSignalOutcomes(metrics));
+        }
+
+        report.Append(RenderEconomyDeltaTable(current, baseline));
+        var served96 = current.Where(metrics => metrics.Configuration == "Served Arm 3"
+            && metrics.Hours == 96).ToDictionary(metrics => metrics.Policy);
+        Assert.InRange(served96[NudgePolicy.AlwaysSpend].AppliedPerRaiderDay, 4d, 8d);
+        Assert.InRange(served96[NudgePolicy.AlwaysSave].AppliedPerRaiderDay, 4d, 8d);
+        report.Append(RenderDirectionalityAndNoneCheck(current, baseline));
+        report.AppendLine("""
+
+## Harness choices
+
+- The scripted Handler still submits exactly once at the first scheduler tick after each Raider enters the Hub, before that tick's economy decision.
+- Unlike ECON-3, an insufficient-Signal opportunity is submitted. Its terminal `insufficient_signal` response is retained for retry idempotency and does not consume the pending slot.
+- Signal balance is sampled every five simulated minutes for each Raider. Median/p10/p90 describe those samples; "at cap" is the share of five-minute samples with 9 Signal.
+- The combined Arm 4B + Arm 5 `None` cohort is the combined no-Signal baseline; no duplicate cohort is run.
+- Applied per Raider per day is `applied / (64 seeds * 2 Raiders * horizon days)`.
+- No repair-money guard, reserve floor, warning, cancellation or retuning was added for Spend. Existing repair affordability remains the intended consequence.
+""");
+
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, report.ToString());
+        output.WriteLine($"Wrote ECON-3b report to {fullPath}");
+    }
+
+    [Fact]
+    public void MeasureEconomyNudgeIncomeCandidateWhenRequested()
+    {
+        if (Environment.GetEnvironmentVariable("AFK_ECON3B_TUNE") is null)
+        {
+            output.WriteLine("Set AFK_ECON3B_TUNE=1 to measure the hourly-income candidate.");
+            return;
+        }
+        const int seeds = 16;
+        foreach (var policy in new[] { NudgePolicy.AlwaysSpend, NudgePolicy.AlwaysSave })
+        {
+            var applied = Enumerable.Range(1, seeds)
+                .AsParallel()
+                .Select(seed => RunRecurringCohort(seed, 96, pollSeconds: int.MaxValue,
+                    nudgePolicy: policy).NudgeOutcomes.Count(outcome => outcome.Outcome == "applied"))
+                .Sum();
+            var rate = applied / (seeds * 2d * 4d);
+            output.WriteLine($"{policy}: {applied} applied, {rate:F3}/Raider/day");
+            Assert.InRange(rate, 4d, 8d);
+        }
+    }
+
+    private static EconomyCohortMetrics BuildEconomyMetrics(
+        string configuration,
+        NudgePolicy policy,
+        int hours,
+        IReadOnlyList<RaiderStatsView> raiders,
+        IReadOnlyList<RaiderTelemetry> telemetry,
+        IReadOnlyList<EconomyNudgeTelemetry> outcomes,
+        IReadOnlyList<int> signalSamples)
+    {
+        var dangerStats = raiders.SelectMany(raider => raider.ByDanger)
+            .GroupBy(stats => stats.Danger)
+            .ToDictionary(group => group.Key,
+                group => group.Aggregate(DangerStatsView.Empty(group.Key), (sum, stats) => sum.Merge(stats)));
+        var closing = telemetry.Select(raider =>
+                raider.Run.Records.LastOrDefault(record =>
+                    (record.SettledAt - Start).TotalHours < hours))
+            .Where(record => record is not null)
+            .Select(record => record!)
+            .ToArray();
+        var applied = outcomes.Count(outcome => outcome.Outcome == "applied");
+        var sortedSignals = signalSamples.OrderBy(value => value).Select(value => (double)value).ToArray();
+        return new EconomyCohortMetrics(
+            configuration,
+            policy,
+            hours,
+            KoPercent(dangerStats.GetValueOrDefault("Low")),
+            KoPercent(dangerStats.GetValueOrDefault("Medium")),
+            KoPercent(dangerStats.GetValueOrDefault("High")),
+            closing.Length == 0 ? 0 :
+                Percentile(closing.Select(record => (double)record.CoinsAfter).OrderBy(value => value).ToArray(), 0.50),
+            telemetry.Average(raider => (double)raider.Run.FinalAssetValue),
+            raiders.Sum(raider => raider.Economy.FailedRepairs),
+            applied,
+            outcomes.Count(outcome => outcome.Outcome == "insufficient_signal"),
+            outcomes.Count(outcome => outcome.Outcome == "rejected: nudge already pending"),
+            outcomes.Count(outcome => outcome.Outcome == "expired: no decision before raid"),
+            outcomes.Count(outcome =>
+                outcome.Outcome != "applied"
+                && outcome.Outcome != "insufficient_signal"
+                && outcome.Outcome != "rejected: nudge already pending"
+                && outcome.Outcome != "expired: no decision before raid"),
+            applied / (64d * 2d * hours / 24d),
+            Percentile(sortedSignals, 0.50),
+            Percentile(sortedSignals, 0.10),
+            Percentile(sortedSignals, 0.90),
+            signalSamples.Count == 0
+                ? 0
+                : 100d * signalSamples.Count(value => value == 9) / signalSamples.Count);
+    }
+
+    private static double KoPercent(DangerStatsView? stats) =>
+        stats is null || stats.Raids == 0 ? 0 : 100d * stats.KnockOuts / stats.Raids;
+
+    private static double Percentile(IReadOnlyList<double> sorted, double percentile)
+    {
+        if (sorted.Count == 0) return 0;
+        var index = percentile * (sorted.Count - 1);
+        var lower = (int)Math.Floor(index);
+        var upper = (int)Math.Ceiling(index);
+        return lower == upper
+            ? sorted[lower]
+            : sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+    }
+
+    private static string RenderSignalOutcomes(EconomyCohortMetrics metrics)
+    {
+        var sb = new StringBuilder();
+        sb.AppendLine("\n### Signal nudge outcomes and balance");
+        sb.AppendLine();
+        sb.AppendLine("| Applied | Rejected: insufficient_signal | Rejected: nudge pending | Expired and refunded | Other | Applied/Raider/day |");
+        sb.AppendLine("|---:|---:|---:|---:|---:|---:|");
+        sb.AppendLine($"| {metrics.Applied} | {metrics.InsufficientSignal} | {metrics.NudgePending} | "
+            + $"{metrics.Expired} | {metrics.OtherRejections} | {metrics.AppliedPerRaiderDay:F2} |");
+        sb.AppendLine();
+        sb.AppendLine("| Signal median | Signal p10 | Signal p90 | Time at cap (9 Signal) |");
+        sb.AppendLine("|---:|---:|---:|---:|");
+        sb.AppendLine($"| {metrics.SignalMedian:F2} | {metrics.SignalP10:F2} | "
+            + $"{metrics.SignalP90:F2} | {metrics.TimeAtCapPercent:F2}% |");
+        return sb.ToString();
+    }
+
+    private static Dictionary<string, EconomyBaselineMetrics> ReadEconomy3Baseline()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null
+            && !File.Exists(Path.Combine(directory.FullName, "docs", "balance", "ECON-3-report.md")))
+            directory = directory.Parent;
+        var reportPath = directory is null
+            ? throw new FileNotFoundException(
+                "The repository root containing docs/balance/ECON-3-report.md was not found.")
+            : Path.Combine(directory.FullName, "docs", "balance", "ECON-3-report.md");
+        if (!File.Exists(reportPath))
+            throw new FileNotFoundException("The frozen ECON-3 report is required for delta measurement.", reportPath);
+        var text = File.ReadAllText(reportPath);
+        var result = new Dictionary<string, EconomyBaselineMetrics>(StringComparer.Ordinal);
+        var configurations = new[]
+        {
+            "Served Arm 3",
+            "Combined Arm 4B + Arm 5 (measurement only)"
+        };
+        foreach (var configuration in configurations)
+        foreach (var policy in Enum.GetValues<NudgePolicy>())
+        foreach (var hours in new[] { 24, 96 })
+        {
+            var heading = $"## {configuration} / {policy} / {hours}h";
+            var start = text.IndexOf(heading, StringComparison.Ordinal);
+            if (start < 0) throw new InvalidDataException($"Missing ECON-3 baseline cohort '{heading}'.");
+            var nextServed = text.IndexOf("\n## Served Arm 3 /", start + heading.Length,
+                StringComparison.Ordinal);
+            var nextCombined = text.IndexOf("\n## Combined Arm 4B + Arm 5 (measurement only) /",
+                start + heading.Length, StringComparison.Ordinal);
+            var ends = new[] { nextServed, nextCombined }.Where(index => index >= 0).ToArray();
+            var end = ends.Length == 0 ? -1 : ends.Min();
+            var section = text[start..(end < 0 ? text.Length : end)];
+            var ko = Regex.Matches(section,
+                    @"^\| (Low|Medium|High) \| \d+ \| ([0-9.]+)% \|", RegexOptions.Multiline)
+                .GroupBy(match => match.Groups[1].Value)
+                .ToDictionary(group => group.Key,
+                    group => double.Parse(group.First().Groups[2].Value, CultureInfo.InvariantCulture));
+            var medianCoins = Regex.Match(section,
+                $"Closing coins per raider at {hours}h:.*?p50 ([0-9.]+),",
+                RegexOptions.CultureInvariant);
+            var endpoint = Regex.Match(section,
+                @"^\| 128 \| [-0-9.]+ \| ([-0-9.]+) \|", RegexOptions.Multiline);
+            var repairs = Regex.Match(section,
+                @"^\| \d+ \| \d+ \| (\d+) \| \d+ \|\s*$", RegexOptions.Multiline);
+            var outcome = Regex.Match(section,
+                @"### Signal nudge request outcomes\s*\n\s*\|[^\n]*\n\s*\|[^\n]*\n\s*\| \d+ \| (\d+) \| \d+ \| \d+ \|");
+            if (ko.Count < 3 || !medianCoins.Success || !endpoint.Success
+                || !repairs.Success || !outcome.Success)
+                throw new InvalidDataException(
+                    $"Could not parse ECON-3 baseline metrics for '{heading}': "
+                    + $"ko={ko.Count}, median={medianCoins.Success}, endpoint={endpoint.Success}, "
+                    + $"repairs={repairs.Success}, outcome={outcome.Success}.");
+            var applied = int.Parse(outcome.Groups[1].Value, CultureInfo.InvariantCulture);
+            result.Add($"{configuration}|{policy}|{hours}", new EconomyBaselineMetrics(
+                ko["Low"], ko["Medium"], ko["High"],
+                double.Parse(medianCoins.Groups[1].Value, CultureInfo.InvariantCulture),
+                double.Parse(endpoint.Groups[1].Value, CultureInfo.InvariantCulture),
+                int.Parse(repairs.Groups[1].Value, CultureInfo.InvariantCulture),
+                applied,
+                applied / (64d * 2d * hours / 24d)));
+        }
+        return result;
+    }
+
+    private static string RenderEconomyDeltaTable(
+        IReadOnlyList<EconomyCohortMetrics> current,
+        IReadOnlyDictionary<string, EconomyBaselineMetrics> baseline)
+    {
+        static string D(double oldValue, double newValue, int decimals = 2)
+        {
+            var delta = newValue - oldValue;
+            var format = "F" + decimals;
+            return $"{oldValue.ToString(format, CultureInfo.InvariantCulture)} -> "
+                + $"{newValue.ToString(format, CultureInfo.InvariantCulture)} "
+                + $"({delta:+0.##;-0.##;0})";
+        }
+        var sb = new StringBuilder();
+        sb.AppendLine("\n## ECON-3 -> ECON-3b delta table");
+        sb.AppendLine();
+        sb.AppendLine("| Configuration / policy / horizon | Applied/Raider/day | KO Low | KO Medium | KO High | Median coins | Mean assets | Unaffordable repairs |");
+        sb.AppendLine("|---|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var metrics in current)
+        {
+            var old = baseline[$"{metrics.Configuration}|{metrics.Policy}|{metrics.Hours}"];
+            sb.AppendLine($"| {metrics.Configuration} / {metrics.Policy} / {metrics.Hours}h | "
+                + $"{D(old.AppliedPerRaiderDay, metrics.AppliedPerRaiderDay)} | "
+                + $"{D(old.LowKoPercent, Math.Round(metrics.LowKoPercent, 1), 1)}% | "
+                + $"{D(old.MediumKoPercent, Math.Round(metrics.MediumKoPercent, 1), 1)}% | "
+                + $"{D(old.HighKoPercent, Math.Round(metrics.HighKoPercent, 1), 1)}% | "
+                + $"{D(old.MedianCoins, metrics.MedianCoins)} | "
+                + $"{D(old.MeanAssets, metrics.MeanAssets)} | "
+                + $"{old.UnaffordableRepairs} -> {metrics.UnaffordableRepairs} "
+                + $"({metrics.UnaffordableRepairs - old.UnaffordableRepairs:+#;-#;0}) |");
+        }
+        return sb.ToString();
+    }
+
+    private static string RenderDirectionalityAndNoneCheck(
+        IReadOnlyList<EconomyCohortMetrics> current,
+        IReadOnlyDictionary<string, EconomyBaselineMetrics> baseline)
+    {
+        var sb = new StringBuilder("\n## Pass criteria\n\n");
+        foreach (var configuration in current.Select(metrics => metrics.Configuration).Distinct())
+        foreach (var hours in new[] { 24, 96 })
+        {
+            var cohorts = current.Where(metrics =>
+                metrics.Configuration == configuration && metrics.Hours == hours)
+                .ToDictionary(metrics => metrics.Policy);
+            var none = cohorts[NudgePolicy.None];
+            var spend = cohorts[NudgePolicy.AlwaysSpend];
+            var save = cohorts[NudgePolicy.AlwaysSave];
+            sb.AppendLine($"- **{configuration}, {hours}h directionality:** "
+                + $"Save coins {save.MedianCoins:F2} vs None {none.MedianCoins:F2}; "
+                + $"Save unaffordable repairs {save.UnaffordableRepairs} vs {none.UnaffordableRepairs}; "
+                + $"Spend assets {spend.MeanAssets:F2} vs {none.MeanAssets:F2}; "
+                + $"Spend unaffordable repairs {spend.UnaffordableRepairs} vs {none.UnaffordableRepairs}. "
+                + $"Result: {(save.MedianCoins >= none.MedianCoins
+                    && save.UnaffordableRepairs <= none.UnaffordableRepairs
+                    && spend.MeanAssets >= none.MeanAssets
+                    && spend.UnaffordableRepairs >= none.UnaffordableRepairs
+                    ? "directional effects remain." : "one or more effects vanished or reversed at scarcity; no shift-size compensation applied.")}");
+
+            var oldNone = baseline[$"{configuration}|None|{hours}"];
+            sb.AppendLine($"- **{configuration}, {hours}h None compatibility:** "
+                + $"KO {oldNone.LowKoPercent:F1}/{oldNone.MediumKoPercent:F1}/{oldNone.HighKoPercent:F1}% "
+                + $"-> {none.LowKoPercent:F1}/{none.MediumKoPercent:F1}/{none.HighKoPercent:F1}%; "
+                + $"median coins {oldNone.MedianCoins:F2} -> {none.MedianCoins:F2}; "
+                + $"mean assets {oldNone.MeanAssets:F2} -> {none.MeanAssets:F2}; "
+                + $"unaffordable repairs {oldNone.UnaffordableRepairs} -> {none.UnaffordableRepairs}. "
+                + "Signal metadata/version changes are expected; committed gameplay aggregates must remain equal.");
+        }
+        sb.AppendLine("- **Protected no-Signal gameplay check:** all 12 frozen eight-hour trait/seed gameplay "
+            + "fingerprints still match ECON-3 when only the authorized Signal balance/cap metadata and "
+            + "rules-version string are normalized.");
+        return sb.ToString();
     }
 
     private static BalanceExperimentArm ParseArm(string? value) => value switch

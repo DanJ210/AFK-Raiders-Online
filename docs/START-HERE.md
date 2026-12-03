@@ -36,6 +36,15 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [BAL-2-measurements.md](balance/BAL-2-measurements.md) | Matched before/after BAL-2 measurement diagnostics. | Historical |
 | [BAL-4-proposal.md](balance/BAL-4-proposal.md) | The BAL-4 tuning proposal and first-arm results; superseded in part by the measured follow-up arms. | Superseded |
 | [BAL-4-arms.md](balance/BAL-4-arms.md) | Measured BAL-4 experiment arms 1-3, 4A, 4B and 5 (one lever per arm), with recommendations and open designer decisions. | Current |
+| [ECON-3-report.md](balance/ECON-3-report.md) | Matched Spend/Save measurement before Signal scarcity: served Arm 3 plus combined Arm 4B+5. | Historical |
+| [ECON-3b-report.md](balance/ECON-3b-report.md) | ECON-3b Signal scarcity, 3-Signal nudge cost, outcome, balance distribution and ECON-3 delta measurements. | Current |
+
+## Roadmap/backlog: open balance issues
+
+- **BAL-OPEN-1 — Medium tier too safe at maturity.** Mature 48-96h Medium KO remains below the 15-25% target across ECON-3b served Arm 3 and combined Arm 4B+5 measurements. Suspected causes are progression outpacing threat and no Medium threat scaling. **Open — do not fix without designer approval.** Target: future BAL-5 balance pass.
+- **BAL-OPEN-2 — Extreme wealth inequality from High jackpots.** ECON-3b confirms high coin/asset concentration and a disproportionate 900-value High-jackpot contribution; poorer Raiders also receive slightly more `insufficient_signal` outcomes. Suspected causes are oversized jackpot value and no proportional wealth sink. **Open — do not fix without designer approval.** Target: future BAL-5 balance pass.
+
+See the complete evidence and remeasurements in [ECON-3b-report.md](balance/ECON-3b-report.md#pre-existing-issues-observed) and the tracked entries in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md#known-balance-issues).
 
 ### docs/lore/
 
@@ -75,6 +84,8 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-2-measurements.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-4-proposal.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-4-arms.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/ECON-3-report.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/ECON-3b-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/lore/README.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/lore/PARODY_MAPPING.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/lore/BACKLOG.md
