@@ -181,11 +181,12 @@ CI runs for `main` and pull requests, builds the combined artifact once, tests
 both layers and uploads that exact artifact. The live-test deployment workflow
 automatically downloads that artifact from every successful same-repository
 `main` CI push rather than rebuilding. It verifies the Container App has an
-allowlisted private ingress rule, LiveTesting settings, one minimum/maximum
-replica and port 8080, builds and pushes a container image from the exact tested
-artifact on the GitHub runner, updates the Container App, and rechecks the
-ingress rule. The GitHub `live-test` environment keeps the dedicated OIDC
-subject and branch policy, but does not require a manual reviewer; failed or
+expected LiveTesting settings, one minimum/maximum replica and port 8080, builds
+and pushes a container image from the exact tested artifact on the GitHub
+runner, and updates the Container App. The workflow does not query or require
+ingress access-restriction rules; those remain an infrastructure/operator
+concern. The GitHub `live-test` environment keeps the dedicated OIDC subject
+and branch policy, but does not require a manual reviewer; failed or
 pull-request CI runs do not deploy.
 
 The repository's OIDC customization was read before this configuration was

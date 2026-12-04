@@ -4,6 +4,14 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-04
 
+### Live-test IP allow-rule gate removal (2026-12-04)
+
+- **Status:** Fixed locally; stopped uncommitted for the next CI run.
+- **Bounded scope:** Remove the Container Apps IP allow-rule deployment gate and its post-deployment check, including the matching regression-test expectation. Keep the existing Azure ingress configuration and all unrelated LiveTesting, replica, port and artifact checks.
+- **Cause:** CI run 45 used commit `ce0bde5596f02a9183a80c3aefe838048abb1ebe`, which no longer contained the workflow assertion, but [deployGate.test.mjs](../web/tests/deployGate.test.mjs) still expected `MOCK_ALLOW=0` to fail. That test failed at line 84 before the later CI steps ran.
+- **Verification:** The full local web suite passed 38 tests with two expected Windows Bash skips; the failing `MOCK_ALLOW` expectation and every active `access-restriction list` deployment query are removed, and `git diff --check` passed.
+- **Limitations and next action:** A new push is required to verify the replacement workflow and tests on Ubuntu CI. Ingress allowlisting remains an infrastructure/operator concern and is not a deployment gate.
+
 ### S6-1 PR rollback hardening (2026-12-04)
 
 - **Status:** Verified locally; stopped uncommitted for PR review.

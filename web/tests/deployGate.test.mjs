@@ -7,7 +7,7 @@ import test from 'node:test'
 
 const workflow = readFileSync(new URL('../../.github/workflows/deploy-live-test.yml', import.meta.url), 'utf8')
   .replace(/\r\n/g, '\n')
-const step = workflow.split('      - name: Enforce Container Apps and private-ingress gates\n')[1]
+const step = workflow.split('      - name: Enforce Container Apps and live-test gates\n')[1]
   .split('\n      - name: ')[0]
 const script = step.split('        run: |\n')[1]
   .split('\n').map(line => line.replace(/^          /, '')).join('\n')
@@ -25,7 +25,6 @@ case "$*" in
   *"maxReplicas"*) printf '%s\\n' "$MOCK_MAX" ;;
   *"ingress.external"*) printf '%s\\n' "$MOCK_EXTERNAL" ;;
   *"targetPort"*) printf '%s\\n' "$MOCK_PORT" ;;
-  *"access-restriction list"*) printf '%s\\n' "$MOCK_ALLOW" ;;
   *) exit 2 ;;
 esac
 `, { mode: 0o755 })
@@ -43,7 +42,6 @@ esac
         MOCK_MAX: '1',
         MOCK_EXTERNAL: 'true',
         MOCK_PORT: '8080',
-        MOCK_ALLOW: '1',
         ...overrides,
       },
     })
@@ -63,7 +61,7 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
 })
 
-test('deployment gate accepts the expected private live-test topology', { skip: process.platform === 'win32' }, () => {
+test('deployment gate accepts the expected live-test topology', { skip: process.platform === 'win32' }, () => {
   const result = runGate()
   assert.equal(result.status, 0, result.stderr)
 })
@@ -77,16 +75,11 @@ test('deployment gate identifies each failed check without printing its value', 
     ['MOCK_MAX', 'Maximum replicas must be 1'],
     ['MOCK_EXTERNAL', 'External ingress must be enabled'],
     ['MOCK_PORT', 'Ingress target port must be 8080'],
-    ['MOCK_ALLOW', 'At least one IP allow rule is required'],
   ]) {
-    const invalid = variable === 'MOCK_ENVIRONMENT' ? '' : variable === 'MOCK_ALLOW' ? '0' : 'unexpected-value'
+    const invalid = variable === 'MOCK_ENVIRONMENT' ? '' : 'unexpected-value'
     const result = runGate({ [variable]: invalid })
     assert.equal(result.status, 1, variable)
     assert.ok(result.stdout.includes(`::error::${message}`), variable)
     assert.ok(!result.stdout.includes('unexpected-value'), variable)
   }
-  const invalidCount = runGate({ MOCK_ALLOW: 'unexpected-value' })
-  assert.equal(invalidCount.status, 1)
-  assert.match(invalidCount.stdout, /At least one IP allow rule is required/)
-  assert.ok(!invalidCount.stderr.includes('unexpected-value'))
 })

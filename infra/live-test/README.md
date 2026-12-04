@@ -135,8 +135,9 @@ The CD workflow fails before deployment unless:
 
 - the environment is `LiveTesting` with `LiveTesting__Enabled=true`;
 - minimum and maximum replicas are both one;
-- port is 8080 and external ingress is enabled;
-- at least one IP allow rule exists.
+- port is 8080 and external ingress is enabled.
+
+The CD workflow does not query or require ingress access-restriction rules.
 
 It never rebuilds the application during deployment. It downloads the
 `combined-release` artifact from the successful `main` CI run that triggered

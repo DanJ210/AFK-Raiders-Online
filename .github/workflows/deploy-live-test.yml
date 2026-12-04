@@ -55,7 +55,7 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           auth-type: SERVICE_PRINCIPAL
 
-      - name: Enforce Container Apps and private-ingress gates
+      - name: Enforce Container Apps and live-test gates
         shell: bash
         run: |
           set -euo pipefail
@@ -92,11 +92,6 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --query "properties.configuration.ingress.targetPort" -o tsv)"
-          allow_rules="$(az containerapp ingress access-restriction list \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
-            --query "length([?action=='Allow'])" -o tsv)"
-
           test -n "$environment_name" || { echo "::error::Container Apps environment not found"; exit 1; }
           test "$aspnet_environment" = "LiveTesting" || { echo "::error::ASPNETCORE_ENVIRONMENT must be LiveTesting"; exit 1; }
           test "$live_test_enabled" = "true" || { echo "::error::LiveTesting__Enabled must be true"; exit 1; }
@@ -105,7 +100,7 @@ jobs:
           test "$external" = "true" || { echo "::error::External ingress must be enabled"; exit 1; }
           test "$target_port" = "8080" || { echo "::error::Ingress target port must be 8080"; exit 1; }
 
-          printf 'Private IP ingress, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Container Apps, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and push exact tested container image on runner
         shell: bash
@@ -127,17 +122,6 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --image "$DEPLOY_IMAGE"
-
-      # - name: Verify private ingress remains enabled
-      #   shell: bash
-      #   run: |
-      #     set -euo pipefail
-      #     allow_rules="$(az containerapp ingress access-restriction list \
-      #       --resource-group "$AZURE_RESOURCE_GROUP" \
-      #       --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
-      #       --query "length([?action=='Allow'])" -o tsv)"
-      #     [[ "$allow_rules" =~ ^[0-9]+$ ]] && test "$allow_rules" -ge 1 || { echo "::error::IP allow rule missing after deployment"; exit 1; }
-      #     printf 'Private IP allowlist remained configured after deployment.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record authenticated smoke requirement
         shell: bash
