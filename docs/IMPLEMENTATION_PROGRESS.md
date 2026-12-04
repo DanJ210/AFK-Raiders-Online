@@ -3,6 +3,7 @@
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-03
+<<<<<<< HEAD
 ### S6-1 - Storage interfaces and in-memory parity (2026-12-03)
 
 - **Status:** Implemented locally and stopped uncommitted for designer review; not authorization to begin S6-2.
@@ -12,6 +13,16 @@ Last updated: 2026-12-03
 - **Known test limitation:** The exact full command had one failure in `CommsAndPacingTests.DeadlineWhileWaitingForModelDoesNotStartInferenceOrReleaseUnownedGate`; it passed in isolation in 121ms. Earlier in this same task the unchanged baseline and an intermediate run also reproduced the known timing-sensitive G6 `HandlerActionPending` path, but that path passed in isolation and in the final all-but-one-flake run. Neither race was changed or suppressed.
 - **Performance:** Broad server run excluding only the baseline failure took 130.501s versus the untouched full-command baseline of 126.904s (+2.8%). Warmed 24h single-cohort median improved from 5.263s to 3.551s.
 - **Next action:** Designer reviews the S6-1 contracts, commit points and known pre-existing test race. Stop uncommitted; no S6-2, database, auth, migration, commit or push.
+=======
+### Deployment gate diagnosis (2026-12-03)
+
+- **Status:** Diagnostic change locally verified; deployment failure remains unresolved pending a protected run using the updated workflow.
+- **Bounded scope:** Add non-sensitive, fail-closed diagnostics and focused coverage to the existing Container Apps deployment gate. Do not change hosting policy or deploy cloud resources.
+- **Prerequisites and unresolved decision:** Azure login and artifact checks passed, but the job logs contain no gate values. The actual mismatch must be confirmed by an approved subsequent deployment run; do not assume configuration drift or relax an ingress guard.
+- **Evidence:** Run 47219015012, job 144696111615, passed artifact download and Azure login but exited silently during the gate. Both attempts lack the failed assertion or returned values. Local Azure CLI 2.93.0 renders a queried boolean `true` in TSV, so a casing mismatch is not established. Focused gate tests and all 39 web tests passed; shell syntax and `git diff --check` passed.
+- **Changed files:** [deployment workflow](../.github/workflows/deploy-live-test.yml), [gate tests](../web/tests/deployGate.test.mjs), and this ledger.
+- **Limitations and exact resume point:** The real Azure configuration was not queried locally; no deployment or authenticated smoke was performed. After this workflow reaches `main`, approve a new protected deployment and inspect the named gate error, then correct the confirmed mismatch without weakening private ingress. Retrying run 47219015012 uses the old workflow. The existing ECON-3b and DIARY PACING review checkpoints remain unchanged.
+>>>>>>> main
 
 ### Mobile Handler tabs and component extraction (2026-12-03)
 
