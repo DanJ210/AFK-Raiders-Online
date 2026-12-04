@@ -29,6 +29,35 @@ Read together with [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md),
 [START-HERE.md](START-HERE.md), and
 [MULTIPLAYER_REBUILD_BRIEF.md](MULTIPLAYER_REBUILD_BRIEF.md).
 
+## Designer rulings (2026-12-03)
+
+The designer approved D1-D11 and added the following concrete alpha decisions:
+
+- **Age:** the alpha line is 16+. Legal review is required before any payment
+  capability.
+- **Deletion:** a deleted account has a 30-day recovery period, followed by hard
+  deletion.
+- **Provider identity:** no provider linking in alpha. Each provider identity
+  is exactly one account.
+- **Outage:** deterministically complete already-started raids from committed
+  checkpoints. Do not synthesize new raids for offline time.
+- **Private events:** retain for 30 days.
+- **Session:** use a 14-day sliding cookie session.
+- **Scale:** one replica through alpha.
+- **Signal spend order:** free Signal is spent before future banked Signal.
+- **Alpha networking:** a public PostgreSQL endpoint is acceptable if
+  restricted by firewall rules and protected by Microsoft Entra/managed
+  identity authentication. Private networking and private endpoints are
+  deferred to pre-launch. This avoids the VNet integration, private DNS and
+  private endpoint operational/cost overhead during alpha, while the database
+  still requires encrypted transport and no password-based application
+  access. Public endpoint access is the larger network-exposure risk and
+  requires narrowly maintained firewall rules.
+
+These rulings resolve the corresponding open designer questions for S6.
+Unless later explicitly revised, implementation planning uses the values
+above.
+
 ## Executive decision summary
 
 1. Use direct Microsoft and Google OpenID Connect sign-in for the alpha, with a
@@ -57,8 +86,8 @@ Read together with [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md),
    snapshot first, then pages events after the cursor; SignalR is an
    invalidation signal, not the source of record.
 8. Keep full private events for 30 days, retain enough snapshots/rules metadata
-   for active recovery, and hard-delete or anonymize deleted accounts after a
-   short designer-approved grace period. Logs contain opaque IDs only.
+   for active recovery, and hard-delete deleted accounts after the approved
+   30-day recovery period. Logs contain opaque IDs only.
 9. Store the schema version, gameplay rules version and compatibility
    fingerprint on Raider, world and settlement records. New worlds use current
    rules; in-flight worlds retain their starting rules.
@@ -169,14 +198,12 @@ Use **A**.
 - Store the ticket reference/session server-side in PostgreSQL:
   `SessionId`, opaque hashed ticket key, account ID, created/last-seen time,
   expiry and revocation reason. The cookie contains no account state or Signal.
-- Rotate the session ID on sign-in and privilege change. Suggested alpha
-  lifetime: 30 days with a 12-hour idle sliding window and an absolute 30-day
-  maximum, subject to designer approval.
+- Rotate the session ID on sign-in and privilege change. The approved alpha
+  cookie lifetime is a 14-day sliding window.
 - Use antiforgery protection on every state-changing endpoint. Require same
   origin except the explicitly configured auth callback URLs.
-- Account linking: initially one provider subject may map to one account.
-  Connecting a second provider is a later account-setting decision; it must
-  not silently merge two Raider accounts.
+- Account linking is disabled in alpha. Each provider identity maps to exactly
+  one account and must not silently merge two Raider accounts.
 - Add rate limits to sign-in completion and enrollment/creation requests.
 
 ### Recommended account fields
@@ -203,7 +230,7 @@ Do not store unless a separately approved feature requires it:
 
 ### Account deletion
 
-Recommended lifecycle:
+Approved lifecycle:
 
 1. A delete request revokes all sessions, disables sign-in and starts a
    30-day recovery grace period.
@@ -219,7 +246,7 @@ Recommended lifecycle:
 
 ### Minimum-age line (designer draft)
 
-Recommended conservative alpha text:
+Approved alpha text:
 
 > **Age requirement:** You must be at least 16 years old, and old enough under
 > the law where you live, to create an account or play an online session.
@@ -233,10 +260,10 @@ Alternative if the designer selects 13:
 > You must be at least 13 years old, and meet any higher minimum age that
 > applies where you live.
 
-This is product copy, not legal advice. Before public launch, legal review
-must confirm the minimum age, consent/parental-consent rules and whether a
-birth date or jurisdiction is required. The recommended alpha starts at 16
-without asking for a birth date, reducing child-data handling.
+This is product copy, not legal advice. Legal review must confirm the minimum
+age, consent/parental-consent rules and whether a birth date or jurisdiction
+is required before any payment capability or public expansion. The approved
+alpha line is 16+ without collecting a birth date.
 
 ### Verification impact
 
@@ -410,10 +437,11 @@ Maintain two balances:
 - `BankedSignal`: future purchased value, kept separate even if it has the
   same gameplay spending effect.
 
-Spend order must be a later designer/payment decision. D3 only guarantees that
-the order and origin are durably recorded. Refunds return value to the same
-bucket/source required by the original transaction. No payment processor,
-purchase endpoint or real-money balance is in S6.
+Spend order is resolved for alpha design: free Signal is spent before future
+banked Signal. D3 guarantees that the order and origin are durably recorded.
+Refunds return value to the same bucket/source required by the original
+transaction. No payment processor, purchase endpoint or real-money balance is
+in S6.
 
 ### Existing-code impact
 
@@ -759,8 +787,9 @@ account stream.
 - Account export, if offered, provides current snapshot and retained private
   events, not internal provider tokens or security receipts.
 
-Retention durations and the account-deletion grace period remain designer/legal
-decisions before public alpha.
+Event retention and deletion recovery are approved at 30 days. The remaining
+log, anonymized-accounting and operational backup durations require legal and
+designer confirmation before public alpha.
 
 ### Trade-offs and code/test impact
 
@@ -843,14 +872,17 @@ outcome.
 
 | Option | Security and availability | Cost/complexity |
 |---|---|---|
-| **A. Container Apps + private PostgreSQL via VNet/managed identity (recommended)** | Reuses the active compute platform and removes DB password rotation. | Private networking, DNS and migration identity add setup. DB starts around the D2 alpha estimate; VNet/private endpoint resources may add operational cost. |
-| B. Public PostgreSQL with firewall rules + managed/secret password | Faster lab setup. | Wider network exposure; IP allowlists are brittle with serverless egress and contradict the security direction. |
+| **A. Container Apps + public PostgreSQL endpoint with firewall rules and Entra/managed identity (approved for alpha)** | Reuses the active compute platform and removes DB password rotation while avoiding private DNS/VNet setup. | Wider network exposure; firewall rules must be narrow, reviewed and paired with Entra-only application access and encrypted transport. The public endpoint still appears in cloud inventory. |
+| B. Container Apps + private PostgreSQL via VNet/private endpoint | Stronger network isolation and no public database endpoint. | Recommended before public launch; deferred for alpha to avoid VNet integration, private DNS, private endpoint and additional managed-network setup/cost. |
 | C. Move to App Service | A familiar durable deploy target with easy slots/integration. | Current quota blocked B1/F1 in tested regions; the live target has already moved to Container Apps. Re-evaluation is not required for S6. |
 
 ### Recommended topology
 
 - One Container Apps environment and one warm app replica for alpha.
-- PostgreSQL private endpoint/private networking, public DB access disabled.
+- A PostgreSQL public endpoint is accepted for alpha, restricted to explicit
+  Container Apps/GitHub/operator firewall rules. Public access is disabled for
+  all identities not in those rules; the database accepts encrypted Entra
+  connections, not a password-based application login.
 - Container Apps system-assigned or user-assigned managed identity.
 - PostgreSQL Microsoft Entra authentication for runtime.
 - Key Vault references for Microsoft and Google OIDC client secrets; no
@@ -864,6 +896,13 @@ outcome.
 - Automated backups and PITR enabled; proposed initial retention is 7 days,
   subject to provider/region validation.
 - Log Analytics receives structured operational events without personal data.
+
+Private networking and private endpoints remain the pre-launch target. The
+alpha choice saves VNet-integration/private-DNS/private-endpoint setup and its
+incremental Azure resource cost, not the PostgreSQL compute/storage estimate
+in D2. The trade-off is operational firewall maintenance and a smaller
+network-isolation margin; a public endpoint does not permit broad `0.0.0.0/0`
+access.
 
 ### CI/CD migration step
 
@@ -883,18 +922,18 @@ secret; no long-lived SQL password is added to GitHub.
 
 ### Trade-offs and code/test impact
 
-- **Azure cost:** private networking and database managed identity add
-  supporting resources but do not materially increase the database workload.
-  PostgreSQL HA/read replicas are not recommended for alpha unless measured
-  availability requires them.
-- **Complexity:** Container Apps private DB networking is more setup than
-  public firewall access but aligns with the current managed-ingress
-  deployment. Moving to App Service does not resolve the current quota
-  blocker.
+- **Azure cost:** public endpoint plus firewall rules avoids private endpoint,
+  private DNS and VNet-integration resources during alpha but does not change
+  the D2 database estimate. PostgreSQL HA/read replicas are not recommended
+  unless measured availability requires them.
+- **Complexity:** the approved alpha path has less network setup but requires
+  disciplined firewall ownership. Pre-launch private networking removes that
+  endpoint exposure at additional setup and resource cost. Moving to App
+  Service does not resolve the current quota blocker.
 - **Code:** connection factories, token refresh and migration startup are
   infrastructure adapters; domain services remain unaware of Key Vault.
-- **Tests:** pipeline verification must fail on migration errors, public DB
-  exposure, missing managed identity and destructive migration drift.
+- **Tests:** pipeline verification must fail on migration errors, missing
+  managed identity, broad firewall rules and destructive migration drift.
 
 ## D11 - Test strategy
 
@@ -1070,32 +1109,20 @@ next one unless the designer explicitly approves continuation.
 
 ## Designer-only questions
 
-1. Is 16 the approved alpha minimum age, and is a simple age attestation
-   legally sufficient for the target regions?
-2. Is a 30-day account deletion recovery window acceptable?
-3. Should an account be linkable to Microsoft **and** Google, or must provider
-   switching create a new account during alpha?
-4. Is a server-side 30-day maximum cookie session with 12-hour idle extension
-   acceptable?
-5. Does an in-flight raid resolve across server downtime, or pause? The
-   recommendation is resolve deterministically from committed state.
-6. Should a Raider returning after a long outage enter Home immediately and
+1. Is a simple 16+ age attestation legally sufficient for the target regions?
+2. Should a Raider returning after a long outage enter Home immediately and
    wait the normal interval, or remain ready for the next admission pulse?
-7. Is 30 days of full private journal retention enough, and should the user be
-   offered export?
-8. Is opaque anonymized balance/accounting retention required for 13 months,
+3. Should the user be offered export in addition to the approved 30-day
+   private journal retention?
+4. Is opaque anonymized balance/accounting retention required for 13 months,
    and what legal regime governs deletion?
-9. May a rule change retain existing Raider state by default, with no reset,
+5. May a rule change retain existing Raider state by default, with no reset,
    until an explicit migration exists?
-10. Does the alpha use PostgreSQL private networking from day one, accepting
-    the VNet/DNS/cost burden?
-11. Is one warm replica acceptable through public alpha, provided recovery and
-    DB leases are implemented before exposure?
-12. When payments eventually exist, should banked Signal spend before or after
-    free Signal, and must unspent purchased Signal ever be refundable?
-13. Are names immutable after creation? The slice plan recommends no rename
+6. When payments eventually exist, must unspent purchased Signal ever be
+    refundable?
+7. Are names immutable after creation? The slice plan recommends no rename
     until a later moderation/security decision.
-14. Which exact regions, age/consent rules and privacy-policy jurisdictions
+8. Which exact regions, age/consent rules and privacy-policy jurisdictions
     must be supported before public alpha?
 
 ## Frozen invariants for the S6 implementation

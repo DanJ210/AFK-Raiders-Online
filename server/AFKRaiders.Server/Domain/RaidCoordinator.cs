@@ -24,13 +24,18 @@ public sealed class RaidCoordinator
     private readonly IRaidNarrator narrator;
     private readonly INarrativeGenerator narrativeGenerator;
     private readonly object gate = new();
-    private readonly Dictionary<string, RaidState> raids = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, PlayerPrincipal> credentials = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, HandlerState> handlers = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, string> handlerCredentials = new(StringComparer.Ordinal);
+    private readonly IGameStateStore stateStore;
+    private readonly IAccountStore accounts;
+    private readonly IRaiderStateStore<HandlerState> handlers;
+    private readonly IRaidWorldStateStore<RaidState> raids;
+    private readonly ISharedStockStore<long, TraderCycleStock> traderStocks;
+    private readonly IInventoryStore inventory;
+    private readonly IBalanceStore balances;
+    private readonly IDomainLedgerStore ledger;
+    private readonly IRequestReceiptStore requestReceipts;
+    private readonly IPrivateEventStore privateEvents;
     private readonly ILootCatalog catalog;
     private readonly TraderStockGenerator traderStockGenerator;
-    private readonly Dictionary<long, TraderCycleStock> traderStocks = [];
     private readonly bool fastPacing;
     private bool committingPriorityPredecessors;
     private readonly Func<int> nextSeed;
@@ -40,11 +45,10 @@ public sealed class RaidCoordinator
     private readonly bool pacingEnabled;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private DateTimeOffset nextAdmissionAt;
-    private string? activeAutonomousRaidId;
 
     public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null)
         : this(time, narrator, catalog, narrativeGenerator, fastPacing, nextSeed, traderSeed, nextId,
-            BalanceExperimentArm.Arm3Baseline, null, false)
+            BalanceExperimentArm.Arm3Baseline, null, false, null, null)
     {
     }
 
@@ -60,7 +64,8 @@ public sealed class RaidCoordinator
         BalanceExperimentArm balanceExperimentArm,
         DiaryAsideSelector? diaryAsideSelector = null,
         bool pacingEnabled = false,
-        Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision = null)
+        Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision = null,
+        IGameStateStore? stateStore = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -71,11 +76,53 @@ public sealed class RaidCoordinator
         this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.pacingEnabled = pacingEnabled;
         this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
+        this.stateStore = stateStore ?? new InMemoryGameStateStore();
+        accounts = this.stateStore.Accounts;
+        handlers = this.stateStore.Raiders<HandlerState>();
+        raids = this.stateStore.Worlds<RaidState>();
+        traderStocks = this.stateStore.SharedStock<long, TraderCycleStock>();
+        inventory = this.stateStore.Inventory;
+        balances = this.stateStore.Balances;
+        ledger = this.stateStore.Ledger;
+        requestReceipts = this.stateStore.RequestReceipts;
+        privateEvents = this.stateStore.PrivateEvents;
         this.nextSeed = nextSeed ?? (() => RandomNumberGenerator.GetInt32(int.MaxValue));
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         this.narrativeGenerator = narrativeGenerator ?? new TemplateNarrativeGenerator();
         nextAdmissionAt = time.GetUtcNow() + AdmissionPulse;
     }
+
+    private RaiderInventoryState Inventory(HandlerState handler) =>
+        inventory.Get(handler.PlayerId);
+
+    private RaiderBalanceState Balance(HandlerState handler) =>
+        balances.Get(handler.PlayerId);
+
+    private TResult InTransaction<TResult>(
+        Func<TResult> action,
+        bool captureRollback = true,
+        StorageCheckpoint checkpoint = StorageCheckpoint.All)
+    {
+        using var transaction = stateStore.BeginUnitOfWork(captureRollback, checkpoint);
+        try
+        {
+            var result = action();
+            transaction.Commit();
+            return result;
+        }
+        catch
+        {
+            transaction.Rollback();
+            throw;
+        }
+    }
+
+    private void InTransaction(Action action) =>
+        InTransaction(() =>
+        {
+            action();
+            return true;
+        });
 
     public EnrolledHandler EnrollHandler(string slot)
         => EnrollHandler(slot, CreateSecret(24));
@@ -89,39 +136,49 @@ public sealed class RaidCoordinator
         }
         lock (gate)
         {
-            if (handlers.TryGetValue(slot, out var existing))
+            return InTransaction(() =>
             {
-                if (!string.Equals(existing.EnrollmentRequestId, requestId, StringComparison.Ordinal))
+                var existingAccount = accounts.FindBySlot(slot);
+                if (existingAccount is not null && handlers.Find(existingAccount.RaiderId) is { } existing)
                 {
-                    throw new RaidAccessException("HandlerAlreadyEnrolled");
+                    if (!string.Equals(existing.EnrollmentRequestId, requestId, StringComparison.Ordinal))
+                    {
+                        throw new RaidAccessException("HandlerAlreadyEnrolled");
+                    }
+                    return new EnrolledHandler(existing.AccessToken, ProjectHandler(existing, time.GetUtcNow()));
                 }
-                return new EnrolledHandler(existing.AccessToken, ProjectHandler(existing, time.GetUtcNow()));
-            }
 
-            var accessToken = CreateSecret(32);
-            var state = new HandlerState(slot, nextId(), requestId, accessToken)
-            {
-                TraitSeed = nextSeed(),
-                // The Raider age clock: deterministic, server-owned creation time.
-                EnrolledAt = time.GetUtcNow()
-            };
-            if (pacingEnabled)
-                state.DiaryPacing = new DiaryPacingState($"diary-pacing-v1:{state.PlayerId}:{state.TraitSeed}:narration-epoch-1");
-            state.EquippedWeaponInstanceId = state.OwnedWeapons[0].InstanceId;
-            state.LastSignalRegenAt = time.GetUtcNow();
-            state.Stats.Start(time.GetUtcNow());
-            state.Stats.RecordInitialAssets(CurrentAssetValue(state), state.OwnedWeapons.Count);
-            BeginHomeStay(state, time.GetUtcNow(), initial: true);
-            handlers.Add(slot, state);
-            handlerCredentials.Add(Hash(accessToken), slot);
-            var initMsg = $"{DisplayName(slot)} starts autonomous duty from Desperanza. Standard-issue {state.OwnedWeapons[0].Name} assigned.";
-            state.Events.Add(new HandlerEventView(1, time.GetUtcNow(), "DutyEnabled", initMsg));
-            AddJournalEntry(state, null, time.GetUtcNow(), "DutyEnabled", "Hub", initMsg, $"hub:enroll:{state.Slot}");
-            PrepareForArrival(state);
-            TryStartAutonomousWorld(time.GetUtcNow());
-            if (pacingEnabled && state.IsHome)
-                AdvanceHubActivity(state, time.GetUtcNow());
-            return new EnrolledHandler(accessToken, ProjectHandler(state, time.GetUtcNow()));
+                var accessToken = CreateSecret(32);
+                var state = new HandlerState(slot, nextId(), requestId, accessToken)
+                {
+                    TraitSeed = nextSeed(),
+                    // The Raider age clock: deterministic, server-owned creation time.
+                    EnrolledAt = time.GetUtcNow()
+                };
+                if (pacingEnabled)
+                    state.DiaryPacing = new DiaryPacingState($"diary-pacing-v1:{state.PlayerId}:{state.TraitSeed}:narration-epoch-1");
+                var inventoryState = inventory.Ensure(
+                    state.PlayerId,
+                    () => Domain.ShopCatalog.CreateWeaponInstance(Domain.ShopCatalog.GetStarterWeapon()));
+                var balanceState = balances.Ensure(state.PlayerId);
+                state.InventoryState = inventoryState;
+                state.BalanceState = balanceState;
+                balanceState.LastSignalRegenAt = time.GetUtcNow();
+                state.Stats.Start(time.GetUtcNow());
+                state.Stats.RecordInitialAssets(CurrentAssetValue(state), inventoryState.OwnedWeapons.Count);
+                BeginHomeStay(state, time.GetUtcNow(), initial: true);
+                handlers.Add(state.PlayerId, state);
+                accounts.Add(new AccountRecord(
+                    $"account:{state.PlayerId}", slot, Hash(accessToken), state.PlayerId));
+                var initMsg = $"{DisplayName(slot)} starts autonomous duty from Desperanza. Standard-issue {inventoryState.OwnedWeapons[0].Name} assigned.";
+                state.Events.Add(new HandlerEventView(1, time.GetUtcNow(), "DutyEnabled", initMsg));
+                AddJournalEntry(state, null, time.GetUtcNow(), "DutyEnabled", "Hub", initMsg, $"hub:enroll:{state.Slot}");
+                PrepareForArrival(state);
+                TryStartAutonomousWorld(time.GetUtcNow());
+                if (pacingEnabled && state.IsHome)
+                    AdvanceHubActivity(state, time.GetUtcNow());
+                return new EnrolledHandler(accessToken, ProjectHandler(state, time.GetUtcNow()));
+            });
         }
     }
 
@@ -233,18 +290,21 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
-            var state = GetAuthorizedHandler(accessToken);
-            if (state.DutyEnabled != enabled)
+            return InTransaction(() =>
             {
-                state.DutyEnabled = enabled;
-                var text = enabled
-                    ? "Autonomous duty is enabled. The Raider will join an eligible raid without a Handler deployment."
-                    : "Duty paused. The Raider will finish any current raid and skip future admissions.";
-                var kind = enabled ? "DutyEnabled" : "DutyPaused";
-                state.Events.Add(new HandlerEventView(state.Events.Count + 1, time.GetUtcNow(), kind, text));
-                AddJournalEntry(state, null, time.GetUtcNow(), kind, "Hub", text, $"hub:duty:{state.Slot}:{state.Events.Count}");
-            }
-            return ProjectHandler(state, time.GetUtcNow());
+                var state = GetAuthorizedHandler(accessToken);
+                if (state.DutyEnabled != enabled)
+                {
+                    state.DutyEnabled = enabled;
+                    var text = enabled
+                        ? "Autonomous duty is enabled. The Raider will join an eligible raid without a Handler deployment."
+                        : "Duty paused. The Raider will finish any current raid and skip future admissions.";
+                    var kind = enabled ? "DutyEnabled" : "DutyPaused";
+                    state.Events.Add(new HandlerEventView(state.Events.Count + 1, time.GetUtcNow(), kind, text));
+                    AddJournalEntry(state, null, time.GetUtcNow(), kind, "Hub", text, $"hub:duty:{state.Slot}:{state.Events.Count}");
+                }
+                return ProjectHandler(state, time.GetUtcNow());
+            });
         }
     }
 
@@ -255,33 +315,45 @@ public sealed class RaidCoordinator
             var state = GetAuthorizedHandler(accessToken);
             if (string.IsNullOrWhiteSpace(request.CommandId) || request.CommandId.Length > 100)
                 throw new RaidCommandException("InvalidCommandId");
-            if (state.ProcessedReadyCommands.Contains(request.CommandId))
+            if (requestReceipts.TryGet<HandlerProjection>(
+                    state.PlayerId, "ready-up", request.CommandId, out _))
                 return ProjectHandler(state, time.GetUtcNow());
 
             AdvanceRaids();
-            if (!state.IsHome)
-                throw new RaidCommandException("RaiderNotAtHome");
-            if (state.PreparationCompletedVisit != state.HomeVisit && state.PendingErrands.Count == 0)
-                throw new RaidCommandException("PreparationIncomplete");
 
-            var now = time.GetUtcNow();
-            if (state.DutyEnabled && state.HomeAvailableAt <= now)
-                throw new RaidCommandException("RaiderAlreadyQueued");
-            RegenerateSignal(state, now);
-            if (state.SignalCurrent < ReadyUpSignalCost)
-                throw new RaidCommandException("InsufficientSignal");
-            if (state.PreparationCompletedVisit != state.HomeVisit)
-                HurryRemainingErrands(state, now);
-            state.SignalCurrent -= ReadyUpSignalCost;
-            state.DutyEnabled = true;
-            state.HomeAvailableAt = now;
-            state.HomeReadinessLogged = true;
-            state.ProcessedReadyCommands.Add(request.CommandId);
-            var message = $"{DisplayName(state.Slot)} readies up in Desperanza for {ReadyUpSignalCost} Signal. Queued for the next eligible admission; Hatch Authority has misplaced the waiting form.";
-            state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerReadyUp", message));
-            AddJournalEntry(state, null, now, "HandlerReadyUp", "Hub", message,
-                $"hub:ready-up:{request.CommandId}", location: "Desperanza");
-            return ProjectHandler(state, now);
+            return InTransaction(() =>
+            {
+                state = GetAuthorizedHandler(accessToken);
+                if (requestReceipts.TryGet<HandlerProjection>(
+                        state.PlayerId, "ready-up", request.CommandId, out _))
+                    return ProjectHandler(state, time.GetUtcNow());
+
+                if (!state.IsHome)
+                    throw new RaidCommandException("RaiderNotAtHome");
+                if (state.PreparationCompletedVisit != state.HomeVisit && state.PendingErrands.Count == 0)
+                    throw new RaidCommandException("PreparationIncomplete");
+
+                var now = time.GetUtcNow();
+                if (state.DutyEnabled && state.HomeAvailableAt <= now)
+                    throw new RaidCommandException("RaiderAlreadyQueued");
+                RegenerateSignal(state, now);
+                if (state.SignalCurrent < ReadyUpSignalCost)
+                    throw new RaidCommandException("InsufficientSignal");
+                if (state.PreparationCompletedVisit != state.HomeVisit)
+                    HurryRemainingErrands(state, now);
+                Balance(state).SpendSignal(ReadyUpSignalCost);
+                state.DutyEnabled = true;
+                state.HomeAvailableAt = now;
+                state.HomeReadinessLogged = true;
+                var message = $"{DisplayName(state.Slot)} readies up in Desperanza for {ReadyUpSignalCost} Signal. Queued for the next eligible admission; Hatch Authority has misplaced the waiting form.";
+                state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerReadyUp", message));
+                AddJournalEntry(state, null, now, "HandlerReadyUp", "Hub", message,
+                    $"hub:ready-up:{request.CommandId}", location: "Desperanza");
+                var projection = ProjectHandler(state, now);
+                requestReceipts.Store(
+                    state.PlayerId, "ready-up", request.CommandId, projection);
+                return projection;
+            });
         }
     }
 
@@ -302,7 +374,13 @@ public sealed class RaidCoordinator
                 diaryAsideSelector: diaryAsideSelector);
             simulation.AddRaider(playerId, slot, now);
             raids.Add(raidId, new RaidState(Hash(inviteCode), simulation));
-            credentials.Add(Hash(accessToken), new PlayerPrincipal(raidId, playerId));
+            accounts.Add(new AccountRecord(
+                $"legacy-account:{playerId}",
+                $"legacy:{raidId}:{playerId}",
+                Hash(accessToken),
+                playerId,
+                raidId,
+                playerId));
             return new CreatedRaid(raidId, inviteCode, playerId, accessToken, simulation.Project(playerId, now));
         }
     }
@@ -317,7 +395,7 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var inviteHash = Hash(inviteCode.Trim().ToUpperInvariant());
-            var state = raids.Values.SingleOrDefault(raid => raid.InviteHash is not null
+            var state = raids.All().SingleOrDefault(raid => raid.InviteHash is not null
                 && FixedTimeEquals(raid.InviteHash, inviteHash));
             if (state is null)
             {
@@ -327,7 +405,13 @@ public sealed class RaidCoordinator
             var playerId = Guid.NewGuid().ToString("N");
             var accessToken = CreateSecret(32);
             state.Simulation.AddRaider(playerId, slot, now);
-            credentials.Add(Hash(accessToken), new PlayerPrincipal(state.Simulation.RaidId, playerId));
+            accounts.Add(new AccountRecord(
+                $"legacy-account:{playerId}",
+                $"legacy:{state.Simulation.RaidId}:{playerId}",
+                Hash(accessToken),
+                playerId,
+                state.Simulation.RaidId,
+                playerId));
             return new JoinedRaid(state.Simulation.RaidId, playerId, accessToken,
                 state.Simulation.Project(playerId, now));
         }
@@ -389,16 +473,17 @@ public sealed class RaidCoordinator
             throw new RaidAccessException("Unauthorized");
         }
         var tokenHash = Hash(accessToken);
-        if (credentials.TryGetValue(tokenHash, out var principal)
-            && string.Equals(principal.RaidId, raidId, StringComparison.Ordinal)
-            && raids.TryGetValue(raidId, out var legacyState))
+        var account = accounts.FindByAccessTokenHash(tokenHash);
+        if (account is { LegacyRaidId: not null, LegacyPlayerId: not null }
+            && string.Equals(account.LegacyRaidId, raidId, StringComparison.Ordinal)
+            && raids.Find(raidId) is { } legacyState)
         {
-            return (legacyState, principal.PlayerId);
+            return (legacyState, account.LegacyPlayerId);
         }
-        if (handlerCredentials.TryGetValue(tokenHash, out var slot)
-            && handlers.TryGetValue(slot, out var handler)
+        if (account is not null
+            && handlers.Find(account.RaiderId) is { } handler
             && string.Equals(handler.CurrentRaidId, raidId, StringComparison.Ordinal)
-            && raids.TryGetValue(raidId, out var autonomousState)
+            && raids.Find(raidId) is { } autonomousState
             && autonomousState.Simulation.Project(handler.PlayerId, time.GetUtcNow()).Players
                 .Any(player => player.PlayerId == handler.PlayerId))
         {
@@ -409,9 +494,10 @@ public sealed class RaidCoordinator
 
     private HandlerState GetAuthorizedHandler(string accessToken)
     {
-        if (string.IsNullOrWhiteSpace(accessToken)
-            || !handlerCredentials.TryGetValue(Hash(accessToken), out var slot)
-            || !handlers.TryGetValue(slot, out var state))
+        var account = string.IsNullOrWhiteSpace(accessToken)
+            ? null
+            : accounts.FindByAccessTokenHash(Hash(accessToken));
+        if (account is null || handlers.Find(account.RaiderId) is not { } state)
         {
             throw new RaidAccessException("Unauthorized");
         }
@@ -420,7 +506,7 @@ public sealed class RaidCoordinator
 
     private void AdvanceWorlds(DateTimeOffset at, Dictionary<string, RaidRevision> revisions)
     {
-        foreach (var raid in raids.Values.OrderBy(raid => raid.Simulation.RaidId, StringComparer.Ordinal))
+        foreach (var raid in raids.All().OrderBy(raid => raid.Simulation.RaidId, StringComparer.Ordinal))
         {
             if (raid.Simulation.Advance(at))
             {
@@ -434,13 +520,14 @@ public sealed class RaidCoordinator
     {
         foreach (var handler in EligibleHandlers(at))
         {
-            if (activeAutonomousRaidId is null)
+            if (raids.ActiveAutonomousRaidId is null)
             {
                 CreateAutonomousWorld(at);
             }
-            if (activeAutonomousRaidId is null) return;
+            if (raids.ActiveAutonomousRaidId is null) return;
 
-            var world = raids[activeAutonomousRaidId];
+            var world = raids.Find(raids.ActiveAutonomousRaidId!)
+                ?? throw new InvalidOperationException("The active autonomous raid is missing.");
             if (!world.Simulation.CanAdmit(at)) return;
             var participantCount = world.Simulation.ParticipantCount;
             if (participantCount >= RaidSimulation.MaxRaiders) return;
@@ -461,11 +548,12 @@ public sealed class RaidCoordinator
 
     private void TryStartAutonomousWorld(DateTimeOffset at)
     {
-        if (activeAutonomousRaidId is not null) return;
+        if (raids.ActiveAutonomousRaidId is not null) return;
         var first = EligibleHandlers(at).FirstOrDefault();
         if (first is null) return;
         CreateAutonomousWorld(at);
-        var world = raids[activeAutonomousRaidId!];
+        var world = raids.Find(raids.ActiveAutonomousRaidId!)
+            ?? throw new InvalidOperationException("The active autonomous raid is missing.");
         if (world.Simulation.Condition.Danger == "High")
         {
             if (IsBlockedFromHigh(first, at))
@@ -485,6 +573,11 @@ public sealed class RaidCoordinator
 
     private void CreateAutonomousWorld(DateTimeOffset at)
     {
+        InTransaction(() => CreateAutonomousWorldCore(at));
+    }
+
+    private void CreateAutonomousWorldCore(DateTimeOffset at)
+    {
         var raidId = nextId();
         var eligible = EligibleHandlers(at).ToArray();
         var momentum = eligible.Select(h => h.Personality?.Greed ?? 0).DefaultIfEmpty(0).Max();
@@ -496,7 +589,7 @@ public sealed class RaidCoordinator
             fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: momentum,
             balanceExperimentArm: balanceExperimentArm, diaryAsideSelector: diaryAsideSelector);
         raids.Add(raidId, new RaidState(null, simulation));
-        activeAutonomousRaidId = raidId;
+        raids.ActiveAutonomousRaidId = raidId;
     }
 
     /// <summary>
@@ -549,6 +642,14 @@ public sealed class RaidCoordinator
 
     private void AdmitToAutonomousWorld(HandlerState handler, RaidState world, DateTimeOffset at)
     {
+        InTransaction(() => AdmitToAutonomousWorldCore(handler, world, at));
+    }
+
+    private void AdmitToAutonomousWorldCore(
+        HandlerState handler,
+        RaidState world,
+        DateTimeOffset at)
+    {
         var equipped = handler.OwnedWeapons.SingleOrDefault(w => w.InstanceId == handler.EquippedWeaponInstanceId);
         if (equipped is null || equipped.IsBroken
             || !Domain.ShopCatalog.TryGetWeapon(equipped.CatalogId, out var weapon) || weapon is null)
@@ -594,7 +695,7 @@ public sealed class RaidCoordinator
     }
 
     private IEnumerable<HandlerState> EligibleHandlers(DateTimeOffset at) =>
-        handlers.Values
+        handlers.All()
             .Where(handler => handler.DutyEnabled && handler.IsHome && handler.CurrentRaidId is null
                 && handler.PreparationCompletedVisit == handler.HomeVisit
                 && (!handler.HomeAvailableAt.HasValue || handler.HomeAvailableAt.Value <= at))
@@ -602,7 +703,7 @@ public sealed class RaidCoordinator
 
     private void PrepareUncompletedHomeVisits()
     {
-        foreach (var handler in handlers.Values
+        foreach (var handler in handlers.All()
             .Where(handler => handler.IsHome && handler.PreparationCompletedVisit != handler.HomeVisit)
             .OrderBy(handler => handler.Slot, StringComparer.Ordinal))
         {
@@ -612,9 +713,10 @@ public sealed class RaidCoordinator
 
     private void RefreshAutonomousMembership(DateTimeOffset at)
     {
-        if (activeAutonomousRaidId is null || !raids.TryGetValue(activeAutonomousRaidId, out var world)) return;
-        foreach (var handler in handlers.Values.Where(handler =>
-            handler.CurrentRaidId == activeAutonomousRaidId && !handler.IsHome))
+        var activeRaidId = raids.ActiveAutonomousRaidId;
+        if (activeRaidId is null || raids.Find(activeRaidId) is not { } world) return;
+        foreach (var handler in handlers.All().Where(handler =>
+            handler.CurrentRaidId == activeRaidId && !handler.IsHome))
         {
             var projection = world.Simulation.Project(handler.PlayerId, at);
             SyncRaidEventsToHandlerJournal(handler, world.Simulation);
@@ -631,12 +733,22 @@ public sealed class RaidCoordinator
             }
             var terminalEvent = projection.Events.Last(item => item.Kind == "Extracted" || item.Kind == "KnockedOut");
             var extractedAt = terminalEvent.At;
-            handler.IsHome = true;
-            BeginHomeStay(handler, extractedAt);
-            handler.LastExtractedLoot = projection.MyExtractedLoot.ToArray();
-
-            if (handler.SettledRaidIds.Add(world.Simulation.RaidId))
+            InTransaction(() =>
             {
+                handler.IsHome = true;
+                BeginHomeStay(handler, extractedAt);
+                handler.LastExtractedLoot = projection.MyExtractedLoot.ToArray();
+
+                var settlementId = $"settlement:{world.Simulation.RaidId}:{handler.PlayerId}";
+                if (!ledger.TryAppend(new DomainLedgerEntry(
+                        settlementId,
+                        handler.PlayerId,
+                        $"account:{handler.PlayerId}",
+                        settlementId,
+                        "RaidSettlementStarted",
+                        extractedAt)))
+                    return;
+
                 OwnedWeapon? lostWeapon = null;
                 handler.LastRaidWeaponWore = !isKnockedOut && handler.EquippedWeaponInstanceId is not null;
                 if (handler.EquippedWeaponInstanceId is not null)
@@ -737,7 +849,7 @@ public sealed class RaidCoordinator
                     AdmittedAt: handler.LastAdmittedAt));
 
                 var payoff = new HaulPayoffView(
-                    SettlementId: $"settlement:{world.Simulation.RaidId}:{handler.PlayerId}",
+                    SettlementId: settlementId,
                     GrossSecuredCount: handler.LastExtractedLoot.Count,
                     GrossSecuredValue: handler.LastExtractedLoot.Sum(i => i.Value),
                     SecuredItems: handler.LastExtractedLoot,
@@ -819,7 +931,7 @@ public sealed class RaidCoordinator
                     _ = narrator.EnqueueEnrichmentAsync(new NarrativeEnrichmentRequest(
                         RaidId: raidIdForCallback,
                         RaiderId: handler.PlayerId,
-                        EventSequence: handler.Journal.Count,
+                        EventSequence: privateEvents.Count(handler.PlayerId),
                         EventType: "AarDebrief",
                         EventPayload: aarContext,
                         OnGenerated: text => ApplyAarResult(handler, raidIdForCallback, new(text, "ArchivalLog"))
@@ -895,7 +1007,7 @@ public sealed class RaidCoordinator
                     _ = narrator.EnqueueEnrichmentAsync(new NarrativeEnrichmentRequest(
                         RaidId: raidIdForCallback,
                         RaiderId: handler.PlayerId,
-                        EventSequence: handler.Journal.Count,
+                        EventSequence: privateEvents.Count(handler.PlayerId),
                         EventType: "AarDebrief",
                         EventPayload: aarContext,
                         OnGenerated: text => ApplyAarResult(handler, raidIdForCallback, new(text, "ArchivalLog"))
@@ -920,25 +1032,30 @@ public sealed class RaidCoordinator
                     RecordPreparationDecision(handler, extractedAt, "FoundWeapon",
                         $"found-weapon:{weapon.InstanceId}", text);
                 }
-            }
+            });
         }
     }
 
     private void TryCloseAutonomousWorld(DateTimeOffset at)
     {
-        if (activeAutonomousRaidId is null || !raids.TryGetValue(activeAutonomousRaidId, out var world)
+        var activeRaidId = raids.ActiveAutonomousRaidId;
+        if (activeRaidId is null || raids.Find(activeRaidId) is not { } world
             || !world.Simulation.Completed) return;
-        var closedRaidId = activeAutonomousRaidId;
-        foreach (var handler in handlers.Values.Where(handler => handler.CurrentRaidId == closedRaidId))
+        InTransaction(() =>
         {
-            SyncRaidEventsToHandlerJournal(handler, world.Simulation);
-            handler.CurrentRaidId = null;
-            var msg = "The ongoing raid closes after its last Raider returns to Desperanza.";
-            handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "RaidWorldClosed", msg));
-            AddJournalEntry(handler, closedRaidId, at, "RaidWorldClosed", "Hub", msg, $"hub:closed:{closedRaidId}:{handler.Slot}");
-        }
-        raids.Remove(closedRaidId);
-        activeAutonomousRaidId = null;
+            var closedRaidId = activeRaidId;
+            foreach (var handler in handlers.All().Where(handler =>
+                         handler.CurrentRaidId == closedRaidId))
+            {
+                SyncRaidEventsToHandlerJournal(handler, world.Simulation);
+                handler.CurrentRaidId = null;
+                var msg = "The ongoing raid closes after its last Raider returns to Desperanza.";
+                handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "RaidWorldClosed", msg));
+                AddJournalEntry(handler, closedRaidId, at, "RaidWorldClosed", "Hub", msg, $"hub:closed:{closedRaidId}:{handler.Slot}");
+            }
+            raids.Remove(closedRaidId);
+            raids.ActiveAutonomousRaidId = null;
+        });
     }
 
     private void PrepareForArrival(HandlerState handler, bool paced = false)
@@ -1024,12 +1141,12 @@ public sealed class RaidCoordinator
         var refundedSignal = Math.Min(
             EconomyNudgeSignalCost,
             handler.SignalMax - handler.SignalCurrent);
-        handler.SignalCurrent += refundedSignal;
+        Balance(handler).CreditFreeSignal(refundedSignal);
         RecordEconomyNudgeOutcome(
             handler, pending, "expired: no decision before raid", at, raidId, refundedSignal);
     }
 
-    private static void RecordEconomyNudgeOutcome(
+    private void RecordEconomyNudgeOutcome(
         HandlerState handler,
         PendingEconomyNudge pending,
         string outcome,
@@ -1051,7 +1168,7 @@ public sealed class RaidCoordinator
             $"hub:economy-nudge:{pending.CommandId}:{outcome}");
     }
 
-    private static void CommitShieldDecision(HandlerState handler, DateTimeOffset at, ShieldPreparationPlan decision)
+    private void CommitShieldDecision(HandlerState handler, DateTimeOffset at, ShieldPreparationPlan decision)
     {
         if (decision.Action == ShieldPlanAction.None || handler.ShieldDecisionVisit == handler.HomeVisit)
             return;
@@ -1133,12 +1250,11 @@ public sealed class RaidCoordinator
     private TraderCycleStock TraderStockAt(DateTimeOffset at)
     {
         var cycleIndex = traderStockGenerator.CycleIndexAt(at);
-        if (!traderStocks.TryGetValue(cycleIndex, out var stock))
-        {
-            stock = new TraderCycleStock(traderStockGenerator.Generate(
-                at, Domain.ShopCatalog.Weapons, Domain.ShopCatalog.Supplies));
-            traderStocks.Add(cycleIndex, stock);
-        }
+        var stock = traderStocks.Find(cycleIndex);
+        if (stock is not null) return stock;
+        stock = new TraderCycleStock(traderStockGenerator.Generate(
+            at, Domain.ShopCatalog.Weapons, Domain.ShopCatalog.Supplies));
+        traderStocks.Add(cycleIndex, stock);
         return stock;
     }
 
@@ -1219,7 +1335,7 @@ public sealed class RaidCoordinator
         };
         var eventIds = result.LiquidatedWeapons.Select(item =>
             $"hub:weapon-liquidation:{transactionId}:{item.Weapon.InstanceId}").ToArray();
-        if (eventIds.Any(handler.PreparationEventIds.Contains))
+        if (eventIds.Any(sourceEventId => ledger.Contains(handler.PlayerId, sourceEventId)))
             throw new InvalidOperationException($"Weapon liquidation transaction '{transactionId}' was already recorded.");
 
         handler.OwnedWeapons.Clear();
@@ -1240,7 +1356,14 @@ public sealed class RaidCoordinator
                 liquidation.CoinsReceived,
                 handler.OwnedWeapons.Count,
                 handler.Coins);
-            if (!handler.PreparationEventIds.Add(sourceEventId))
+            if (!ledger.TryAppend(new DomainLedgerEntry(
+                    sourceEventId,
+                    handler.PlayerId,
+                    $"account:{handler.PlayerId}",
+                    transactionId,
+                    "WeaponLiquidated",
+                    at,
+                    ItemInstanceId: weapon.InstanceId)))
                 throw new InvalidOperationException($"Weapon liquidation event '{sourceEventId}' is duplicated.");
             handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "WeaponLiquidated", text));
             handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, "WeaponLiquidated", text));
@@ -1260,7 +1383,7 @@ public sealed class RaidCoordinator
         }
     }
 
-    private static void RecordUnavailablePurchase(
+    private void RecordUnavailablePurchase(
         HandlerState handler,
         DateTimeOffset at,
         string catalogId,
@@ -1280,7 +1403,7 @@ public sealed class RaidCoordinator
         }
     }
 
-    private static void RecordSubstitutePurchase(
+    private void RecordSubstitutePurchase(
         HandlerState handler,
         DateTimeOffset at,
         string requestedCatalogId,
@@ -1602,7 +1725,7 @@ public sealed class RaidCoordinator
         committingPriorityPredecessors = true;
         try
         {
-            foreach (var earlier in handlers.Values
+            foreach (var earlier in handlers.All()
                 .Where(handler => handler != current
                     && handler.IsHome
                     && handler.HomeArrivedAt <= current.HomeArrivedAt
@@ -1645,13 +1768,16 @@ public sealed class RaidCoordinator
 
     private void ProcessDueErrands(DateTimeOffset at)
     {
-        foreach (var handler in handlers.Values
+        foreach (var handler in handlers.All()
             .Where(handler => handler.IsHome && handler.PendingErrands.Count > 0)
             .OrderBy(handler => handler.HomeArrivedAt)
             .ThenBy(handler => handler.PlayerId, StringComparer.Ordinal)
             .ThenBy(handler => handler.PendingErrands[0].DueAt))
         {
-            CommitDueErrands(handler, at);
+            if (handler.PendingErrands[0].DueAt <= at)
+                InTransaction(() => CommitDueErrands(handler, at));
+            else
+                CommitDueErrands(handler, at);
         }
     }
 
@@ -1665,7 +1791,7 @@ public sealed class RaidCoordinator
     private static uint StableHash(string value) =>
         BitConverter.ToUInt32(SHA256.HashData(Encoding.UTF8.GetBytes(value)), 0);
 
-    private static bool RecordPreparationDecision(
+    private bool RecordPreparationDecision(
         HandlerState handler,
         DateTimeOffset at,
         string kind,
@@ -1673,7 +1799,13 @@ public sealed class RaidCoordinator
         string text)
     {
         var sourceEventId = $"hub:preparation:{handler.HomeVisit}:{action}";
-        if (!handler.PreparationEventIds.Add(sourceEventId))
+        if (!ledger.TryAppend(new DomainLedgerEntry(
+                sourceEventId,
+                handler.PlayerId,
+                $"account:{handler.PlayerId}",
+                sourceEventId,
+                kind,
+                at)))
             return false;
         handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, kind, text));
         handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, kind, text));
@@ -1699,7 +1831,7 @@ public sealed class RaidCoordinator
 
     private void RecordHubActivities(DateTimeOffset at)
     {
-        foreach (var handler in handlers.Values.Where(handler => handler.IsHome)
+        foreach (var handler in handlers.All().Where(handler => handler.IsHome)
             .OrderBy(handler => handler.Slot, StringComparer.Ordinal))
         {
             if (pacingEnabled)
@@ -1740,12 +1872,12 @@ public sealed class RaidCoordinator
     {
         if (!pacingEnabled)
             return;
-        foreach (var handler in handlers.Values.OrderBy(handler => handler.Slot, StringComparer.Ordinal))
+        foreach (var handler in handlers.All().OrderBy(handler => handler.Slot, StringComparer.Ordinal))
         {
             if (handler.DiaryPacing is not { } pacing)
                 continue;
             if (handler.IsHome && handler.CurrentRaidId is { } raidId &&
-                raids.TryGetValue(raidId, out var completedWorld))
+                raids.Find(raidId) is { } completedWorld)
             {
                 SyncRaidEventsToHandlerJournal(handler, completedWorld.Simulation);
             }
@@ -2009,7 +2141,7 @@ public sealed class RaidCoordinator
 
     private void RecordHomeReadiness(DateTimeOffset at)
     {
-        foreach (var handler in handlers.Values.Where(handler =>
+        foreach (var handler in handlers.All().Where(handler =>
             handler.IsHome && !handler.HomeReadinessLogged &&
             handler.HomeAvailableAt is { } availableAt && availableAt <= at))
         {
@@ -2023,7 +2155,7 @@ public sealed class RaidCoordinator
     }
 
     private HubResidentView[] GetHubResidents(DateTimeOffset at) =>
-        handlers.Values
+        handlers.All()
             .Where(handler => handler.IsHome)
             .OrderBy(handler => handler.Slot, StringComparer.Ordinal)
             .Select(handler => new HubResidentView(
@@ -2038,7 +2170,7 @@ public sealed class RaidCoordinator
     private HandlerProjection ProjectHandler(HandlerState handler, DateTimeOffset at)
     {
         RaidProjection? raidProjection = null;
-        if (handler.CurrentRaidId is { } raidId && raids.TryGetValue(raidId, out var world))
+        if (handler.CurrentRaidId is { } raidId && raids.Find(raidId) is { } world)
         {
             SyncRaidEventsToHandlerJournal(handler, world.Simulation);
             raidProjection = world.Simulation.Project(handler.PlayerId, at);
@@ -2105,7 +2237,7 @@ public sealed class RaidCoordinator
         return new HandlerProjection(handler.Slot, handler.PlayerId, DisplayName(handler.Slot), handler.DutyEnabled,
             status, handler.HomeAvailableAt, handler.CurrentRaidId, raidProjection,
             handler.LastExtractedLoot, handler.Events.ToArray(), at,
-            handler.LastReturnSummary, handler.Journal.ToArray(),
+            handler.LastReturnSummary, privateEvents.Read(handler.PlayerId),
             handler.Coins, handler.Stash.TotalValue, handler.Stash.Count, HomeStash.MaxCapacity,
             handler.Stash.Items, handler.Stash.GetGroups(),
             equippedWeapon, handler.OwnedWeapons.ToArray(), supplyList, stagedList, shopCatalogView,
@@ -2197,7 +2329,6 @@ public sealed class RaidCoordinator
             handler.HomeAvailableAt = arrivedAt + HomeInterval;
             handler.PreparationStartedVisit = 0;
             handler.PreparationCompletedVisit = 0;
-            handler.PreparationEventIds.Clear();
             handler.LatestPreparationDecisions.Clear();
             handler.PendingErrands.Clear();
             handler.HubErrandLabel = null;
@@ -2271,18 +2402,11 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
-            if (state.CurrentRaidId is { } raidId && raids.TryGetValue(raidId, out var world))
+            if (state.CurrentRaidId is { } raidId && raids.Find(raidId) is { } world)
             {
                 SyncRaidEventsToHandlerJournal(state, world.Simulation);
             }
-            var entries = state.Journal.Where(e => e.Sequence > sinceSequence)
-                .OrderBy(e => e.Sequence)
-                .Take(Math.Clamp(limit, 1, 200))
-                .ToArray();
-            var total = state.Journal.Count;
-            var nextSeq = entries.Length > 0 ? entries.Max(e => e.Sequence) : sinceSequence;
-            var hasMore = state.Journal.Any(e => e.Sequence > nextSeq);
-            return new PagedCommsResponse(entries, total, nextSeq, hasMore);
+            return privateEvents.Page(state.PlayerId, sinceSequence, limit);
         }
     }
 
@@ -2298,7 +2422,7 @@ public sealed class RaidCoordinator
         var pointsToAdd = (int)(elapsedSeconds / SignalRegenerationInterval.TotalSeconds);
         if (pointsToAdd > 0)
         {
-            handler.SignalCurrent = Math.Min(handler.SignalMax, handler.SignalCurrent + pointsToAdd);
+            Balance(handler).CreditFreeSignal(pointsToAdd);
             handler.LastSignalRegenAt = handler.LastSignalRegenAt.AddSeconds(
                 pointsToAdd * SignalRegenerationInterval.TotalSeconds);
         }
@@ -2323,14 +2447,15 @@ public sealed class RaidCoordinator
 
         lock (gate)
         {
-            var state = GetAuthorizedHandler(accessToken);
-            var now = time.GetUtcNow();
-            RegenerateSignal(state, now);
-
-            if (state.ProcessedSupportCommands.TryGetValue(request.CommandId, out var existing))
+            return InTransaction(() =>
             {
+                var state = GetAuthorizedHandler(accessToken);
+                var now = time.GetUtcNow();
+                RegenerateSignal(state, now);
+
+            if (requestReceipts.TryGet<HandlerSupportActionResponse>(
+                    state.PlayerId, "support-action", request.CommandId, out var existing))
                 return existing;
-            }
 
             if (request.ActionType is "Spend" or "Save")
             {
@@ -2340,7 +2465,8 @@ public sealed class RaidCoordinator
                     var rejectionMessage = outcome;
                     var rejected = new HandlerSupportActionResponse(
                         request.CommandId, request.ActionType, false, state.SignalCurrent, rejectionMessage, outcome);
-                    state.ProcessedSupportCommands[request.CommandId] = rejected;
+                    requestReceipts.Store(
+                        state.PlayerId, "support-action", request.CommandId, rejected);
                     state.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
                         request.CommandId, request.ActionType, outcome, now));
                     state.Events.Add(new HandlerEventView(
@@ -2360,7 +2486,8 @@ public sealed class RaidCoordinator
                     var rejected = new HandlerSupportActionResponse(
                         request.CommandId, request.ActionType, false, state.SignalCurrent,
                         rejectionMessage, outcome);
-                    state.ProcessedSupportCommands[request.CommandId] = rejected;
+                    requestReceipts.Store(
+                        state.PlayerId, "support-action", request.CommandId, rejected);
                     state.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
                         request.CommandId, request.ActionType, outcome, now));
                     state.Events.Add(new HandlerEventView(
@@ -2370,7 +2497,7 @@ public sealed class RaidCoordinator
                     return rejected;
                 }
 
-                state.SignalCurrent -= EconomyNudgeSignalCost;
+                Balance(state).SpendSignal(EconomyNudgeSignalCost);
                 state.PendingEconomyNudge = new PendingEconomyNudge(request.CommandId, request.ActionType, now);
                 var message =
                     $"{request.ActionType} accepted ({EconomyNudgeSignalCost} Signal spent). It shifts the reserve by " +
@@ -2378,7 +2505,8 @@ public sealed class RaidCoordinator
                     "percentage points for the next economy decision pass only.";
                 var accepted = new HandlerSupportActionResponse(
                     request.CommandId, request.ActionType, true, state.SignalCurrent, message, "pending");
-                state.ProcessedSupportCommands[request.CommandId] = accepted;
+                requestReceipts.Store(
+                    state.PlayerId, "support-action", request.CommandId, accepted);
                 state.Events.Add(new HandlerEventView(
                     state.Events.Count + 1, now, "HandlerSupportAction", message));
                 AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support", message,
@@ -2391,7 +2519,7 @@ public sealed class RaidCoordinator
                 throw new RaidCommandException("InvalidActionType");
             }
 
-            if (state.CurrentRaidId is null || !raids.TryGetValue(state.CurrentRaidId, out var world))
+            if (state.CurrentRaidId is null || raids.Find(state.CurrentRaidId) is not { } world)
             {
                 throw new RaidCommandException("RaiderNotInRaid");
             }
@@ -2429,7 +2557,7 @@ public sealed class RaidCoordinator
                 throw new RaidCommandException("HandlerActionPending");
             }
 
-            state.SignalCurrent -= cost;
+            Balance(state).SpendSignal(cost);
             world.Simulation.Advance(now);
 
             var msg = request.ActionType switch
@@ -2449,11 +2577,17 @@ public sealed class RaidCoordinator
                 Message: msg
             );
 
-            state.ProcessedSupportCommands[request.CommandId] = response;
+            requestReceipts.Store(
+                state.PlayerId, "support-action", request.CommandId, response);
             state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerSupportAction", msg));
             AddJournalEntry(state, world.Simulation.RaidId, now, "HandlerSupportAction", "Support", msg, $"hub:support:{request.CommandId}");
 
             return response;
+            }, checkpoint: StorageCheckpoint.Balances
+            | StorageCheckpoint.Receipts
+            | StorageCheckpoint.Events
+            | StorageCheckpoint.RaiderState
+            | StorageCheckpoint.WorldState);
         }
     }
 
@@ -2466,15 +2600,16 @@ public sealed class RaidCoordinator
 
         lock (gate)
         {
-            var state = GetAuthorizedHandler(accessToken);
-            var now = time.GetUtcNow();
-
-            if (state.ProcessedPocketCommands.TryGetValue(request.CommandId, out var existing))
+            return InTransaction(() =>
             {
-                return existing;
-            }
+                var state = GetAuthorizedHandler(accessToken);
+                var now = time.GetUtcNow();
 
-            if (state.CurrentRaidId is null || !raids.TryGetValue(state.CurrentRaidId, out var world))
+            if (requestReceipts.TryGet<DesignateHiddenPocketResponse>(
+                    state.PlayerId, "hidden-pocket", request.CommandId, out var existing))
+                return existing;
+
+            if (state.CurrentRaidId is null || raids.Find(state.CurrentRaidId) is not { } world)
             {
                 throw new RaidCommandException("RaiderNotInRaid");
             }
@@ -2498,11 +2633,16 @@ public sealed class RaidCoordinator
                 Message: msg
             );
 
-            state.ProcessedPocketCommands[request.CommandId] = response;
+            requestReceipts.Store(
+                state.PlayerId, "hidden-pocket", request.CommandId, response);
             state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HiddenPocketDesignated", msg));
             AddJournalEntry(state, world.Simulation.RaidId, now, "HiddenPocketDesignated", "Support", msg, $"hub:pocket:{request.CommandId}");
 
-            return response;
+                return response;
+            }, checkpoint: StorageCheckpoint.Receipts
+                | StorageCheckpoint.Events
+                | StorageCheckpoint.RaiderState
+                | StorageCheckpoint.WorldState);
         }
     }
 
@@ -2557,7 +2697,7 @@ public sealed class RaidCoordinator
                 else simulation.FinishNarration(evt.Sequence, Current() ? "Fallback" : "Expired",
                     !Current() ? (simulation.Completed ? "WorldCompleted" : "StaleAfterGeneration") :
                     result.FailureReason ?? (rejectionReason is null ? "NoAcceptedAside" : $"RejectedAtDelivery:{rejectionReason}"));
-                foreach (var state in handlers.Values)
+                foreach (var state in handlers.All())
                     if (simulation.HasRaider(state.PlayerId))
                         SyncRaidEventsToHandlerJournal(state, simulation);
             }
@@ -2664,7 +2804,7 @@ public sealed class RaidCoordinator
         }
     }
 
-    private static void AddJournalEntry(
+    private void AddJournalEntry(
         HandlerState handler,
         string? raidId,
         DateTimeOffset at,
@@ -2706,21 +2846,8 @@ public sealed class RaidCoordinator
             if (tier != DiaryEventTier.Diary)
                 return;
         }
-        if (handler.JournalIndexes.TryGetValue(sourceEventId, out var index))
-        {
-            var previous = handler.Journal[index];
-            if (previous.Text == text && previous.FactsText == factsText && previous.Flavor == flavor &&
-                previous.NarrativeSource == narrativeSource && previous.EnrichmentStatus == enrichmentStatus &&
-                previous.EnrichmentReason == enrichmentReason) return;
-            handler.Journal[index] = previous with
-            {
-                Text = text, FactsText = factsText, Flavor = flavor,
-                NarrativeSource = narrativeSource, EnrichmentStatus = enrichmentStatus, EnrichmentReason = enrichmentReason
-            };
-            return;
-        }
         var entry = new HandlerJournalEntryView(
-            handler.Journal.Count + 1,
+            privateEvents.Count(handler.PlayerId) + 1,
             sourceEventId,
             raidId,
             at,
@@ -2747,8 +2874,7 @@ public sealed class RaidCoordinator
             enrichmentStatus,
             enrichmentReason
         );
-        handler.JournalIndexes.Add(sourceEventId, handler.Journal.Count);
-        handler.Journal.Add(entry);
+        privateEvents.Upsert(handler.PlayerId, entry);
     }
 
     private static string FactsOnly(string text) =>
@@ -2775,7 +2901,16 @@ public sealed class RaidCoordinator
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static bool FixedTimeEquals(string left, string right) =>
         CryptographicOperations.FixedTimeEquals(Convert.FromHexString(left), Convert.FromHexString(right));
-    private sealed record RaidState(string? InviteHash, RaidSimulation Simulation);
+    private sealed record RaidState(
+        string? InviteHash,
+        RaidSimulation Simulation) : ITransactionalAggregate
+    {
+        object ITransactionalAggregate.SnapshotState() =>
+            ((ITransactionalAggregate)Simulation).SnapshotState();
+
+        void ITransactionalAggregate.RestoreState(object snapshot) =>
+            ((ITransactionalAggregate)Simulation).RestoreState(snapshot);
+    }
     private sealed record PlayerPrincipal(string RaidId, string PlayerId);
     private sealed record PreparationErrand(
         DateTimeOffset DueAt, string Label, Action<DateTimeOffset> Commit, bool Paced, bool Optional);
@@ -2818,7 +2953,7 @@ public sealed class RaidCoordinator
         string FactsText);
     internal sealed record CommittedRaidEvent(string RaidId, RaidEventView Event);
 
-    private sealed class TraderCycleStock(TraderStockSnapshot snapshot)
+    private sealed class TraderCycleStock(TraderStockSnapshot snapshot) : ITransactionalAggregate
     {
         private readonly Dictionary<string, int> remaining = snapshot.Items
             .Where(item => item.Quantity is not null)
@@ -2839,6 +2974,16 @@ public sealed class RaidCoordinator
             return true;
         }
 
+        object ITransactionalAggregate.SnapshotState() =>
+            new Dictionary<string, int>(remaining, StringComparer.OrdinalIgnoreCase);
+
+        void ITransactionalAggregate.RestoreState(object snapshot)
+        {
+            remaining.Clear();
+            foreach (var quantity in (Dictionary<string, int>)snapshot)
+                remaining.Add(quantity.Key, quantity.Value);
+        }
+
         public TraderStockView Project() => new(
             snapshot.CycleIndex,
             snapshot.Items.Select(item => new TraderStockItemView(
@@ -2849,7 +2994,11 @@ public sealed class RaidCoordinator
                 item.UnitPrice)).ToArray());
     }
 
-    private sealed class HandlerState(string slot, string playerId, string enrollmentRequestId, string accessToken)
+    private sealed class HandlerState(
+        string slot,
+        string playerId,
+        string enrollmentRequestId,
+        string accessToken) : ITransactionalAggregate
     {
         public string Slot { get; } = slot;
         public string PlayerId { get; } = playerId;
@@ -2872,7 +3021,6 @@ public sealed class RaidCoordinator
         public int HomeVisit { get; set; }
         public int PreparationStartedVisit { get; set; }
         public int PreparationCompletedVisit { get; set; }
-        public HashSet<string> PreparationEventIds { get; } = new(StringComparer.Ordinal);
         public List<PreparationDecisionView> LatestPreparationDecisions { get; } = [];
         public List<PreparationErrand> PendingErrands { get; } = [];
         public string? HubErrandLabel { get; set; }
@@ -2887,41 +3035,264 @@ public sealed class RaidCoordinator
         public List<HubActivityCommit> HubActivityCommits { get; } = [];
         public HashSet<string> HubPlacesVisitedThisStay { get; } = new(StringComparer.Ordinal);
         public bool LastRaidWeaponWore { get; set; }
-        public HashSet<string> ProcessedReadyCommands { get; } = new(StringComparer.Ordinal);
         public string? CurrentRaidId { get; set; }
         public IReadOnlyList<ItemView> LastExtractedLoot { get; set; } = [];
         public List<HandlerEventView> Events { get; } = [];
-        public List<HandlerJournalEntryView> Journal { get; } = [];
-        public Dictionary<string, int> JournalIndexes { get; } = new(StringComparer.Ordinal);
         public ReturnSummaryView? LastReturnSummary { get; set; }
         public RaiderPersonality? Personality { get; set; }
-        public int Coins { get; set; }
-        public HomeStash Stash { get; } = new();
-        public HashSet<string> SettledRaidIds { get; } = new(StringComparer.Ordinal);
         public RaiderStatistics Stats { get; } = new();
-
-        public List<OwnedWeapon> OwnedWeapons { get; } = [Domain.ShopCatalog.CreateWeaponInstance(Domain.ShopCatalog.GetStarterWeapon())];
-        public string? EquippedWeaponInstanceId { get; set; }
-        public string? DeployedWeaponCatalogId { get; set; }
+        public RaiderInventoryState InventoryState { get; set; } = null!;
+        public RaiderBalanceState BalanceState { get; set; } = null!;
+        public int Coins
+        {
+            get => BalanceState.Coins;
+            set => BalanceState.Coins = value;
+        }
+        public HomeStash Stash => InventoryState.Stash;
+        public List<OwnedWeapon> OwnedWeapons => InventoryState.OwnedWeapons;
+        public string? EquippedWeaponInstanceId
+        {
+            get => InventoryState.EquippedWeaponInstanceId;
+            set => InventoryState.EquippedWeaponInstanceId = value;
+        }
+        public string? DeployedWeaponCatalogId
+        {
+            get => InventoryState.DeployedWeaponCatalogId;
+            set => InventoryState.DeployedWeaponCatalogId = value;
+        }
         /// <summary>Raider-owned shield and durability, persisted across raids. KO clears it; admission never repairs it.</summary>
-        public ShieldLoadout Shield { get; set; } = ShieldRules.InitialLoadout;
+        public ShieldLoadout Shield
+        {
+            get => InventoryState.Shield;
+            set => InventoryState.Shield = value;
+        }
         /// <summary>The shield state committed at the most recent admission; the settlement baseline for wear.</summary>
-        public ShieldLoadout DeployedShield { get; set; } = ShieldRules.InitialLoadout;
+        public ShieldLoadout DeployedShield
+        {
+            get => InventoryState.DeployedShield;
+            set => InventoryState.DeployedShield = value;
+        }
         /// <summary>Home visit whose single shield-desk decision has committed; guards against repeat commits.</summary>
-        public int ShieldDecisionVisit { get; set; } = -1;
-        public Dictionary<string, int> SupplyStock { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public Dictionary<string, int> StagedSupplies { get; } = new(StringComparer.OrdinalIgnoreCase);
-        public int SignalCurrent { get; set; } = 3;
+        public int ShieldDecisionVisit
+        {
+            get => InventoryState.ShieldDecisionVisit;
+            set => InventoryState.ShieldDecisionVisit = value;
+        }
+        public Dictionary<string, int> SupplyStock => InventoryState.SupplyStock;
+        public Dictionary<string, int> StagedSupplies => InventoryState.StagedSupplies;
+        public int SignalCurrent
+        {
+            get => BalanceState.SignalCurrent;
+            set => BalanceState.SignalCurrent = value;
+        }
         public RaiderVoiceState? VoiceState { get; set; }
-        public int SignalMax { get; set; } = 9;
-        public DateTimeOffset LastSignalRegenAt { get; set; }
+        public int SignalMax
+        {
+            get => BalanceState.SignalMax;
+            set => BalanceState.SignalMax = value;
+        }
+        public DateTimeOffset LastSignalRegenAt
+        {
+            get => BalanceState.LastSignalRegenAt;
+            set => BalanceState.LastSignalRegenAt = value;
+        }
         public PendingEconomyNudge? PendingEconomyNudge { get; set; }
         public List<EconomyNudgeTelemetry> EconomyNudgeOutcomes { get; } = [];
-        public Dictionary<string, HandlerSupportActionResponse> ProcessedSupportCommands { get; } = new(StringComparer.Ordinal);
-        public Dictionary<string, DesignateHiddenPocketResponse> ProcessedPocketCommands { get; } = new(StringComparer.Ordinal);
+
+        object ITransactionalAggregate.SnapshotState() => new HandlerStateSnapshot(
+            EnrolledAt,
+            LastAdmittedAt,
+            HighAdmissionsStarted,
+            OfferedHighRaidIds.ToArray(),
+            GateBlockedHighRaidIds.ToArray(),
+            AgeBlockedHighRaidIds.ToArray(),
+            HighAdmissionEvents.ToArray(),
+            DutyEnabled,
+            IsHome,
+            HomeReadinessLogged,
+            HomeAvailableAt,
+            HomeArrivedAt,
+            HomeVisit,
+            PreparationStartedVisit,
+            PreparationCompletedVisit,
+            LatestPreparationDecisions.ToArray(),
+            PendingErrands.ToArray(),
+            HubErrandLabel,
+            NextHubActivityAt,
+            HubActivitySequence,
+            DiaryPacing is null
+                ? null
+                : new TransactionalObjectSnapshot(
+                    DiaryPacing,
+                    ((ITransactionalAggregate)DiaryPacing).SnapshotState()),
+            new Dictionary<string, DiaryEventTier>(PacingEventTiers, StringComparer.Ordinal),
+            PacingVisitedLocations.ToArray(),
+            new Dictionary<string, CommittedRaidEvent>(CommittedRaidEvents, StringComparer.Ordinal),
+            HubActivityThreadSnapshot.Capture(HubThread),
+            HubActivityCommits.ToArray(),
+            HubPlacesVisitedThisStay.ToArray(),
+            LastRaidWeaponWore,
+            CurrentRaidId,
+            LastExtractedLoot.ToArray(),
+            Events.ToArray(),
+            LastReturnSummary,
+            Personality,
+            new TransactionalObjectSnapshot(
+                Stats,
+                ((ITransactionalAggregate)Stats).SnapshotState()),
+            VoiceState,
+            PendingEconomyNudge,
+            EconomyNudgeOutcomes.ToArray());
+
+        void ITransactionalAggregate.RestoreState(object snapshot)
+        {
+            var state = (HandlerStateSnapshot)snapshot;
+            EnrolledAt = state.EnrolledAt;
+            LastAdmittedAt = state.LastAdmittedAt;
+            HighAdmissionsStarted = state.HighAdmissionsStarted;
+            OfferedHighRaidIds.Clear();
+            foreach (var raidId in state.OfferedHighRaidIds) OfferedHighRaidIds.Add(raidId);
+            GateBlockedHighRaidIds.Clear();
+            foreach (var raidId in state.GateBlockedHighRaidIds) GateBlockedHighRaidIds.Add(raidId);
+            AgeBlockedHighRaidIds.Clear();
+            foreach (var raidId in state.AgeBlockedHighRaidIds) AgeBlockedHighRaidIds.Add(raidId);
+            HighAdmissionEvents.Clear();
+            HighAdmissionEvents.AddRange(state.HighAdmissionEvents);
+            DutyEnabled = state.DutyEnabled;
+            IsHome = state.IsHome;
+            HomeReadinessLogged = state.HomeReadinessLogged;
+            HomeAvailableAt = state.HomeAvailableAt;
+            HomeArrivedAt = state.HomeArrivedAt;
+            HomeVisit = state.HomeVisit;
+            PreparationStartedVisit = state.PreparationStartedVisit;
+            PreparationCompletedVisit = state.PreparationCompletedVisit;
+            LatestPreparationDecisions.Clear();
+            LatestPreparationDecisions.AddRange(state.LatestPreparationDecisions);
+            PendingErrands.Clear();
+            PendingErrands.AddRange(state.PendingErrands);
+            HubErrandLabel = state.HubErrandLabel;
+            NextHubActivityAt = state.NextHubActivityAt;
+            HubActivitySequence = state.HubActivitySequence;
+            if (state.DiaryPacing is null)
+            {
+                DiaryPacing = null;
+            }
+            else
+            {
+                state.DiaryPacing.State.RestoreState(state.DiaryPacing.Snapshot);
+                DiaryPacing = (DiaryPacingState)state.DiaryPacing.State;
+            }
+            PacingEventTiers.Clear();
+            foreach (var tier in state.PacingEventTiers) PacingEventTiers.Add(tier.Key, tier.Value);
+            PacingVisitedLocations.Clear();
+            foreach (var location in state.PacingVisitedLocations) PacingVisitedLocations.Add(location);
+            CommittedRaidEvents.Clear();
+            foreach (var committed in state.CommittedRaidEvents)
+                CommittedRaidEvents.Add(committed.Key, committed.Value);
+            HubThread = state.HubThread?.Restore();
+            HubActivityCommits.Clear();
+            HubActivityCommits.AddRange(state.HubActivityCommits);
+            HubPlacesVisitedThisStay.Clear();
+            foreach (var place in state.HubPlacesVisitedThisStay) HubPlacesVisitedThisStay.Add(place);
+            LastRaidWeaponWore = state.LastRaidWeaponWore;
+            CurrentRaidId = state.CurrentRaidId;
+            LastExtractedLoot = state.LastExtractedLoot;
+            Events.Clear();
+            Events.AddRange(state.Events);
+            LastReturnSummary = state.LastReturnSummary;
+            Personality = state.Personality;
+            state.Stats.State.RestoreState(state.Stats.Snapshot);
+            VoiceState = state.VoiceState;
+            PendingEconomyNudge = state.PendingEconomyNudge;
+            EconomyNudgeOutcomes.Clear();
+            EconomyNudgeOutcomes.AddRange(state.EconomyNudgeOutcomes);
+        }
     }
 
     private sealed record PendingEconomyNudge(string CommandId, string ActionType, DateTimeOffset RequestedAt);
+
+    private sealed record TransactionalObjectSnapshot(ITransactionalAggregate State, object Snapshot);
+
+    private sealed record HandlerStateSnapshot(
+        DateTimeOffset EnrolledAt,
+        DateTimeOffset? LastAdmittedAt,
+        int HighAdmissionsStarted,
+        IReadOnlyList<string> OfferedHighRaidIds,
+        IReadOnlyList<string> GateBlockedHighRaidIds,
+        IReadOnlyList<string> AgeBlockedHighRaidIds,
+        IReadOnlyList<HighAdmissionEvent> HighAdmissionEvents,
+        bool DutyEnabled,
+        bool IsHome,
+        bool HomeReadinessLogged,
+        DateTimeOffset? HomeAvailableAt,
+        DateTimeOffset? HomeArrivedAt,
+        int HomeVisit,
+        int PreparationStartedVisit,
+        int PreparationCompletedVisit,
+        IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
+        IReadOnlyList<PreparationErrand> PendingErrands,
+        string? HubErrandLabel,
+        DateTimeOffset? NextHubActivityAt,
+        int HubActivitySequence,
+        TransactionalObjectSnapshot? DiaryPacing,
+        IReadOnlyDictionary<string, DiaryEventTier> PacingEventTiers,
+        IReadOnlyList<string> PacingVisitedLocations,
+        IReadOnlyDictionary<string, CommittedRaidEvent> CommittedRaidEvents,
+        HubActivityThreadSnapshot? HubThread,
+        IReadOnlyList<HubActivityCommit> HubActivityCommits,
+        IReadOnlyList<string> HubPlacesVisitedThisStay,
+        bool LastRaidWeaponWore,
+        string? CurrentRaidId,
+        IReadOnlyList<ItemView> LastExtractedLoot,
+        IReadOnlyList<HandlerEventView> Events,
+        ReturnSummaryView? LastReturnSummary,
+        RaiderPersonality? Personality,
+        TransactionalObjectSnapshot Stats,
+        RaiderVoiceState? VoiceState,
+        PendingEconomyNudge? PendingEconomyNudge,
+        IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes);
+
+    private sealed record HubActivityThreadSnapshot(
+        string ActivityId,
+        string Name,
+        string Location,
+        DateTimeOffset StartedAt,
+        DateTimeOffset ExpectedEndsAt,
+        int TotalTicks,
+        string Summary,
+        string EndingLine,
+        string InterruptedLine,
+        IReadOnlyList<HubThreadLog> Logs)
+    {
+        public static HubActivityThreadSnapshot? Capture(HubActivityThreadState? thread) =>
+            thread is null ? null : new(
+                thread.ActivityId,
+                thread.Name,
+                thread.Location,
+                thread.StartedAt,
+                thread.ExpectedEndsAt,
+                thread.TotalTicks,
+                thread.Summary,
+                thread.EndingLine,
+                thread.InterruptedLine,
+                thread.Logs.ToArray());
+
+        public HubActivityThreadState Restore()
+        {
+            var thread = new HubActivityThreadState(
+                ActivityId,
+                Name,
+                Location,
+                StartedAt,
+                ExpectedEndsAt,
+                TotalTicks,
+                Summary,
+                EndingLine,
+                InterruptedLine);
+            thread.Logs.AddRange(Logs);
+            return thread;
+        }
+    }
 }
 
 public sealed record RaidRevision(string RaidId, int Revision);

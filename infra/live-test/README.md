@@ -19,7 +19,8 @@ Do not run a real deployment until a human provides and approves all of:
    before enabling the GitHub deployment gate.
 4. Configure a distinct GitHub OIDC application with the exact federated
    subject below.
-5. Create a GitHub `live-test` environment with required reviewers.
+5. Create a GitHub `live-test` environment for the dedicated OIDC subject and
+   deployment branch policy.
 
 The observed GitHub OIDC immutable prefix is:
 
@@ -87,7 +88,7 @@ be rotated or removed if not otherwise retained.
 
 ## GitHub environment variables
 
-Create the protected `live-test` environment and define:
+Create the `live-test` environment and define:
 
 - `AZURE_CLIENT_ID`: the OIDC deployment application, not necessarily the Easy
   Auth client.
@@ -98,11 +99,12 @@ Create the protected `live-test` environment and define:
 - `AZURE_CONTAINER_ENVIRONMENT_NAME`.
 - `AZURE_CONTAINER_REGISTRY_NAME`.
 
-Set the repository Actions variable `LIVE_TEST_DEPLOYMENT_APPROVED` to `true`
-only after required reviewers and private ingress are configured. These values
-are already configured on GitHub: the `live-test` environment requires DanJ210
-review, uses OIDC application `3674676f-07cc-42d1-b91a-e13f6b34ca06`, and has the
-exact immutable environment subject. The repository approval variable is `true`.
+Every successful same-repository `main` CI run deploys automatically. The
+`live-test` environment remains the OIDC boundary but has no manual reviewer;
+the workflow still fails closed on Container Apps configuration and private
+ingress. The environment uses OIDC application
+`3674676f-07cc-42d1-b91a-e13f6b34ca06` with the exact immutable environment
+subject. The former `LIVE_TEST_DEPLOYMENT_APPROVED` variable is not consulted.
 
 The deployment identity needs only:
 

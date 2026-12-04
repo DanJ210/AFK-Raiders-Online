@@ -52,6 +52,17 @@ esac
   }
 }
 
+test('deployment runs automatically after a successful same-repository main CI push', () => {
+  assert.match(workflow, /workflows:\n\s+- CI/)
+  assert.match(workflow, /types:\n\s+- completed/)
+  assert.match(workflow, /branches:\n\s+- main/)
+  assert.match(workflow, /github\.event\.workflow_run\.conclusion == 'success'/)
+  assert.match(workflow, /github\.event\.workflow_run\.event == 'push'/)
+  assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/)
+  assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/)
+  assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
+})
+
 test('deployment gate accepts the expected private live-test topology', { skip: process.platform === 'win32' }, () => {
   const result = runGate()
   assert.equal(result.status, 0, result.stderr)

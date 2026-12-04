@@ -391,7 +391,7 @@ public sealed record RaiderRunTelemetry(
 
 public sealed record HighAdmissionEvent(DateTimeOffset At, string RaidId, string Kind);
 
-public sealed class RaiderStatistics
+public sealed class RaiderStatistics : ITransactionalAggregate
 {
     public const string SessionScope = "ServerSession";
     private static readonly string[] DangerOrder = ["Low", "Medium", "High"];
@@ -435,6 +435,29 @@ public sealed class RaiderStatistics
 
     public void RecordEconomy(Func<EconomyStatsView, EconomyStatsView> change) => Economy = change(Economy);
 
+    object ITransactionalAggregate.SnapshotState() => new RaiderStatisticsSnapshot(
+        new Dictionary<string, DangerStatsView>(byDanger, StringComparer.Ordinal),
+        settledRaids.ToArray(),
+        InitialAssetValue,
+        InitialWeaponCount,
+        Since,
+        Economy,
+        ShieldStreaks);
+
+    void ITransactionalAggregate.RestoreState(object snapshot)
+    {
+        var state = (RaiderStatisticsSnapshot)snapshot;
+        byDanger.Clear();
+        foreach (var danger in state.ByDanger) byDanger.Add(danger.Key, danger.Value);
+        settledRaids.Clear();
+        settledRaids.AddRange(state.SettledRaids);
+        InitialAssetValue = state.InitialAssetValue;
+        InitialWeaponCount = state.InitialWeaponCount;
+        Since = state.Since;
+        Economy = state.Economy;
+        ShieldStreaks = state.ShieldStreaks;
+    }
+
     public RaiderStatsView Project()
     {
         var ordered = byDanger.Values
@@ -444,4 +467,13 @@ public sealed class RaiderStatistics
         var total = ordered.Aggregate(DangerStatsView.Empty("All"), (sum, d) => sum.Merge(d));
         return new RaiderStatsView(SessionScope, Since, total, ordered, Economy, ShieldStreaks);
     }
+
+    private sealed record RaiderStatisticsSnapshot(
+        IReadOnlyDictionary<string, DangerStatsView> ByDanger,
+        IReadOnlyList<SettledRaidRecord> SettledRaids,
+        int InitialAssetValue,
+        int InitialWeaponCount,
+        DateTimeOffset? Since,
+        EconomyStatsView Economy,
+        ShieldStreakView ShieldStreaks);
 }

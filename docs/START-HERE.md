@@ -24,6 +24,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [DIARY_PACING_P1P2_REPORT.md](DIARY_PACING_P1P2_REPORT.md) | P1/P2 implementation, default-off pacing/thread contracts, 24-hour measurement, frozen-outcome identity, mobile check, and designer-review target gaps. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_P1P2_REPORT.md) |
 | [DIARY_PACING_P3_REPORT.md](DIARY_PACING_P3_REPORT.md) | P3 event-tier diagnosis/routing, complete Hub-thread coverage, bounded pacing retune, 24-hour metrics, and remaining volume/repetition review blockers. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_P3_REPORT.md) |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
+| [S6-1-report.md](S6-1-report.md) | Implemented storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. Awaiting designer review. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
 
 ### docs/balance/
 
@@ -78,6 +79,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P1P2_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P3_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6_DECISION_PACK.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6-1-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-0-baseline.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-1-measurements.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-1S-measurements.md
@@ -115,7 +117,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Status, step progress, and balance numbers are not copied here so this file does not go stale.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Status, step progress, and balance numbers are not copied here so this file does not go stale. S6-1 is implemented locally and awaiting review; S6-2 is not active.
 
 ## Starter message for a new chat
 

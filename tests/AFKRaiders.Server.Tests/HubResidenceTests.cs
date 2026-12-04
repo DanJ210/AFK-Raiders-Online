@@ -133,6 +133,32 @@ public sealed class HubResidenceTests
     }
 
     [Fact]
+    public void ReadyUpAtAdmissionDeadlineKeepsSchedulerCommitWhenCommandIsRejected()
+    {
+        var clock = new ManualTime();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "one");
+        coordinator.ReadyUp(handler.AccessToken, new("ready"));
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        var failure = Assert.Throws<RaidCommandException>(() =>
+            coordinator.ReadyUp(handler.AccessToken, new("too-late")));
+
+        Assert.Equal("RaiderNotAtHome", failure.Reason);
+        var admitted = coordinator.GetHandlerProjection(handler.AccessToken);
+        Assert.False(admitted.IsHome);
+        Assert.NotNull(admitted.CurrentRaidId);
+        Assert.NotNull(admitted.Raid);
+        Assert.Contains(admitted.Raid.Players, player => player.PlayerId == admitted.PlayerId);
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        Assert.Equal(
+            admitted.CurrentRaidId,
+            coordinator.GetHandlerProjection(handler.AccessToken).CurrentRaidId);
+    }
+
+    [Fact]
     public void InsufficientSignalDoesNotChangeDutyOrDeadlineAndRegenerationAllowsRetry()
     {
         var clock = new ManualTime();
