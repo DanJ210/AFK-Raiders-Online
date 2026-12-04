@@ -60,9 +60,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -n "$AZURE_RESOURCE_GROUP"
-          test -n "${{ vars.AZURE_CONTAINER_APP_NAME }}"
-          test -n "${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}"
+          test -n "$AZURE_RESOURCE_GROUP" || { echo "::error::AZURE_RESOURCE_GROUP is required"; exit 1; }
+          test -n "${{ vars.AZURE_CONTAINER_APP_NAME }}" || { echo "::error::AZURE_CONTAINER_APP_NAME is required"; exit 1; }
+          test -n "${{ vars.AZURE_CONTAINER_REGISTRY_NAME }}" || { echo "::error::AZURE_CONTAINER_REGISTRY_NAME is required"; exit 1; }
+          test -n "${{ vars.AZURE_CONTAINER_ENVIRONMENT_NAME }}" || { echo "::error::AZURE_CONTAINER_ENVIRONMENT_NAME is required"; exit 1; }
 
           environment_name="$(az containerapp env show \
             --resource-group "$AZURE_RESOURCE_GROUP" \
@@ -97,14 +98,14 @@ jobs:
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --query "length([?action=='Allow'])" -o tsv)"
 
-          test -n "$environment_name"
-          test "$aspnet_environment" = "LiveTesting"
-          test "$live_test_enabled" = "true"
-          test "$min_replicas" = "1"
-          test "$max_replicas" = "1"
-          test "$external" = "true"
-          test "$target_port" = "8080"
-          test "$allow_rules" -ge 1
+          test -n "$environment_name" || { echo "::error::Container Apps environment not found"; exit 1; }
+          test "$aspnet_environment" = "LiveTesting" || { echo "::error::ASPNETCORE_ENVIRONMENT must be LiveTesting"; exit 1; }
+          test "$live_test_enabled" = "true" || { echo "::error::LiveTesting__Enabled must be true"; exit 1; }
+          test "$min_replicas" = "1" || { echo "::error::Minimum replicas must be 1"; exit 1; }
+          test "$max_replicas" = "1" || { echo "::error::Maximum replicas must be 1"; exit 1; }
+          test "$external" = "true" || { echo "::error::External ingress must be enabled"; exit 1; }
+          test "$target_port" = "8080" || { echo "::error::Ingress target port must be 8080"; exit 1; }
+          [[ "$allow_rules" =~ ^[0-9]+$ ]] && test "$allow_rules" -ge 1 || { echo "::error::At least one IP allow rule is required"; exit 1; }
 
           printf 'Private IP ingress, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
 
@@ -137,7 +138,7 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --query "length([?action=='Allow'])" -o tsv)"
-          test "$allow_rules" -ge 1
+          [[ "$allow_rules" =~ ^[0-9]+$ ]] && test "$allow_rules" -ge 1 || { echo "::error::IP allow rule missing after deployment"; exit 1; }
           printf 'Private IP allowlist remained configured after deployment.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Record authenticated smoke requirement
