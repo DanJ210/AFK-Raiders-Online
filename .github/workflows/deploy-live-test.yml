@@ -104,7 +104,6 @@ jobs:
           test "$max_replicas" = "1" || { echo "::error::Maximum replicas must be 1"; exit 1; }
           test "$external" = "true" || { echo "::error::External ingress must be enabled"; exit 1; }
           test "$target_port" = "8080" || { echo "::error::Ingress target port must be 8080"; exit 1; }
-          # [[ "$allow_rules" =~ ^[0-9]+$ ]] && test "$allow_rules" -ge 1 || { echo "::error::At least one IP allow rule is required"; exit 1; }
 
           printf 'Private IP ingress, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
 
