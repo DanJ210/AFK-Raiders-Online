@@ -4,7 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace AFKRaiders.Server.Domain;
 
-internal sealed partial class DiaryPacingState(string seedIdentity)
+internal sealed partial class DiaryPacingState(string seedIdentity) : ITransactionalAggregate
 {
     internal const double OrdinaryReleaseThreshold = 3.00;
     internal const double BigMomentThreshold = 3.00;
@@ -181,6 +181,57 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
         QuietCapFires,
         BurstCapBlocks);
 
+    object ITransactionalAggregate.SnapshotState() => new DiaryPacingSnapshot(
+        seenSourceIds.ToArray(),
+        releasedSourceIds.ToArray(),
+        pending.ToArray(),
+        burstReleases.ToArray(),
+        releases.ToArray(),
+        threadLogSourceIds.ToArray(),
+        threadLogs.ToArray(),
+        releasedAsides.ToArray(),
+        firstCommittedEventAt,
+        lastVisibleAt,
+        lastThreadLogAt,
+        nextSoftReleaseAt,
+        nextBigFollowUpAt,
+        remainingBigFollowUps,
+        quietCapSequence,
+        Pressure,
+        BurstCapBlocks,
+        QuietCapFires);
+
+    void ITransactionalAggregate.RestoreState(object snapshot)
+    {
+        var state = (DiaryPacingSnapshot)snapshot;
+        seenSourceIds.Clear();
+        foreach (var sourceId in state.SeenSourceIds) seenSourceIds.Add(sourceId);
+        releasedSourceIds.Clear();
+        foreach (var sourceId in state.ReleasedSourceIds) releasedSourceIds.Add(sourceId);
+        pending.Clear();
+        pending.AddRange(state.Pending);
+        burstReleases.Clear();
+        burstReleases.AddRange(state.BurstReleases);
+        releases.Clear();
+        releases.AddRange(state.Releases);
+        threadLogSourceIds.Clear();
+        foreach (var sourceId in state.ThreadLogSourceIds) threadLogSourceIds.Add(sourceId);
+        threadLogs.Clear();
+        threadLogs.AddRange(state.ThreadLogs);
+        releasedAsides.Clear();
+        releasedAsides.AddRange(state.ReleasedAsides);
+        firstCommittedEventAt = state.FirstCommittedEventAt;
+        lastVisibleAt = state.LastVisibleAt;
+        lastThreadLogAt = state.LastThreadLogAt;
+        nextSoftReleaseAt = state.NextSoftReleaseAt;
+        nextBigFollowUpAt = state.NextBigFollowUpAt;
+        remainingBigFollowUps = state.RemainingBigFollowUps;
+        quietCapSequence = state.QuietCapSequence;
+        Pressure = state.Pressure;
+        BurstCapBlocks = state.BurstCapBlocks;
+        QuietCapFires = state.QuietCapFires;
+    }
+
     internal static bool IsMeaningfulPersonalityChange(RaidEventView evt)
     {
         var match = PersonalityValues().Match(evt.FactsText ?? evt.Text);
@@ -302,6 +353,26 @@ internal sealed partial class DiaryPacingState(string seedIdentity)
         string Facts,
         string Aside,
         bool BigEvent);
+
+    private sealed record DiaryPacingSnapshot(
+        IReadOnlyList<string> SeenSourceIds,
+        IReadOnlyList<string> ReleasedSourceIds,
+        IReadOnlyList<PendingReaction> Pending,
+        IReadOnlyList<DateTimeOffset> BurstReleases,
+        IReadOnlyList<DiaryPacingRelease> Releases,
+        IReadOnlyList<string> ThreadLogSourceIds,
+        IReadOnlyList<DiaryPacingThreadLog> ThreadLogs,
+        IReadOnlyList<string> ReleasedAsides,
+        DateTimeOffset? FirstCommittedEventAt,
+        DateTimeOffset? LastVisibleAt,
+        DateTimeOffset? LastThreadLogAt,
+        DateTimeOffset? NextSoftReleaseAt,
+        DateTimeOffset? NextBigFollowUpAt,
+        int RemainingBigFollowUps,
+        int QuietCapSequence,
+        double Pressure,
+        int BurstCapBlocks,
+        int QuietCapFires);
 }
 
 internal sealed record DiaryPacingRelease(

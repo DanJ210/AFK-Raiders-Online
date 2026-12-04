@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace AFKRaiders.Server.Domain;
 
-public sealed class RaidSimulation
+public sealed class RaidSimulation : ITransactionalAggregate
 {
     public const string RulesVersion = "desperanza-bal-4-arm3-econ3b-v1";
     public static readonly TimeSpan AdmissionWindow = TimeSpan.FromSeconds(20);
@@ -147,6 +147,63 @@ public sealed class RaidSimulation
             .Where(worldItem => opportunityIds.Contains(worldItem.OpportunityId))
             .Select(worldItem => new WorldItem(worldItem.OpportunityId, worldItem.Item))
             .ToList();
+    }
+
+    object ITransactionalAggregate.SnapshotState() => new RaidSimulationSnapshot(
+        nextDecisionAt,
+        nextForecastAt,
+        nextHazardAt,
+        deadlineResolved,
+        RobotDefeatAwardedJackpot,
+        Revision,
+        hazardWarnings.ToArray(),
+        queuedNarration.ToArray(),
+        raiders.Select(SimRaiderSnapshot.Capture).ToArray(),
+        events.ToArray(),
+        items.Select(item => new WorldItemSnapshot(item.OwnerId, item.Lost)).ToArray(),
+        encounters.ToArray(),
+        RobotStateSnapshot.Capture(robot),
+        robotEncounter,
+        sharedExtraction is null ? null : SharedExtractionSnapshot.Capture(sharedExtraction),
+        departed,
+        opportunities.ToDictionary(
+            opportunity => opportunity.Id,
+            OpportunitySnapshot.Capture,
+            StringComparer.Ordinal),
+        pendingHandlerActions.ToArray());
+
+    void ITransactionalAggregate.RestoreState(object snapshot)
+    {
+        var state = (RaidSimulationSnapshot)snapshot;
+        nextDecisionAt = state.NextDecisionAt;
+        nextForecastAt = state.NextForecastAt;
+        nextHazardAt = state.NextHazardAt;
+        deadlineResolved = state.DeadlineResolved;
+        RobotDefeatAwardedJackpot = state.RobotDefeatAwardedJackpot;
+        Revision = state.Revision;
+        hazardWarnings.Clear();
+        hazardWarnings.AddRange(state.HazardWarnings);
+        queuedNarration.Clear();
+        foreach (var sequence in state.QueuedNarration) queuedNarration.Add(sequence);
+        raiders.Clear();
+        foreach (var raider in state.Raiders) raiders.Add(raider.Restore());
+        events.Clear();
+        events.AddRange(state.Events);
+        for (var index = 0; index < items.Count; index++)
+        {
+            items[index].OwnerId = state.Items[index].OwnerId;
+            items[index].Lost = state.Items[index].Lost;
+        }
+        encounters.Clear();
+        encounters.AddRange(state.Encounters);
+        state.Robot.RestoreInto(robot);
+        robotEncounter = state.RobotEncounter;
+        sharedExtraction = state.SharedExtraction?.Restore();
+        departed = state.Departed;
+        foreach (var opportunity in opportunities)
+            state.Opportunities[opportunity.Id].RestoreInto(opportunity);
+        pendingHandlerActions.Clear();
+        pendingHandlerActions.AddRange(state.PendingHandlerActions);
     }
 
     public ILootCatalog Catalog => catalog;
@@ -1882,6 +1939,17 @@ public sealed class RaidSimulation
             }
             ClosesAt ??= at.AddSeconds(SearchSeconds);
         }
+
+        public void Restore(
+            DateTimeOffset? closesAt,
+            bool resolved,
+            IReadOnlyList<string> participantIds)
+        {
+            ClosesAt = closesAt;
+            Resolved = resolved;
+            ParticipantIds.Clear();
+            foreach (var participant in participantIds) ParticipantIds.Add(participant);
+        }
     }
 
     private sealed class WorldItem(string opportunity, ItemView item)
@@ -1999,6 +2067,20 @@ public sealed class RaidSimulation
             ShieldMitigationPermille = definition.MitigationPermille;
             ShieldDurabilityCenti = Math.Clamp(shield.DurabilityCenti, 0, ShieldRules.MaxDurabilityCenti);
         }
+
+        public void RestoreShield(
+            int maxCharge,
+            int charge,
+            ShieldTier tier,
+            int mitigationPermille,
+            int durabilityCenti)
+        {
+            ShieldMaxCharge = maxCharge;
+            ShieldCharge = charge;
+            ShieldTier = tier;
+            ShieldMitigationPermille = mitigationPermille;
+            ShieldDurabilityCenti = durabilityCenti;
+        }
         public string? HiddenPocketInstanceId { get; set; }
         public List<FieldSupplyItem> FieldSupplies { get; } = [];
         public string? CauseOfDefeat { get; set; }
@@ -2009,6 +2091,277 @@ public sealed class RaidSimulation
         public List<ItemView> Backpack { get; } = [];
         public List<ItemView> Extracted { get; } = [];
         public List<ActivityThreadView> CompletedThreads { get; } = [];
+    }
+
+    private sealed record RaidSimulationSnapshot(
+        DateTimeOffset NextDecisionAt,
+        DateTimeOffset NextForecastAt,
+        DateTimeOffset? NextHazardAt,
+        bool DeadlineResolved,
+        bool RobotDefeatAwardedJackpot,
+        int Revision,
+        IReadOnlyList<HazardWarningView> HazardWarnings,
+        IReadOnlyList<int> QueuedNarration,
+        IReadOnlyList<SimRaiderSnapshot> Raiders,
+        IReadOnlyList<RaidEventView> Events,
+        IReadOnlyList<WorldItemSnapshot> Items,
+        IReadOnlyList<EncounterView> Encounters,
+        RobotStateSnapshot Robot,
+        RobotEncounterView? RobotEncounter,
+        SharedExtractionSnapshot? SharedExtraction,
+        bool Departed,
+        IReadOnlyDictionary<string, OpportunitySnapshot> Opportunities,
+        IReadOnlyList<PendingHandlerAction> PendingHandlerActions);
+
+    private sealed record OpportunitySnapshot(
+        DateTimeOffset? ClosesAt,
+        bool Resolved,
+        IReadOnlyList<string> ParticipantIds)
+    {
+        public static OpportunitySnapshot Capture(Opportunity opportunity) => new(
+            opportunity.ClosesAt,
+            opportunity.Resolved,
+            opportunity.ParticipantIds.ToArray());
+
+        public void RestoreInto(Opportunity opportunity)
+        {
+            opportunity.Restore(ClosesAt, Resolved, ParticipantIds);
+        }
+    }
+
+    private sealed record WorldItemSnapshot(string? OwnerId, bool Lost);
+
+    private sealed record RobotStateSnapshot(
+        string Id,
+        string Name,
+        string Flavor,
+        int MaxHealth,
+        int Health,
+        string Status,
+        int RoundsResolved,
+        DateTimeOffset? StartedAt,
+        DateTimeOffset? NextRoundAt,
+        IReadOnlyList<string> ParticipantIds,
+        IReadOnlyDictionary<string, RobotDamageSnapshot> DamageByPlayer)
+    {
+        public static RobotStateSnapshot Capture(RobotState robot) => new(
+            robot.Id,
+            robot.Name,
+            robot.Flavor,
+            robot.MaxHealth,
+            robot.Health,
+            robot.Status,
+            robot.RoundsResolved,
+            robot.StartedAt,
+            robot.NextRoundAt,
+            robot.ParticipantIds.ToArray(),
+            robot.DamageByPlayer.ToDictionary(
+                entry => entry.Key,
+                entry => new RobotDamageSnapshot(
+                    entry.Value.JoinedAt, entry.Value.Dealt, entry.Value.Taken),
+                StringComparer.Ordinal));
+
+        public void RestoreInto(RobotState robot)
+        {
+            robot.Id = Id;
+            robot.Name = Name;
+            robot.Flavor = Flavor;
+            robot.MaxHealth = MaxHealth;
+            robot.Health = Health;
+            robot.Status = Status;
+            robot.RoundsResolved = RoundsResolved;
+            robot.StartedAt = StartedAt;
+            robot.NextRoundAt = NextRoundAt;
+            robot.ParticipantIds.Clear();
+            foreach (var participant in ParticipantIds) robot.ParticipantIds.Add(participant);
+            robot.DamageByPlayer.Clear();
+            foreach (var damage in DamageByPlayer)
+            {
+                robot.DamageByPlayer.Add(
+                    damage.Key,
+                    new RobotDamage(damage.Value.JoinedAt)
+                    {
+                        Dealt = damage.Value.Dealt,
+                        Taken = damage.Value.Taken
+                    });
+            }
+        }
+    }
+
+    private sealed record RobotDamageSnapshot(DateTimeOffset JoinedAt, int Dealt, int Taken);
+
+    private sealed record SharedExtractionSnapshot(
+        string CalledBy,
+        string Vehicle,
+        DateTimeOffset ArrivalAt,
+        DateTimeOffset? BoardingClosesAt,
+        string Status)
+    {
+        public static SharedExtractionSnapshot Capture(SharedExtractionVehicle vehicle) => new(
+            vehicle.CalledBy,
+            vehicle.Vehicle,
+            vehicle.ArrivalAt,
+            vehicle.BoardingClosesAt,
+            vehicle.Status);
+
+        public SharedExtractionVehicle Restore() => new(CalledBy, Vehicle, ArrivalAt)
+        {
+            BoardingClosesAt = BoardingClosesAt,
+            Status = Status
+        };
+    }
+
+    private sealed record SimRaiderSnapshot(
+        string PlayerId,
+        string Slot,
+        string Name,
+        string PrimaryTrait,
+        WeaponDefinition Weapon,
+        int Greed,
+        int Mood,
+        DateTimeOffset AdmittedAt,
+        DateTimeOffset? NextDiaryAt,
+        int DiaryBeat,
+        RaiderVoiceState VoiceState,
+        int Aptitude,
+        int Initiative,
+        IReadOnlyList<string> Route,
+        IReadOnlyList<string> Visited,
+        int AreaBeat,
+        int AreaVisit,
+        string Location,
+        string Activity,
+        string? Destination,
+        DateTimeOffset? ActivityEndsAt,
+        DateTimeOffset ActivityStartedAt,
+        int Health,
+        int ShieldMaxCharge,
+        int ShieldCharge,
+        ShieldTier ShieldTier,
+        int ShieldMitigationPermille,
+        int ShieldDurabilityCenti,
+        int ShieldMitigationCarry,
+        string? HiddenPocketInstanceId,
+        IReadOnlyList<FieldSupplyItemSnapshot> FieldSupplies,
+        string? CauseOfDefeat,
+        bool EmergencyExtract,
+        string ExitVehicle,
+        int LostHaulValue,
+        int LostHaulCount,
+        IReadOnlyList<ItemView> Backpack,
+        IReadOnlyList<ItemView> Extracted,
+        IReadOnlyList<ActivityThreadView> CompletedThreads)
+    {
+        public static SimRaiderSnapshot Capture(SimRaider raider) => new(
+            raider.PlayerId,
+            raider.Slot,
+            raider.Name,
+            raider.PrimaryTrait,
+            raider.Weapon,
+            raider.Greed,
+            raider.Mood,
+            raider.AdmittedAt,
+            raider.NextDiaryAt,
+            raider.DiaryBeat,
+            raider.NarrationMemory.Snapshot(),
+            raider.Aptitude,
+            raider.Initiative,
+            raider.Route.ToArray(),
+            raider.Visited.ToArray(),
+            raider.AreaBeat,
+            raider.AreaVisit,
+            raider.Location,
+            raider.Activity,
+            raider.Destination,
+            raider.ActivityEndsAt,
+            raider.ActivityStartedAt,
+            raider.Health,
+            raider.ShieldMaxCharge,
+            raider.ShieldCharge,
+            raider.ShieldTier,
+            raider.ShieldMitigationPermille,
+            raider.ShieldDurabilityCenti,
+            raider.ShieldMitigationCarry,
+            raider.HiddenPocketInstanceId,
+            raider.FieldSupplies.Select(FieldSupplyItemSnapshot.Capture).ToArray(),
+            raider.CauseOfDefeat,
+            raider.EmergencyExtract,
+            raider.ExitVehicle,
+            raider.LostHaulValue,
+            raider.LostHaulCount,
+            raider.Backpack.ToArray(),
+            raider.Extracted.ToArray(),
+            raider.CompletedThreads.ToArray());
+
+        public SimRaider Restore()
+        {
+            var raider = new SimRaider(
+                PlayerId,
+                Slot,
+                Name,
+                PrimaryTrait,
+                Greed,
+                Aptitude,
+                Initiative,
+                new Queue<string>(Route))
+            {
+                Weapon = Weapon,
+                Mood = Mood,
+                AdmittedAt = AdmittedAt,
+                NextDiaryAt = NextDiaryAt,
+                DiaryBeat = DiaryBeat,
+                AreaBeat = AreaBeat,
+                AreaVisit = AreaVisit,
+                Location = Location,
+                Activity = Activity,
+                Destination = Destination,
+                ActivityEndsAt = ActivityEndsAt,
+                ActivityStartedAt = ActivityStartedAt,
+                Health = Health,
+                HiddenPocketInstanceId = HiddenPocketInstanceId,
+                CauseOfDefeat = CauseOfDefeat,
+                EmergencyExtract = EmergencyExtract,
+                ExitVehicle = ExitVehicle,
+                LostHaulValue = LostHaulValue,
+                LostHaulCount = LostHaulCount
+            };
+            raider.NarrationMemory.Restore(VoiceState);
+            foreach (var visited in Visited) raider.Visited.Add(visited);
+            raider.RestoreShield(
+                ShieldMaxCharge,
+                ShieldCharge,
+                ShieldTier,
+                ShieldMitigationPermille,
+                ShieldDurabilityCenti);
+            raider.ShieldMitigationCarry = ShieldMitigationCarry;
+            raider.FieldSupplies.AddRange(FieldSupplies.Select(item => item.Restore()));
+            raider.Backpack.AddRange(Backpack);
+            raider.Extracted.AddRange(Extracted);
+            raider.CompletedThreads.AddRange(CompletedThreads);
+            return raider;
+        }
+    }
+
+    private sealed record FieldSupplyItemSnapshot(
+        string CatalogId,
+        string Name,
+        string Category,
+        int Quantity,
+        int HealAmount,
+        int ReviveAmount,
+        int ChargeAmount)
+    {
+        public static FieldSupplyItemSnapshot Capture(FieldSupplyItem item) => new(
+            item.CatalogId,
+            item.Name,
+            item.Category,
+            item.Quantity,
+            item.HealAmount,
+            item.ReviveAmount,
+            item.ChargeAmount);
+
+        public FieldSupplyItem Restore() => new(
+            CatalogId, Name, Category, Quantity, HealAmount, ReviveAmount, ChargeAmount);
     }
 }
 

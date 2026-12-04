@@ -173,6 +173,75 @@ public abstract class GameStateStoreContractTests
         Assert.Throws<InvalidOperationException>(() => store.Balances.Get("raider-rollback"));
     }
 
+    [Fact]
+    public void UnitOfWorkRollbackRestoresExistingMutableAggregates()
+    {
+        var store = CreateStore();
+        var raider = new MutableState("raider-existing", "raider-one", 1);
+        var world = new MutableState("world-existing", "world-slot", 2);
+        var stock = new MutableStock(4);
+        store.Raiders<MutableState>().Add(raider.Id, raider);
+        store.Worlds<MutableState>().Add(world.Id, world);
+        store.SharedStock<long, MutableStock>().Add(42, stock);
+
+        var transaction = store.BeginUnitOfWork();
+        raider.Value = 10;
+        world.Value = 20;
+        stock.TryBuy(3);
+        transaction.Rollback();
+
+        Assert.Same(raider, store.Raiders<MutableState>().Find(raider.Id));
+        Assert.Same(world, store.Worlds<MutableState>().Find(world.Id));
+        Assert.Same(stock, store.SharedStock<long, MutableStock>().Find(42));
+        Assert.Equal(1, raider.Value);
+        Assert.Equal(2, world.Value);
+        Assert.Equal(4, stock.Quantity);
+    }
+
+    [Fact]
+    public void UnitOfWorkRollbackRestoresExistingWorldSimulation()
+    {
+        var store = CreateStore();
+        var at = DateTimeOffset.UnixEpoch;
+        var simulation = new RaidSimulation(
+            "raid-existing", at, 7, fastPacing: true, useTableBackedLoot: false);
+        simulation.AddRaider("player-one", "raider-one", at);
+        store.Worlds<RaidSimulation>().Add(simulation.RaidId, simulation);
+
+        var transaction = store.BeginUnitOfWork(checkpoint: StorageCheckpoint.WorldState);
+        simulation.AddAutonomousRaider("player-two", "raider-two", at);
+        Assert.Equal(2, simulation.ParticipantCount);
+        transaction.Rollback();
+
+        Assert.Same(simulation, store.Worlds<RaidSimulation>().Find(simulation.RaidId));
+        Assert.Equal(1, simulation.ParticipantCount);
+        Assert.Single(simulation.Project("player-one", at).Players);
+    }
+
+    [Fact]
+    public void UnitOfWorkRollbackRestoresEventUpsertAndLedgerIndex()
+    {
+        var store = CreateStore();
+        var original = Entry("event-existing", sequence: 1, text: "original");
+        var committed = new DomainLedgerEntry(
+            "ledger-existing", "raider-existing", "account-existing", "transaction-existing",
+            "CoinsCredited", DateTimeOffset.UnixEpoch);
+        store.PrivateEvents.Upsert("raider-existing", original);
+        Assert.True(store.Ledger.TryAppend(committed));
+
+        var transaction = store.BeginUnitOfWork(
+            checkpoint: StorageCheckpoint.Events | StorageCheckpoint.Ledger);
+        store.PrivateEvents.Upsert(
+            "raider-existing", original with { Text = "changed during transaction" });
+        store.Ledger.TryAppend(committed with { EntryId = "ledger-new" });
+        transaction.Rollback();
+
+        Assert.Equal("original", Assert.Single(
+            store.PrivateEvents.Read("raider-existing")).Text);
+        Assert.False(store.Ledger.Contains("raider-existing", "ledger-new"));
+        Assert.True(store.Ledger.TryAppend(committed with { EntryId = "ledger-new" }));
+    }
+
     private static HandlerJournalEntryView Entry(
         string sourceEventId,
         int sequence,
@@ -187,6 +256,34 @@ public abstract class GameStateStoreContractTests
             text);
 
     private sealed record StockRecord(string CatalogId, int Quantity);
+
+    private sealed class MutableState(
+        string id,
+        string slot,
+        int value) : ITransactionalAggregate
+    {
+        public string Id { get; } = id;
+        public string Slot { get; } = slot;
+        public int Value { get; set; } = value;
+
+        public object SnapshotState() => Value;
+        public void RestoreState(object snapshot) => Value = (int)snapshot;
+    }
+
+    private sealed class MutableStock(int quantity) : ITransactionalAggregate
+    {
+        public int Quantity { get; private set; } = quantity;
+
+        public bool TryBuy(int count)
+        {
+            if (count <= 0 || count > Quantity) return false;
+            Quantity -= count;
+            return true;
+        }
+
+        public object SnapshotState() => Quantity;
+        public void RestoreState(object snapshot) => Quantity = (int)snapshot;
+    }
 }
 
 public sealed class InMemoryGameStateStoreContractTests : GameStateStoreContractTests

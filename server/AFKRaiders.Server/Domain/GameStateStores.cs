@@ -119,6 +119,12 @@ internal interface ITransactionalStateStore
     void Clear();
 }
 
+internal interface ITransactionalAggregate
+{
+    object SnapshotState();
+    void RestoreState(object snapshot);
+}
+
 internal sealed record AccountRecord(
     string AccountId,
     string Slot,
@@ -474,6 +480,22 @@ internal sealed record StateStoreSnapshot(
     ITransactionalStateStore Store,
     object Snapshot);
 
+internal sealed record InMemoryRaiderStateCheckpoint<TState>(
+    IReadOnlyDictionary<string, TState> States,
+    IReadOnlyDictionary<string, string> Slots,
+    IReadOnlyList<TState> Ordered,
+    IReadOnlyDictionary<string, object> AggregateSnapshots);
+
+internal sealed record InMemoryWorldStateCheckpoint<TState>(
+    IReadOnlyDictionary<string, TState> States,
+    string? ActiveAutonomousRaidId,
+    IReadOnlyDictionary<string, object> AggregateSnapshots);
+
+internal sealed record InMemoryStockCheckpoint<TKey, TStock>(
+    IReadOnlyDictionary<TKey, TStock> Stocks,
+    IReadOnlyDictionary<TKey, object> AggregateSnapshots)
+    where TKey : notnull;
+
 internal sealed class InMemoryAccountStore : IAccountStore
 {
     private readonly Dictionary<string, AccountRecord> accountsBySlot =
@@ -550,16 +572,22 @@ internal sealed class InMemoryRaiderStateStore<TState>
         if (slot is not null) slots.Add(slot, raiderId);
     }
 
-    public object Snapshot() => (
-        States: new Dictionary<string, TState>(states, StringComparer.Ordinal),
-        Slots: new Dictionary<string, string>(slots, StringComparer.Ordinal),
-        Ordered: ordered.ToArray());
+    public object Snapshot() => new InMemoryRaiderStateCheckpoint<TState>(
+        new Dictionary<string, TState>(states, StringComparer.Ordinal),
+        new Dictionary<string, string>(slots, StringComparer.Ordinal),
+        ordered.ToArray(),
+        states
+            .Where(entry => entry.Value is ITransactionalAggregate)
+            .ToDictionary(
+                entry => entry.Key,
+                entry => ((ITransactionalAggregate)entry.Value!).SnapshotState(),
+                StringComparer.Ordinal));
 
     public void Restore(object snapshot)
     {
-        var value = ((Dictionary<string, TState> States,
-            Dictionary<string, string> Slots,
-            TState[] Ordered))snapshot;
+        var value = (InMemoryRaiderStateCheckpoint<TState>)snapshot;
+        foreach (var aggregate in value.AggregateSnapshots)
+            ((ITransactionalAggregate)value.States[aggregate.Key]!).RestoreState(aggregate.Value);
         states.Clear();
         slots.Clear();
         ordered.Clear();
@@ -586,13 +614,21 @@ internal sealed class InMemoryWorldStateStore<TState>
     public void Add(string raidId, TState state) => states.Add(raidId, state);
     public void Remove(string raidId) => states.Remove(raidId);
 
-    public object Snapshot() => (
-        States: new Dictionary<string, TState>(states, StringComparer.Ordinal),
-        ActiveAutonomousRaidId);
+    public object Snapshot() => new InMemoryWorldStateCheckpoint<TState>(
+        new Dictionary<string, TState>(states, StringComparer.Ordinal),
+        ActiveAutonomousRaidId,
+        states
+            .Where(entry => entry.Value is ITransactionalAggregate)
+            .ToDictionary(
+                entry => entry.Key,
+                entry => ((ITransactionalAggregate)entry.Value!).SnapshotState(),
+                StringComparer.Ordinal));
 
     public void Restore(object snapshot)
     {
-        var value = ((Dictionary<string, TState> States, string? ActiveAutonomousRaidId))snapshot;
+        var value = (InMemoryWorldStateCheckpoint<TState>)snapshot;
+        foreach (var aggregate in value.AggregateSnapshots)
+            ((ITransactionalAggregate)value.States[aggregate.Key]!).RestoreState(aggregate.Value);
         states.Clear();
         foreach (var state in value.States) states.Add(state.Key, state.Value);
         ActiveAutonomousRaidId = value.ActiveAutonomousRaidId;
@@ -613,11 +649,21 @@ internal sealed class InMemorySharedStockStore<TKey, TStock>
     public TStock? Find(TKey key) => stocks.GetValueOrDefault(key);
     public void Add(TKey key, TStock stock) => stocks.Add(key, stock);
 
-    public object Snapshot() => new Dictionary<TKey, TStock>(stocks);
+    public object Snapshot() => new InMemoryStockCheckpoint<TKey, TStock>(
+        new Dictionary<TKey, TStock>(stocks),
+        stocks
+            .Where(entry => entry.Value is ITransactionalAggregate)
+            .ToDictionary(
+                entry => entry.Key,
+                entry => ((ITransactionalAggregate)entry.Value!).SnapshotState()));
+
     public void Restore(object snapshot)
     {
+        var checkpoint = (InMemoryStockCheckpoint<TKey, TStock>)snapshot;
+        foreach (var aggregate in checkpoint.AggregateSnapshots)
+            ((ITransactionalAggregate)checkpoint.Stocks[aggregate.Key]!).RestoreState(aggregate.Value);
         stocks.Clear();
-        foreach (var stock in (Dictionary<TKey, TStock>)snapshot)
+        foreach (var stock in checkpoint.Stocks)
             stocks.Add(stock.Key, stock.Value);
     }
 
@@ -702,6 +748,7 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
 {
     private readonly Dictionary<string, List<DomainLedgerEntry>> entries =
         new(StringComparer.Ordinal);
+    private readonly HashSet<(string RaiderId, string EntryId)> entryIndexes = [];
 
     public bool TryAppend(DomainLedgerEntry entry)
     {
@@ -711,15 +758,14 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
             stream = [];
             entries.Add(raiderId, stream);
         }
-        if (stream.Any(existing => existing.EntryId == entry.EntryId))
+        if (!entryIndexes.Add((raiderId, entry.EntryId)))
             return false;
         stream.Add(entry);
         return true;
     }
 
     public bool Contains(string raiderId, string entryId) =>
-        entries.TryGetValue(raiderId, out var stream)
-        && stream.Any(existing => existing.EntryId == entryId);
+        entryIndexes.Contains((raiderId, entryId));
 
     public IReadOnlyList<DomainLedgerEntry> Read(string raiderId) =>
         entries.TryGetValue(raiderId, out var stream) ? stream.ToArray() : [];
@@ -741,6 +787,10 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
                 && entriesForRaider.Count > stream.Value)
                 entriesForRaider.RemoveRange(stream.Value, entriesForRaider.Count - stream.Value);
         }
+        entryIndexes.Clear();
+        foreach (var stream in entries)
+        foreach (var entry in stream.Value)
+            entryIndexes.Add((stream.Key, entry.EntryId));
     }
 }
 
@@ -853,36 +903,26 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
     }
 
     public InMemoryEventCheckpoint Snapshot() =>
-        new(events.ToDictionary(
-            entry => entry.Key,
-            entry => entry.Value.Count,
-            StringComparer.Ordinal));
+        new(
+            events.ToDictionary(
+                entry => entry.Key,
+                entry => (IReadOnlyList<HandlerJournalEntryView>)entry.Value.ToArray(),
+                StringComparer.Ordinal),
+            new Dictionary<(string RaiderId, string SourceId), int>(indexes));
 
     public void Restore(
         InMemoryEventCheckpoint checkpoint)
     {
-        foreach (var key in events.Keys.Except(checkpoint.StreamLengths.Keys, StringComparer.Ordinal).ToArray())
+        events.Clear();
+        foreach (var stream in checkpoint.Streams)
         {
-            foreach (var sourceId in indexes.Keys
-                         .Where(keyPair => keyPair.RaiderId == key)
-                         .ToArray())
-                indexes.Remove(sourceId);
-            events.Remove(key);
+            events.Add(stream.Key, stream.Value.ToList());
         }
-        foreach (var stream in checkpoint.StreamLengths)
-        {
-            if (!events.TryGetValue(stream.Key, out var streamEvents)
-                || streamEvents.Count <= stream.Value)
-                continue;
-            while (streamEvents.Count > stream.Value)
-            {
-                var removed = streamEvents[^1];
-                streamEvents.RemoveAt(streamEvents.Count - 1);
-                indexes.Remove((stream.Key, removed.SourceEventId));
-            }
-        }
+        indexes.Clear();
+        foreach (var index in checkpoint.Indexes) indexes.Add(index.Key, index.Value);
     }
 }
 
 internal sealed record InMemoryEventCheckpoint(
-    IReadOnlyDictionary<string, int> StreamLengths);
+    IReadOnlyDictionary<string, IReadOnlyList<HandlerJournalEntryView>> Streams,
+    IReadOnlyDictionary<(string RaiderId, string SourceId), int> Indexes);

@@ -312,16 +312,22 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
+            var state = GetAuthorizedHandler(accessToken);
+            if (string.IsNullOrWhiteSpace(request.CommandId) || request.CommandId.Length > 100)
+                throw new RaidCommandException("InvalidCommandId");
+            if (requestReceipts.TryGet<HandlerProjection>(
+                    state.PlayerId, "ready-up", request.CommandId, out _))
+                return ProjectHandler(state, time.GetUtcNow());
+
+            AdvanceRaids();
+
             return InTransaction(() =>
             {
-                var state = GetAuthorizedHandler(accessToken);
-                if (string.IsNullOrWhiteSpace(request.CommandId) || request.CommandId.Length > 100)
-                    throw new RaidCommandException("InvalidCommandId");
+                state = GetAuthorizedHandler(accessToken);
                 if (requestReceipts.TryGet<HandlerProjection>(
                         state.PlayerId, "ready-up", request.CommandId, out _))
                     return ProjectHandler(state, time.GetUtcNow());
 
-                AdvanceRaids();
                 if (!state.IsHome)
                     throw new RaidCommandException("RaiderNotAtHome");
                 if (state.PreparationCompletedVisit != state.HomeVisit && state.PendingErrands.Count == 0)
@@ -2579,7 +2585,9 @@ public sealed class RaidCoordinator
             return response;
             }, checkpoint: StorageCheckpoint.Balances
             | StorageCheckpoint.Receipts
-            | StorageCheckpoint.Events);
+            | StorageCheckpoint.Events
+            | StorageCheckpoint.RaiderState
+            | StorageCheckpoint.WorldState);
         }
     }
 
@@ -2632,7 +2640,9 @@ public sealed class RaidCoordinator
 
                 return response;
             }, checkpoint: StorageCheckpoint.Receipts
-                | StorageCheckpoint.Events);
+                | StorageCheckpoint.Events
+                | StorageCheckpoint.RaiderState
+                | StorageCheckpoint.WorldState);
         }
     }
 
@@ -2891,7 +2901,16 @@ public sealed class RaidCoordinator
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static bool FixedTimeEquals(string left, string right) =>
         CryptographicOperations.FixedTimeEquals(Convert.FromHexString(left), Convert.FromHexString(right));
-    private sealed record RaidState(string? InviteHash, RaidSimulation Simulation);
+    private sealed record RaidState(
+        string? InviteHash,
+        RaidSimulation Simulation) : ITransactionalAggregate
+    {
+        object ITransactionalAggregate.SnapshotState() =>
+            ((ITransactionalAggregate)Simulation).SnapshotState();
+
+        void ITransactionalAggregate.RestoreState(object snapshot) =>
+            ((ITransactionalAggregate)Simulation).RestoreState(snapshot);
+    }
     private sealed record PlayerPrincipal(string RaidId, string PlayerId);
     private sealed record PreparationErrand(
         DateTimeOffset DueAt, string Label, Action<DateTimeOffset> Commit, bool Paced, bool Optional);
@@ -2934,7 +2953,7 @@ public sealed class RaidCoordinator
         string FactsText);
     internal sealed record CommittedRaidEvent(string RaidId, RaidEventView Event);
 
-    private sealed class TraderCycleStock(TraderStockSnapshot snapshot)
+    private sealed class TraderCycleStock(TraderStockSnapshot snapshot) : ITransactionalAggregate
     {
         private readonly Dictionary<string, int> remaining = snapshot.Items
             .Where(item => item.Quantity is not null)
@@ -2955,6 +2974,16 @@ public sealed class RaidCoordinator
             return true;
         }
 
+        object ITransactionalAggregate.SnapshotState() =>
+            new Dictionary<string, int>(remaining, StringComparer.OrdinalIgnoreCase);
+
+        void ITransactionalAggregate.RestoreState(object snapshot)
+        {
+            remaining.Clear();
+            foreach (var quantity in (Dictionary<string, int>)snapshot)
+                remaining.Add(quantity.Key, quantity.Value);
+        }
+
         public TraderStockView Project() => new(
             snapshot.CycleIndex,
             snapshot.Items.Select(item => new TraderStockItemView(
@@ -2965,7 +2994,11 @@ public sealed class RaidCoordinator
                 item.UnitPrice)).ToArray());
     }
 
-    private sealed class HandlerState(string slot, string playerId, string enrollmentRequestId, string accessToken)
+    private sealed class HandlerState(
+        string slot,
+        string playerId,
+        string enrollmentRequestId,
+        string accessToken) : ITransactionalAggregate
     {
         public string Slot { get; } = slot;
         public string PlayerId { get; } = playerId;
@@ -3065,9 +3098,201 @@ public sealed class RaidCoordinator
         }
         public PendingEconomyNudge? PendingEconomyNudge { get; set; }
         public List<EconomyNudgeTelemetry> EconomyNudgeOutcomes { get; } = [];
+
+        object ITransactionalAggregate.SnapshotState() => new HandlerStateSnapshot(
+            EnrolledAt,
+            LastAdmittedAt,
+            HighAdmissionsStarted,
+            OfferedHighRaidIds.ToArray(),
+            GateBlockedHighRaidIds.ToArray(),
+            AgeBlockedHighRaidIds.ToArray(),
+            HighAdmissionEvents.ToArray(),
+            DutyEnabled,
+            IsHome,
+            HomeReadinessLogged,
+            HomeAvailableAt,
+            HomeArrivedAt,
+            HomeVisit,
+            PreparationStartedVisit,
+            PreparationCompletedVisit,
+            LatestPreparationDecisions.ToArray(),
+            PendingErrands.ToArray(),
+            HubErrandLabel,
+            NextHubActivityAt,
+            HubActivitySequence,
+            DiaryPacing is null
+                ? null
+                : new TransactionalObjectSnapshot(
+                    DiaryPacing,
+                    ((ITransactionalAggregate)DiaryPacing).SnapshotState()),
+            new Dictionary<string, DiaryEventTier>(PacingEventTiers, StringComparer.Ordinal),
+            PacingVisitedLocations.ToArray(),
+            new Dictionary<string, CommittedRaidEvent>(CommittedRaidEvents, StringComparer.Ordinal),
+            HubActivityThreadSnapshot.Capture(HubThread),
+            HubActivityCommits.ToArray(),
+            HubPlacesVisitedThisStay.ToArray(),
+            LastRaidWeaponWore,
+            CurrentRaidId,
+            LastExtractedLoot.ToArray(),
+            Events.ToArray(),
+            LastReturnSummary,
+            Personality,
+            new TransactionalObjectSnapshot(
+                Stats,
+                ((ITransactionalAggregate)Stats).SnapshotState()),
+            VoiceState,
+            PendingEconomyNudge,
+            EconomyNudgeOutcomes.ToArray());
+
+        void ITransactionalAggregate.RestoreState(object snapshot)
+        {
+            var state = (HandlerStateSnapshot)snapshot;
+            EnrolledAt = state.EnrolledAt;
+            LastAdmittedAt = state.LastAdmittedAt;
+            HighAdmissionsStarted = state.HighAdmissionsStarted;
+            OfferedHighRaidIds.Clear();
+            foreach (var raidId in state.OfferedHighRaidIds) OfferedHighRaidIds.Add(raidId);
+            GateBlockedHighRaidIds.Clear();
+            foreach (var raidId in state.GateBlockedHighRaidIds) GateBlockedHighRaidIds.Add(raidId);
+            AgeBlockedHighRaidIds.Clear();
+            foreach (var raidId in state.AgeBlockedHighRaidIds) AgeBlockedHighRaidIds.Add(raidId);
+            HighAdmissionEvents.Clear();
+            HighAdmissionEvents.AddRange(state.HighAdmissionEvents);
+            DutyEnabled = state.DutyEnabled;
+            IsHome = state.IsHome;
+            HomeReadinessLogged = state.HomeReadinessLogged;
+            HomeAvailableAt = state.HomeAvailableAt;
+            HomeArrivedAt = state.HomeArrivedAt;
+            HomeVisit = state.HomeVisit;
+            PreparationStartedVisit = state.PreparationStartedVisit;
+            PreparationCompletedVisit = state.PreparationCompletedVisit;
+            LatestPreparationDecisions.Clear();
+            LatestPreparationDecisions.AddRange(state.LatestPreparationDecisions);
+            PendingErrands.Clear();
+            PendingErrands.AddRange(state.PendingErrands);
+            HubErrandLabel = state.HubErrandLabel;
+            NextHubActivityAt = state.NextHubActivityAt;
+            HubActivitySequence = state.HubActivitySequence;
+            if (state.DiaryPacing is null)
+            {
+                DiaryPacing = null;
+            }
+            else
+            {
+                state.DiaryPacing.State.RestoreState(state.DiaryPacing.Snapshot);
+                DiaryPacing = (DiaryPacingState)state.DiaryPacing.State;
+            }
+            PacingEventTiers.Clear();
+            foreach (var tier in state.PacingEventTiers) PacingEventTiers.Add(tier.Key, tier.Value);
+            PacingVisitedLocations.Clear();
+            foreach (var location in state.PacingVisitedLocations) PacingVisitedLocations.Add(location);
+            CommittedRaidEvents.Clear();
+            foreach (var committed in state.CommittedRaidEvents)
+                CommittedRaidEvents.Add(committed.Key, committed.Value);
+            HubThread = state.HubThread?.Restore();
+            HubActivityCommits.Clear();
+            HubActivityCommits.AddRange(state.HubActivityCommits);
+            HubPlacesVisitedThisStay.Clear();
+            foreach (var place in state.HubPlacesVisitedThisStay) HubPlacesVisitedThisStay.Add(place);
+            LastRaidWeaponWore = state.LastRaidWeaponWore;
+            CurrentRaidId = state.CurrentRaidId;
+            LastExtractedLoot = state.LastExtractedLoot;
+            Events.Clear();
+            Events.AddRange(state.Events);
+            LastReturnSummary = state.LastReturnSummary;
+            Personality = state.Personality;
+            state.Stats.State.RestoreState(state.Stats.Snapshot);
+            VoiceState = state.VoiceState;
+            PendingEconomyNudge = state.PendingEconomyNudge;
+            EconomyNudgeOutcomes.Clear();
+            EconomyNudgeOutcomes.AddRange(state.EconomyNudgeOutcomes);
+        }
     }
 
     private sealed record PendingEconomyNudge(string CommandId, string ActionType, DateTimeOffset RequestedAt);
+
+    private sealed record TransactionalObjectSnapshot(ITransactionalAggregate State, object Snapshot);
+
+    private sealed record HandlerStateSnapshot(
+        DateTimeOffset EnrolledAt,
+        DateTimeOffset? LastAdmittedAt,
+        int HighAdmissionsStarted,
+        IReadOnlyList<string> OfferedHighRaidIds,
+        IReadOnlyList<string> GateBlockedHighRaidIds,
+        IReadOnlyList<string> AgeBlockedHighRaidIds,
+        IReadOnlyList<HighAdmissionEvent> HighAdmissionEvents,
+        bool DutyEnabled,
+        bool IsHome,
+        bool HomeReadinessLogged,
+        DateTimeOffset? HomeAvailableAt,
+        DateTimeOffset? HomeArrivedAt,
+        int HomeVisit,
+        int PreparationStartedVisit,
+        int PreparationCompletedVisit,
+        IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
+        IReadOnlyList<PreparationErrand> PendingErrands,
+        string? HubErrandLabel,
+        DateTimeOffset? NextHubActivityAt,
+        int HubActivitySequence,
+        TransactionalObjectSnapshot? DiaryPacing,
+        IReadOnlyDictionary<string, DiaryEventTier> PacingEventTiers,
+        IReadOnlyList<string> PacingVisitedLocations,
+        IReadOnlyDictionary<string, CommittedRaidEvent> CommittedRaidEvents,
+        HubActivityThreadSnapshot? HubThread,
+        IReadOnlyList<HubActivityCommit> HubActivityCommits,
+        IReadOnlyList<string> HubPlacesVisitedThisStay,
+        bool LastRaidWeaponWore,
+        string? CurrentRaidId,
+        IReadOnlyList<ItemView> LastExtractedLoot,
+        IReadOnlyList<HandlerEventView> Events,
+        ReturnSummaryView? LastReturnSummary,
+        RaiderPersonality? Personality,
+        TransactionalObjectSnapshot Stats,
+        RaiderVoiceState? VoiceState,
+        PendingEconomyNudge? PendingEconomyNudge,
+        IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes);
+
+    private sealed record HubActivityThreadSnapshot(
+        string ActivityId,
+        string Name,
+        string Location,
+        DateTimeOffset StartedAt,
+        DateTimeOffset ExpectedEndsAt,
+        int TotalTicks,
+        string Summary,
+        string EndingLine,
+        string InterruptedLine,
+        IReadOnlyList<HubThreadLog> Logs)
+    {
+        public static HubActivityThreadSnapshot? Capture(HubActivityThreadState? thread) =>
+            thread is null ? null : new(
+                thread.ActivityId,
+                thread.Name,
+                thread.Location,
+                thread.StartedAt,
+                thread.ExpectedEndsAt,
+                thread.TotalTicks,
+                thread.Summary,
+                thread.EndingLine,
+                thread.InterruptedLine,
+                thread.Logs.ToArray());
+
+        public HubActivityThreadState Restore()
+        {
+            var thread = new HubActivityThreadState(
+                ActivityId,
+                Name,
+                Location,
+                StartedAt,
+                ExpectedEndsAt,
+                TotalTicks,
+                Summary,
+                EndingLine,
+                InterruptedLine);
+            thread.Logs.AddRange(Logs);
+            return thread;
+        }
+    }
 }
 
 public sealed record RaidRevision(string RaidId, int Revision);

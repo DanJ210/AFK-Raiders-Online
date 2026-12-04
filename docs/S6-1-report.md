@@ -1,6 +1,7 @@
 # S6-1 storage interfaces and in-memory parity
 
-**Status:** Implemented locally and stopped uncommitted for designer review.
+**Status:** Implemented locally, PR review feedback addressed and stopped
+uncommitted for re-review.
 
 **Scope:** S6-1 only. This slice introduces persistence boundaries and an
 in-memory implementation. It does not add a database, authentication,
@@ -20,6 +21,9 @@ schema, package, infrastructure or gameplay behavior.
   - the private event journal and cursor.
 - Added `InMemoryGameStateStore`, including rollback checkpoints for account,
   inventory, balance, ledger, receipt, journal and state-repository changes.
+  Transactional Raider, world and stock aggregates expose mutable-state
+  checkpoints, so rollback restores existing values in place rather than only
+  repository membership.
 - Refactored `RaidCoordinator` so its authoritative dictionaries and
   collections are owned by those interfaces rather than by private coordinator
   fields. `HandlerState` now exposes inventory and balance façades backed by
@@ -32,6 +36,11 @@ schema, package, infrastructure or gameplay behavior.
   durable-contract request receipts and ledger transaction IDs.
 - Moved private journal append/update/page behavior behind the event store.
   `sourceEventId` updates remain idempotent and the cursor remains monotonic.
+  Rollback preserves both prior entry values and appended-entry boundaries.
+- Ready Up scheduler advancement commits before the command transaction opens.
+  Support and Hidden Pocket checkpoints include mutable Raider and world
+  state. The domain ledger keeps an entry-ID hash index and rebuilds it from
+  the restored ordered stream.
 - Added separate `FreeSignal` and `BankedSignal` values. Spending consumes free
   Signal first; banked Signal is always zero in S6-1 and there is no purchase
   or payment path.
@@ -86,7 +95,11 @@ and are structured so a future PostgreSQL store can inherit the same contract:
 - private-event source-ID upsert and cursor paging;
 - free Signal before banked Signal;
 - rollback leaving no account, world, stock, balance, inventory, receipt,
-  ledger or event residue.
+  ledger or event residue;
+- rollback of existing mutable Raider/world/stock aggregates;
+- rollback of `RaidSimulation` admission and support-action effects;
+- rollback of updates to existing private-event entries;
+- Ready Up scheduler admission surviving a rejected command.
 
 The existing ECON-3 suite verifies duplicate `requestId` replay through
 `RaidCoordinator`, including a changed action on retry and insufficient-Signal
@@ -94,6 +107,10 @@ retries.
 
 ### Results
 
+- PR review rollback hardening (2026-12-04): focused storage/coordinator
+  coverage passed 34/34; the full server suite passed 678/678; the
+  deployment-gate regression passed 1/1 with two expected Windows skips;
+  `npm run build` and `git diff --check` passed.
 - Store contracts plus ECON-3 focused suite: 15/15.
 - ReadyUp retry regression check: passed after preserving its existing “return
   current authoritative projection” behavior.
@@ -146,6 +163,7 @@ correctness gate.
 - [RaidCoordinator.cs](../server/AFKRaiders.Server/Domain/RaidCoordinator.cs)
 - [HomeStash.cs](../server/AFKRaiders.Server/Domain/HomeStash.cs)
 - [GameStateStoreContractTests.cs](../tests/AFKRaiders.Server.Tests/GameStateStoreContractTests.cs)
+- [StorageTransactionIntegrationTests.cs](../tests/AFKRaiders.Server.Tests/StorageTransactionIntegrationTests.cs)
 - [BalanceMeasurementTests.cs](../tests/AFKRaiders.Server.Tests/BalanceMeasurementTests.cs)
 - [S6_DECISION_PACK.md](S6_DECISION_PACK.md)
 
@@ -154,11 +172,15 @@ correctness gate.
 - `RaidSimulation` and transient scheduler objects are still process-live.
   S6-1 creates transaction boundaries; durable world snapshots and leases are
   S6-3/S6-4.
-- The exact full suite does not pass in one concurrent run because of the
-  documented load-sensitive inference cancellation test; it passes in
+- Before the 2026-12-04 re-run, one concurrent full-suite attempt failed the
+  documented load-sensitive inference cancellation test; it passed in
   isolation. The earlier attended G6 `HandlerActionPending` race passed in
   isolation and in the final all-but-one run. No unrelated production or test
   behavior was changed to suppress either result.
+- The later 2026-12-04 full server rerun passed 678/678 after rollback
+  hardening.
+- The earlier performance sample predates deep rollback hardening and should
+  be repeated before it is treated as evidence for the final S6-1 patch.
 - No provider sign-in, database, migrations, durable restart, external
   connection or infrastructure is implemented.
 - The in-memory journal-retention rule is still a contract only; durable 30-day
@@ -171,7 +193,7 @@ Designer review should accept or revise:
 1. the named repository/unit-of-work boundary;
 2. the in-memory domain-ledger/request/journal model;
 3. transition-level commit points;
-4. the six new reusable contract tests;
+4. the reusable contract and fault-injection transaction tests;
 5. whether the known unrelated load-sensitive full-suite test should be fixed
    in a separate test-maintenance slice.
 
