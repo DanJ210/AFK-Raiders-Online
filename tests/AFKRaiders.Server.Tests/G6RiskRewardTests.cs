@@ -383,7 +383,7 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             {
                 var clock = new Clock();
                 var nextSeed = seed;
-                var coordinator = new RaidCoordinator(clock, nextSeed: () => nextSeed++);
+                var coordinator = new RaidCoordinator(clock, nextSeed: () => nextSeed++, traderSeed: seed);
                 var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
                 var settlements = new HashSet<string>();
                 var lastCalm = new Dictionary<string, DateTimeOffset>();
@@ -401,7 +401,7 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
                             if (summary.Outcome == "Extracted") extracted++; else knockedOut++;
                             net += payoff.GrossSecuredValue;
                         }
-                        if (p.Raid is not { } raid) continue;
+                        if (p.IsHome || p.Raid is not { } raid) continue;
                         conditions.Add(raid.Condition!.Danger);
                         if (!attended) continue;
                         var key = $"{p.Slot}:{raid.RaidId}";
