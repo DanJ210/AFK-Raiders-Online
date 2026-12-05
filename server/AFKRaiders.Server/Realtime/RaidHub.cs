@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 
 namespace AFKRaiders.Server.Realtime;
 
-public sealed class RaidHub(RaidCoordinator raids, IdentityConnections connections, InMemoryTicketStore tickets,
+public sealed class RaidHub(RaidCoordinator raids, IdentityConnections connections, IRevocableTicketStore tickets,
     IConfiguration configuration) : Hub
 {
     public override async Task OnConnectedAsync()

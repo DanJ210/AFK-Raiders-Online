@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AFKRaiders.Server.Tests" />
+    <InternalsVisibleTo Include="AFKRaiders.SqlServer.IntegrationTests" />
+    <InternalsVisibleTo Include="AFKRaiders.LoadProbe" />
     <InternalsVisibleTo Include="DiaryVarietyReadOnlyAnalysis" />
     <Content Remove="Content\*-catalog.json" />
     <EmbeddedResource Include="Content\*-catalog.json" />
@@ -16,6 +18,11 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.0" />
     <PackageReference Include="Microsoft.IdentityModel.Validators" Version="8.19.2" />
     <PackageReference Include="Microsoft.ML.OnnxRuntimeGenAI" Version="0.17.1" />
   </ItemGroup>

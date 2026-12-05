@@ -15,7 +15,7 @@ permissions:
   id-token: write
 
 jobs:
-  deploy:
+  migrate:
     if: >-
       ${{
         github.event.workflow_run.conclusion == 'success' &&
@@ -25,7 +25,7 @@ jobs:
       }}
     runs-on: ubuntu-latest
     environment:
-      name: live-test
+      name: live-test-database
     env:
       AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
     steps:
@@ -47,6 +47,45 @@ jobs:
           test -d deployment/wwwroot/assets
           test -f deployment/Dockerfile
           test -f deployment/verify-live-identity.mjs
+          test -x deployment/afk-migrate
+
+      - name: Azure login
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          auth-type: SERVICE_PRINCIPAL
+
+      - name: Apply protected EF Core migration before image update
+        env:
+          AFK_SQL_MIGRATION_CONNECTION: >-
+            Server=tcp:${{ vars.AZURE_SQL_SERVER }}.database.windows.net,1433;
+            Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};
+            Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False
+        shell: bash
+        run: |
+          test -n "${{ vars.AZURE_SQL_SERVER }}" || { echo "::error::AZURE_SQL_SERVER is required"; exit 1; }
+          test -n "${{ vars.AZURE_SQL_DATABASE }}" || { echo "::error::AZURE_SQL_DATABASE is required"; exit 1; }
+          ./deployment/afk-migrate --connection "$AFK_SQL_MIGRATION_CONNECTION"
+          printf 'Protected Azure SQL migration completed before any image update.\n' >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: migrate
+    runs-on: ubuntu-latest
+    environment:
+      name: live-test
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - name: Download exact tested artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: combined-release
+          path: deployment
+          repository: ${{ github.repository }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
 
       - name: Azure login
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
@@ -113,7 +152,14 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --image "$DEPLOY_IMAGE" \
-            --set-env-vars ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production Identity__DevelopmentSignInEnabled=false \
+            --set-env-vars \
+              ASPNETCORE_ENVIRONMENT=Production \
+              DOTNET_ENVIRONMENT=Production \
+              Identity__DevelopmentSignInEnabled=false \
+              Persistence__ConnectionStringName=AfkRaidersSql \
+              Persistence__SqlEngine=SqlServer \
+              "ConnectionStrings__AfkRaidersSql=Server=tcp:${{ vars.AZURE_SQL_SERVER }}.database.windows.net,1433;Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False" \
+              Alpha__LiveRaiderCap=200 \
             --output none
 
       - name: Verify Production HTTPS Microsoft identity

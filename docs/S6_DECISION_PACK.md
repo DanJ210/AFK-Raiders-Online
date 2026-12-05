@@ -45,14 +45,18 @@ The designer approved D1-D11 and added the following concrete alpha decisions:
 - **Session:** use a 14-day sliding cookie session.
 - **Scale:** one replica through alpha.
 - **Signal spend order:** free Signal is spent before future banked Signal.
-- **Alpha networking:** a public PostgreSQL endpoint is acceptable if
+- **Alpha networking (revised 2026-12-04):** an Azure SQL public endpoint is
+  acceptable if
   restricted by firewall rules and protected by Microsoft Entra/managed
   identity authentication. Private networking and private endpoints are
-  deferred to pre-launch. This avoids the VNet integration, private DNS and
-  private endpoint operational/cost overhead during alpha, while the database
-  still requires encrypted transport and no password-based application
-  access. Public endpoint access is the larger network-exposure risk and
-  requires narrowly maintained firewall rules.
+  deferred to pre-launch. The alpha uses the Azure-services firewall rule
+  agreed for D10; the database still requires encrypted transport and no
+  password-based application access.
+- **S6-3 persistence provider (2026-12-04 designer ruling):** replace
+  PostgreSQL with Azure SQL Database across D2/D4/D10/D11. Use EF Core's SQL
+  Server provider, rowversion plus `UPDLOCK, ROWLOCK` (or an equivalent
+  bounded lock), Entra/managed identity with no SQL password, and a SQL
+  Server container for integration tests.
 
 These rulings resolve the corresponding open designer questions for S6.
 Unless later explicitly revised, implementation planning uses the values
@@ -64,17 +68,17 @@ above.
    server-side, revocable, `HttpOnly` cookie session. Do not add local
    passwords. Persist only stable provider `issuer` + `subject` identifiers
    (protected at rest), not email or provider tokens.
-2. Make PostgreSQL Flexible Server the persistence target, with EF Core/Npgsql
-   behind repository and unit-of-work interfaces. Run the same PostgreSQL
-   image locally for integration tests; keep the fast suite on the existing
+2. Make Azure SQL Database the persistence target, with EF Core's SQL Server
+   provider behind repository and unit-of-work interfaces. Run a SQL Server
+   container locally for integration tests; keep the fast suite on the existing
    in-memory implementation.
 3. Use an append-only domain ledger plus a materialized Raider snapshot. Coins,
    free/banked Signal, unique item ownership, stash movements and settlements
    become balanced, immutable ledger entries with stable IDs.
-4. Serialize each aggregate transactionally in PostgreSQL using a per-Raider
-   stream version, idempotency receipt and short row-level lock/optimistic
-   retry. Use a lease per active world and retain one warm tick-owning replica
-   for alpha.
+4. Serialize each aggregate transactionally in Azure SQL using rowversion,
+   an idempotency receipt and short `UPDLOCK, ROWLOCK`/optimistic locking.
+   Use a lease per active world and retain one warm tick-owning replica for
+   alpha.
 5. Persist every authoritative transition, not every 250 ms timer pulse and
    not only settlements. Batch due world mutations, but make each world
    revision, request receipt, settlement and outbox publish atomic.
@@ -92,7 +96,7 @@ above.
    fingerprint on Raider, world and settlement records. New worlds use current
    rules; in-flight worlds retain their starting rules.
 10. Run expandable, backward-compatible migrations before deployment from a
-    least-privileged CI migration job. Use managed identity for PostgreSQL,
+    least-privileged CI migration job. Use managed identity for Azure SQL,
     Key Vault for provider secrets, and automated backups/PITR.
 11. Hold Container Apps at one replica for alpha. More replicas become possible
     after DB leases, distributed tick ownership and request idempotency pass
@@ -195,7 +199,7 @@ Use **A**.
 - Authentication uses authorization-code flow with PKCE. ASP.NET signs the
   user into a first-party, encrypted, `Secure`, `HttpOnly`, `SameSite=Lax`
   cookie.
-- Store the ticket reference/session server-side in PostgreSQL:
+- Store the ticket reference/session server-side in Azure SQL:
   `SessionId`, opaque hashed ticket key, account ID, created/last-seen time,
   expiry and revocation reason. The cookie contains no account state or Signal.
 - Rotate the session ID on sign-in and privilege change. The approved alpha
@@ -295,15 +299,14 @@ alpha line is 16+ without collecting a birth date.
 
 | Option | Alpha estimate and local dev | Strengths | Risks and fit |
 |---|---|---|---|
-| **A. Azure Database for PostgreSQL Flexible Server (recommended)** | Planning estimate: B1ms compute `~$12.41/month` plus 32 GiB storage at current list rates (`~$4.32/month`); allow `~$20-$35/month` for DB compute/storage and modest backup overage. Local parity: standard PostgreSQL container. | Strong transactions, partial/JSON indexes, row-level locking, advisory locks, JSONB for compact checkpoints, mature EF Core/Npgsql provider and managed-identity support. One engine for CI and Azure. | B-series credit behavior and connection limits need observation. HA is not included in the alpha estimate. Private networking adds network-resource complexity/cost. |
-| B. Azure SQL Database | Basic starts around `~$4.90/month`; S0 around `~$14.72/month` at current list rates. Local parity is a SQL Server/Azure SQL Edge container, but SQL Server and Azure SQL are not identical in every mode. | Best Microsoft tooling integration, mature EF Core provider, managed identity, rowversion and strong transactional tooling. Lowest apparent Basic-tier entry price. | 2 GiB Basic is constrained; SQL Server local containers are heavier; some JSON/locking/index patterns differ from cloud execution. Cost rises when moving to production performance tiers. |
+| A. Azure Database for PostgreSQL Flexible Server | Superseded by the 2026-12-04 designer ruling. | Strong relational and JSON support. | Not the approved provider. |
+| **B. Azure SQL Database (approved)** | Use the measured S6-3 tier recommendation. Local parity is a SQL Server container, while Azure-only deployment/identity behavior remains covered by smoke checks. | Microsoft tooling, EF Core SQL Server provider, Entra/managed identity, rowversion, `UPDLOCK, ROWLOCK` and strong transactional tooling. | SQL Server and Azure SQL are not identical in every mode; tier capacity and pause behavior must be measured and documented. |
 | C. Azure Cosmos DB serverless | Serverless is `~$0.25 per million RU`; storage is `~$0.25/GiB-month`, with optional free tier/provisioned alternatives. Alpha can be below `~$20/month` at low volume or exceed `~$100/month` if index/write amplification is high. Local parity requires an emulator and careful SDK behavior. | Natural account partitioning, global replication, hierarchical scale and append-friendly documents. | Cross-partition atomicity and item/world/trader interactions are harder. EF provider has fewer mature relational guarantees; RU cost is less predictable. A wrong partition/index design threatens exactly-once settlement or makes shared stock expensive. |
 
 Prices are planning ranges, not quotes. Exclude Container Apps, Key Vault,
 Log Analytics, private DNS/VNet, egress and the existing registry. They use
 public US-dollar list prices observed 2026-12-03:
 
-- [Azure Database for PostgreSQL Flexible Server pricing](https://azure.microsoft.com/en-us/pricing/details/postgresql/flexible-server/)
 - [Azure SQL Database single-database pricing](https://azure.microsoft.com/en-gb/pricing/details/azure-sql-database/single/)
 - [Azure Cosmos DB serverless pricing](https://azure.microsoft.com/en-us/pricing/details/cosmos-db/serverless/)
 
@@ -317,8 +320,8 @@ public US-dollar list prices observed 2026-12-03:
 
 ### Recommendation
 
-Choose PostgreSQL Flexible Server plus EF Core/Npgsql with narrow SQL for
-concurrency-critical operations. Store engine access behind:
+Choose Azure SQL Database plus EF Core's SQL Server provider with narrow SQL
+for concurrency-critical operations. Store engine access behind:
 
 - `IAccountRepository`;
 - `IRaiderRepository`;
@@ -336,25 +339,25 @@ held by `HandlerState`.
 
 ### Local development parity
 
-- Production and DB integration tests use PostgreSQL.
+- Production uses Azure SQL Database; DB integration tests use a SQL Server
+  container and the same EF model/migrations.
 - Fast tests use the in-memory implementation.
-- SQLite is useful only for optional UI smoke tests; it is not proof of
-  PostgreSQL concurrency, JSONB, isolation, locking or migration behavior.
-- A `docker compose` development database is a future implementation detail,
-  not part of S6-D0.
+- SQLite is not proof of Azure SQL/SQL Server concurrency, rowversion,
+  isolation, locking or migration behavior.
+- The integration container is a test harness, not an alternate storage
+  provider.
 
 ### Trade-offs and code/test impact
 
-- **Azure cost:** PostgreSQL B1ms is predictable and the recommended alpha
-  floor; SQL Basic is cheaper but has less headroom; Cosmos serverless can be
-  inexpensive at a low RU rate and become less predictable as event/storage
-  volume grows.
-- **Complexity:** EF Core/Npgsql reduces migration and normal transaction
+- **Azure cost:** select and report the Azure SQL free/serverless/fixed tier
+  from the measured S6-3 workload; continuous gameplay means do not assume
+  serverless or the free offer will auto-pause.
+- **Complexity:** EF Core/SQL Server reduces migration and normal transaction
   work. Targeted SQL handles only the hot concurrency paths; full Dapper
   would multiply custom mapping and migration burden.
 - **Code:** repository interfaces isolate all three candidates. They must be
   introduced before choosing EF entities or Cosmos containers.
-- **Tests:** database-specific behavior needs PostgreSQL contract and
+- **Tests:** database-specific behavior needs SQL Server-container contract and
   concurrency tests. SQLite cannot stand in for the selected engine.
 
 ## D3 - State model
@@ -532,7 +535,7 @@ will preserve mutation ownership.
 
 ### Trade-offs and code/test impact
 
-- **Azure cost:** PostgreSQL optimistic concurrency/leases require no extra
+- **Azure cost:** Azure SQL rowversion/leases require no extra
   message broker for the alpha. A durable actor platform would add service,
   state-store and operational cost. One replica minimizes alpha compute cost
   but is not a correctness substitute for leases.
@@ -596,8 +599,8 @@ Assumptions behind the ranges:
 
 At 5,000 Raiders this implies only a few hundred material commits/events per
 second on average, but the hot path is bursty around five/30-second schedule
-boundaries. PostgreSQL B-series is adequate to validate 500-player alpha load,
-not certified for 5,000. Load tests must use the actual table/index shape
+boundaries. The S6-3 measured Azure SQL recommendation validates the observed
+alpha load only, not 5,000. Load tests must use the actual table/index shape
 before selecting production compute.
 
 ### Batching and retention controls
@@ -680,7 +683,7 @@ Handler an outage-only rescue. Neither option authorizes offline future raids.
 
 ### Trade-offs and code/test impact
 
-- **Azure cost:** deterministic checkpoint recovery uses existing PostgreSQL
+- **Azure cost:** deterministic checkpoint recovery uses existing Azure SQL
   capacity; void/refund needs another compensation workflow; full offline
   replay can create a large burst of compute, writes and database throttling.
 - **Complexity:** resumable in-flight worlds require durable deadlines and a
@@ -872,22 +875,22 @@ outcome.
 
 | Option | Security and availability | Cost/complexity |
 |---|---|---|
-| **A. Container Apps + public PostgreSQL endpoint with firewall rules and Entra/managed identity (approved for alpha)** | Reuses the active compute platform and removes DB password rotation while avoiding private DNS/VNet setup. | Wider network exposure; firewall rules must be narrow, reviewed and paired with Entra-only application access and encrypted transport. The public endpoint still appears in cloud inventory. |
-| B. Container Apps + private PostgreSQL via VNet/private endpoint | Stronger network isolation and no public database endpoint. | Recommended before public launch; deferred for alpha to avoid VNet integration, private DNS, private endpoint and additional managed-network setup/cost. |
+| **A. Container Apps + public Azure SQL endpoint, Azure-services firewall rule and Entra/managed identity (approved for alpha)** | Reuses the active compute platform and removes DB password rotation while avoiding private DNS/VNet setup. | Wider network exposure; the approved alpha rule permits Azure services and must be paired with Entra-only application access and encrypted transport. |
+| B. Container Apps + private Azure SQL endpoint | Stronger network isolation and no public database endpoint. | Recommended before public launch; deferred for alpha by the D10 ruling. |
 | C. Move to App Service | A familiar durable deploy target with easy slots/integration. | Current quota blocked B1/F1 in tested regions; the live target has already moved to Container Apps. Re-evaluation is not required for S6. |
 
 ### Recommended topology
 
 - One Container Apps environment and one warm app replica for alpha.
-- A PostgreSQL public endpoint is accepted for alpha, restricted to explicit
-  Container Apps/GitHub/operator firewall rules. Public access is disabled for
-  all identities not in those rules; the database accepts encrypted Entra
-  connections, not a password-based application login.
+- An Azure SQL public endpoint with the Azure-services firewall rule is
+  accepted for alpha. The database accepts encrypted Entra connections, not a
+  password-based application login.
 - Container Apps system-assigned or user-assigned managed identity.
-- PostgreSQL Microsoft Entra authentication for runtime.
-- Key Vault references for Microsoft and Google OIDC client secrets; no
-  provider or DB secrets in appsettings, image layers, workflow variables or
-  documentation.
+- Azure SQL Microsoft Entra authentication for runtime.
+- Container Apps secret references for the currently approved Microsoft OIDC
+  secret; Google and Key Vault remain deferred. No provider secret, SQL
+  password or DB credential is stored in appsettings, image layers, workflow
+  variables or documentation.
 - CI OIDC remains the deployment identity. It is separate from the app's
   managed identity.
 - Application identity has data-plane read/write only.
@@ -899,7 +902,7 @@ outcome.
 
 Private networking and private endpoints remain the pre-launch target. The
 alpha choice saves VNet-integration/private-DNS/private-endpoint setup and its
-incremental Azure resource cost, not the PostgreSQL compute/storage estimate
+incremental Azure resource cost, not the Azure SQL compute/storage estimate
 in D2. The trade-off is operational firewall maintenance and a smaller
 network-isolation margin; a public endpoint does not permit broad `0.0.0.0/0`
 access.
@@ -910,7 +913,8 @@ Proposed order:
 
 1. Build once and run unit/web/content tests.
 2. Publish combined artifact.
-3. Run PostgreSQL migration in a dedicated GitHub environment with approval.
+3. Run the EF Core/Azure SQL migration in a dedicated GitHub environment with
+   approval.
 4. Verify migration/version health and backward compatibility.
 5. Deploy exact tested image.
 6. Run smoke checks for auth callback, snapshot read, cursor read, idempotent
@@ -924,7 +928,7 @@ secret; no long-lived SQL password is added to GitHub.
 
 - **Azure cost:** public endpoint plus firewall rules avoids private endpoint,
   private DNS and VNet-integration resources during alpha but does not change
-  the D2 database estimate. PostgreSQL HA/read replicas are not recommended
+  the D2 database estimate. Azure SQL higher fixed tiers/replicas are not recommended
   unless measured availability requires them.
 - **Complexity:** the approved alpha path has less network setup but requires
   disciplined firewall ownership. Pre-launch private networking removes that
@@ -942,8 +946,8 @@ secret; no long-lived SQL password is added to GitHub.
 | Option | Benefits | Cost/complexity/risk |
 |---|---|---|
 | A. In-memory suite only | Fastest and cheapest. | Lowest Azure cost, but it cannot prove migrations, locks, crash commit boundaries or deployed identity configuration. Reject as the S6 acceptance suite. |
-| **B. In-memory suite plus mandatory PostgreSQL contract/integration suite (recommended)** | Preserves fast deterministic checks and verifies real DB behavior. | CI PostgreSQL container adds runtime but little cloud cost. Split jobs prevent the two suites from slowing or contaminating one another. |
-| C. Run all tests through PostgreSQL | Closest to production for every test. | Higher local/CI cost, slower, less deterministic diagnostics, and repeated timing exposure in the balance harness. Reject for the full suite. |
+| **B. In-memory suite plus mandatory SQL Server-container contract/integration suite (recommended)** | Preserves fast deterministic checks and verifies real SQL locking/migrations. | CI SQL Server container adds runtime but little cloud cost. Split jobs prevent the two suites from slowing or contaminating one another. |
+| C. Run all tests through SQL Server | Closest available engine for every test. | Higher local/CI cost, slower, less deterministic diagnostics, and repeated timing exposure in the balance harness. Reject for the full suite. |
 
 Use protected production smoke only after B passes. It verifies identity,
 Key Vault, private DB, migration, reconnect configuration and read-only health;
@@ -972,7 +976,8 @@ Add focused tests for:
   `cursor_expired`;
 - deletion during active raid, recovery-grace sign-in and final hard delete;
 - versioned in-flight world finishing after a served-rules upgrade;
-- PostgreSQL uniqueness, foreign keys and negative-balance/quantity checks.
+- SQL uniqueness, foreign keys, rowversion conflicts and negative-balance/
+  quantity checks.
 
 ### Balance harness requirement
 
@@ -992,15 +997,15 @@ Before implementation moves past S6-1, require:
 3. the same seeds, IDs, settlement windows and scheduling cadence;
 4. DB implementation tests to be separate and non-report-producing.
 
-The existing report generator is not the place to measure PostgreSQL or
+The existing report generator is not the place to measure Azure SQL or
 Container Apps network behavior.
 
 ### Code and test impact
 
 - Add a reusable repository contract suite implemented by in-memory and
-  PostgreSQL stores.
+  Azure SQL/SQL Server stores.
 - Keep fast gameplay/content tests free of Docker and Azure dependencies.
-- Add an integration-test category and CI service container for PostgreSQL.
+- Add an integration-test category and CI service container for SQL Server.
 - Keep crash tests deterministic by injecting failpoints after explicit
   transaction phases, not by killing arbitrary code without a named boundary.
 - Add a no-personal-data log assertion and an exact output/fixture comparison
@@ -1152,7 +1157,7 @@ implementation detail.
 Before S6-1 begins, the designer should approve or revise:
 
 - D1 provider/session/age/deletion package;
-- D2 PostgreSQL + EF Core;
+- D2 Azure SQL Database + EF Core SQL Server provider;
 - D3 append-only ledger + snapshots and two-bucket Signal model;
 - D4 optimistic concurrency + world leases + one alpha replica;
 - D6 outage catch-up boundary;

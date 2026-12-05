@@ -21,8 +21,10 @@ export async function verifyLiveIdentity(origin, fetchRequest = fetch) {
     }
   }
   const health = await read('/health')
-  if (health?.environment !== 'Production' || health?.gameplayEndpointsEnabled !== false)
-    throw new Error('Identity smoke: expected Production with volatile gameplay disabled.')
+  if (health?.environment !== 'Production'
+    || health?.gameplayEndpointsEnabled !== false
+    || health?.statePersistence !== 'SqlServer')
+    throw new Error('Identity smoke: expected Production with SQL durability and volatile gameplay disabled.')
   const providers = await read('/api/auth/providers')
   if (providers?.microsoft !== true || providers?.development !== false)
     throw new Error('Identity smoke: Microsoft must be enabled and fake sign-in disabled.')
@@ -40,7 +42,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     }
   }
   if (!passed) {
-    console.error('Production identity smoke failed: require HTTPS HTTP 200, Microsoft enabled, fake sign-in and volatile gameplay disabled. Response bodies are not logged.')
+    console.error('Production identity smoke failed: require HTTPS HTTP 200, Microsoft and SQL durability enabled, fake sign-in and volatile gameplay disabled. Response bodies are not logged.')
     process.exitCode = 1
   } else {
     console.log('Production identity HTTPS smoke passed.')

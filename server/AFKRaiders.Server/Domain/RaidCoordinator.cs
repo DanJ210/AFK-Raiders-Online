@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Content;
@@ -43,12 +44,13 @@ public sealed class RaidCoordinator
     private readonly BalanceExperimentArm balanceExperimentArm;
     private readonly DiaryAsideSelector diaryAsideSelector;
     private readonly bool pacingEnabled;
+    private readonly int liveRaiderCapacity;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private DateTimeOffset nextAdmissionAt;
 
     public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null)
         : this(time, narrator, catalog, narrativeGenerator, fastPacing, nextSeed, traderSeed, nextId,
-            BalanceExperimentArm.Arm3Baseline, null, false, null, null)
+            BalanceExperimentArm.Arm3Baseline, null, false, null, null, 200)
     {
     }
 
@@ -65,7 +67,8 @@ public sealed class RaidCoordinator
         DiaryAsideSelector? diaryAsideSelector = null,
         bool pacingEnabled = false,
         Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision = null,
-        IGameStateStore? stateStore = null)
+        IGameStateStore? stateStore = null,
+        int liveRaiderCapacity = 200)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -77,6 +80,9 @@ public sealed class RaidCoordinator
         this.pacingEnabled = pacingEnabled;
         this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
         this.stateStore = stateStore ?? new InMemoryGameStateStore();
+        if (liveRaiderCapacity < 1)
+            throw new ArgumentOutOfRangeException(nameof(liveRaiderCapacity));
+        this.liveRaiderCapacity = liveRaiderCapacity;
         accounts = this.stateStore.Accounts;
         handlers = this.stateStore.Raiders<HandlerState>();
         raids = this.stateStore.Worlds<RaidState>();
@@ -90,6 +96,7 @@ public sealed class RaidCoordinator
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         this.narrativeGenerator = narrativeGenerator ?? new TemplateNarrativeGenerator();
         nextAdmissionAt = time.GetUtcNow() + AdmissionPulse;
+        RecoverDurableRaiderState();
     }
 
     private RaiderInventoryState Inventory(HandlerState handler) =>
@@ -97,6 +104,86 @@ public sealed class RaidCoordinator
 
     private RaiderBalanceState Balance(HandlerState handler) =>
         balances.Get(handler.PlayerId);
+
+    internal static bool TrySerializeDurableRaiderState(
+        Type stateType, object state, out string json)
+    {
+        if (stateType != typeof(HandlerState))
+        {
+            json = string.Empty;
+            return false;
+        }
+        json = JsonSerializer.Serialize(HandlerDurableSnapshot.Capture((HandlerState)state));
+        return true;
+    }
+
+    internal static bool TryDeserializeDurableRaiderState(
+        Type stateType, string json, out object? state)
+    {
+        if (stateType != typeof(HandlerState))
+        {
+            state = null;
+            return false;
+        }
+        var snapshot = JsonSerializer.Deserialize<HandlerDurableSnapshot>(json)
+            ?? throw new InvalidOperationException("The durable Raider snapshot is empty.");
+        state = snapshot.Restore();
+        return true;
+    }
+
+    internal static bool TryGetDurableRaiderIdentity(
+        object state, out string raiderId, out string slot, out bool isHome, out string? currentRaidId)
+    {
+        if (state is not HandlerState handler)
+        {
+            raiderId = string.Empty;
+            slot = string.Empty;
+            isHome = true;
+            currentRaidId = null;
+            return false;
+        }
+        raiderId = handler.PlayerId;
+        slot = handler.Slot;
+        isHome = handler.IsHome;
+        currentRaidId = handler.CurrentRaidId;
+        return true;
+    }
+
+    internal static void AttachDurableRaiderState(
+        object state,
+        IInventoryStore inventoryStore,
+        IBalanceStore balanceStore)
+    {
+        if (state is not HandlerState handler) return;
+        handler.InventoryState = inventoryStore.Get(handler.PlayerId);
+        handler.BalanceState = balanceStore.Get(handler.PlayerId);
+    }
+
+    internal static bool TrySerializeDurableStock(
+        Type stockType, object stock, out string json)
+    {
+        if (stockType != typeof(TraderCycleStock))
+        {
+            json = string.Empty;
+            return false;
+        }
+        json = JsonSerializer.Serialize(((TraderCycleStock)stock).CaptureDurable());
+        return true;
+    }
+
+    internal static bool TryDeserializeDurableStock(
+        Type stockType, string json, out object? stock)
+    {
+        if (stockType != typeof(TraderCycleStock))
+        {
+            stock = null;
+            return false;
+        }
+        var snapshot = JsonSerializer.Deserialize<TraderStockSnapshot>(json)
+            ?? throw new InvalidOperationException("The durable trader stock snapshot is empty.");
+        stock = new TraderCycleStock(snapshot);
+        return true;
+    }
 
     private TResult InTransaction<TResult>(
         Func<TResult> action,
@@ -117,12 +204,46 @@ public sealed class RaidCoordinator
         }
     }
 
-    private void InTransaction(Action action) =>
+    private void InTransaction(
+        Action action,
+        bool captureRollback = true,
+        StorageCheckpoint checkpoint = StorageCheckpoint.All) =>
         InTransaction(() =>
         {
             action();
             return true;
-        });
+        }, captureRollback, checkpoint);
+
+    private void RecoverDurableRaiderState()
+    {
+        if (stateStore is not IActiveRaidRecoveryStore recovery
+            || recovery.PendingRaidRecoveries.Count == 0)
+            return;
+        var now = time.GetUtcNow();
+        InTransaction(() =>
+        {
+            foreach (var pending in recovery.PendingRaidRecoveries)
+            {
+                var handler = handlers.Find(pending.RaiderId);
+                if (handler is null)
+                    throw new InvalidOperationException(
+                        $"Active raid recovery '{pending.RaidId}' has no durable Raider state.");
+                handler.InventoryState = inventory.Get(handler.PlayerId);
+                handler.BalanceState = balances.Get(handler.PlayerId);
+                handler.IsHome = true;
+                handler.CurrentRaidId = null;
+                handler.HomeAvailableAt = now + HomeInterval;
+                handler.PendingErrands.Clear();
+                handler.HubErrandLabel = null;
+                var message = $"Raid {pending.RaidId} was voided after a server restart; committed home inventory and balances were restored.";
+                handler.Events.Add(new HandlerEventView(
+                    handler.Events.Count + 1, now, "RestartRaidVoided", message));
+                AddJournalEntry(
+                    handler, null, now, "RestartRaidVoided", "Hub", message,
+                    $"recovery:void:{pending.RecoveryToken}");
+            }
+        }, checkpoint: StorageCheckpoint.RaiderState);
+    }
 
     public EnrolledHandler EnrollHandler(string slot)
         => EnrollHandler(slot, CreateSecret(24));
@@ -133,6 +254,9 @@ public sealed class RaidCoordinator
             return accounts.FindByProviderIdentity(issuer, subjectHash);
     }
 
+    internal bool IdentityCapacityFull() =>
+        accounts.All().Count >= liveRaiderCapacity;
+
     internal AccountRecord CreateIdentityAccount(string issuer, string subjectHash, string? preferredSlot = null)
     {
         lock (gate)
@@ -142,11 +266,21 @@ public sealed class RaidCoordinator
                 var existing = accounts.FindByProviderIdentity(issuer, subjectHash);
                 if (existing?.DeletedAt is not null)
                     throw new RaidCommandException("RecoveryRequired");
-                if (existing is not null) return existing;
-                var slot = preferredSlot ?? new[] { "raider-one", "raider-two" }
+                if (existing is not null)
+                {
+                    if (handlers.Find(existing.RaiderId) is not null)
+                        return existing;
+                    EnrollHandler(existing.Slot, $"reset:{existing.AccountId}");
+                    return accounts.FindByAccountId(existing.AccountId)
+                        ?? throw new InvalidOperationException(
+                            "The retained identity account was not restored.");
+                }
+                var slot = preferredSlot ?? Enumerable.Range(1, liveRaiderCapacity + accounts.All().Count)
+                    .Select(OrdinalSlot)
                     .FirstOrDefault(candidate => accounts.FindBySlot(candidate) is null);
                 if (slot is null || accounts.FindBySlot(slot) is not null)
                     throw new RaidCommandException("IdentityCapacityReached");
+                if (IdentityCapacityFull()) throw new RaidCommandException("IdentityCapacityReached");
                 var enrolled = EnrollHandler(slot);
                 var account = accounts.FindByAccessTokenHash(Hash(enrolled.AccessToken))
                     ?? throw new InvalidOperationException("Enrolled account is missing.");
@@ -209,7 +343,11 @@ public sealed class RaidCoordinator
             var account = accounts.FindByAccountId(accountId);
             if (account is null || account.DeletedAt is not null || account.SessionGeneration != sessionGeneration)
                 throw new RaidAccessException("Unauthorized");
-            accounts.Replace(account with { SessionGeneration = checked(account.SessionGeneration + 1) });
+            InTransaction(() =>
+                accounts.Replace(account with
+                {
+                    SessionGeneration = checked(account.SessionGeneration + 1)
+                }), checkpoint: StorageCheckpoint.Accounts);
         }
     }
 
@@ -222,9 +360,12 @@ public sealed class RaidCoordinator
             if (account.DeletedAt is not { } deletedAt
                 || time.GetUtcNow() >= deletedAt.AddDays(30))
                 throw new RaidCommandException("RecoveryUnavailable");
-            account = account with { DeletedAt = null };
-            accounts.Replace(account);
-            return account;
+            return InTransaction(() =>
+            {
+                account = account with { DeletedAt = null };
+                accounts.Replace(account);
+                return account;
+            }, checkpoint: StorageCheckpoint.Accounts);
         }
     }
 
@@ -299,8 +440,16 @@ public sealed class RaidCoordinator
                 state.Stats.RecordInitialAssets(CurrentAssetValue(state), inventoryState.OwnedWeapons.Count);
                 BeginHomeStay(state, time.GetUtcNow(), initial: true);
                 handlers.Add(state.PlayerId, state);
-                accounts.Add(new AccountRecord(
-                    $"account:{state.PlayerId}", slot, Hash(accessToken), state.PlayerId));
+                var newAccount = new AccountRecord(
+                    $"account:{state.PlayerId}", slot, Hash(accessToken), state.PlayerId);
+                if (existingAccount is null)
+                    accounts.Add(newAccount);
+                else
+                    accounts.Replace(existingAccount with
+                    {
+                        AccessTokenHash = newAccount.AccessTokenHash,
+                        RaiderId = newAccount.RaiderId
+                    });
                 var initMsg = $"{DisplayName(slot)} starts autonomous duty from Desperanza. Standard-issue {inventoryState.OwnedWeapons[0].Name} assigned.";
                 state.Events.Add(new HandlerEventView(1, time.GetUtcNow(), "DutyEnabled", initMsg));
                 AddJournalEntry(state, null, time.GetUtcNow(), "DutyEnabled", "Hub", initMsg, $"hub:enroll:{state.Slot}");
@@ -317,8 +466,11 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
-            var state = GetAuthorizedHandler(accessToken);
-            return ProjectHandler(state, time.GetUtcNow());
+            return InTransaction(() =>
+            {
+                var state = GetAuthorizedHandler(accessToken);
+                return ProjectHandler(state, time.GetUtcNow());
+            }, checkpoint: StorageCheckpoint.Balances | StorageCheckpoint.SharedStock);
         }
     }
 
@@ -3029,15 +3181,19 @@ public sealed class RaidCoordinator
                 ? text["Raider: ".Length..]
                 : text;
 
-    private static string DisplayName(string slot) =>
-        slot == "raider-one" ? "Mira \"Refund\" Malone" : "Dev \"Wet Socks\" Kowalski";
+    private static string OrdinalSlot(int ordinal) => ordinal switch
+    {
+        1 => "raider-one",
+        2 => "raider-two",
+        _ => $"raider-{ordinal:000}"
+    };
+
+    private static string DisplayName(string slot) => RaidIdentity.DisplayName(slot);
 
     private static void ValidateSlot(string slot)
     {
-        if (slot is not ("raider-one" or "raider-two"))
-        {
+        if (!RaidIdentity.IsValidSlot(slot))
             throw new RaidCommandException("InvalidDevelopmentIdentity");
-        }
     }
 
     private static string CreateSecret(int byteCount) =>
@@ -3128,6 +3284,13 @@ public sealed class RaidCoordinator
             foreach (var quantity in (Dictionary<string, int>)snapshot)
                 remaining.Add(quantity.Key, quantity.Value);
         }
+
+        public TraderStockSnapshot CaptureDurable() => new(
+            snapshot.CycleIndex,
+            snapshot.Items.Select(item => item with
+            {
+                Quantity = item.Quantity is null ? null : Remaining(item.CatalogId)
+            }).ToArray());
 
         public TraderStockView Project() => new(
             snapshot.CycleIndex,
@@ -3355,6 +3518,117 @@ public sealed class RaidCoordinator
     }
 
     private sealed record PendingEconomyNudge(string CommandId, string ActionType, DateTimeOffset RequestedAt);
+
+    private sealed record HandlerDurableSnapshot(
+        string Slot,
+        string PlayerId,
+        string EnrollmentRequestId,
+        string AccessToken,
+        int TraitSeed,
+        DateTimeOffset EnrolledAt,
+        DateTimeOffset? LastAdmittedAt,
+        int HighAdmissionsStarted,
+        IReadOnlyList<string> OfferedHighRaidIds,
+        IReadOnlyList<string> GateBlockedHighRaidIds,
+        IReadOnlyList<string> AgeBlockedHighRaidIds,
+        IReadOnlyList<HighAdmissionEvent> HighAdmissionEvents,
+        bool DutyEnabled,
+        bool IsHome,
+        bool HomeReadinessLogged,
+        DateTimeOffset? HomeAvailableAt,
+        DateTimeOffset? HomeArrivedAt,
+        int HomeVisit,
+        int PreparationStartedVisit,
+        int PreparationCompletedVisit,
+        IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
+        string? HubErrandLabel,
+        DateTimeOffset? NextHubActivityAt,
+        int HubActivitySequence,
+        bool LastRaidWeaponWore,
+        string? CurrentRaidId,
+        IReadOnlyList<ItemView> LastExtractedLoot,
+        IReadOnlyList<HandlerEventView> Events,
+        ReturnSummaryView? LastReturnSummary,
+        RaiderPersonality? Personality,
+        RaiderStatisticsDurableState Statistics,
+        RaiderVoiceState? VoiceState,
+        PendingEconomyNudge? PendingEconomyNudge,
+        IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes)
+    {
+        public static HandlerDurableSnapshot Capture(HandlerState state) => new(
+            state.Slot,
+            state.PlayerId,
+            state.EnrollmentRequestId,
+            state.AccessToken,
+            state.TraitSeed,
+            state.EnrolledAt,
+            state.LastAdmittedAt,
+            state.HighAdmissionsStarted,
+            state.OfferedHighRaidIds.ToArray(),
+            state.GateBlockedHighRaidIds.ToArray(),
+            state.AgeBlockedHighRaidIds.ToArray(),
+            state.HighAdmissionEvents.ToArray(),
+            state.DutyEnabled,
+            state.IsHome,
+            state.HomeReadinessLogged,
+            state.HomeAvailableAt,
+            state.HomeArrivedAt,
+            state.HomeVisit,
+            state.PreparationStartedVisit,
+            state.PreparationCompletedVisit,
+            state.LatestPreparationDecisions.ToArray(),
+            state.HubErrandLabel,
+            state.NextHubActivityAt,
+            state.HubActivitySequence,
+            state.LastRaidWeaponWore,
+            state.CurrentRaidId,
+            state.LastExtractedLoot.ToArray(),
+            state.Events.ToArray(),
+            state.LastReturnSummary,
+            state.Personality,
+            state.Stats.CaptureDurable(),
+            state.VoiceState,
+            state.PendingEconomyNudge,
+            state.EconomyNudgeOutcomes.ToArray());
+
+        public HandlerState Restore()
+        {
+            var state = new HandlerState(Slot, PlayerId, EnrollmentRequestId, AccessToken)
+            {
+                TraitSeed = TraitSeed,
+                EnrolledAt = EnrolledAt,
+                LastAdmittedAt = LastAdmittedAt,
+                HighAdmissionsStarted = HighAdmissionsStarted,
+                DutyEnabled = DutyEnabled,
+                IsHome = IsHome,
+                HomeReadinessLogged = HomeReadinessLogged,
+                HomeAvailableAt = HomeAvailableAt,
+                HomeArrivedAt = HomeArrivedAt,
+                HomeVisit = HomeVisit,
+                PreparationStartedVisit = PreparationStartedVisit,
+                PreparationCompletedVisit = PreparationCompletedVisit,
+                HubErrandLabel = HubErrandLabel,
+                NextHubActivityAt = NextHubActivityAt,
+                HubActivitySequence = HubActivitySequence,
+                LastRaidWeaponWore = LastRaidWeaponWore,
+                CurrentRaidId = CurrentRaidId,
+                LastExtractedLoot = LastExtractedLoot,
+                LastReturnSummary = LastReturnSummary,
+                Personality = Personality,
+                VoiceState = VoiceState,
+                PendingEconomyNudge = PendingEconomyNudge
+            };
+            foreach (var id in OfferedHighRaidIds) state.OfferedHighRaidIds.Add(id);
+            foreach (var id in GateBlockedHighRaidIds) state.GateBlockedHighRaidIds.Add(id);
+            foreach (var id in AgeBlockedHighRaidIds) state.AgeBlockedHighRaidIds.Add(id);
+            state.HighAdmissionEvents.AddRange(HighAdmissionEvents);
+            state.LatestPreparationDecisions.AddRange(LatestPreparationDecisions);
+            state.Events.AddRange(Events);
+            state.Stats.RestoreDurable(Statistics);
+            state.EconomyNudgeOutcomes.AddRange(EconomyNudgeOutcomes);
+            return state;
+        }
+    }
 
     private sealed record TransactionalObjectSnapshot(ITransactionalAggregate State, object Snapshot);
 

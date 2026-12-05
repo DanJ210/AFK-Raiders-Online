@@ -16,7 +16,14 @@ Raiders act autonomously; encounters are resolved by server-owned rules rather t
 
 **Main-game design baseline (clarified 2026-10-12):** The full [original game design](docs/GAME_DESIGN.md) remains the intended game, not just social-encounter inspiration. The Handler sits in Desperanza and observes every Raider gameplay action, encounter, and outcome through a parody Comms Log with diary and active-thread presentation. Loot tables/value, home stash/economy, preparation, survival, progression, and Handler interactions remain design scope. The server rebuild enables that game and real social encounters; it does not import the old client simulation or saves. Legacy "current implementation" descriptions are not claims about this checkout, and exact tuning remains unvalidated.
 
-**Current implementation boundary:** G1-G6 extend the S5 loop as in-memory slices with two Raider slots. S6-2 adds prototype in-memory accounts, but gameplay is not enabled in Production. Admission cadence, capacity, and home interval are experiment settings—not public matchmaking policy or validated balance. There are no durable accounts, persistent home assets, restart recovery, or larger-population fairness safeguards.
+**Current implementation boundary:** G1-G6 extend the S5 loop with the frozen
+two-Raider-per-world gameplay cap. Microsoft S6-2 is complete; the S6-3 Azure
+SQL foundation adds durable accounts, sessions, home/Raider state, assets,
+balances and request receipts behind a configurable live-Raider cap (default
+200). Active raid checkpoints, the domain ledger and private-event journal
+remain in-memory S6-4/S6-5 work. Production gameplay stays disabled until the
+designer separately enables it. Admission cadence, capacity and home interval
+are experiment settings, not public matchmaking policy or validated balance.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.
 
@@ -96,11 +103,14 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 
 ## Run locally
 
-**S6-2 identity is in progress and not ready for deployment or designer
-acceptance.** The current implementation requires HTTPS, keeps accounts and
-revocable sessions only in server memory, and is limited to two accounts. A
-restart erases them. Provider setup and outstanding security/hosting checks
-are recorded in [the S6-2 report](docs/S6-2-report.md).
+**Microsoft S6-2 is complete after live designer verification.** S6-3 is
+implemented locally and stopped for designer review; it is not deployed. The
+current implementation requires HTTPS. Without a named SQL connection it uses
+the in-memory Development store; with `Persistence:ConnectionStringName` set it
+uses EF Core/Azure SQL for accounts, durable sessions, home/Raider state,
+inventory, balances and request receipts. Google and Key Vault are deferred.
+Setup and limitations are recorded in [the S6-2 report](docs/S6-2-report.md)
+and [the S6-3 setup/report pair](docs/S6-3-setup.md).
 S6-2c targets Microsoft-only sign-in; Google and Key Vault are deferred.
 Providers are independently optional. Hosted credentials use Container Apps
 secrets referenced by `Identity__Microsoft__ClientSecret`, not
@@ -158,7 +168,7 @@ configuration flag enabled; gameplay endpoints are additionally available
 in explicitly enabled `LiveTesting`, but unavailable in Production. Do not
 expose either in-memory environment without the approved private-ingress gate.
 
-The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it yourself when ready (in-memory sessions/results are lost).
+The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it when ready. In-memory Development state is lost; SQL-configured durable state survives.
 
 ## Combined artifact and private Azure live-test hosting
 
@@ -211,22 +221,25 @@ B1 and F1 and no self-service quota request path was available. The actual live
 test therefore uses one **Azure Container App** replica on one Container Apps
 environment, with external HTTPS ingress restricted to the operator's single
 public IPv4 `/32`. This preserves one in-process server, private ingress and
-WebSocket-capable live traffic while remaining restart-destructive. No
-autoscale, multi-replica deployment, Azure SQL, database grants, migrations or
-model upload is used. Structured Container Apps/Log Analytics logging is
-enabled without gameplay or secret-management coupling. See
+WebSocket-capable live traffic. S6-3 adds optional Azure SQL durability, but the
+live deployment is not updated until designer review and the protected migration
+workflow. No autoscale, multi-replica deployment or model upload is enabled.
+Structured Container Apps/Log Analytics logging is enabled without gameplay or
+secret-management coupling. See
 [infra/live-test/README.md](infra/live-test/README.md) for the required Azure
 inputs, current resource names and deployment commands.
 
 CI runs for `main` and pull requests, builds the combined artifact once, tests
 both layers and uploads that exact artifact. The live-test deployment workflow
 automatically downloads that artifact from every successful same-repository
-`main` CI push rather than rebuilding. It verifies external ingress, one
+`main` CI push rather than rebuilding. It verifies the SQL migration bundle,
+external ingress, one
 minimum/maximum replica and port 8080, builds
 and pushes a container image from the exact tested artifact on the GitHub
-runner, and updates the image plus only `ASPNETCORE_ENVIRONMENT=Production`,
-`DOTNET_ENVIRONMENT=Production` and `Identity__DevelopmentSignInEnabled=false`
-using merge/upsert, preserving secrets and unrelated environment references.
+runner. A protected `live-test-database` job applies the exact tested EF
+migration bundle before the image update. The application update then merges
+the image and approved Production, persistence and capacity non-secret
+environment values, preserving secrets and unrelated environment references.
 Its HTTPS post-deploy smoke requires Production/gameplay disabled and provider
 discovery HTTP 200 with Microsoft enabled/fake sign-in disabled. It fails without
 widening ingress if the runner is not allowlisted; failure does not undo the

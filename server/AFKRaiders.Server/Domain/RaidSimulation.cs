@@ -276,7 +276,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
     public void AddRaider(string playerId, string slot, DateTimeOffset now, IEnumerable<StagedSupplyItem>? stagedSupplies = null,
         WeaponDefinition? equippedWeapon = null, ShieldLoadout? shield = null)
     {
-        if (slot is not ("raider-one" or "raider-two"))
+        if (!RaidIdentity.IsValidSlot(slot))
         {
             throw new RaidCommandException("InvalidDevelopmentIdentity");
         }
@@ -304,7 +304,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         RaiderPersonality? personality = null, RaiderVoiceState? voiceState = null,
         RaiderPrimaryTrait? primaryTrait = null, WeaponDefinition? equippedWeapon = null, ShieldLoadout? shield = null)
     {
-        if (slot is not ("raider-one" or "raider-two"))
+        if (!RaidIdentity.IsValidSlot(slot))
         {
             throw new RaidCommandException("InvalidDevelopmentIdentity");
         }
@@ -383,7 +383,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
     {
         var trait = primaryTrait ?? RaiderEconomyPolicy.TraitFromSeed(Factor(slot, "primary-trait"));
         var hoarder = trait == RaiderPrimaryTrait.Hoarder;
-        var name = slot == "raider-one" ? "Mira \"Refund\" Malone" : "Dev \"Wet Socks\" Kowalski";
+        var name = RaidIdentity.DisplayName(slot);
         var firstBranch = Factor(slot, "first-branch") % 2 == 0 ? "Salvage Yard" : "Service Depot";
         var secondBranch = firstBranch == "Salvage Yard" ? "Service Depot" : "Salvage Yard";
         var raider = new SimRaider(playerId, slot, name, trait.ToString(),

@@ -186,7 +186,7 @@ type DesignateHiddenPocketResponse = {
   success: boolean
   message: string
 }
-type AuthSession = { state: 'anonymous' | 'age-required' | 'recovery-required' | 'complete-signin' | 'authenticated'; projection?: HandlerProjection }
+type AuthSession = { state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'; projection?: HandlerProjection }
 
 const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
@@ -203,6 +203,8 @@ const providers = ref({ microsoft: false, google: false, development: false })
 const ageConfirmed = ref(false)
 const serverReady = ref(false)
 const serverEnvironment = ref('UNKNOWN')
+const serverPersistence = ref('Unknown')
+const liveRaiderCap = ref(200)
 const gameplayEnabled = ref(false)
 const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
@@ -476,6 +478,8 @@ async function verifyServerVersion() {
     throw new Error('The server returned invalid environment metadata.')
   }
   serverEnvironment.value = status.environment.toUpperCase()
+  serverPersistence.value = typeof status.statePersistence === 'string' ? status.statePersistence : 'Unknown'
+  liveRaiderCap.value = typeof status.liveRaiderCap === 'number' ? status.liveRaiderCap : 200
   gameplayEnabled.value = status.gameplayEndpointsEnabled
   if (!gameplayEnabled.value) return
   const runtime = await request<unknown>('/api/dev/status', null)
@@ -860,7 +864,7 @@ onBeforeUnmount(() => {
           <h1 v-if="gameplayEnabled">Home is a stop,<br /><span>not the end.</span></h1>
           <h1 v-else>Account identity,<br /><span>not live gameplay.</span></h1>
           <p v-if="gameplayEnabled" class="intro">Desperanza is home between raids. Enroll once for autonomous duty: a single-person pod carries each Raider through the tunnel to the surface in 60 seconds, then they return by train or service elevator.</p>
-          <p v-else class="intro">Sign-in verification only. Gameplay is disabled in this server environment; accounts and sessions remain in memory.</p>
+          <p v-else class="intro">Sign-in verification only. Gameplay is disabled in this server environment; identity state uses {{ serverPersistence }} persistence.</p>
         </div>
         <div class="server-status" :class="{ ready: serverReady }" role="status">
           <span class="status-dot"></span>
@@ -871,7 +875,12 @@ onBeforeUnmount(() => {
       <div class="entry-dashboard">
         <section class="panel deploy-panel">
           <p class="eyebrow">01 / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY VERIFICATION' }}</p>
-          <template v-if="authState === 'age-required'">
+          <template v-if="authState === 'capacity-full'">
+            <h2>Alpha is full — try again later.</h2>
+            <p class="panel-note">Sign-in succeeded, but the configured live-Raider cap has been reached. No Raider was created and no account state was changed.</p>
+            <button class="secondary" :disabled="connecting" @click="endSession('signout')">Sign out</button>
+          </template>
+          <template v-else-if="authState === 'age-required'">
             <h2>Age confirmation</h2>
             <p class="panel-note">Draft for designer and legal review: You must be at least 16 years old to play.</p>
             <label><input v-model="ageConfirmed" type="checkbox" /> I confirm that I am at least 16 years old.</label>
@@ -896,8 +905,8 @@ onBeforeUnmount(() => {
               </select>
               <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
             </template>
-            <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. This experimental server supports two accounts.</p>
-            <p v-else class="panel-note">This experimental server supports two accounts. Sign in to verify your own account and session controls.</p>
+            <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. The alpha live-Raider cap is {{ liveRaiderCap }}; raid worlds retain the frozen two-Raider gameplay limit.</p>
+            <p v-else class="panel-note">The alpha live-Raider cap is {{ liveRaiderCap }}. Sign in to verify your own account and session controls.</p>
           </template>
           <p v-if="error" class="error" role="alert">{{ error }}</p>
         </section>
@@ -916,16 +925,16 @@ onBeforeUnmount(() => {
           <p class="eyebrow">02 / ACCOUNT VERIFICATION</p>
           <h2>Sign in, then sign out</h2>
           <p class="panel-note">Complete the draft 16+ gate, verify your own Handler name, then test sign-out and signing back in. Sign out all sessions to revoke account access in every browser.</p>
-          <p class="panel-note">Production gameplay remains disabled. A server restart erases these in-memory accounts and sessions.</p>
+          <p class="panel-note">Production gameplay remains disabled. Persistence is {{ serverPersistence }} in this environment.</p>
         </section>
       </div>
-      <p class="warning">{{ serverEnvironment }} / IN-MEMORY SESSION / SERVER RESTARTS ERASE RAID RESULTS<span v-if="!gameplayEnabled"> / GAMEPLAY DISABLED</span></p>
+      <p class="warning">{{ serverEnvironment }} / {{ serverPersistence.toUpperCase() }} STATE<span v-if="serverPersistence === 'InMemory'"> / SERVER RESTARTS ERASE STATE</span><span v-if="!gameplayEnabled"> / GAMEPLAY DISABLED</span></p>
     </section>
 
     <section v-else-if="!gameplayEnabled" class="panel entry">
       <p class="eyebrow">ACCOUNT IDENTITY / {{ serverEnvironment }}</p>
       <h1>Signed in</h1>
-      <p class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Accounts and sessions remain in memory; restart erases them.</p>
+      <p class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Identity state uses {{ serverPersistence }} persistence.</p>
       <div class="handler-actions">
         <button class="secondary" @click="endSession('signout')">Sign out</button>
         <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
@@ -965,7 +974,7 @@ onBeforeUnmount(() => {
         <div><span class="label">SHIELD</span><strong>{{ ownedShieldSummary }}</strong></div>
         <div><span class="label">FIELD STAGED</span><strong>{{ stagedSupplies.reduce((acc, s) => acc + s.quantity, 0) }} items</strong></div>
         <div><span class="label">HOME STASH</span><strong>{{ stashCount }} / {{ stashCapacity }} ({{ stashCapacityPercent }}%)</strong></div>
-        <div><span class="label">CAPACITY / PULSE</span><strong>2 actual Raiders / 30s</strong></div>
+        <div><span class="label">CAPACITY / PULSE</span><strong>{{ liveRaiderCap }} live / 2 per world / 30s</strong></div>
       </div>
       <p class="notice">Pausing affects future admissions only. A Raider already in a raid continues, resolves encounters without Handler input, and returns to Desperanza independently.</p>
 
