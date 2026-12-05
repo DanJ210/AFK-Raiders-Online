@@ -2,7 +2,7 @@
 import { mergeJournal, serverTickProgressPercent } from './journal'
 import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
 import CollapsiblePanel from './components/CollapsiblePanel.vue'
 import HandlerCommsPanel from './components/HandlerCommsPanel.vue'
@@ -133,7 +133,7 @@ type Projection = {
   currentThread: ActivityThreadView | null
   recentThreads: ActivityThreadView[]
 }
-type HandlerAccess = { slot: string; playerId: string; accessToken: string }
+type HandlerAccess = { slot: string; playerId: string; sessionKey: string }
 type HandlerProjection = {
   slot: string; playerId: string; displayName: string; dutyEnabled: boolean; status: string
   homeAvailableAt: string | null; currentRaidId: string | null; raid: Projection | null
@@ -186,7 +186,7 @@ type DesignateHiddenPocketResponse = {
   success: boolean
   message: string
 }
-type EnrollResponse = { accessToken: string; projection: HandlerProjection }
+type AuthSession = { state: 'anonymous' | 'age-required' | 'recovery-required' | 'complete-signin' | 'authenticated'; projection?: HandlerProjection }
 
 const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
@@ -197,7 +197,10 @@ const projection = ref<Projection | null>(null)
 const error = ref('')
 const connecting = ref(false)
 const readyUpPending = ref(false)
-let readyUpIntent: { accessToken: string; commandId: string } | null = null
+let readyUpIntent: { sessionKey: string; commandId: string } | null = null
+const authState = ref<AuthSession['state']>('anonymous')
+const providers = ref({ microsoft: false, google: false, development: false })
+const ageConfirmed = ref(false)
 const serverReady = ref(false)
 const serverStatus = ref('Checking local game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
@@ -317,14 +320,12 @@ async function designatePocket(itemInstanceId: string | null) {
   }
 }
 
-function clearSession(targetSlot?: string, message?: string) {
-  const slotToClear = targetSlot ?? session.value?.slot
-  if (slotToClear) {
-    localStorage.removeItem(accessStorageKey(slotToClear))
-  }
+function clearSession(_targetSlot?: string, message?: string) {
   session.value = null
   handlerProjection.value = null
   projection.value = null
+  journalEntries.value = []
+  readyUpIntent = null
   void stopOwnedConnection(connection, () => {
     connection = null
     liveRaidId = null
@@ -478,22 +479,18 @@ async function verifyServerVersion() {
   }
 }
 
-function isHandlerAccess(value: unknown): value is HandlerAccess {
-  return isRecord(value) && typeof value.slot === 'string' && typeof value.playerId === 'string'
-    && typeof value.accessToken === 'string'
+async function csrfToken(): Promise<string> {
+  const response = await fetch('/api/auth/csrf')
+  if (!response.ok) throw new Error(`Unable to obtain antiforgery token (${response.status})`)
+  const value: unknown = await response.json()
+  if (!isRecord(value) || typeof value.token !== 'string') throw new Error('Invalid antiforgery response')
+  return value.token
 }
 
-function accessStorageKey(targetSlot: string) {
-  return `afk-raiders-handler-session:${targetSlot}`
-}
-
-function enrollmentRequestKey(targetSlot: string) {
-  return `afk-raiders-handler-enrollment-request:${targetSlot}`
-}
-
-async function request<T>(path: string, access: HandlerAccess | null, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, _access: HandlerAccess | null, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
-  if (access) headers.set('Authorization', `Bearer ${access.accessToken}`)
+  if (init.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method.toUpperCase()))
+    headers.set('X-CSRF-TOKEN', await csrfToken())
   if (init.body) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, { ...init, headers })
   if (!response.ok) {
@@ -509,7 +506,7 @@ async function request<T>(path: string, access: HandlerAccess | null, init: Requ
 
 function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
   if (value.raid) assertCurrentProjection(value.raid)
-  if (!session.value || session.value.accessToken !== access.accessToken || (projection.value && value.raid
+  if (!session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
     && value.raid.raidId === projection.value.raidId && value.raid.revision < projection.value.revision)) return
   now.value = Date.now()
   serverOffset = Date.parse(value.serverTime) - now.value
@@ -548,7 +545,7 @@ async function refreshProjection() {
   if (!access) return
   try {
     const value = await request<HandlerProjection>('/api/dev/handler', access)
-    if (session.value?.accessToken !== access.accessToken) return
+    if (session.value?.sessionKey !== access.sessionKey) return
     acceptProjection(value, access)
     if (value.raid && liveRaidId !== value.raid.raidId) void connectLive()
     if (!value.raid) {
@@ -560,9 +557,9 @@ async function refreshProjection() {
       })
     }
   } catch (cause) {
-    if (session.value?.accessToken === access.accessToken) {
+    if (session.value?.sessionKey === access.sessionKey) {
       if (cause instanceof Error && cause.message.includes('401')) {
-        clearSession(access.slot, 'Development session expired after server restart. Please start autonomous duty to enroll.')
+        clearSession(access.slot, 'Your session expired. Please sign in again.')
       } else {
         error.value = cause instanceof Error ? cause.message : 'Unable to refresh raid'
       }
@@ -580,20 +577,29 @@ async function connectLive() {
       liveRaidId = raidId
     })
   } catch (cause) {
-    if (session.value?.accessToken === access.accessToken && liveRaidId === raidId && !connection) {
+    if (session.value?.sessionKey === access.sessionKey && liveRaidId === raidId && !connection) {
       liveRaidId = null
       transport.value = 'Disconnected - polling'
       error.value = cause instanceof Error ? cause.message : 'Unable to stop the previous live connection'
     }
     return
   }
-  if (session.value?.accessToken !== access.accessToken || projection.value?.raidId !== raidId) {
+  if (session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) {
     if (!connection && liveRaidId === raidId) liveRaidId = null
     return
   }
+  let token: string
+  try {
+    token = await csrfToken()
+  } catch (cause) {
+    liveRaidId = null
+    error.value = cause instanceof Error ? cause.message : 'Unable to protect live connection'
+    return
+  }
+  if (session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) return
   const live = new HubConnectionBuilder()
     .withUrl(`/hubs/raid?raidId=${encodeURIComponent(raidId)}`, {
-      accessTokenFactory: () => access.accessToken,
+      headers: { 'X-CSRF-TOKEN': token },
     })
     .withAutomaticReconnect()
     .build()
@@ -601,20 +607,20 @@ async function connectLive() {
   liveRaidId = raidId
   transport.value = 'Connecting'
   live.on('RaidChanged', () => {
-    if (connection === live && session.value?.accessToken === access.accessToken) void refreshProjection()
+    if (connection === live && session.value?.sessionKey === access.sessionKey) void refreshProjection()
   })
   live.onreconnecting(() => {
-    if (connection === live && session.value?.accessToken === access.accessToken) transport.value = 'Reconnecting - polling'
+    if (connection === live && session.value?.sessionKey === access.sessionKey) transport.value = 'Reconnecting - polling'
   })
   live.onreconnected(() => {
-    if (connection === live && session.value?.accessToken === access.accessToken) {
+    if (connection === live && session.value?.sessionKey === access.sessionKey) {
       transport.value = 'Connected live'
       error.value = clearLiveWarning(error.value)
       void refreshProjection()
     }
   })
   live.onclose(() => {
-    if (session.value?.accessToken === access.accessToken && connection === live) {
+    if (session.value?.sessionKey === access.sessionKey && connection === live) {
       transport.value = 'Disconnected - polling'
       error.value = liveClosedMessage
       connection = null
@@ -623,7 +629,7 @@ async function connectLive() {
   })
   try {
     await live.start()
-    if (connection === live && session.value?.accessToken === access.accessToken) {
+    if (connection === live && session.value?.sessionKey === access.sessionKey) {
       transport.value = 'Connected live'
       error.value = clearLiveWarning(error.value)
       await refreshProjection()
@@ -634,7 +640,7 @@ async function connectLive() {
       connection = null
       liveRaidId = null
     }
-    if (stillOwned && session.value?.accessToken === access.accessToken) {
+    if (stillOwned && session.value?.sessionKey === access.sessionKey) {
       transport.value = 'Disconnected - polling'
       error.value = cause instanceof Error ? cause.message : 'Unable to connect live'
     }
@@ -645,34 +651,62 @@ async function startDuty() {
   error.value = ''
   connecting.value = true
   try {
-    await verifyServerVersion()
-    let requestId = sessionStorage.getItem(enrollmentRequestKey(slot.value))
-    if (!requestId) {
-      requestId = crypto.randomUUID()
-      sessionStorage.setItem(enrollmentRequestKey(slot.value), requestId)
-    }
-    const result = await request<EnrollResponse>('/api/dev/handlers/enroll', null, {
+    await request('/api/auth/signout', null, { method: 'POST' })
+    await request('/api/auth/development', null, {
       method: 'POST',
-      body: JSON.stringify({ slot: slot.value, requestId }),
+      body: JSON.stringify({ slot: slot.value }),
     })
-    const access: HandlerAccess = { slot: result.projection.slot, playerId: result.projection.playerId, accessToken: result.accessToken }
-    session.value = access
-    acceptProjection(result.projection, access)
-    localStorage.setItem(accessStorageKey(access.slot), JSON.stringify(access))
-    sessionStorage.removeItem(enrollmentRequestKey(access.slot))
-    void fetchItemCatalogs()
-    if (result.projection.raid) await connectLive()
+    await restoreHandler()
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message : 'Unable to enter raid'
-    error.value = reason === 'HandlerAlreadyEnrolled'
-      ? 'That development identity is already enrolled in this server session. Restore its Handler session in this browser or restart the local server.'
-      : reason
-    if (reason.startsWith("Can't reach") || reason.startsWith('This web client needs')) {
-      serverReady.value = false
-      serverStatus.value = 'SERVER UNAVAILABLE OR OUTDATED'
-    }
+    error.value = cause instanceof Error ? cause.message : 'Unable to sign in'
   } finally {
     connecting.value = false
+  }
+}
+
+async function signInProvider(provider: 'microsoft' | 'google') {
+  error.value = ''
+  try {
+    const token = await csrfToken()
+    const form = document.createElement('form')
+    form.method = 'POST'
+    form.action = `/api/auth/signin/${provider}`
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = '__RequestVerificationToken'
+    input.value = token
+    form.append(input)
+    document.body.append(form)
+    form.submit()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Unable to start sign-in'
+  }
+}
+
+async function completeAuth(path: string, body?: unknown) {
+  error.value = ''
+  connecting.value = true
+  try {
+    await request(path, null, { method: 'POST', ...(body ? { body: JSON.stringify(body) } : {}) })
+    await restoreHandler()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Unable to complete sign-in'
+  } finally {
+    connecting.value = false
+  }
+}
+
+async function endSession(action: 'signout' | 'revoke-all' | 'delete') {
+  if (action === 'delete' && !window.confirm('Delete this account? You can recover it for 30 days.')) return
+  if (action === 'revoke-all' && !window.confirm('Sign out all sessions?')) return
+  const path = action === 'delete' ? '/api/auth/account'
+    : action === 'revoke-all' ? '/api/auth/sessions/revoke-all' : '/api/auth/signout'
+  try {
+    await request(path, session.value, { method: action === 'delete' ? 'DELETE' : 'POST' })
+    clearSession()
+    authState.value = 'anonymous'
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Unable to update account'
   }
 }
 
@@ -689,7 +723,7 @@ async function toggleDuty() {
     acceptProjection(value, access)
   } catch (cause) {
     if (cause instanceof Error && cause.message.includes('401')) {
-      clearSession(access.slot, 'Development session expired after server restart. Please start autonomous duty to enroll.')
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to update autonomous duty'
     }
@@ -702,8 +736,8 @@ async function readyUp() {
     || signalCurrent.value < handlerProjection.value.readyUpSignalCost) return
   readyUpPending.value = true
   error.value = ''
-  if (readyUpIntent?.accessToken !== access.accessToken) {
-    readyUpIntent = { accessToken: access.accessToken, commandId: crypto.randomUUID() }
+  if (readyUpIntent?.sessionKey !== access.sessionKey) {
+    readyUpIntent = { sessionKey: access.sessionKey, commandId: crypto.randomUUID() }
   }
   try {
     const value = await request<HandlerProjection>('/api/dev/handler/ready-up', access, {
@@ -714,7 +748,7 @@ async function readyUp() {
     readyUpIntent = null
   } catch (cause) {
     if (cause instanceof Error && cause.message.includes('401')) {
-      clearSession(access.slot, 'Development session expired after server restart. Please start autonomous duty to enroll.')
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to ready up'
     }
@@ -723,39 +757,19 @@ async function readyUp() {
   }
 }
 
-async function restoreHandler(targetSlot: 'raider-one' | 'raider-two') {
-  const key = accessStorageKey(targetSlot)
-  const stored = localStorage.getItem(key)
-  if (!stored) return
-  let access: unknown
-  try {
-    access = JSON.parse(stored)
-  } catch {
-    localStorage.removeItem(key)
-    error.value = 'Stored Handler access is invalid. Start a new autonomous session.'
-    return
+async function restoreHandler() {
+  let state = await request<AuthSession>('/api/auth/session', null)
+  if (state.state === 'complete-signin') {
+    await request('/api/auth/finish', null, { method: 'POST' })
+    state = await request<AuthSession>('/api/auth/session', null)
   }
-  if (!isHandlerAccess(access) || access.slot !== targetSlot) {
-    localStorage.removeItem(key)
-    error.value = 'Stored Handler access is invalid. Start a new autonomous session.'
-    return
-  }
-  try {
-    const value = await request<HandlerProjection>('/api/dev/handler', access)
-    if (slot.value !== targetSlot) return
-    session.value = access
-    acceptProjection(value, access)
-    if (value.raid) await connectLive()
-  } catch (cause) {
-    localStorage.removeItem(key)
-    if (session.value?.accessToken === access.accessToken) {
-      clearSession(targetSlot)
-    }
-    const is401 = cause instanceof Error && cause.message.includes('401')
-    error.value = is401
-      ? 'Development session expired after server restart. Please start autonomous duty to enroll.'
-      : (cause instanceof Error ? cause.message : 'Unable to restore Handler access')
-  }
+  authState.value = state.state
+  if (state.state !== 'authenticated' || !state.projection) return
+  const value = state.projection
+  const access: HandlerAccess = { slot: value.slot, playerId: value.playerId, sessionKey: crypto.randomUUID() }
+  session.value = access
+  acceptProjection(value, access)
+  if (value.raid) await connectLive()
 }
 
 function resumeView() {
@@ -766,6 +780,10 @@ function resumeView() {
 }
 
 onMounted(async () => {
+  for (const oldSlot of ['raider-one', 'raider-two']) {
+    localStorage.removeItem(`afk-raiders-handler-session:${oldSlot}`)
+    sessionStorage.removeItem(`afk-raiders-handler-enrollment-request:${oldSlot}`)
+  }
   document.addEventListener('visibilitychange', resumeView)
   window.addEventListener('focus', resumeView)
   displayTimer = setInterval(() => { now.value = Date.now() }, 250)
@@ -780,11 +798,12 @@ onMounted(async () => {
   serverReady.value = true
   serverStatus.value = `SERVER READY / ${expectedRulesVersion}`
   void fetchItemCatalogs()
-  await restoreHandler(slot.value)
-})
-
-watch(slot, targetSlot => {
-  if (serverReady.value && !session.value) void restoreHandler(targetSlot)
+  try {
+    providers.value = await request('/api/auth/providers', null)
+    await restoreHandler()
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Unable to restore sign-in'
+  }
 })
 
 onBeforeUnmount(() => {
@@ -824,16 +843,34 @@ onBeforeUnmount(() => {
       <div class="entry-dashboard">
         <section class="panel deploy-panel">
           <p class="eyebrow">01 / AUTONOMOUS DUTY</p>
-          <h2>Choose your Raider</h2>
-          <label for="identity">Development test identity</label>
-          <select id="identity" v-model="slot">
-            <option value="raider-one">Mira "Refund" Malone</option>
-            <option value="raider-two">Dev "Wet Socks" Kowalski</option>
-          </select>
-          <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">
-            {{ connecting ? 'Enrolling...' : 'Start autonomous duty' }}
-          </button>
-          <p class="panel-note">One-time enrollment. Closing this page does not withdraw your Raider. This development server supports two test identities.</p>
+          <template v-if="authState === 'age-required'">
+            <h2>Age confirmation</h2>
+            <p class="panel-note">Draft for designer and legal review: You must be at least 16 years old to play.</p>
+            <label><input v-model="ageConfirmed" type="checkbox" /> I confirm that I am at least 16 years old.</label>
+            <button class="primary" :disabled="connecting || !ageConfirmed" @click="completeAuth('/api/auth/confirm-age', { confirmed: true })">Continue</button>
+            <button class="secondary" :disabled="connecting" @click="endSession('signout')">Cancel sign-in</button>
+          </template>
+          <template v-else-if="authState === 'recovery-required'">
+            <h2>Recover account</h2>
+            <p class="panel-note">This account is scheduled for deletion. Recover it within 30 days of deletion.</p>
+            <button class="primary" :disabled="connecting" @click="completeAuth('/api/auth/recover')">Recover account</button>
+            <button class="secondary" :disabled="connecting" @click="endSession('signout')">Cancel sign-in</button>
+          </template>
+          <template v-else>
+            <h2>Sign in</h2>
+            <button v-if="providers.microsoft" class="primary" :disabled="connecting || !serverReady" @click="signInProvider('microsoft')">Continue with Microsoft</button>
+            <button v-if="providers.google" class="primary" :disabled="connecting || !serverReady" @click="signInProvider('google')">Continue with Google</button>
+            <template v-if="providers.development">
+              <label for="identity">Development test identity</label>
+              <select id="identity" v-model="slot">
+                <option value="raider-one">Mira "Refund" Malone</option>
+                <option value="raider-two">Dev "Wet Socks" Kowalski</option>
+              </select>
+              <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
+            </template>
+            <p class="panel-note">Closing this page does not withdraw your Raider. This experimental server supports two accounts.</p>
+          </template>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
         </section>
 
         <section class="panel briefing-panel">
@@ -867,6 +904,9 @@ onBeforeUnmount(() => {
           <button class="secondary duty-toggle" @click="toggleDuty">
             {{ handlerProjection?.dutyEnabled ? 'Pause future admissions' : 'Resume autonomous duty' }}
           </button>
+          <button class="secondary" @click="endSession('signout')">Sign out</button>
+          <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
+          <button class="secondary" @click="endSession('delete')">Delete account</button>
         </div>
       </div>
       <div class="session-bar">

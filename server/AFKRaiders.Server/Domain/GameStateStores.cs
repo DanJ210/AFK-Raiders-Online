@@ -11,9 +11,13 @@ internal interface IStorageUnitOfWork : IDisposable
 internal interface IAccountStore
 {
     AccountRecord? FindBySlot(string slot);
+    AccountRecord? FindByAccountId(string accountId);
     AccountRecord? FindByAccessTokenHash(string accessTokenHash);
     AccountRecord? FindByProviderIdentity(string issuer, string subjectHash);
+    IReadOnlyList<AccountRecord> All();
     void Add(AccountRecord account);
+    void Replace(AccountRecord account);
+    void Remove(string accountId);
 }
 
 internal interface IRaiderStateStore<TState>
@@ -22,6 +26,7 @@ internal interface IRaiderStateStore<TState>
     TState? FindBySlot(string slot);
     IEnumerable<TState> All();
     void Add(string raiderId, TState state);
+    void Remove(string raiderId);
 }
 
 internal interface IRaidWorldStateStore<TState>
@@ -43,12 +48,14 @@ internal interface IInventoryStore
 {
     RaiderInventoryState Ensure(string raiderId, Func<OwnedWeapon> starterWeapon);
     RaiderInventoryState Get(string raiderId);
+    void Remove(string raiderId);
 }
 
 internal interface IBalanceStore
 {
     RaiderBalanceState Ensure(string raiderId);
     RaiderBalanceState Get(string raiderId);
+    void Remove(string raiderId);
 }
 
 internal interface IDomainLedgerStore
@@ -56,6 +63,7 @@ internal interface IDomainLedgerStore
     bool TryAppend(DomainLedgerEntry entry);
     bool Contains(string raiderId, string entryId);
     IReadOnlyList<DomainLedgerEntry> Read(string raiderId);
+    void Remove(string raiderId);
 }
 
 internal interface IRequestReceiptStore
@@ -66,6 +74,7 @@ internal interface IRequestReceiptStore
         string requestKind,
         string requestId,
         TResult result);
+    void Remove(string accountId);
 }
 
 internal interface IPrivateEventStore
@@ -75,6 +84,7 @@ internal interface IPrivateEventStore
     IReadOnlyList<HandlerJournalEntryView> Read(string raiderId);
     PagedCommsResponse Page(string raiderId, int sinceSequence, int limit);
     bool Upsert(string raiderId, HandlerJournalEntryView entry);
+    void Remove(string raiderId);
 }
 
 internal interface IGameStateStore
@@ -108,6 +118,7 @@ internal enum StorageCheckpoint
     RaiderState = 1 << 6,
     WorldState = 1 << 7,
     SharedStock = 1 << 8,
+    LedgerRemovedEntries = 1 << 9,
     All = Accounts | Inventory | Balances | Ledger | Receipts | Events
         | RaiderState | WorldState | SharedStock
 }
@@ -133,7 +144,10 @@ internal sealed record AccountRecord(
     string? LegacyRaidId = null,
     string? LegacyPlayerId = null,
     string? ProviderIssuer = null,
-    string? ProviderSubjectHash = null);
+    string? ProviderSubjectHash = null,
+    DateTimeOffset? AgeConfirmedAt = null,
+    DateTimeOffset? DeletedAt = null,
+    long SessionGeneration = 0);
 
 internal sealed class RaiderInventoryState
 {
@@ -361,7 +375,8 @@ internal sealed class InMemoryGameStateStore : IGameStateStore
                 checkpoint.HasFlag(StorageCheckpoint.Accounts) ? accounts.Snapshot() : null,
                 checkpoint.HasFlag(StorageCheckpoint.Inventory) ? inventory.Snapshot() : null,
                 checkpoint.HasFlag(StorageCheckpoint.Balances) ? balances.Snapshot() : null,
-                checkpoint.HasFlag(StorageCheckpoint.Ledger) ? ledger.Snapshot() : null,
+                checkpoint.HasFlag(StorageCheckpoint.Ledger)
+                    ? ledger.Snapshot(checkpoint.HasFlag(StorageCheckpoint.LedgerRemovedEntries)) : null,
                 checkpoint.HasFlag(StorageCheckpoint.Receipts) ? receipts.Snapshot() : null,
                 checkpoint.HasFlag(StorageCheckpoint.Events) ? events.Snapshot() : null,
                 checkpoint.HasFlag(StorageCheckpoint.RaiderState) ? SnapshotStores(raiderStores) : null,
@@ -507,11 +522,16 @@ internal sealed class InMemoryAccountStore : IAccountStore
     public AccountRecord? FindBySlot(string slot) =>
         accountsBySlot.GetValueOrDefault(slot);
 
+    public AccountRecord? FindByAccountId(string accountId) =>
+        accountsBySlot.Values.FirstOrDefault(account => account.AccountId == accountId);
+
     public AccountRecord? FindByAccessTokenHash(string accessTokenHash) =>
         accountsByToken.GetValueOrDefault(accessTokenHash);
 
     public AccountRecord? FindByProviderIdentity(string issuer, string subjectHash) =>
         accountsByProvider.GetValueOrDefault((issuer, subjectHash));
+
+    public IReadOnlyList<AccountRecord> All() => accountsBySlot.Values.ToArray();
 
     public void Add(AccountRecord account)
     {
@@ -527,6 +547,34 @@ internal sealed class InMemoryAccountStore : IAccountStore
         if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null)
             accountsByProvider.Add(
                 (account.ProviderIssuer, account.ProviderSubjectHash), account);
+    }
+
+    public void Replace(AccountRecord account)
+    {
+        var existing = FindByAccountId(account.AccountId)
+            ?? throw new InvalidOperationException("Account does not exist.");
+        if (existing.Slot != account.Slot || existing.AccessTokenHash != account.AccessTokenHash)
+            throw new InvalidOperationException("Account slot and token cannot be changed.");
+        if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null
+            && accountsByProvider.TryGetValue((account.ProviderIssuer, account.ProviderSubjectHash), out var owner)
+            && owner.AccountId != account.AccountId)
+            throw new InvalidOperationException("Provider identity is already registered.");
+        if (existing.ProviderIssuer is not null && existing.ProviderSubjectHash is not null)
+            accountsByProvider.Remove((existing.ProviderIssuer, existing.ProviderSubjectHash));
+        accountsBySlot[account.Slot] = account;
+        accountsByToken[account.AccessTokenHash] = account;
+        if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null)
+            accountsByProvider[(account.ProviderIssuer, account.ProviderSubjectHash)] = account;
+    }
+
+    public void Remove(string accountId)
+    {
+        var account = FindByAccountId(accountId);
+        if (account is null) return;
+        accountsBySlot.Remove(account.Slot);
+        accountsByToken.Remove(account.AccessTokenHash);
+        if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null)
+            accountsByProvider.Remove((account.ProviderIssuer, account.ProviderSubjectHash));
     }
 
     public IReadOnlyDictionary<string, AccountRecord> Snapshot() =>
@@ -570,6 +618,14 @@ internal sealed class InMemoryRaiderStateStore<TState>
             _ => null
         };
         if (slot is not null) slots.Add(slot, raiderId);
+    }
+
+    public void Remove(string raiderId)
+    {
+        if (!states.Remove(raiderId, out var state)) return;
+        ordered.Remove(state);
+        foreach (var slot in slots.Where(entry => entry.Value == raiderId).Select(entry => entry.Key).ToArray())
+            slots.Remove(slot);
     }
 
     public object Snapshot() => new InMemoryRaiderStateCheckpoint<TState>(
@@ -690,6 +746,8 @@ internal sealed class InMemoryInventoryStore : IInventoryStore
             ? state
             : throw new InvalidOperationException($"Raider inventory '{raiderId}' is not initialized.");
 
+    public void Remove(string raiderId) => states.Remove(raiderId);
+
     public IReadOnlyDictionary<string, RaiderInventoryState> Snapshot() =>
         states.ToDictionary(entry => entry.Key, entry => entry.Value.Clone(), StringComparer.Ordinal);
 
@@ -726,6 +784,8 @@ internal sealed class InMemoryBalanceStore : IBalanceStore
         states.TryGetValue(raiderId, out var state)
             ? state
             : throw new InvalidOperationException($"Raider balance '{raiderId}' is not initialized.");
+
+    public void Remove(string raiderId) => states.Remove(raiderId);
 
     public IReadOnlyDictionary<string, RaiderBalanceState> Snapshot() =>
         states.ToDictionary(entry => entry.Key, entry => entry.Value.Clone(), StringComparer.Ordinal);
@@ -770,15 +830,30 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
     public IReadOnlyList<DomainLedgerEntry> Read(string raiderId) =>
         entries.TryGetValue(raiderId, out var stream) ? stream.ToArray() : [];
 
-    public InMemoryLedgerCheckpoint Snapshot() =>
+    public void Remove(string raiderId)
+    {
+        if (!entries.Remove(raiderId, out var stream)) return;
+        foreach (var entry in stream) entryIndexes.Remove((raiderId, entry.EntryId));
+    }
+
+    public InMemoryLedgerCheckpoint Snapshot(bool includeRemovedEntries = false) =>
         new(entries.ToDictionary(
             entry => entry.Key,
             entry => entry.Value.Count,
-            StringComparer.Ordinal));
+            StringComparer.Ordinal),
+            includeRemovedEntries
+                ? entries.ToDictionary(entry => entry.Key,
+                    entry => (IReadOnlyList<DomainLedgerEntry>)entry.Value.ToArray(), StringComparer.Ordinal)
+                : null);
 
     public void Restore(
         InMemoryLedgerCheckpoint checkpoint)
     {
+        if (checkpoint.RemovedEntries is { } saved)
+        {
+            entries.Clear();
+            foreach (var stream in saved) entries.Add(stream.Key, stream.Value.ToList());
+        }
         foreach (var key in entries.Keys.Except(checkpoint.StreamLengths.Keys, StringComparer.Ordinal).ToArray())
             entries.Remove(key);
         foreach (var stream in checkpoint.StreamLengths)
@@ -795,7 +870,8 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
 }
 
 internal sealed record InMemoryLedgerCheckpoint(
-    IReadOnlyDictionary<string, int> StreamLengths);
+    IReadOnlyDictionary<string, int> StreamLengths,
+    IReadOnlyDictionary<string, IReadOnlyList<DomainLedgerEntry>>? RemovedEntries);
 
 internal sealed class InMemoryRequestReceiptStore : IRequestReceiptStore
 {
@@ -823,6 +899,12 @@ internal sealed class InMemoryRequestReceiptStore : IRequestReceiptStore
         string requestId,
         TResult result) =>
         receipts[(accountId, requestKind, requestId)] = JsonSerializer.Serialize(result);
+
+    public void Remove(string accountId)
+    {
+        foreach (var key in receipts.Keys.Where(key => key.AccountId == accountId).ToArray())
+            receipts.Remove(key);
+    }
 
     public IReadOnlyDictionary<
         (string AccountId, string Kind, string RequestId), string> Snapshot() =>
@@ -900,6 +982,13 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         indexes.Add((raiderId, entry.SourceEventId), stream.Count);
         stream.Add(entry);
         return true;
+    }
+
+    public void Remove(string raiderId)
+    {
+        events.Remove(raiderId);
+        foreach (var key in indexes.Keys.Where(key => key.RaiderId == raiderId).ToArray())
+            indexes.Remove(key);
     }
 
     public InMemoryEventCheckpoint Snapshot() =>

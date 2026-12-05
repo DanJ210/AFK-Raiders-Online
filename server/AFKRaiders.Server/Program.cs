@@ -1,9 +1,13 @@
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Hosting;
+using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Realtime;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.FileProviders;
+using System.Net;
 using System.Threading.Channels;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -15,6 +19,27 @@ if (Directory.Exists(publishedWebRoot))
 }
 var gameplayRuntime = new InMemoryGameplayRuntimePolicy(builder.Environment, builder.Configuration);
 builder.Services.AddSingleton(gameplayRuntime);
+var trustedProxies = builder.Configuration.GetSection("Identity:TrustedProxies").GetChildren().ToArray();
+var trustedProxyNetworks = builder.Configuration.GetSection("Identity:TrustedProxyNetworks").GetChildren().ToArray();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    foreach (var value in trustedProxies)
+    {
+        if (!IPAddress.TryParse(value.Value, out var address))
+            throw new InvalidOperationException("Identity:TrustedProxies contains an invalid IP address.");
+        options.KnownProxies.Add(address);
+    }
+    foreach (var value in trustedProxyNetworks)
+    {
+        if (!System.Net.IPNetwork.TryParse(value.Value, out var network) || network.PrefixLength == 0)
+            throw new InvalidOperationException("Identity:TrustedProxyNetworks contains an invalid or unrestricted network.");
+        options.KnownIPNetworks.Add(network);
+    }
+});
 
 var narrativeChannel = Channel.CreateBounded<NarrativeEnrichmentRequest>(new BoundedChannelOptions(8)
 {
@@ -25,6 +50,7 @@ builder.Services.AddSingleton(narrativeChannel.Reader);
 builder.Services.AddSingleton(narrativeChannel.Writer);
 
 builder.Services.AddSingleton(TimeProvider.System);
+var identity = new IdentityConfiguration(builder);
 
 builder.Services.AddSingleton<INarrativeGenerator>(sp =>
 {
@@ -80,6 +106,8 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
+if (trustedProxies.Length > 0 || trustedProxyNetworks.Length > 0)
+    app.UseForwardedHeaders();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
@@ -119,6 +147,45 @@ if (gameplayRuntime.IsDevelopment)
     app.UseCors();
 }
 
+app.UseAuthentication();
+app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    if ((context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/hubs"))
+        && !IdentityConfiguration.IsAllowedOrigin(context.Request, builder.Configuration))
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        await context.Response.WriteAsJsonAsync(new { error = "CrossOriginRequestDenied" });
+        return;
+    }
+    if (!context.Request.IsHttps
+        && (context.Request.Path.StartsWithSegments("/api/auth")
+            || (context.Request.Method is not ("GET" or "HEAD" or "OPTIONS")
+                && (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/hubs")))))
+    {
+        context.Response.StatusCode = StatusCodes.Status400BadRequest;
+        await context.Response.WriteAsJsonAsync(new { error = "HttpsRequired" });
+        return;
+    }
+    if (context.Request.Method is not ("GET" or "HEAD" or "OPTIONS")
+        && (context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/hubs")))
+    {
+        try
+        {
+            await context.RequestServices.GetRequiredService<IAntiforgery>().ValidateRequestAsync(context);
+        }
+        catch (AntiforgeryValidationException)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { error = "InvalidAntiforgeryToken" });
+            return;
+        }
+    }
+    await next();
+});
+app.UseRateLimiter();
+identity.Map(app);
+
 if (gameplayRuntime.IsGameplayEnabled)
 {
     app.MapGet("/api/dev/status", (INarrativeGenerator generator) => Results.Ok(new
@@ -139,59 +206,44 @@ if (gameplayRuntime.IsGameplayEnabled)
         pool = catalog.Pool,
         opportunities = catalog.Opportunities
     }));
-    app.MapPost("/api/dev/handlers/enroll", (EnrollHandlerRequest request, RaidCoordinator raids) =>
-    {
-        try
-        {
-            return Results.Ok(raids.EnrollHandler(request.Slot, request.RequestId));
-        }
-        catch (RaidAccessException exception)
-        {
-            return Results.Conflict(new { error = exception.Reason });
-        }
-        catch (RaidCommandException exception)
-        {
-            return Results.BadRequest(new { error = exception.Reason });
-        }
-    });
     app.MapGet("/api/dev/handler", (HttpRequest request, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.GetHandlerProjection(ReadAccessToken(request)));
+            return Results.Ok(ExecuteForIdentity(request, raids, raids.GetHandlerProjection));
         }
         catch (RaidAccessException)
         {
             return Results.Unauthorized();
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapGet("/api/dev/handler/comms", (HttpRequest request, RaidCoordinator raids, int? sinceSequence, int? limit) =>
     {
         try
         {
-            return Results.Ok(raids.GetHandlerComms(ReadAccessToken(request), sinceSequence ?? 0, limit ?? 50));
+            return Results.Ok(ExecuteForIdentity(request, raids, token => raids.GetHandlerComms(token, sinceSequence ?? 0, limit ?? 50)));
         }
         catch (RaidAccessException)
         {
             return Results.Unauthorized();
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapPut("/api/dev/handler/duty", (SetDutyRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.SetDuty(ReadAccessToken(httpRequest), request.Enabled));
+            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.SetDuty(token, request.Enabled)));
         }
         catch (RaidAccessException)
         {
             return Results.Unauthorized();
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapPost("/api/dev/handler/ready-up", (ReadyUpRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.ReadyUp(ReadAccessToken(httpRequest), request));
+            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.ReadyUp(token, request)));
         }
         catch (RaidAccessException)
         {
@@ -201,12 +253,12 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapPost("/api/dev/handler/item/appraise", (AppraiseItemRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.AppraiseItem(ReadAccessToken(httpRequest), request.CatalogId, request.ItemName));
+            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.AppraiseItem(token, request.CatalogId, request.ItemName)));
         }
         catch (RaidAccessException)
         {
@@ -216,12 +268,12 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapPost("/api/dev/handler/support/action", (HandlerSupportActionRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.ExecuteSupportAction(ReadAccessToken(httpRequest), request));
+            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.ExecuteSupportAction(token, request)));
         }
         catch (RaidAccessException)
         {
@@ -231,12 +283,12 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
     app.MapPost("/api/dev/handler/pocket/designate", (DesignateHiddenPocketRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.DesignateHiddenPocket(ReadAccessToken(httpRequest), request));
+            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.DesignateHiddenPocket(token, request)));
         }
         catch (RaidAccessException)
         {
@@ -246,71 +298,33 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    });
-
-    app.MapPost("/api/dev/raids", (CreateRaidRequest request, RaidCoordinator raids) =>
-    {
-        try
-        {
-            return Results.Ok(raids.CreateRaid(request.Slot));
-        }
-        catch (RaidCommandException exception)
-        {
-            return Results.BadRequest(new { error = exception.Reason });
-        }
-    });
-
-    app.MapPost("/api/dev/raids/join", async (
-        JoinRaidRequest request,
-        RaidCoordinator raids,
-        IHubContext<RaidHub> hub) =>
-    {
-        try
-        {
-            var joined = raids.JoinRaid(request.InviteCode, request.Slot);
-            var current = raids.GetProjection(joined.RaidId, joined.AccessToken);
-            await hub.Clients.Group(joined.RaidId).SendAsync("RaidChanged", current.Revision);
-            return Results.Ok(joined);
-        }
-        catch (RaidAccessException exception)
-        {
-            return Results.BadRequest(new { error = exception.Reason });
-        }
-        catch (RaidCommandException exception)
-        {
-            return Results.BadRequest(new { error = exception.Reason });
-        }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
 
     app.MapGet("/api/raids/{raidId}", (string raidId, HttpRequest request, RaidCoordinator raids) =>
     {
         try
         {
-            return Results.Ok(raids.GetProjection(raidId, ReadAccessToken(request)));
+            return Results.Ok(ExecuteForIdentity(request, raids, token => raids.GetProjection(raidId, token)));
         }
         catch (RaidAccessException)
         {
             return Results.Unauthorized();
         }
-    });
+    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
 
-    app.MapHub<RaidHub>("/hubs/raid");
+    app.MapHub<RaidHub>("/hubs/raid").RequireAuthorization(IdentityConfiguration.AccountPolicy);
 }
 
 app.Run();
 
-static string ReadAccessToken(HttpRequest request)
+static T ExecuteForIdentity<T>(HttpRequest request, RaidCoordinator raids, Func<string, T> action)
 {
-    var authorization = request.Headers.Authorization.ToString();
-    return authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
-        ? authorization["Bearer ".Length..].Trim()
-        : string.Empty;
+    var accountId = request.HttpContext.User.FindFirst(IdentityClaims.AccountId)?.Value;
+    var generation = IdentityClaims.Generation(request.HttpContext.User);
+    return accountId is null || generation is null
+        ? throw new RaidAccessException("Unauthorized")
+        : raids.ExecuteForIdentity(accountId, generation.Value, action);
 }
-
-public sealed record CreateRaidRequest(string Slot);
-
-public sealed record JoinRaidRequest(string InviteCode, string Slot);
-public sealed record EnrollHandlerRequest(string Slot, string RequestId);
 public sealed record SetDutyRequest(bool Enabled);
 public sealed record AppraiseItemRequest(string CatalogId, string? ItemName = null);
 

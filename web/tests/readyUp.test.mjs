@@ -8,13 +8,13 @@ const program = readFileSync(new URL('../../server/AFKRaiders.Server/Program.cs'
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
 const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
-  && ['readyUp', 'request', 'isRecord'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
+  && ['readyUp', 'request', 'csrfToken', 'isRecord'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
 const compiled = ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
 
 function harness(statuses = [200]) {
-  const session = { value: { accessToken: 'local-test-token', slot: 'raider-one' } }
+  const session = { value: { sessionKey: 'session-one', slot: 'raider-one' } }
   const handlerProjection = { value: { canReadyUp: true, readyUpSignalCost: 2 } }
   const signalCurrent = { value: 3 }
   const pending = { value: false }
@@ -23,10 +23,12 @@ function harness(statuses = [200]) {
   const accepted = []
   const cleared = []
   const fetch = async (path, init) => {
+    if (path === '/api/auth/csrf') return Response.json({ token: 'csrf-test-token' })
     assert.ok(program.includes(`app.MapPost("${path}"`))
     assert.equal(path, '/api/dev/handler/ready-up')
     assert.equal(init.method, 'POST')
-    assert.equal(init.headers.get('Authorization'), `Bearer ${session.value.accessToken}`)
+    assert.equal(init.headers.get('X-CSRF-TOKEN'), 'csrf-test-token')
+    assert.equal(init.headers.has('Authorization'), false)
     assert.equal(pending.value, true)
     calls.push(JSON.parse(init.body))
     const status = statuses.shift() ?? 200
@@ -87,7 +89,7 @@ test('Ready Up clears expired sessions and exposes the reason', async () => {
 test('Ready Up creates fresh intent when switching Handler identity', async () => {
   const h = harness([503, 200])
   await h.readyUp()
-  h.session.value = { accessToken: 'second-local-test-token', slot: 'raider-two' }
+  h.session.value = { sessionKey: 'session-two', slot: 'raider-two' }
   await h.readyUp()
   assert.notEqual(h.calls[0].commandId, h.calls[1].commandId)
 })

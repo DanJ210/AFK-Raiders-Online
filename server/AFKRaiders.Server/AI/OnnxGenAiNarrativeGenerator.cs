@@ -123,10 +123,10 @@ public sealed class OnnxGenAiNarrativeGenerator : INarrativeGenerator, IDisposab
     }
 
     internal static async Task<string> RunBoundedAsync(SemaphoreSlim gate, TimeSpan budget,
-        Func<CancellationToken, Task<string>> inference, CancellationToken ct)
+        Func<CancellationToken, Task<string>> inference, CancellationToken ct, TimeProvider? timeProvider = null)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(budget);
+        using var timeout = new CancellationTokenSource(budget, timeProvider ?? TimeProvider.System);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct, timeout.Token);
         await gate.WaitAsync(deadline.Token);
         try
         {

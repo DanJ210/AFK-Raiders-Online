@@ -1,6 +1,5 @@
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Domain;
-using System.Diagnostics;
 using System.Threading.Channels;
 
 namespace AFKRaiders.Server.Tests;
@@ -349,6 +348,7 @@ public sealed class CommsAndPacingTests
     {
         using var gate = new SemaphoreSlim(1, 1);
         using var cancellation = new CancellationTokenSource();
+        var clock = new ManualDeadlineClock();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var terminated = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var allowExit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -365,19 +365,19 @@ public sealed class CommsAndPacingTests
                 }
                 finally { exited = true; }
                 return "unreachable";
-            }, cancellation.Token);
-        await started.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            }, cancellation.Token, clock);
+        await started.Task;
         Task<string>? next = null;
         try
         {
             cancellation.Cancel();
-            await terminated.Task.WaitAsync(TimeSpan.FromSeconds(2));
+            await terminated.Task;
             next = OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromSeconds(10), _ =>
             {
                 Assert.True(exited);
                 nextStarted.SetResult();
                 return Task.FromResult("next");
-            }, CancellationToken.None);
+            }, CancellationToken.None, clock);
             Assert.False(inference.IsCompleted);
             Assert.False(exited);
             Assert.Equal(0, gate.CurrentCount);
@@ -394,17 +394,18 @@ public sealed class CommsAndPacingTests
     public async Task DeadlineWhileWaitingForModelDoesNotStartInferenceOrReleaseUnownedGate()
     {
         using var gate = new SemaphoreSlim(0, 1);
+        var clock = new ManualDeadlineClock();
         var entered = false;
-        var watch = Stopwatch.StartNew();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromMilliseconds(50), _ =>
+        var inference = OnnxGenAiNarrativeGenerator.RunBoundedAsync(gate, TimeSpan.FromMilliseconds(50), _ =>
             {
                 entered = true;
                 return Task.FromResult("unreachable");
-            }, CancellationToken.None));
+            }, CancellationToken.None, clock);
+        Assert.False(inference.IsCompleted);
+        clock.Expire();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => inference);
         Assert.False(entered);
         Assert.Equal(0, gate.CurrentCount);
-        Assert.InRange(watch.ElapsedMilliseconds, 30, 2000);
     }
 
     [Fact]
@@ -546,6 +547,36 @@ public sealed class CommsAndPacingTests
     {
         public DateTimeOffset Now { get; set; } = Start;
         public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed class ManualDeadlineClock : TimeProvider
+    {
+        private readonly List<ManualTimer> timers = [];
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = new ManualTimer(callback, state);
+            timers.Add(timer);
+            return timer;
+        }
+
+        public void Expire() => Assert.Single(timers).Fire();
+
+        private sealed class ManualTimer(TimerCallback callback, object? state) : ITimer
+        {
+            private bool disposed;
+            public bool Change(TimeSpan dueTime, TimeSpan period) => !disposed;
+            public void Fire()
+            {
+                if (!disposed) callback(state);
+            }
+            public void Dispose() => disposed = true;
+            public ValueTask DisposeAsync()
+            {
+                Dispose();
+                return ValueTask.CompletedTask;
+            }
+        }
     }
 
     private sealed class RecordingNarrator : IRaidNarrator

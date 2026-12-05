@@ -5,6 +5,36 @@ namespace AFKRaiders.Server.Tests;
 public sealed class StorageTransactionIntegrationTests
 {
     [Fact]
+    public void DelayedSupportDoesNotCommitAnActionAfterAutonomousRaidTermination()
+    {
+        var clock = new ManualTime();
+        var coordinator = CreateCoordinator(clock, new InMemoryGameStateStore());
+        var handler = coordinator.EnrollHandler("raider-one", "enroll");
+        coordinator.ReadyUp(handler.AccessToken, new("ready"));
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        Assert.False(coordinator.GetHandlerProjection(handler.AccessToken).IsHome);
+        coordinator.SetDuty(handler.AccessToken, false);
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+
+        clock.Now += TimeSpan.FromMinutes(30);
+        var error = Assert.Throws<RaidCommandException>(() =>
+            coordinator.ExecuteSupportAction(handler.AccessToken, new("late-calm", "Calm")));
+        Assert.Equal("RaiderNotInRaid", error.Reason);
+        var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+        Assert.True(projection.IsHome);
+        Assert.Equal(9, projection.SignalCurrent);
+        Assert.NotNull(projection.LastReturnSummary);
+        Assert.DoesNotContain(projection.FullJournal!, entry =>
+            entry.Kind == "HandlerSupportAction" && entry.SourceEventId.Contains("late-calm"));
+        var settlements = coordinator.GetSettlementTelemetry(handler.AccessToken).Records.Count;
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.ExecuteSupportAction(handler.AccessToken, new("late-calm", "Calm")));
+        coordinator.AdvanceRaids();
+        Assert.Equal(settlements, coordinator.GetSettlementTelemetry(handler.AccessToken).Records.Count);
+    }
+
+    [Fact]
     public void FailedExistingWorldAdmissionRestoresRaiderAndSimulation()
     {
         var clock = new ManualTime();
@@ -62,6 +92,44 @@ public sealed class StorageTransactionIntegrationTests
             > before.Raid.Revision);
     }
 
+    [Fact]
+    public void FailedHardDeletionRestoresAccountAndAllPrivateStoresBeforeRetry()
+    {
+        var clock = new ManualTime();
+        var store = new ThrowingGameStateStore();
+        var coordinator = CreateCoordinator(clock, store);
+        var account = coordinator.CreateIdentityAccount("provider", "subject");
+        var entry = new DomainLedgerEntry("entry", account.RaiderId, account.AccountId,
+            "transaction", "test", clock.Now, CoinDelta: 1);
+        Assert.True(store.Ledger.TryAppend(entry));
+        store.RequestReceipts.Store(account.RaiderId, "test", "request", "receipt");
+        coordinator.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
+        var eventCount = store.PrivateEvents.Count(account.RaiderId);
+        var ledgerBefore = store.Ledger.Read(account.RaiderId).ToArray();
+        Assert.True(eventCount > 0);
+        clock.Now += TimeSpan.FromDays(30);
+        store.PrivateEvents.ThrowOnNextRemove();
+
+        Assert.Throws<InvalidOperationException>(coordinator.CleanupDeletedIdentityAccounts);
+
+        Assert.NotNull(coordinator.FindIdentityAccount("provider", "subject"));
+        Assert.Equal(ledgerBefore, store.Ledger.Read(account.RaiderId));
+        Assert.True(store.Ledger.Contains(account.RaiderId, "entry"));
+        Assert.True(store.RequestReceipts.TryGet<string>(account.RaiderId, "test", "request", out var receipt));
+        Assert.Equal("receipt", receipt);
+        Assert.Equal(eventCount, store.PrivateEvents.Count(account.RaiderId));
+        Assert.NotNull(store.Inventory.Get(account.RaiderId));
+        Assert.NotNull(store.Balances.Get(account.RaiderId));
+
+        coordinator.CleanupDeletedIdentityAccounts();
+        coordinator.CleanupDeletedIdentityAccounts();
+        Assert.Null(coordinator.FindIdentityAccount("provider", "subject"));
+        Assert.Empty(store.Ledger.Read(account.RaiderId));
+        Assert.False(store.Ledger.Contains(account.RaiderId, "entry"));
+        Assert.False(store.RequestReceipts.TryGet<string>(account.RaiderId, "test", "request", out _));
+        Assert.Equal(0, store.PrivateEvents.Count(account.RaiderId));
+    }
+
     private static RaidCoordinator CreateCoordinator(
         TimeProvider clock,
         IGameStateStore store) =>
@@ -116,8 +184,10 @@ public sealed class StorageTransactionIntegrationTests
     private sealed class ThrowingPrivateEventStore(IPrivateEventStore inner) : IPrivateEventStore
     {
         private string? failureKind;
+        private bool failRemove;
 
         public void ThrowNext(string kind) => failureKind = kind;
+        public void ThrowOnNextRemove() => failRemove = true;
         public int Count(string raiderId) => inner.Count(raiderId);
         public PrivateJournalCursor Cursor(string raiderId) => inner.Cursor(raiderId);
         public IReadOnlyList<HandlerJournalEntryView> Read(string raiderId) => inner.Read(raiderId);
@@ -131,6 +201,13 @@ public sealed class StorageTransactionIntegrationTests
                 throw new InvalidOperationException("Injected private-event failure.");
             }
             return inner.Upsert(raiderId, entry);
+        }
+        public void Remove(string raiderId)
+        {
+            inner.Remove(raiderId);
+            if (!failRemove) return;
+            failRemove = false;
+            throw new InvalidOperationException("Injected private-event removal failure.");
         }
     }
 }

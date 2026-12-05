@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace AFKRaiders.Server.Tests;
 
@@ -22,9 +23,13 @@ public sealed class HostingGuardTests
         bool expectedEnabled)
     {
         await using var factory = new GuardedApplicationFactory(environment, liveTestingEnabled);
-        using var client = factory.CreateClient();
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
 
         var status = await client.GetAsync("/api/dev/status");
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(client));
         var hubNegotiate = await client.PostAsync("/hubs/raid/negotiate?negotiateVersion=1", content: null);
         var raidClockCount = factory.Services.GetServices<IHostedService>()
             .Count(service => service is RaidClock);
@@ -92,25 +97,39 @@ public sealed class HostingGuardTests
     [Fact]
     public async Task RestartedProcessCannotRestoreAnInMemoryDevelopmentSession()
     {
-        var firstProcess = new GuardedApplicationFactory("LiveTesting", true);
-        using var firstClient = firstProcess.CreateClient();
-        var enrollment = await firstClient.PostAsJsonAsync("/api/dev/handlers/enroll", new
+        var firstProcess = new GuardedApplicationFactory("Development", false);
+        using var firstClient = firstProcess.CreateClient(new WebApplicationFactoryClientOptions
         {
-            slot = "raider-one",
-            requestId = Guid.NewGuid().ToString()
+            BaseAddress = new Uri("https://localhost")
         });
-        var access = await enrollment.Content.ReadFromJsonAsync<EnrollmentPayload>();
-        Assert.NotNull(access);
+        firstClient.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(firstClient));
+        var pending = await firstClient.PostAsJsonAsync("/api/auth/development", new { slot = "raider-one" });
+        Assert.Equal(HttpStatusCode.OK, pending.StatusCode);
+        firstClient.DefaultRequestHeaders.Remove("X-CSRF-TOKEN");
+        firstClient.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(firstClient));
+        var confirmation = await firstClient.PostAsJsonAsync("/api/auth/confirm-age", new { confirmed = true });
+        Assert.Equal(HttpStatusCode.OK, confirmation.StatusCode);
+        var cookie = Assert.Single(confirmation.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("__Host-afk-session=", StringComparison.Ordinal)).Split(';')[0];
 
         await firstProcess.DisposeAsync();
-        await using var restartedProcess = new GuardedApplicationFactory("LiveTesting", true);
-        using var restartedClient = restartedProcess.CreateClient();
-        restartedClient.DefaultRequestHeaders.Authorization =
-            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", access.AccessToken);
+        await using var restartedProcess = new GuardedApplicationFactory("Development", false);
+        using var restartedClient = restartedProcess.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            HandleCookies = false
+        });
+        restartedClient.DefaultRequestHeaders.Add("Cookie", cookie);
 
         var response = await restartedClient.GetAsync("/api/dev/handler");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    private static async Task<string> CsrfToken(HttpClient client)
+    {
+        var response = await client.GetFromJsonAsync<JsonElement>("/api/auth/csrf");
+        return response.GetProperty("token").GetString()!;
     }
 
     private sealed class GuardedApplicationFactory(
@@ -121,6 +140,7 @@ public sealed class HostingGuardTests
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("LiveTesting:Enabled", liveTestingEnabled.ToString());
+            builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
         }
     }
 
@@ -131,5 +151,4 @@ public sealed class HostingGuardTests
         string StatePersistence,
         bool GameplayEndpointsEnabled);
 
-    private sealed record EnrollmentPayload(string AccessToken);
 }

@@ -127,6 +127,137 @@ public sealed class RaidCoordinator
     public EnrolledHandler EnrollHandler(string slot)
         => EnrollHandler(slot, CreateSecret(24));
 
+    internal AccountRecord? FindIdentityAccount(string issuer, string subjectHash)
+    {
+        lock (gate)
+            return accounts.FindByProviderIdentity(issuer, subjectHash);
+    }
+
+    internal AccountRecord CreateIdentityAccount(string issuer, string subjectHash, string? preferredSlot = null)
+    {
+        lock (gate)
+        {
+            return InTransaction(() =>
+            {
+                var existing = accounts.FindByProviderIdentity(issuer, subjectHash);
+                if (existing?.DeletedAt is not null)
+                    throw new RaidCommandException("RecoveryRequired");
+                if (existing is not null) return existing;
+                var slot = preferredSlot ?? new[] { "raider-one", "raider-two" }
+                    .FirstOrDefault(candidate => accounts.FindBySlot(candidate) is null);
+                if (slot is null || accounts.FindBySlot(slot) is not null)
+                    throw new RaidCommandException("IdentityCapacityReached");
+                var enrolled = EnrollHandler(slot);
+                var account = accounts.FindByAccessTokenHash(Hash(enrolled.AccessToken))
+                    ?? throw new InvalidOperationException("Enrolled account is missing.");
+                account = account with
+                {
+                    ProviderIssuer = issuer,
+                    ProviderSubjectHash = subjectHash,
+                    AgeConfirmedAt = time.GetUtcNow()
+                };
+                accounts.Replace(account);
+                return account;
+            });
+        }
+    }
+
+    internal string GetIdentityAccessToken(string accountId, long sessionGeneration)
+    {
+        lock (gate)
+        {
+            var account = accounts.FindByAccountId(accountId);
+            if (account is null || account.DeletedAt is not null || account.SessionGeneration != sessionGeneration
+                || handlers.Find(account.RaiderId) is not { } handler)
+                throw new RaidAccessException("Unauthorized");
+            return handler.AccessToken;
+        }
+    }
+
+    internal T ExecuteForIdentity<T>(string accountId, long sessionGeneration, Func<string, T> action)
+    {
+        lock (gate)
+            return action(GetIdentityAccessToken(accountId, sessionGeneration));
+    }
+
+    internal void DeleteIdentityAccount(string accountId, long sessionGeneration)
+    {
+        lock (gate)
+        {
+            InTransaction(() =>
+            {
+                var account = accounts.FindByAccountId(accountId)
+                    ?? throw new RaidAccessException("Unauthorized");
+                if (account.DeletedAt is not null || account.SessionGeneration != sessionGeneration)
+                    throw new RaidAccessException("Unauthorized");
+                var handler = handlers.Find(account.RaiderId)
+                    ?? throw new InvalidOperationException("Account Raider is missing.");
+                SetDuty(handler.AccessToken, false);
+                accounts.Replace(account with
+                {
+                    DeletedAt = time.GetUtcNow(),
+                    SessionGeneration = checked(account.SessionGeneration + 1)
+                });
+            });
+        }
+    }
+
+    internal void RevokeIdentitySessions(string accountId, long sessionGeneration)
+    {
+        lock (gate)
+        {
+            var account = accounts.FindByAccountId(accountId);
+            if (account is null || account.DeletedAt is not null || account.SessionGeneration != sessionGeneration)
+                throw new RaidAccessException("Unauthorized");
+            accounts.Replace(account with { SessionGeneration = checked(account.SessionGeneration + 1) });
+        }
+    }
+
+    internal AccountRecord RecoverIdentityAccount(string issuer, string subjectHash)
+    {
+        lock (gate)
+        {
+            var account = accounts.FindByProviderIdentity(issuer, subjectHash)
+                ?? throw new RaidAccessException("Unauthorized");
+            if (account.DeletedAt is not { } deletedAt
+                || time.GetUtcNow() >= deletedAt.AddDays(30))
+                throw new RaidCommandException("RecoveryUnavailable");
+            account = account with { DeletedAt = null };
+            accounts.Replace(account);
+            return account;
+        }
+    }
+
+    internal void CleanupDeletedIdentityAccounts()
+    {
+        lock (gate)
+        {
+            var now = time.GetUtcNow();
+            var expired = accounts.All()
+                .Where(account => account.DeletedAt is { } deletedAt && now >= deletedAt.AddDays(30))
+                .ToArray();
+            if (expired.Length == 0) return;
+            if (expired.Any(account => handlers.Find(account.RaiderId) is { IsHome: false }))
+                AdvanceRaidsAt(now);
+            foreach (var account in expired)
+            {
+                if (handlers.Find(account.RaiderId) is { IsHome: false })
+                    throw new InvalidOperationException("A deleted Raider still has an unsettled raid.");
+                InTransaction(() =>
+                {
+                    handlers.Remove(account.RaiderId);
+                    inventory.Remove(account.RaiderId);
+                    balances.Remove(account.RaiderId);
+                    ledger.Remove(account.RaiderId);
+                    requestReceipts.Remove(account.RaiderId);
+                    privateEvents.Remove(account.RaiderId);
+                    accounts.Remove(account.AccountId);
+                    return true;
+                }, checkpoint: StorageCheckpoint.All | StorageCheckpoint.LedgerRemovedEntries);
+            }
+        }
+    }
+
     public EnrolledHandler EnrollHandler(string slot, string requestId)
     {
         ValidateSlot(slot);
@@ -430,31 +561,35 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
-            var now = time.GetUtcNow();
-            var revisions = new Dictionary<string, RaidRevision>(StringComparer.Ordinal);
-            while (nextAdmissionAt <= now)
-            {
-                AdvanceWorlds(nextAdmissionAt, revisions);
-                RefreshAutonomousMembership(nextAdmissionAt);
-                PrepareUncompletedHomeVisits();
-                ProcessDueErrands(nextAdmissionAt);
-                TryCloseAutonomousWorld(nextAdmissionAt);
-                RecordHubActivities(nextAdmissionAt);
-                RecordHomeReadiness(nextAdmissionAt);
-                AdmitEligibleRaiders(nextAdmissionAt, revisions);
-                AdvancePacedPresentation(nextAdmissionAt);
-                nextAdmissionAt += AdmissionPulse;
-            }
-            AdvanceWorlds(now, revisions);
-            RefreshAutonomousMembership(now);
-            PrepareUncompletedHomeVisits();
-            ProcessDueErrands(now);
-            TryCloseAutonomousWorld(now);
-            RecordHubActivities(now);
-            RecordHomeReadiness(now);
-            AdvancePacedPresentation(now);
-            return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
+            return AdvanceRaidsAt(time.GetUtcNow());
         }
+    }
+
+    private IReadOnlyList<RaidRevision> AdvanceRaidsAt(DateTimeOffset now)
+    {
+        var revisions = new Dictionary<string, RaidRevision>(StringComparer.Ordinal);
+        while (nextAdmissionAt <= now)
+        {
+            AdvanceWorlds(nextAdmissionAt, revisions);
+            RefreshAutonomousMembership(nextAdmissionAt);
+            PrepareUncompletedHomeVisits();
+            ProcessDueErrands(nextAdmissionAt);
+            TryCloseAutonomousWorld(nextAdmissionAt);
+            RecordHubActivities(nextAdmissionAt);
+            RecordHomeReadiness(nextAdmissionAt);
+            AdmitEligibleRaiders(nextAdmissionAt, revisions);
+            AdvancePacedPresentation(nextAdmissionAt);
+            nextAdmissionAt += AdmissionPulse;
+        }
+        AdvanceWorlds(now, revisions);
+        RefreshAutonomousMembership(now);
+        PrepareUncompletedHomeVisits();
+        ProcessDueErrands(now);
+        TryCloseAutonomousWorld(now);
+        RecordHubActivities(now);
+        RecordHomeReadiness(now);
+        AdvancePacedPresentation(now);
+        return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
     }
 
     public string GetRaidForConnection(string accessToken, string raidId)
@@ -2447,10 +2582,19 @@ public sealed class RaidCoordinator
 
         lock (gate)
         {
+            var initialState = GetAuthorizedHandler(accessToken);
+            if (requestReceipts.TryGet<HandlerSupportActionResponse>(
+                    initialState.PlayerId, "support-action", request.CommandId, out var previous))
+                return previous;
+            var now = time.GetUtcNow();
+            var fieldAction = request.ActionType is "CallExtract" or "DepartExtraction" or "Calm" or "Pressure";
+            var originalRaidId = initialState.CurrentRaidId;
+            if (fieldAction && originalRaidId is not null && !initialState.IsHome)
+                AdvanceRaidsAt(now);
+
             return InTransaction(() =>
             {
                 var state = GetAuthorizedHandler(accessToken);
-                var now = time.GetUtcNow();
                 RegenerateSignal(state, now);
 
             if (requestReceipts.TryGet<HandlerSupportActionResponse>(
@@ -2519,7 +2663,8 @@ public sealed class RaidCoordinator
                 throw new RaidCommandException("InvalidActionType");
             }
 
-            if (state.CurrentRaidId is null || raids.Find(state.CurrentRaidId) is not { } world)
+            if (state.IsHome || state.CurrentRaidId is null || state.CurrentRaidId != originalRaidId
+                || raids.Find(state.CurrentRaidId) is not { } world)
             {
                 throw new RaidCommandException("RaiderNotInRaid");
             }

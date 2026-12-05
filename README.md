@@ -16,7 +16,7 @@ Raiders act autonomously; encounters are resolved by server-owned rules rather t
 
 **Main-game design baseline (clarified 2026-10-12):** The full [original game design](docs/GAME_DESIGN.md) remains the intended game, not just social-encounter inspiration. The Handler sits in Desperanza and observes every Raider gameplay action, encounter, and outcome through a parody Comms Log with diary and active-thread presentation. Loot tables/value, home stash/economy, preparation, survival, progression, and Handler interactions remain design scope. The server rebuild enables that game and real social encounters; it does not import the old client simulation or saves. Legacy "current implementation" descriptions are not claims about this checkout, and exact tuning remains unvalidated.
 
-**Current implementation boundary:** G1-G6 extend the S5 loop as Development-only, in-memory slices for two hard-coded development identities. Its admission cadence, capacity, and home interval are experiment settings for this slice only—not public matchmaking policy or validated balance. There are no accounts, persistent home assets, restart recovery, or larger-population fairness safeguards.
+**Current implementation boundary:** G1-G6 extend the S5 loop as in-memory slices with two Raider slots. S6-2 adds prototype in-memory accounts, but gameplay is not enabled in Production. Admission cadence, capacity, and home interval are experiment settings—not public matchmaking policy or validated balance. There are no durable accounts, persistent home assets, restart recovery, or larger-population fairness safeguards.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.
 
@@ -96,26 +96,56 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 
 ## Run locally
 
-1. Start the server in Development mode:
+**S6-2 identity is in progress and not ready for deployment or designer
+acceptance.** The current implementation requires HTTPS, keeps accounts and
+revocable sessions only in server memory, and is limited to two accounts. A
+restart erases them. Provider setup and outstanding security/hosting checks
+are recorded in [the S6-2 report](docs/S6-2-report.md).
+
+1. Prepare a trusted .NET development certificate, then export its PEM
+   certificate and unencrypted private key to a private local directory
+   outside the repository. For example, after creating the directory:
+
+   ```powershell
+   dotnet dev-certs https --trust
+   dotnet dev-certs https --export-path "$env:USERPROFILE\afk-local-cert\localhost.pem" --format PEM --no-password
+   ```
+
+   Protect the private key and remove the exported files when no longer needed.
+
+2. Start the server in Development mode:
 
    ```powershell
    $env:AFK_AI_MODEL_PATH = 'C:\Users\DanJ2\Models\Phi-3.5-mini-onnx'
-   dotnet run --project server\AFKRaiders.Server
+   $env:Identity__PublicOrigin = 'https://localhost:5173'
+   dotnet run --project server\AFKRaiders.Server --launch-profile https
    ```
 
-2. In a second terminal, start the browser client:
+3. In a second terminal, start the HTTPS browser client:
 
    ```powershell
    cd web
-   npm install
-   npm run dev
+   $env:VITE_HTTPS_CERT = "$env:USERPROFILE\afk-local-cert\localhost.pem"
+   $env:VITE_HTTPS_KEY = "$env:USERPROFILE\afk-local-cert\localhost.key"
+   $env:VITE_API_PROXY_TARGET = 'https://localhost:7027'
+   $env:VITE_ALLOW_UNTRUSTED_LOCAL_PROXY = 'true'
+   npm run dev -- --host localhost --port 5173 --strictPort
    ```
 
-3. Open the Vite URL, select a development identity, and enroll it for autonomous duty. Wait ten minutes or use Ready Up to queue early. To verify co-op, open a second independent browser session, select the other development identity, and enroll it; Ready Up both Raiders to queue for the same world. Admission occurs on the next eligible pulse if capacity remains.
+   The proxy certificate bypass is permitted only for an HTTPS loopback
+   target and is for local development only. Install dependencies with
+   `npm ci` if they are missing.
 
-Each browser stores its access token per development identity so it can reconnect while the in-memory server state remains alive; enrollment retries reuse a request ID. A server restart erases that state and invalidates access. If the page reports an unavailable or outdated server, restart the server from this checkout and reload the browser. The Vite API proxy defaults to `http://127.0.0.1:5029`; set `VITE_API_PROXY_TARGET` in the environment before starting Vite to target a different local server.
+4. Open `https://localhost:5173`, select a development identity, sign in and
+   confirm the draft age gate. Wait ten minutes or use Ready Up to queue
+   early. Use a second independent browser session for the other identity.
+   The browser uses a secure, HttpOnly cookie referencing a server-side
+   session rather than a bearer token in local storage.
 
-Development identities, enrollment, raid creation, and the in-memory raid service are available in ASP.NET Core Development and in `LiveTesting` only when its explicit flag is enabled. They are unavailable in Production. Do not expose either in-memory environment without the approved private-ingress gate.
+The fake sign-in is available only in Development with its explicit
+configuration flag enabled; gameplay endpoints are additionally available
+in explicitly enabled `LiveTesting`, but unavailable in Production. Do not
+expose either in-memory environment without the approved private-ingress gate.
 
 The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it yourself when ready (in-memory sessions/results are lost).
 
@@ -229,7 +259,7 @@ This is restart-destructive staging, not Production readiness. A process
 restart, deployment, revision recycle or scale operation invalidates every
 development access token and erases Raiders, Hub duty, inventory, raid state,
 results and statistics. Reconnect restores nothing and must not be presented as
-recovery. Accounts, durable authoritative state, identity, crash recovery and
+recovery. Durable accounts, authoritative state, production identity, crash recovery and
 public matching remain S6 release prerequisites.
 
 ## G6: autonomous risk, residence and shared conditions (2026-10-14)
