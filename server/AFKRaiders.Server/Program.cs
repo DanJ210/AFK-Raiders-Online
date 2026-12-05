@@ -108,6 +108,15 @@ builder.Services.AddCors(options =>
 var app = builder.Build();
 if (trustedProxies.Length > 0 || trustedProxyNetworks.Length > 0)
     app.UseForwardedHeaders();
+app.Use(async (context, next) =>
+{
+    if (identity.IsDisabledProviderPath(context.Request.Path))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.Use(async (context, next) =>
@@ -117,7 +126,9 @@ app.Use(async (context, next) =>
     if (context.Response.HasStarted
         || context.Request.Method is not ("GET" or "HEAD")
         || context.Request.Path.StartsWithSegments("/api")
-        || context.Request.Path.StartsWithSegments("/hubs"))
+        || context.Request.Path.StartsWithSegments("/hubs")
+        || context.Request.Path.Equals("/signin-microsoft")
+        || context.Request.Path.Equals("/signin-google"))
     {
         return;
     }

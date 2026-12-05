@@ -26,7 +26,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
 | [S6-2-report.md](S6-2-report.md) | Part A race fix and passed three-run gate; identity implementation in progress. | Local, uncommitted |
-| [S6-2-identity-setup.md](S6-2-identity-setup.md) | Draft provider registration and HTTPS setup checklist; hosted sign-in is not ready. | Local, uncommitted |
+| [S6-2-identity-setup.md](S6-2-identity-setup.md) | S6-2c Microsoft-only registration, Container Apps secrets, exact HTTPS ingress trust, rotation and designer verification; Google/Key Vault deferred. | Local, uncommitted |
 
 ### docs/balance/
 

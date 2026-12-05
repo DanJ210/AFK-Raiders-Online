@@ -126,6 +126,10 @@ internal sealed class IdentityConfiguration
     public bool MicrosoftEnabled { get; }
     public bool GoogleEnabled { get; }
 
+    public bool IsDisabledProviderPath(PathString path) =>
+        (!MicrosoftEnabled && (path.Equals("/api/auth/signin/microsoft") || path.Equals("/signin-microsoft")))
+        || (!GoogleEnabled && (path.Equals("/api/auth/signin/google") || path.Equals("/signin-google")));
+
     public static bool IsAllowedOrigin(HttpRequest request, IConfiguration configuration)
     {
         var header = request.Headers.Origin.ToString();
@@ -198,6 +202,14 @@ internal sealed class IdentityConfiguration
                 context.Properties.IsPersistent = true;
                 context.Properties.AllowRefresh = true;
                 return Task.CompletedTask;
+            };
+            options.Events.OnRemoteFailure = async context =>
+            {
+                context.HttpContext.RequestServices.GetRequiredService<ILogger<IdentityConfiguration>>()
+                    .LogWarning("Sign-in failed for identity provider {Provider}.", provider);
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status400BadRequest;
+                await context.Response.WriteAsJsonAsync(new { error = "IdentityProviderSignInFailed" });
             };
         });
     }

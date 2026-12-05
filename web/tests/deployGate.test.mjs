@@ -61,6 +61,16 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
 })
 
+test('deployment changes only the image and suppresses resource output', () => {
+  const update = workflow.split('      - name: Deploy exact tested image\n')[1]
+    .split('\n      - name: ')[0]
+  assert.match(update, /az containerapp update/)
+  const flags = [...update.matchAll(/--([a-z-]+)/g)].map(match => match[1])
+  assert.deepEqual(flags, ['resource-group', 'name', 'image', 'output'])
+  assert.match(update, /--output none/)
+  assert.doesNotMatch(workflow, /az containerapp (?:secret|create|delete)|--(?:yaml|set-env-vars|replace-env-vars|remove-env-vars)/)
+})
+
 test('deployment gate accepts the expected live-test topology', { skip: process.platform === 'win32' }, () => {
   const result = runGate()
   assert.equal(result.status, 0, result.stderr)

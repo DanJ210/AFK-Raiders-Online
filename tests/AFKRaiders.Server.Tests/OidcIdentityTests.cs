@@ -9,10 +9,12 @@ using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -21,6 +23,111 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class OidcIdentityTests
 {
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public async Task AbsentProvidersAreUnavailableWithoutPreventingStartup(bool microsoftEnabled, bool googleEnabled)
+    {
+        await using var factory = new OidcFactory(microsoftEnabled, googleEnabled);
+        using var client = factory.CreateClient(ClientOptions());
+        var providers = await client.GetFromJsonAsync<JsonElement>("/api/auth/providers");
+        Assert.Equal(microsoftEnabled, providers.GetProperty("microsoft").GetBoolean());
+        Assert.Equal(googleEnabled, providers.GetProperty("google").GetBoolean());
+        Assert.False(providers.GetProperty("development").GetBoolean());
+        foreach (var provider in new[] { "Microsoft", "Google" })
+        {
+            if (provider == "Microsoft" ? microsoftEnabled : googleEnabled)
+            {
+                await CompleteSignIn(factory, client, provider);
+                continue;
+            }
+            using var challenge = await client.PostAsync($"/api/auth/signin/{provider}", null);
+            Assert.Equal(HttpStatusCode.NotFound, challenge.StatusCode);
+            using var callback = await client.GetAsync($"/signin-{provider.ToLowerInvariant()}?code=unused");
+            Assert.Equal(HttpStatusCode.NotFound, callback.StatusCode);
+        }
+    }
+
+    [Fact]
+    public async Task DisabledCallbacksReturn404InsteadOfThePublishedSpa()
+    {
+        var webRoot = Directory.CreateTempSubdirectory("afk-identity-spa-");
+        try
+        {
+            await File.WriteAllTextAsync(Path.Combine(webRoot.FullName, "index.html"), "<html>SPA fixture</html>");
+            await using var factory = new OidcFactory(microsoftEnabled: false, googleEnabled: false, webRoot: webRoot.FullName);
+            using var client = factory.CreateClient(ClientOptions());
+            Assert.Contains("SPA fixture", await client.GetStringAsync("/client-route"));
+            foreach (var path in new[] { "/signin-microsoft", "/signin-google", "/SIGNIN-GOOGLE" })
+            {
+                using var get = await client.GetAsync(path);
+                using var post = await client.PostAsync(path, null);
+                Assert.Equal(HttpStatusCode.NotFound, get.StatusCode);
+                Assert.Equal(HttpStatusCode.NotFound, post.StatusCode);
+            }
+        }
+        finally
+        {
+            webRoot.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("9188040d-6c67-4c5b-b112-36a304b66dad")]
+    [InlineData("11111111-2222-3333-4444-555555555555")]
+    public async Task MicrosoftOnlyCommonAuthorityAcceptsConsumerAndOrganizationIssuers(string tenantId)
+    {
+        await using var factory = new OidcFactory(googleEnabled: false, microsoftTenant: tenantId);
+        using var client = factory.CreateClient(ClientOptions());
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get("Microsoft");
+        Assert.Equal("https://login.microsoftonline.com/common/v2.0", options.Authority);
+        Assert.IsType<Microsoft.IdentityModel.Validators.AadIssuerValidator>(
+            options.TokenValidationParameters.IssuerValidator!.Target);
+        var playerId = await CompleteSignIn(factory, client, "Microsoft");
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "/api/auth/signout", null)).StatusCode);
+        Assert.Equal("anonymous", await SessionState(client));
+        Assert.Equal(playerId, await CompleteSignIn(factory, client, "Microsoft"));
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "/api/auth/sessions/revoke-all", null)).StatusCode);
+        Assert.Equal("anonymous", await SessionState(client));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dev/handler")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("https://invalid.example.test/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0", "9188040d-6c67-4c5b-b112-36a304b66dad")]
+    [InlineData("https://login.microsoftonline.com/11111111-2222-3333-4444-555555555555/v2.0", "9188040d-6c67-4c5b-b112-36a304b66dad")]
+    [InlineData("https://login.microsoftonline.com/common/v2.0", "")]
+    public void ProductionMicrosoftIssuerValidatorRejectsWrongHostTenantOrMissingTenant(string issuer, string tenantId)
+    {
+        using var factory = new OidcFactory(googleEnabled: false, microsoftTenant: "9188040d-6c67-4c5b-b112-36a304b66dad");
+        var options = factory.Services.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get("Microsoft");
+        var token = new JwtSecurityToken(issuer: issuer, claims: [new Claim("tid", tenantId)]);
+        var parameters = options.TokenValidationParameters.Clone();
+        parameters.ValidIssuer = "https://login.microsoftonline.com/{tenantid}/v2.0";
+        parameters.ValidateWithLKG = true;
+        Assert.Throws<SecurityTokenInvalidIssuerException>(() => parameters.IssuerValidator!(issuer, token, parameters));
+    }
+
+    [Theory]
+    [InlineData("100.100.1.33", true)]
+    [InlineData("::ffff:100.100.1.33", true)]
+    [InlineData("100.100.1.34", false)]
+    public async Task AzureIngressOnlyTrustsObservedPeerAndKeepsTheApprovedHttpsCallback(string peer, bool trusted)
+    {
+        await using var factory = new OidcFactory(googleEnabled: false, azureIngressPeer: peer);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://afk-raiders-live-test.graysky-c3b9c7e8.eastus2.azurecontainerapps.io"),
+            AllowAutoRedirect = false
+        });
+        client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
+        client.DefaultRequestHeaders.Add("X-Forwarded-Host", "attacker.example.test");
+        using var csrf = await client.GetAsync("/api/auth/csrf");
+        Assert.Equal(trusted ? HttpStatusCode.OK : HttpStatusCode.BadRequest, csrf.StatusCode);
+        if (trusted)
+            Assert.NotNull(await CompleteSignIn(factory, client, "Microsoft"));
+    }
+
     [Fact]
     public async Task BothProvidersCompleteCodeFlowAndSameSubjectDoesNotLinkAccounts()
     {
@@ -118,7 +225,7 @@ public sealed class OidcIdentityTests
         Assert.Equal("code", query["response_type"].ToString());
         Assert.Equal("S256", query["code_challenge_method"].ToString());
         Assert.Equal("openid", query["scope"].ToString());
-        Assert.Equal($"https://localhost/signin-{provider.ToLowerInvariant()}", query["redirect_uri"].ToString());
+        Assert.Equal(new Uri(client.BaseAddress!, $"/signin-{provider.ToLowerInvariant()}").ToString(), query["redirect_uri"].ToString());
         return (query["state"].ToString(), query["nonce"].ToString(), query["code_challenge"].ToString());
     }
 
@@ -147,37 +254,50 @@ public sealed class OidcIdentityTests
         HandleCookies = true
     };
 
-    private sealed class OidcFactory : WebApplicationFactory<Program>
+    private sealed class OidcFactory(
+        bool microsoftEnabled = true, bool googleEnabled = true, string? microsoftTenant = null,
+        string? azureIngressPeer = null, string? webRoot = null)
+        : WebApplicationFactory<Program>
     {
-        public FakeProvider Microsoft { get; } = new("Microsoft");
+        public FakeProvider Microsoft { get; } = new("Microsoft", microsoftTenant);
         public FakeProvider Google { get; } = new("Google");
         public FakeProvider Provider(string name) => name == "Microsoft" ? Microsoft : Google;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("Development");
+            builder.UseEnvironment("LiveTesting");
+            builder.UseSetting("LiveTesting:Enabled", "true");
+            if (azureIngressPeer is null) builder.UseSetting("Identity:PublicOrigin", "https://localhost");
+            if (webRoot is not null) builder.UseWebRoot(webRoot);
             foreach (var name in new[] { "Microsoft", "Google" })
             {
-                builder.UseSetting($"Identity:{name}:ClientId", FakeProvider.ClientId);
-                builder.UseSetting($"Identity:{name}:ClientSecret", "test-only-secret");
+                var enabled = name == "Microsoft" ? microsoftEnabled : googleEnabled;
+                builder.UseSetting($"Identity:{name}:ClientId", enabled ? FakeProvider.ClientId : "");
+                builder.UseSetting($"Identity:{name}:ClientSecret", enabled ? "test-only-secret" : "");
             }
             builder.ConfigureServices(services =>
             {
+                if (azureIngressPeer is not null)
+                    services.AddSingleton<IStartupFilter>(new IngressFilter(IPAddress.Parse(azureIngressPeer)));
                 foreach (var fake in new[] { Microsoft, Google })
                 {
+                    if (fake.ProviderName == "Microsoft" ? !microsoftEnabled : !googleEnabled) continue;
                     services.PostConfigure<OpenIdConnectOptions>(fake.ProviderName, options =>
                     {
                         options.Configuration = new OpenIdConnectConfiguration
                         {
-                            Issuer = fake.Issuer,
+                            Issuer = fake.MetadataIssuer,
                             AuthorizationEndpoint = $"{fake.Issuer}/authorize",
                             TokenEndpoint = $"{fake.Issuer}/token",
                             SigningKeys = { fake.Key }
                         };
                         options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(options.Configuration);
                         options.Backchannel = new HttpClient(fake);
-                        options.TokenValidationParameters.IssuerValidator = null;
-                        options.TokenValidationParameters.ValidIssuer = fake.Issuer;
+                        if (fake.ProviderName != "Microsoft" || microsoftTenant is null)
+                        {
+                            options.TokenValidationParameters.IssuerValidator = null;
+                            options.TokenValidationParameters.ValidIssuer = fake.Issuer;
+                        }
                         options.Events.OnTicketReceived = context =>
                         {
                             fake.PendingClaims = context.Principal!.Claims.ToArray();
@@ -190,7 +310,21 @@ public sealed class OidcIdentityTests
         }
     }
 
-    private sealed class FakeProvider(string name) : HttpMessageHandler
+    private sealed class IngressFilter(IPAddress peer) : IStartupFilter
+    {
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => app =>
+        {
+            app.Use((context, following) =>
+            {
+                context.Connection.RemoteIpAddress = peer;
+                context.Request.Scheme = "http";
+                return following();
+            });
+            next(app);
+        };
+    }
+
+    private sealed class FakeProvider(string name, string? tenantId = null) : HttpMessageHandler
     {
         public const string ClientId = "test-client";
         public const string Subject = "same-test-subject";
@@ -198,7 +332,9 @@ public sealed class OidcIdentityTests
         public const string RealName = "Private Provider Name";
         private readonly RSA rsa = RSA.Create(2048);
         public string ProviderName { get; } = name;
-        public string Issuer => $"https://{ProviderName.ToLowerInvariant()}.example.test";
+        public string Issuer => tenantId is null ? $"https://{ProviderName.ToLowerInvariant()}.example.test"
+            : $"https://login.microsoftonline.com/{tenantId}/v2.0";
+        public string MetadataIssuer => tenantId is null ? Issuer : "https://login.microsoftonline.com/{tenantid}/v2.0";
         public RsaSecurityKey Key => new(rsa) { KeyId = "test-key" };
         public string? Nonce { get; set; }
         public string? ExpectedChallenge { get; set; }
@@ -220,6 +356,7 @@ public sealed class OidcIdentityTests
             var token = new JwtSecurityToken(InvalidIssuer ? "https://invalid.example.test" : Issuer, ClientId,
                 [
                     new Claim("sub", Subject), new Claim("nonce", Nonce!),
+                    new Claim("tid", tenantId ?? "test-tenant"),
                     new Claim("iat", DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
                     new Claim("email", Email), new Claim("name", RealName)
                 ],

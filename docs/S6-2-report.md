@@ -3,6 +3,30 @@
 **Status:** Part A gate passed; Part B identity in progress. S6-1 was approved
 by the designer on 2026-12-04.
 
+## S6-2c follow-up (2026-12-04)
+
+Microsoft-only hosted sign-in is the approved current scope; Google and Key
+Vault are deferred. Provider keys remain `Identity:Microsoft:ClientId` and
+`Identity:Microsoft:ClientSecret`, with Container Apps secret references.
+The [operator checklist](S6-2-identity-setup.md) supersedes the earlier
+both-provider/Key Vault setup and includes the exact callback, portal setup,
+rotation and manual personal-account/revoke-all verification.
+
+Optional-provider startup/rendering, disabled route 404s, Microsoft's actual
+common-authority issuer validator, and HTTPS behind the observed exact ingress
+peer are covered by the S6-2c tests. Disabled callbacks no longer fall through
+to the SPA; provider failures return a sanitized 400 with a provider-only
+warning. Image deployment suppresses resource output and preserves existing
+secrets/environment variables. No live deployment/restart was performed.
+See the [progress checkpoint](IMPLEMENTATION_PROGRESS.md) for current
+verification evidence: the full server suite passed 711/711, web tests passed
+41 with two Windows Bash skips, type-check/build and `git diff --check` passed,
+and the eight-seed parity SHA-256 remained
+`7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+Real deployed personal-account sign-in, post-revision
+ingress peer confirmation, and the earlier deletion/isolation/age-text
+acceptance checks remain separate; this does not complete broader S6-2.
+
 ## Investigation
 
 - The isolated current

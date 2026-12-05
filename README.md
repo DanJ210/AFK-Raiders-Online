@@ -101,6 +101,13 @@ acceptance.** The current implementation requires HTTPS, keeps accounts and
 revocable sessions only in server memory, and is limited to two accounts. A
 restart erases them. Provider setup and outstanding security/hosting checks
 are recorded in [the S6-2 report](docs/S6-2-report.md).
+S6-2c targets Microsoft-only sign-in; Google and Key Vault are deferred.
+Providers are independently optional. Hosted credentials use Container Apps
+secrets referenced by `Identity__Microsoft__ClientSecret`, not
+`Authentication__Microsoft__ClientSecret`; the client ID key is
+`Identity__Microsoft__ClientId`. See the
+[identity setup checklist](docs/S6-2-identity-setup.md) for local user-secrets,
+the approved Azure callback, exact ingress trust and rotation/manual checks.
 
 1. Prepare a trusted .NET development certificate, then export its PEM
    certificate and unencrypted private key to a private local directory
