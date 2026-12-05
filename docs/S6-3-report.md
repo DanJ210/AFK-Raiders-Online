@@ -39,6 +39,8 @@ The SQL store persists:
 
 - accounts and provider identities;
 - revocable 14-day server-side cookie tickets;
+- SQL-backed ASP.NET Data Protection keys with a stable application name, so
+  existing cookies remain decryptable across Container App replacement;
 - Raider/home snapshots;
 - inventory, stash, owned/equipped weapon and shield state;
 - coins and separate free/banked Signal balances;
@@ -79,6 +81,13 @@ Crash/restart integration coverage includes:
 - durable cookie ticket/revocation restart;
 - active raid restart: pre-admission assets restored and marker removed once;
 - account-retaining alpha reset: fresh Raider provisioned on next sign-in.
+- soft-deleted account recovery after an account-retaining reset:
+  reprovisioned Raider, inventory and balance in one rollback boundary;
+- paced Hub preparation after restart: remaining errands restored in order
+  without replaying committed stops;
+- stale home world references and committed active-raid duty pauses;
+- concurrent ticket renewal/expired deletion, unrelated-row rowversion
+  adoption and persisted Data Protection key reuse.
 
 ## Part C - live-Raider cap
 
@@ -95,7 +104,7 @@ created. `/api/auth/session` returns `capacity-full`; the Raider area renders
 ## Migrations and reset
 
 - EF migration:
-  `Persistence/Migrations/20261205220329_S6_3AzureSqlFoundation.cs`.
+  `Persistence/Migrations/20261205231317_S6_3AzureSqlFoundation.cs`.
 - Production startup never auto-migrates.
 - CI builds an exact `afk-migrate` bundle.
 - The `live-test-database` deploy job must apply it before the image update.
@@ -103,9 +112,10 @@ created. `/api/auth/session` returns `capacity-full`; the Raider area renders
   roles; schema migration rights stay with a separate identity.
 - `tools/AFKRaiders.AlphaReset` and the manual `Alpha reset` workflow require
   an explicit confirmation. `--keep-accounts` independently controls account
-  retention. The workflow quiesces the Container App at zero replicas before
-  deletion and restores one replica on both success and failure so the warm
-  in-process cache cannot survive the reset.
+  retention. The workflow shares a concurrency group with deployment,
+  deactivates the active Container App revision, waits for all replicas to
+  terminate, performs the reset, and reactivates the original revision from an
+  exit trap on success or failure.
 
 ## Population and SQL measurements
 
@@ -170,8 +180,8 @@ an alpha enablement decision. The flag remains closed for the designer.
 ## Frozen and validation checklist
 
 - [x] Full server suite ×3 on the in-memory path: 727/727, 727/727, 727/727.
-- [x] SQL integration suite on the container: 25/25.
-- [x] Web suite/build: 44 passed, two expected Windows Bash skips; production
+- [x] SQL integration suite on the container after review fixes: 31/31.
+- [x] Web suite/build: 45 passed, two expected Windows Bash skips; production
       build passed.
 - [x] EF pending-model check and migration bundle passed.
 - [x] `git diff --check` passed.

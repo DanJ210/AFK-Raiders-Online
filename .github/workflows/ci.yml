@@ -24,7 +24,7 @@ jobs:
         env:
           ACCEPT_EULA: Y
           MSSQL_PID: Developer
-          MSSQL_SA_PASSWORD: ${{ secrets.SQL_TEST_SA_PASSWORD }}
+          MSSQL_SA_PASSWORD: AfkCiSql_4827!
         ports:
           - 1433:1433
         options: >-
@@ -47,7 +47,7 @@ jobs:
         env:
           AFK_SQL_INTEGRATION_CONNECTION: >-
             Server=localhost,1433;Database=afk_raiders_ci;
-            User Id=sa;Password=${{ secrets.SQL_TEST_SA_PASSWORD }};
+            User Id=sa;Password=AfkCiSql_4827!;
             Encrypt=False;TrustServerCertificate=True
         run: dotnet test tests/AFKRaiders.SqlServer.IntegrationTests/AFKRaiders.SqlServer.IntegrationTests.csproj -c Release
 
@@ -88,7 +88,7 @@ jobs:
 
       - name: Build protected migration bundle
         run: |
-          dotnet tool install --global dotnet-ef --version 10.0.10
+          dotnet tool install --global dotnet-ef --version 10.0.15
           dotnet ef migrations bundle \
             --project server/AFKRaiders.Server/AFKRaiders.Server.csproj \
             --startup-project server/AFKRaiders.Server/AFKRaiders.Server.csproj \

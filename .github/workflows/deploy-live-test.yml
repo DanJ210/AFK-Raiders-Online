@@ -14,6 +14,10 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: afk-raiders-live-database
+  cancel-in-progress: false
+
 jobs:
   migrate:
     if: >-
@@ -41,6 +45,7 @@ jobs:
       - name: Verify exact artifact shape
         shell: bash
         run: |
+          chmod +x deployment/afk-migrate
           test -f deployment/AFKRaiders.Server.dll
           test -f deployment/appsettings.json
           test -f deployment/wwwroot/index.html

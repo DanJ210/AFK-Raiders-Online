@@ -131,7 +131,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         foreach (var row in recoveryRows)
             persistedRecoveryVersions[row.RaiderId] = row.RowVersion;
         pendingRaidRecoveries = recoveryRows.Select(row => new ActiveRaidRecovery(
-            row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc)).ToList();
+            row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc, row.DutyEnabled)).ToList();
     }
 
     private RaiderBalanceState BalanceStorage(string raiderId) =>
@@ -234,13 +234,27 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             PersistBalances(database, activeRaiderIds);
             PersistReceipts(database);
             PersistStocks(database);
+            var trackedChanges = database.ChangeTracker.Entries()
+                .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+                .Select(entry => new TrackedEntityChange(
+                    entry.Entity, entry.State == EntityState.Deleted))
+                .ToArray();
             database.SaveChanges();
-            CaptureVersions(database);
-            pendingRaidRecoveries = database.ActiveRaidRecoveries.AsNoTracking()
+            var versionChanges = VersionChanges.From(trackedChanges);
+            var recoverySnapshot = database.ActiveRaidRecoveries.AsNoTracking()
                 .Select(row => new ActiveRaidRecovery(
-                    row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc))
+                    row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc, row.DutyEnabled))
                 .ToList();
             transaction.Commit();
+            versionChanges.Apply(
+                persistedAccountVersions,
+                persistedInventoryVersions,
+                persistedBalanceVersions,
+                persistedRaiderVersions,
+                persistedReceiptVersions,
+                persistedRecoveryVersions,
+                persistedStockVersions);
+            pendingRaidRecoveries = recoverySnapshot;
         }
         catch
         {
@@ -317,7 +331,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         IReadOnlyDictionary<(string Type, string Key), (object Value, string Json)> states)
     {
         var rows = database.ActiveRaidRecoveries.ToList();
-        var active = new Dictionary<string, (string RaidId, DateTimeOffset StartedAt)>(
+        var active = new Dictionary<string, (string RaidId, DateTimeOffset StartedAt, bool DutyEnabled)>(
             StringComparer.Ordinal);
         foreach (var state in states.Values)
         {
@@ -325,7 +339,9 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                     state.Value, out var raiderId, out _, out var isHome, out var raidId)
                 || isHome || raidId is null)
                 continue;
-            active[raiderId] = (raidId, DateTimeOffset.UtcNow);
+            if (!RaidCoordinator.TryGetDurableRaiderDuty(state.Value, out var dutyEnabled))
+                throw new InvalidOperationException($"Raider '{raiderId}' has no durable duty state.");
+            active[raiderId] = (raidId, DateTimeOffset.UtcNow, dutyEnabled);
         }
         foreach (var entry in active)
         {
@@ -336,12 +352,14 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                     RaiderId = entry.Key,
                     RaidId = entry.Value.RaidId,
                     RecoveryToken = $"raid:{entry.Key}:{entry.Value.RaidId}",
-                    StartedAtUtc = entry.Value.StartedAt
+                    StartedAtUtc = entry.Value.StartedAt,
+                    DutyEnabled = entry.Value.DutyEnabled
                 });
             else
             {
                 EnsureExpectedVersion(row, persistedRecoveryVersions, entry.Key);
                 row.RaidId = entry.Value.RaidId;
+                row.DutyEnabled = entry.Value.DutyEnabled;
             }
         }
         foreach (var row in rows.Where(row => !active.ContainsKey(row.RaiderId)))
@@ -514,31 +532,6 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             database.SharedStockStates.Remove(row);
     }
 
-    private void CaptureVersions(AfkDbContext database)
-    {
-        persistedAccountVersions.Clear();
-        persistedAccountVersions.AddRange(database.Accounts.Select(row =>
-            KeyValuePair.Create(row.AccountId, row.RowVersion)).ToDictionary());
-        persistedInventoryVersions.Clear();
-        persistedInventoryVersions.AddRange(database.InventoryStates.Select(row =>
-            KeyValuePair.Create(row.RaiderId, row.RowVersion)).ToDictionary());
-        persistedBalanceVersions.Clear();
-        persistedBalanceVersions.AddRange(database.BalanceStates.Select(row =>
-            KeyValuePair.Create(row.RaiderId, row.RowVersion)).ToDictionary());
-        persistedRaiderVersions.Clear();
-        persistedRaiderVersions.AddRange(database.RaiderStates.AsNoTracking().ToArray().Select(row =>
-            KeyValuePair.Create(VersionKey((row.StateType, row.RaiderId)), row.RowVersion)).ToDictionary());
-        persistedReceiptVersions.Clear();
-        persistedReceiptVersions.AddRange(database.RequestReceipts.AsNoTracking().ToArray().Select(row =>
-            KeyValuePair.Create((row.AccountId, row.RequestKind, row.RequestId), row.RowVersion)).ToDictionary());
-        persistedRecoveryVersions.Clear();
-        persistedRecoveryVersions.AddRange(database.ActiveRaidRecoveries.Select(row =>
-            KeyValuePair.Create(row.RaiderId, row.RowVersion)).ToDictionary());
-        persistedStockVersions.Clear();
-        persistedStockVersions.AddRange(database.SharedStockStates.AsNoTracking().ToArray().Select(row =>
-            KeyValuePair.Create(VersionKey((row.StockType, row.KeyType, row.KeyJson)), row.RowVersion)).ToDictionary());
-    }
-
     private static void EnsureExpectedVersion<TEntity>(
         TEntity entity,
         IReadOnlyDictionary<string, byte[]> versions,
@@ -568,6 +561,85 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
     private static string VersionKey((string Type, string Key) key) => $"{key.Type}\n{key.Key}";
     private static string VersionKey((string StockType, string KeyType, string KeyJson) key) =>
         $"{key.StockType}\n{key.KeyType}\n{key.KeyJson}";
+
+    private sealed record TrackedEntityChange(object Entity, bool Deleted);
+
+    private sealed class VersionChanges
+    {
+        private readonly Dictionary<string, byte[]?> accounts = [];
+        private readonly Dictionary<string, byte[]?> inventory = [];
+        private readonly Dictionary<string, byte[]?> balances = [];
+        private readonly Dictionary<string, byte[]?> raiders = [];
+        private readonly Dictionary<(string, string, string), byte[]?> receipts = [];
+        private readonly Dictionary<string, byte[]?> recoveries = [];
+        private readonly Dictionary<string, byte[]?> stocks = [];
+
+        public static VersionChanges From(IEnumerable<TrackedEntityChange> changes)
+        {
+            var result = new VersionChanges();
+            foreach (var change in changes)
+            {
+                switch (change.Entity)
+                {
+                    case AccountStateEntity entity:
+                        result.accounts[entity.AccountId] = change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case InventoryStateEntity entity:
+                        result.inventory[entity.RaiderId] = change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case BalanceStateEntity entity:
+                        result.balances[entity.RaiderId] = change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case RaiderStateEntity entity:
+                        result.raiders[VersionKey((entity.StateType, entity.RaiderId))] =
+                            change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case RequestReceiptEntity entity:
+                        result.receipts[(entity.AccountId, entity.RequestKind, entity.RequestId)] =
+                            change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case ActiveRaidRecoveryEntity entity:
+                        result.recoveries[entity.RaiderId] = change.Deleted ? null : entity.RowVersion;
+                        break;
+                    case SharedStockStateEntity entity:
+                        result.stocks[VersionKey((entity.StockType, entity.KeyType, entity.KeyJson))] =
+                            change.Deleted ? null : entity.RowVersion;
+                        break;
+                }
+            }
+            return result;
+        }
+
+        public void Apply(
+            Dictionary<string, byte[]> accountVersions,
+            Dictionary<string, byte[]> inventoryVersions,
+            Dictionary<string, byte[]> balanceVersions,
+            Dictionary<string, byte[]> raiderVersions,
+            Dictionary<(string, string, string), byte[]> receiptVersions,
+            Dictionary<string, byte[]> recoveryVersions,
+            Dictionary<string, byte[]> stockVersions)
+        {
+            Apply(accounts, accountVersions);
+            Apply(inventory, inventoryVersions);
+            Apply(balances, balanceVersions);
+            Apply(raiders, raiderVersions);
+            Apply(receipts, receiptVersions);
+            Apply(recoveries, recoveryVersions);
+            Apply(stocks, stockVersions);
+        }
+
+        private static void Apply<TKey>(
+            IReadOnlyDictionary<TKey, byte[]?> changes,
+            Dictionary<TKey, byte[]> versions)
+            where TKey : notnull
+        {
+            foreach (var change in changes)
+            {
+                if (change.Value is null) versions.Remove(change.Key);
+                else versions[change.Key] = change.Value;
+            }
+        }
+    }
 
     private static string SerializeState(Type type, object state) =>
         RaidCoordinator.TrySerializeDurableRaiderState(type, state, out var json)

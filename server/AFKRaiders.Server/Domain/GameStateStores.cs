@@ -115,7 +115,8 @@ internal sealed record ActiveRaidRecovery(
     string RaiderId,
     string RaidId,
     string RecoveryToken,
-    DateTimeOffset StartedAtUtc);
+    DateTimeOffset StartedAtUtc,
+    bool DutyEnabled);
 
 [Flags]
 internal enum StorageCheckpoint

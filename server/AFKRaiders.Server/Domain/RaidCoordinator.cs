@@ -149,6 +149,17 @@ public sealed class RaidCoordinator
         return true;
     }
 
+    internal static bool TryGetDurableRaiderDuty(object state, out bool dutyEnabled)
+    {
+        if (state is not HandlerState handler)
+        {
+            dutyEnabled = false;
+            return false;
+        }
+        dutyEnabled = handler.DutyEnabled;
+        return true;
+    }
+
     internal static void AttachDurableRaiderState(
         object state,
         IInventoryStore inventoryStore,
@@ -216,24 +227,42 @@ public sealed class RaidCoordinator
 
     private void RecoverDurableRaiderState()
     {
-        if (stateStore is not IActiveRaidRecoveryStore recovery
-            || recovery.PendingRaidRecoveries.Count == 0)
+        if (stateStore is not IActiveRaidRecoveryStore recovery)
             return;
         var now = time.GetUtcNow();
+        var pendingByRaider = recovery.PendingRaidRecoveries.ToDictionary(
+            pending => pending.RaiderId, StringComparer.Ordinal);
+        var needsRecovery = pendingByRaider.Count > 0
+            || handlers.All().Any(handler => handler.RestoredPendingErrands.Count > 0)
+            || handlers.All().Any(handler => handler.IsHome && handler.CurrentRaidId is not null);
+        if (!needsRecovery) return;
         InTransaction(() =>
         {
-            foreach (var pending in recovery.PendingRaidRecoveries)
+            foreach (var handler in handlers.All().ToArray())
             {
-                var handler = handlers.Find(pending.RaiderId);
-                if (handler is null)
-                    throw new InvalidOperationException(
-                        $"Active raid recovery '{pending.RaidId}' has no durable Raider state.");
                 handler.InventoryState = inventory.Get(handler.PlayerId);
                 handler.BalanceState = balances.Get(handler.PlayerId);
+                if (handler.IsHome && handler.CurrentRaidId is not null)
+                    handler.CurrentRaidId = null;
+                if (handler.PreparationStartedVisit == handler.HomeVisit
+                    && handler.PreparationCompletedVisit != handler.HomeVisit
+                    && handler.PreparationPlan is not null
+                    && handler.RestoredPendingErrands.Count > 0)
+                {
+                    ScheduleArrivalErrands(
+                        handler,
+                        handler.PreparationPaced,
+                        handler.PreparationReserveShiftPercent,
+                        handler.PreparationPlan,
+                        handler.RestoredPendingErrands,
+                        recordPlanningDiagnostics: false);
+                }
+                if (!pendingByRaider.TryGetValue(handler.PlayerId, out var pending))
+                    continue;
                 handler.IsHome = true;
                 handler.CurrentRaidId = null;
+                handler.DutyEnabled = pending.DutyEnabled;
                 handler.HomeAvailableAt = now + HomeInterval;
-                handler.PendingErrands.Clear();
                 handler.HubErrandLabel = null;
                 var message = $"Raid {pending.RaidId} was voided after a server restart; committed home inventory and balances were restored.";
                 handler.Events.Add(new HandlerEventView(
@@ -254,8 +283,11 @@ public sealed class RaidCoordinator
             return accounts.FindByProviderIdentity(issuer, subjectHash);
     }
 
-    internal bool IdentityCapacityFull() =>
-        accounts.All().Count >= liveRaiderCapacity;
+    internal bool IdentityCapacityFull()
+    {
+        lock (gate)
+            return accounts.All().Count >= liveRaiderCapacity;
+    }
 
     internal AccountRecord CreateIdentityAccount(string issuer, string subjectHash, string? preferredSlot = null)
     {
@@ -362,10 +394,17 @@ public sealed class RaidCoordinator
                 throw new RaidCommandException("RecoveryUnavailable");
             return InTransaction(() =>
             {
+                if (handlers.Find(account.RaiderId) is null)
+                {
+                    EnrollHandler(account.Slot, $"recovery-reset:{account.AccountId}");
+                    account = accounts.FindByAccountId(account.AccountId)
+                        ?? throw new InvalidOperationException(
+                            "Recovered account is missing after Raider reprovisioning.");
+                }
                 account = account with { DeletedAt = null };
                 accounts.Replace(account);
                 return account;
-            }, checkpoint: StorageCheckpoint.Accounts);
+            }, checkpoint: StorageCheckpoint.All);
         }
     }
 
@@ -466,13 +505,20 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
+            var state = GetAuthorizedHandler(accessToken);
+            var at = time.GetUtcNow();
+            if (!ProjectionNeedsPersistence(state, at))
+                return ProjectHandler(state, at);
             return InTransaction(() =>
             {
-                var state = GetAuthorizedHandler(accessToken);
-                return ProjectHandler(state, time.GetUtcNow());
+                return ProjectHandler(state, at);
             }, checkpoint: StorageCheckpoint.Balances | StorageCheckpoint.SharedStock);
         }
     }
+
+    private bool ProjectionNeedsPersistence(HandlerState handler, DateTimeOffset at) =>
+        SignalRegenerationIsDue(handler, at)
+        || traderStocks.Find(traderStockGenerator.CycleIndexAt(at)) is null;
 
     /// <summary>
     /// Measurement-only per-settlement telemetry (true terminal timestamps and post-settlement snapshots).
@@ -1712,13 +1758,23 @@ public sealed class RaidCoordinator
                 ? supply.Name
                 : catalogId;
 
-    private void ScheduleArrivalErrands(HandlerState handler, bool paced, int reserveShiftPercent = 0)
+    private void ScheduleArrivalErrands(
+        HandlerState handler,
+        bool paced,
+        int reserveShiftPercent = 0,
+        RaiderPreparationPlan? planOverride = null,
+        IReadOnlyList<PreparationErrandDurableState>? restoredPending = null,
+        bool recordPlanningDiagnostics = true)
     {
         var arrivedAt = handler.HomeArrivedAt
             ?? throw new InvalidOperationException("A home visit must have an arrival time before preparation.");
-        var plan = DecidePreparation(handler, arrivedAt, reserveShiftPercent: reserveShiftPercent);
-        if (plan.RepairSkippedUnaffordable)
+        var plan = planOverride
+            ?? DecidePreparation(handler, arrivedAt, reserveShiftPercent: reserveShiftPercent);
+        if (recordPlanningDiagnostics && plan.RepairSkippedUnaffordable)
             handler.Stats.RecordEconomy(e => e with { FailedRepairs = e.FailedRepairs + 1 });
+        handler.PreparationPlan = plan;
+        handler.PreparationReserveShiftPercent = reserveShiftPercent;
+        handler.PreparationPaced = paced;
 
         var stops = new List<(string Label, Action<DateTimeOffset> Commit)>();
 
@@ -1961,8 +2017,11 @@ public sealed class RaidCoordinator
 
         if (!paced)
         {
-            foreach (var (label, commit) in stops)
-                handler.PendingErrands.Add(new PreparationErrand(arrivedAt, label, commit, Paced: false, Optional: false));
+            var scheduled = stops.Select((stop, index) =>
+                new PreparationErrand(
+                    $"stop:{index}", arrivedAt, stop.Label, stop.Commit,
+                    Paced: false, Optional: false)).ToList();
+            RestorePendingErrands(handler, scheduled, restoredPending);
             return;
         }
 
@@ -1973,25 +2032,58 @@ public sealed class RaidCoordinator
         var budget = HomeInterval - ErrandRecovery - ErrandRestMargin;
         var stopDuration = TimeSpan.FromTicks(Math.Min(ErrandStopDuration.Ticks, budget.Ticks / (stops.Count + 1)));
 
-        handler.PendingErrands.Add(new PreparationErrand(recoverAt, "Collecting themselves after the raid", at =>
+        var scheduledErrands = new List<PreparationErrand>
         {
-            var lines = Content.NarrationContent.Default.Pool("hub.errand-recover");
-            RecordPreparationDecision(handler, at, "PreparationRecover", "recover",
-                lines[handler.HomeVisit % lines.Count]);
-        }, Paced: true, Optional: false));
+            new("recover", recoverAt, "Collecting themselves after the raid", at =>
+            {
+                var lines = Content.NarrationContent.Default.Pool("hub.errand-recover");
+                RecordPreparationDecision(handler, at, "PreparationRecover", "recover",
+                    lines[handler.HomeVisit % lines.Count]);
+            }, Paced: true, Optional: false)
+        };
         for (var index = 0; index < stops.Count; index++)
         {
-            handler.PendingErrands.Add(new PreparationErrand(recoverAt + stopDuration * (index + 1),
+            scheduledErrands.Add(new PreparationErrand(
+                $"stop:{index}", recoverAt + stopDuration * (index + 1),
                 stops[index].Label, stops[index].Commit, Paced: true, Optional: false));
         }
         var restAt = recoverAt + stopDuration * (stops.Count + 1);
-        handler.PendingErrands.Add(new PreparationErrand(restAt, $"Resting at the {restPlace}", at =>
-        {
-            var lines = Content.NarrationContent.Default.Pool(restPool);
-            RecordPreparationDecision(handler, at, "PreparationRest", "rest",
-                lines[handler.HomeVisit % lines.Count]);
-        }, Paced: true, Optional: true));
+        scheduledErrands.Add(new PreparationErrand(
+            "rest", restAt, $"Resting at the {restPlace}", at =>
+            {
+                var lines = Content.NarrationContent.Default.Pool(restPool);
+                RecordPreparationDecision(handler, at, "PreparationRest", "rest",
+                    lines[handler.HomeVisit % lines.Count]);
+            }, Paced: true, Optional: true));
+        RestorePendingErrands(handler, scheduledErrands, restoredPending);
         handler.NextHubActivityAt = restAt + HubActivityInterval;
+    }
+
+    private static void RestorePendingErrands(
+        HandlerState handler,
+        IReadOnlyList<PreparationErrand> scheduled,
+        IReadOnlyList<PreparationErrandDurableState>? restored)
+    {
+        handler.PendingErrands.Clear();
+        if (restored is null)
+        {
+            handler.PendingErrands.AddRange(scheduled);
+            return;
+        }
+        var byKey = scheduled.ToDictionary(errand => errand.Key, StringComparer.Ordinal);
+        foreach (var snapshot in restored)
+        {
+            if (!byKey.TryGetValue(snapshot.Key, out var template))
+                throw new InvalidOperationException(
+                    $"Durable preparation errand '{snapshot.Key}' cannot be restored.");
+            handler.PendingErrands.Add(template with
+            {
+                DueAt = snapshot.DueAt,
+                Label = snapshot.Label,
+                Paced = snapshot.Paced,
+                Optional = snapshot.Optional
+            });
+        }
     }
 
     private void CommitDueErrands(HandlerState handler, DateTimeOffset upTo)
@@ -2103,6 +2195,10 @@ public sealed class RaidCoordinator
     private void BeginHomeStay(HandlerState handler, DateTimeOffset at, bool initial = false)
     {
         handler.HomeVisit++;
+        handler.PreparationPlan = null;
+        handler.PreparationReserveShiftPercent = 0;
+        handler.PreparationPaced = false;
+        handler.RestoredPendingErrands = [];
         handler.HomeArrivedAt = at;
         handler.HomeAvailableAt = at + (fastPacing
             ? initial ? TimeSpan.Zero : TimeSpan.FromSeconds(60)
@@ -2607,19 +2703,22 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
-            var handler = GetAuthorizedHandler(accessToken);
-            handler.HomeVisit++;
-            handler.IsHome = true;
-            handler.CurrentRaidId = null;
-            handler.Coins = coins;
-            handler.HomeArrivedAt = arrivedAt;
-            handler.HomeAvailableAt = arrivedAt + HomeInterval;
-            handler.PreparationStartedVisit = 0;
-            handler.PreparationCompletedVisit = 0;
-            handler.LatestPreparationDecisions.Clear();
-            handler.PendingErrands.Clear();
-            handler.HubErrandLabel = null;
-            PrepareForArrival(handler, paced: true);
+            InTransaction(() =>
+            {
+                var handler = GetAuthorizedHandler(accessToken);
+                handler.HomeVisit++;
+                handler.IsHome = true;
+                handler.CurrentRaidId = null;
+                handler.Coins = coins;
+                handler.HomeArrivedAt = arrivedAt;
+                handler.HomeAvailableAt = arrivedAt + HomeInterval;
+                handler.PreparationStartedVisit = 0;
+                handler.PreparationCompletedVisit = 0;
+                handler.LatestPreparationDecisions.Clear();
+                handler.PendingErrands.Clear();
+                handler.HubErrandLabel = null;
+                PrepareForArrival(handler, paced: true);
+            });
         }
     }
 
@@ -2714,6 +2813,10 @@ public sealed class RaidCoordinator
                 pointsToAdd * SignalRegenerationInterval.TotalSeconds);
         }
     }
+
+    private bool SignalRegenerationIsDue(HandlerState handler, DateTimeOffset at) =>
+        handler.LastSignalRegenAt != default
+        && at - handler.LastSignalRegenAt >= SignalRegenerationInterval;
 
     internal void SetSignalForTesting(string accessToken, int signal)
     {
@@ -3214,7 +3317,19 @@ public sealed class RaidCoordinator
     }
     private sealed record PlayerPrincipal(string RaidId, string PlayerId);
     private sealed record PreparationErrand(
-        DateTimeOffset DueAt, string Label, Action<DateTimeOffset> Commit, bool Paced, bool Optional);
+        string Key,
+        DateTimeOffset DueAt,
+        string Label,
+        Action<DateTimeOffset> Commit,
+        bool Paced,
+        bool Optional);
+
+    private sealed record PreparationErrandDurableState(
+        string Key,
+        DateTimeOffset DueAt,
+        string Label,
+        bool Paced,
+        bool Optional);
     private sealed class HubActivityThreadState(
         string activityId,
         string name,
@@ -3331,6 +3446,10 @@ public sealed class RaidCoordinator
         public int PreparationCompletedVisit { get; set; }
         public List<PreparationDecisionView> LatestPreparationDecisions { get; } = [];
         public List<PreparationErrand> PendingErrands { get; } = [];
+        public RaiderPreparationPlan? PreparationPlan { get; set; }
+        public int PreparationReserveShiftPercent { get; set; }
+        public bool PreparationPaced { get; set; }
+        public IReadOnlyList<PreparationErrandDurableState> RestoredPendingErrands { get; set; } = [];
         public string? HubErrandLabel { get; set; }
         public DateTimeOffset? NextHubActivityAt { get; set; }
         public int HubActivitySequence { get; set; }
@@ -3425,6 +3544,9 @@ public sealed class RaidCoordinator
             PreparationCompletedVisit,
             LatestPreparationDecisions.ToArray(),
             PendingErrands.ToArray(),
+            PreparationPlan,
+            PreparationReserveShiftPercent,
+            PreparationPaced,
             HubErrandLabel,
             NextHubActivityAt,
             HubActivitySequence,
@@ -3478,6 +3600,10 @@ public sealed class RaidCoordinator
             LatestPreparationDecisions.AddRange(state.LatestPreparationDecisions);
             PendingErrands.Clear();
             PendingErrands.AddRange(state.PendingErrands);
+            PreparationPlan = state.PreparationPlan;
+            PreparationReserveShiftPercent = state.PreparationReserveShiftPercent;
+            PreparationPaced = state.PreparationPaced;
+            RestoredPendingErrands = [];
             HubErrandLabel = state.HubErrandLabel;
             NextHubActivityAt = state.NextHubActivityAt;
             HubActivitySequence = state.HubActivitySequence;
@@ -3541,6 +3667,10 @@ public sealed class RaidCoordinator
         int PreparationStartedVisit,
         int PreparationCompletedVisit,
         IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
+        RaiderPreparationPlan? PreparationPlan,
+        int PreparationReserveShiftPercent,
+        bool PreparationPaced,
+        IReadOnlyList<PreparationErrandDurableState> PendingErrands,
         string? HubErrandLabel,
         DateTimeOffset? NextHubActivityAt,
         int HubActivitySequence,
@@ -3577,6 +3707,11 @@ public sealed class RaidCoordinator
             state.PreparationStartedVisit,
             state.PreparationCompletedVisit,
             state.LatestPreparationDecisions.ToArray(),
+            state.PreparationPlan,
+            state.PreparationReserveShiftPercent,
+            state.PreparationPaced,
+            state.PendingErrands.Select(errand => new PreparationErrandDurableState(
+                errand.Key, errand.DueAt, errand.Label, errand.Paced, errand.Optional)).ToArray(),
             state.HubErrandLabel,
             state.NextHubActivityAt,
             state.HubActivitySequence,
@@ -3607,6 +3742,10 @@ public sealed class RaidCoordinator
                 HomeVisit = HomeVisit,
                 PreparationStartedVisit = PreparationStartedVisit,
                 PreparationCompletedVisit = PreparationCompletedVisit,
+                PreparationPlan = PreparationPlan,
+                PreparationReserveShiftPercent = PreparationReserveShiftPercent,
+                PreparationPaced = PreparationPaced,
+                RestoredPendingErrands = PendingErrands,
                 HubErrandLabel = HubErrandLabel,
                 NextHubActivityAt = NextHubActivityAt,
                 HubActivitySequence = HubActivitySequence,
@@ -3650,6 +3789,9 @@ public sealed class RaidCoordinator
         int PreparationCompletedVisit,
         IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
         IReadOnlyList<PreparationErrand> PendingErrands,
+        RaiderPreparationPlan? PreparationPlan,
+        int PreparationReserveShiftPercent,
+        bool PreparationPaced,
         string? HubErrandLabel,
         DateTimeOffset? NextHubActivityAt,
         int HubActivitySequence,

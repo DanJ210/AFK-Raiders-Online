@@ -1,9 +1,11 @@
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;
@@ -27,6 +29,26 @@ public sealed class SqlServerGameStateStoreContractTests : GameStateStoreContrac
 public sealed class SqlServerCrashRestartTests
 {
     [Fact]
+    public void DataProtectionKeysSurviveAReplacementContainerScope()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        string protectedValue;
+        using (var first = ProtectionServices(factory).BuildServiceProvider())
+        {
+            protectedValue = first.GetRequiredService<IDataProtectionProvider>()
+                .CreateProtector("afk-s6-3-test")
+                .Protect("durable-cookie");
+        }
+
+        using var replacement = ProtectionServices(factory).BuildServiceProvider();
+        var unprotected = replacement.GetRequiredService<IDataProtectionProvider>()
+            .CreateProtector("afk-s6-3-test")
+            .Unprotect(protectedValue);
+
+        Assert.Equal("durable-cookie", unprotected);
+    }
+
+    [Fact]
     public void RowVersionConflictRejectsAStaleBalanceCommit()
     {
         var factory = SqlServerTestDatabase.CreateFresh();
@@ -49,6 +71,38 @@ public sealed class SqlServerCrashRestartTests
 
         Assert.Throws<DbUpdateConcurrencyException>(() => staleTransaction.Commit());
         Assert.Equal(12, new SqlGameStateStore(factory).Balances.Get("raider-concurrency").Coins);
+    }
+
+    [Fact]
+    public void UnrelatedCommitDoesNotAdoptNewVersionsForStaleCachedValues()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var seeded = new SqlGameStateStore(factory);
+        using (var transaction = seeded.BeginUnitOfWork())
+        {
+            seeded.Balances.Ensure("raider-stale").Coins = 10;
+            seeded.Balances.Ensure("raider-unrelated").Coins = 20;
+            seeded.RequestReceipts.Store("account", "seed", "request",
+                new Receipt("seeded"));
+            transaction.Commit();
+        }
+        var stale = new SqlGameStateStore(factory);
+        var fresh = new SqlGameStateStore(factory);
+        using (var transaction = fresh.BeginUnitOfWork())
+        {
+            fresh.Balances.Get("raider-stale").Coins = 12;
+            transaction.Commit();
+        }
+        using (var transaction = stale.BeginUnitOfWork())
+        {
+            stale.Balances.Get("raider-unrelated").Coins = 21;
+            transaction.Commit();
+        }
+        using var staleWrite = stale.BeginUnitOfWork();
+        stale.Balances.Get("raider-stale").Coins = 11;
+
+        Assert.Throws<DbUpdateConcurrencyException>(() => staleWrite.Commit());
+        Assert.Equal(12, new SqlGameStateStore(factory).Balances.Get("raider-stale").Coins);
     }
 
     [Fact]
@@ -84,6 +138,33 @@ public sealed class SqlServerCrashRestartTests
     }
 
     [Fact]
+    public async Task RecoveryReprovisionsRaiderForAResetRetainedSoftDeletedAccount()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var first = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var account = first.CreateIdentityAccount("https://provider.example", "subject");
+        first.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
+        await using (var database = factory.CreateDbContext())
+            await AlphaResetOperations.ResetGameStateAsync(database, keepAccounts: true);
+
+        var restarted = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var recovered = restarted.RecoverIdentityAccount(
+            "https://provider.example", "subject");
+
+        Assert.Equal(account.AccountId, recovered.AccountId);
+        Assert.NotEqual(account.RaiderId, recovered.RaiderId);
+        Assert.NotEmpty(restarted.GetIdentityAccessToken(
+            recovered.AccountId, recovered.SessionGeneration));
+    }
+
+    [Fact]
     public async Task CookieTicketsSurviveRestartAndRevokeByAccount()
     {
         var factory = SqlServerTestDatabase.CreateFresh();
@@ -105,6 +186,33 @@ public sealed class SqlServerCrashRestartTests
         restarted.RevokeAccount("account-ticket");
         Assert.Null(await restarted.RetrieveAsync(key));
         Assert.False(restarted.HasSession("account-ticket", "session-ticket"));
+    }
+
+    [Fact]
+    public async Task ConcurrentTicketRenewalAndExpiredDeletionAreIdempotent()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var store = new SqlTicketStore(factory, clock);
+        var principal = IdentityClaims.Principal(
+            new Claim(IdentityClaims.AccountId, "account-concurrent"),
+            new Claim(IdentityClaims.SessionId, "session-concurrent"));
+        var ticket = new AuthenticationTicket(
+            principal,
+            new AuthenticationProperties { ExpiresUtc = clock.Now.AddMinutes(5) },
+            CookieAuthenticationDefaults.AuthenticationScheme);
+        var key = await store.StoreAsync(ticket);
+        await Task.WhenAll(
+            store.RenewAsync(key, ticket),
+            store.RenewAsync(key, ticket));
+        Assert.NotNull(await store.RetrieveAsync(key));
+
+        clock.Now += TimeSpan.FromMinutes(6);
+        var results = await Task.WhenAll(
+            store.RetrieveAsync(key),
+            store.RetrieveAsync(key));
+        Assert.All(results, Assert.Null);
+        Assert.Null(await store.RetrieveAsync(key));
     }
 
     [Fact]
@@ -184,6 +292,68 @@ public sealed class SqlServerCrashRestartTests
         Assert.Empty(new SqlGameStateStore(factory).PendingRaidRecoveries);
         Assert.Contains(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
             entry => entry.Kind == "RestartRaidVoided");
+    }
+
+    [Fact]
+    public void RestartPreservesDutyPauseCommittedDuringAnActiveRaid()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var first = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("pause-ready"));
+        clock.Now += TimeSpan.FromSeconds(30);
+        first.AdvanceRaids();
+        first.SetDuty(enrolled.AccessToken, false);
+
+        var restarted = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+
+        Assert.False(restarted.GetHandlerProjection(enrolled.AccessToken).DutyEnabled);
+        Assert.True(restarted.GetHandlerProjection(enrolled.AccessToken).IsHome);
+    }
+
+    [Fact]
+    public void RestartResumesPacedPreparationWithoutReplayingCommittedStops()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var first = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.ResetPreparationForTesting(
+            enrolled.AccessToken, coins: 1000, clock.Now);
+
+        var restarted = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        clock.Now += TimeSpan.FromMinutes(11);
+        restarted.AdvanceRaids();
+
+        var projection = restarted.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Single(projection.FullJournal!,
+            entry => entry.Kind == "PreparationReady");
+    }
+
+    private static ServiceCollection ProtectionServices(
+        IDbContextFactory<AfkDbContext> factory)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton(factory);
+        services.AddScoped(_ => factory.CreateDbContext());
+        services.AddDataProtection()
+            .SetApplicationName("AFK-Raiders-Online")
+            .PersistKeysToDbContext<AfkDbContext>();
+        return services;
     }
 
     [Fact]

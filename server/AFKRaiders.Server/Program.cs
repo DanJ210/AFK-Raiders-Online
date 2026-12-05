@@ -5,6 +5,7 @@ using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Persistence;
 using AFKRaiders.Server.Realtime;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
@@ -63,13 +64,20 @@ if (sqlPersistenceEnabled)
             persistenceConnectionString!,
             sql => sql.UseCompatibilityLevel(160));
     });
+    builder.Services.AddScoped(sp =>
+        sp.GetRequiredService<IDbContextFactory<AfkDbContext>>().CreateDbContext());
     builder.Services.AddSingleton<IGameStateStore, SqlGameStateStore>();
     builder.Services.AddSingleton<IRevocableTicketStore, SqlTicketStore>();
+    builder.Services.AddDataProtection()
+        .SetApplicationName("AFK-Raiders-Online")
+        .PersistKeysToDbContext<AfkDbContext>();
 }
 else
 {
     builder.Services.AddSingleton<IGameStateStore, InMemoryGameStateStore>();
     builder.Services.AddSingleton<IRevocableTicketStore, InMemoryTicketStore>();
+    builder.Services.AddDataProtection()
+        .SetApplicationName("AFK-Raiders-Online");
 }
 var identity = new IdentityConfiguration(builder);
 

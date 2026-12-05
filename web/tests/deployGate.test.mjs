@@ -75,8 +75,21 @@ test('deployment preserves secrets and unrelated settings while selecting Produc
   assert.match(workflow, /needs: migrate/)
   assert.match(workflow, /live-test-database/)
   assert.match(workflow, /afk-migrate --connection/)
+  assert.match(workflow, /group: afk-raiders-live-database/)
+  assert.match(workflow, /chmod \+x deployment\/afk-migrate/)
   const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   assert.match(ci, /cp tools\/verify-live-identity\.mjs artifacts\/combined\/verify-live-identity\.mjs/)
+  assert.doesNotMatch(ci, /secrets\.SQL_TEST_SA_PASSWORD/)
+})
+
+test('alpha reset shares deployment serialization and deactivates the active revision', () => {
+  const reset = readFileSync(new URL('../../.github/workflows/alpha-reset.yml', import.meta.url), 'utf8')
+  assert.match(reset, /group: afk-raiders-live-database/)
+  assert.match(reset, /cancel-in-progress: false/)
+  assert.match(reset, /az containerapp revision deactivate/)
+  assert.match(reset, /az containerapp replica list/)
+  assert.match(reset, /az containerapp revision activate/)
+  assert.doesNotMatch(reset, /--max-replicas 0/)
 })
 
 function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabled: false, statePersistence: 'SqlServer' },

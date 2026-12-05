@@ -30,9 +30,10 @@ Last updated: 2026-12-05
   pre-admission home/Raider/inventory/balance state exactly once. It creates no
   offline raid.
 - **Verification (2026-12-05):** full in-memory server suite passed **727/727**
-  in three final consecutive runs (4m07s, 2m57s, 2m49s). SQL Server-container
-  contract/crash/session/reset/concurrency suite passed **25/25**. Web suite
-  passed **44**, with two expected Windows Bash skips; Vue production build,
+  in three final consecutive runs (4m07s, 2m57s, 2m49s), then 727/727 again
+  after all PR review fixes. SQL Server-container
+  contract/crash/session/reset/concurrency/key-ring suite passed **31/31**.
+  Web suite passed **45**, with two expected Windows Bash skips; Vue production build,
   EF pending-model check, migration bundle, reset/load-probe builds and
   `git diff --check` passed. The explicit eight-seed/24h/four-policy parity
   matrix still hashes to
@@ -187,7 +188,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **S6-3 locally verified for designer review (2026-12-05):** final full server 727/727 ×3, SQL 25/25, web 44 passed/two expected skips, build/migration/diff and frozen parity SHA passed. Microsoft S6-2 remains complete; Google is deferred. |
+| Last verified step | **S6-3 locally verified for designer review (2026-12-05):** final full server 727/727 ×3 plus post-review 727/727, SQL 31/31, web 45 passed/two expected skips, build/migration/diff and frozen parity SHA passed. Microsoft S6-2 remains complete; Google is deferred. |
 | Active implementation | **None - S6-3 is verified and stopped uncommitted for designer review.** Production migration/deployment, live Azure checks and gameplay enablement remain unauthorized. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

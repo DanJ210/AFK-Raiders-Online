@@ -123,9 +123,8 @@ and Key Vault remain deferred. Production gameplay remains disabled by code.
    - `AZURE_SQL_DATABASE`
 4. `AZURE_SQL_SERVER` is the logical server name without
    `.database.windows.net`.
-5. For SQL-container CI, configure repository secret
-   `SQL_TEST_SA_PASSWORD`. It is used only for the ephemeral GitHub Actions
-   SQL Server service container and is not an application/database password.
+5. SQL-container CI uses an ephemeral, CI-only throwaway password embedded in
+   the workflow. It has no repository or production privileges.
 
 The deploy workflow downloads the exact `afk-migrate` EF Core bundle produced
 by the matching CI run. Its approved `live-test-database` job applies the
@@ -145,11 +144,12 @@ dotnet ef migrations has-pending-model-changes `
 
 The reset is never automatic on deploy or application startup.
 
-The workflow is preferred because it temporarily scales the Container App to
-zero, resets, then restores exactly one replica. This prevents its process-local
-working set from reauthorizing stale accounts after the database reset. If
-running the CLI locally, first stop/quiesce the live app in the approved
-operator window, then use an Azure CLI/Entra identity that has DML rights:
+The workflow is preferred because it deactivates the active Container App
+revision, waits until its replicas terminate, resets, then reactivates that
+exact revision. This prevents its process-local working set from reauthorizing
+stale accounts after the database reset. If running the CLI locally, first
+stop/quiesce the live app in the approved operator window, then use an Azure
+CLI/Entra identity that has DML rights:
 
 ```powershell
 $env:ConnectionStrings__AfkRaidersSql = 'Server=tcp:<logical-server>.database.windows.net,1433;Initial Catalog=<database>;Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False'
@@ -166,8 +166,12 @@ account. Set `false` to wipe accounts too.
 The `Alpha reset` GitHub workflow provides the same operation through explicit
 `workflow_dispatch` inputs in the protected `live-test-database` environment.
 Its confirmation must be exactly `RESET_ALPHA_GAME_STATE`. It runs only while
-the Container App is quiesced at zero replicas and restores one replica in an
-exit trap even if the reset command fails.
+the active Container App revision is deactivated, waits for its replicas to
+terminate, and reactivates that revision in an exit trap even if reset fails.
+The reset and deployment workflows share the
+`afk-raiders-live-database` concurrency group with cancellation disabled, so a
+deployment cannot reactivate/start a revision while reset deletion is in
+progress.
 
 ## 7. Local SQL Server integration check
 
@@ -192,3 +196,9 @@ live Azure database.
    delete-account checks.
 5. Leave Production gameplay disabled until the S6-3 report is reviewed. No
    S6-3 code path enables it automatically.
+
+ASP.NET Data Protection keys are stored in Azure SQL using the same durable
+schema, with a stable `AFK-Raiders-Online` application name. This keeps an
+existing HttpOnly cookie decryptable when a Container App image/revision is
+replaced. Do not include the `DataProtectionKeys` table in alpha reset
+deletion.

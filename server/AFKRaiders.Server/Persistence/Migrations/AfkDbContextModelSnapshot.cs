@@ -102,6 +102,9 @@ namespace AFKRaiders.Server.Persistence.Migrations
                         .HasMaxLength(128)
                         .HasColumnType("nvarchar(128)");
 
+                    b.Property<bool>("DutyEnabled")
+                        .HasColumnType("bit");
+
                     b.Property<string>("RaidId")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -389,6 +392,25 @@ namespace AFKRaiders.Server.Persistence.Migrations
                             RowVersion = new byte[0],
                             SchemaVersion = "s6-3-v1"
                         });
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DataProtectionKeys");
                 });
 #pragma warning restore 612, 618
         }

@@ -42,6 +42,7 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     RaidId = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
                     RecoveryToken = table.Column<string>(type: "nvarchar(128)", maxLength: 128, nullable: false),
                     StartedAtUtc = table.Column<DateTimeOffset>(type: "datetimeoffset", nullable: false),
+                    DutyEnabled = table.Column<bool>(type: "bit", nullable: false),
                     RowVersion = table.Column<byte[]>(type: "rowversion", rowVersion: true, nullable: false)
                 },
                 constraints: table =>
@@ -65,6 +66,20 @@ namespace AFKRaiders.Server.Persistence.Migrations
                 {
                     table.PrimaryKey("PK_BalanceStates", x => x.RaiderId);
                     table.CheckConstraint("CK_BalanceState_NonNegative", "[Coins] >= 0 AND [FreeSignal] >= 0 AND [BankedSignal] >= 0");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "DataProtectionKeys",
+                columns: table => new
+                {
+                    Id = table.Column<int>(type: "int", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    FriendlyName = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    Xml = table.Column<string>(type: "nvarchar(max)", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_DataProtectionKeys", x => x.Id);
                 });
 
             migrationBuilder.CreateTable(
@@ -245,6 +260,9 @@ namespace AFKRaiders.Server.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "BalanceStates");
+
+            migrationBuilder.DropTable(
+                name: "DataProtectionKeys");
 
             migrationBuilder.DropTable(
                 name: "InventoryStates");

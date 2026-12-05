@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Design;
 
 namespace AFKRaiders.Server.Persistence;
 
-public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options) : DbContext(options)
+public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
+    : DbContext(options), IDataProtectionKeyContext
 {
     public DbSet<AccountStateEntity> Accounts => Set<AccountStateEntity>();
     public DbSet<RaiderStateEntity> RaiderStates => Set<RaiderStateEntity>();
@@ -14,6 +16,7 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options) : DbCon
     public DbSet<SessionTicketEntity> SessionTickets => Set<SessionTicketEntity>();
     public DbSet<ActiveRaidRecoveryEntity> ActiveRaidRecoveries => Set<ActiveRaidRecoveryEntity>();
     public DbSet<StoreMetadataEntity> StoreMetadata => Set<StoreMetadataEntity>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -209,6 +212,7 @@ public sealed class ActiveRaidRecoveryEntity
     public string RaidId { get; set; } = string.Empty;
     public string RecoveryToken { get; set; } = string.Empty;
     public DateTimeOffset StartedAtUtc { get; set; }
+    public bool DutyEnabled { get; set; } = true;
     public byte[] RowVersion { get; set; } = [];
 }
 
