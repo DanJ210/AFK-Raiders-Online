@@ -107,7 +107,11 @@ secrets referenced by `Identity__Microsoft__ClientSecret`, not
 `Authentication__Microsoft__ClientSecret`; the client ID key is
 `Identity__Microsoft__ClientId`. See the
 [identity setup checklist](docs/S6-2-identity-setup.md) for local user-secrets,
-the approved Azure callback, exact ingress trust and rotation/manual checks.
+the approved Azure callback, bounded ingress trust and rotation/manual checks.
+S6-2e selects Production for the hosted identity app, blocks fake identities and
+volatile gameplay, and renders the actual `/health` environment with identity-only
+account controls. Proxy trust is the documented `100.100.0.0/17` platform range
+plus the managed loopback hop; see the checklist for evidence and restrictions.
 
 1. Prepare a trusted .NET development certificate, then export its PEM
    certificate and unencrypted private key to a private local directory
@@ -184,7 +188,7 @@ SPA. The verifier rejects a missing Vue entry point/static asset, a
 server/client/README rules-version mismatch, or a bundled ONNX/GGUF model.
 
 The normal Development experience remains unchanged. A separate
-`LiveTesting` environment enables the existing development identities and
+`LiveTesting` environment enables real-provider identities and
 in-memory SignalR/gameplay only when `LiveTesting:Enabled` is explicitly true.
 For isolated local checks:
 
@@ -217,10 +221,16 @@ inputs, current resource names and deployment commands.
 CI runs for `main` and pull requests, builds the combined artifact once, tests
 both layers and uploads that exact artifact. The live-test deployment workflow
 automatically downloads that artifact from every successful same-repository
-`main` CI push rather than rebuilding. It verifies the Container App has an
-expected LiveTesting settings, one minimum/maximum replica and port 8080, builds
+`main` CI push rather than rebuilding. It verifies external ingress, one
+minimum/maximum replica and port 8080, builds
 and pushes a container image from the exact tested artifact on the GitHub
-runner, and updates the Container App. The workflow does not query or require
+runner, and updates the image plus only `ASPNETCORE_ENVIRONMENT=Production`,
+`DOTNET_ENVIRONMENT=Production` and `Identity__DevelopmentSignInEnabled=false`
+using merge/upsert, preserving secrets and unrelated environment references.
+Its HTTPS post-deploy smoke requires Production/gameplay disabled and provider
+discovery HTTP 200 with Microsoft enabled/fake sign-in disabled. It fails without
+widening ingress if the runner is not allowlisted; failure does not undo the
+updated revision. The workflow does not query or require
 ingress access-restriction rules; those remain an infrastructure/operator
 concern. The GitHub `live-test` environment keeps the dedicated OIDC subject
 and branch policy, but does not require a manual reviewer; failed or

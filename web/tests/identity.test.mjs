@@ -38,3 +38,39 @@ test('Google remains independently optional', async () => {
   assert.match(html, /Continue with Google/)
   assert.doesNotMatch(html, /Continue with Microsoft/)
 })
+
+test('runtime header and Production identity-only account controls render without gameplay', async () => {
+  const header = app.match(/<span class="environment">.*?<\/span>/)[0]
+  const panel = app.match(/<section v-else-if="!gameplayEnabled"[\s\S]*?<\/section>/)[0]
+    .replace('v-else-if', 'v-if')
+  const navigation = app.match(/<MobileTabNav[\s\S]*?\/>/)[0]
+  const { code } = compile(`<div>${header}${panel}${navigation}</div>`, { mode: 'function', prefixIdentifiers: true })
+  const render = new Function('Vue', code)(Vue)
+  const components = { MobileTabNav: { render: () => Vue.h('nav', 'Gameplay navigation') } }
+  for (const displayName of ['Short', 'A representative longer Handler name for the signed-in account']) {
+    const html = await renderToString(Vue.createSSRApp({
+      render,
+      components,
+      setup: () => ({
+        gameplayEnabled: false, serverEnvironment: 'PRODUCTION',
+        session: {}, handlerProjection: { displayName }, error: '', endSession: () => {},
+      }),
+    }))
+    assert.match(html, /IDENTITY ONLY \/ PRODUCTION/)
+    assert.match(html, /Gameplay is disabled/)
+    assert.ok(html.includes(displayName))
+    assert.match(html, /Sign out all sessions/)
+    assert.doesNotMatch(html, /DEVELOPMENT|Ready Up|Call Extract|Gameplay navigation/)
+  }
+  const html = await renderToString(Vue.createSSRApp({
+    render,
+    components,
+    setup: () => ({
+      gameplayEnabled: true, serverEnvironment: 'LIVETESTING', session: {},
+      activeTab: 'comms', commsUnread: false, handlerProjection: {}, stashCount: 0, selectMobileTab: () => {},
+    }),
+  }))
+  assert.match(html, /AUTONOMOUS DUTY \/ LIVETESTING/)
+  assert.match(html, /Gameplay navigation/)
+  assert.doesNotMatch(html, /Gameplay is disabled/)
+})

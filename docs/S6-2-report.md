@@ -29,6 +29,25 @@ acceptance checks remain separate; this does not complete broader S6-2.
 
 ## Investigation
 
+### S6-2e ingress/hosting follow-up (2026-12-05)
+
+Live revision 7 reports LiveTesting in Azure configuration, health and startup
+logs. The previous DEVELOPMENT header was cosmetic; HTTPS provider discovery
+returns 400 `HttpsRequired`. Socket evidence shows a loopback app hop and
+platform upstream peers `.23`/`.33`; request-level log confirmation is pending
+the reviewed deployment, not inferred from socket tables.
+
+The reviewed change adds narrowly scoped peer/protocol-presence diagnostics,
+bounded platform/loopback forwarding trust, Production deployment environment
+upserts without changing secrets, and an HTTPS Microsoft readiness smoke.
+Production gameplay remains disabled; the client uses real health metadata
+and presents identity-only account controls. See the
+[setup guide](S6-2-identity-setup.md) for the documented trust boundary, exact
+deploy changes, stale environment overrides and safe ingress recheck steps.
+Local verification and pending designer/live acceptance are recorded in the
+[progress ledger](IMPLEMENTATION_PROGRESS.md). No deployment/restart, commit
+or push is authorized by this handoff.
+
 - The isolated current
   `G6RiskRewardTests.FrozenEightHourRecurringCohortMeasuresSettlementsAndNonnegativeBalances`
   passed 1/1 on 2026-12-04 (`dotnet test` with `--no-restore` and a filter);

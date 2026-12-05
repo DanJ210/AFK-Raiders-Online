@@ -202,7 +202,9 @@ const authState = ref<AuthSession['state']>('anonymous')
 const providers = ref({ microsoft: false, google: false, development: false })
 const ageConfirmed = ref(false)
 const serverReady = ref(false)
-const serverStatus = ref('Checking local game server')
+const serverEnvironment = ref('UNKNOWN')
+const gameplayEnabled = ref(false)
+const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
 const transport = ref('Disconnected')
 const now = ref(Date.now())
@@ -460,21 +462,31 @@ function assertCurrentProjection(value: unknown): asserts value is Projection {
 async function verifyServerVersion() {
   let status: unknown
   try {
-    status = await request<unknown>('/api/dev/status', null)
+    status = await request<unknown>('/health', null)
   } catch (cause) {
     const detail = cause instanceof Error ? ` (${cause.message})` : ''
-    throw new Error(`Can't reach the matching local game server${detail}. Start or restart it with dotnet run --project server\\AFKRaiders.Server.`)
+    throw new Error(`Can't reach the matching game server${detail}. Check the deployed service or local server.`)
   }
   if (!isRecord(status) || status.rulesVersion !== expectedRulesVersion) {
     const reported = isRecord(status) && typeof status.rulesVersion === 'string'
       ? ` The server reports ${status.rulesVersion}.` : ''
     throw new Error(`This web client needs ${expectedRulesVersion}.${reported} Restart the server from this repository, then reload the page.`)
   }
-  if (isRecord(status) && isRecord(status.ai) && typeof status.ai.generator === 'string') {
+  if (typeof status.environment !== 'string' || typeof status.gameplayEndpointsEnabled !== 'boolean') {
+    throw new Error('The server returned invalid environment metadata.')
+  }
+  serverEnvironment.value = status.environment.toUpperCase()
+  gameplayEnabled.value = status.gameplayEndpointsEnabled
+  if (!gameplayEnabled.value) return
+  const runtime = await request<unknown>('/api/dev/status', null)
+  if (!isRecord(runtime) || runtime.rulesVersion !== expectedRulesVersion) {
+    throw new Error('The gameplay endpoint does not match the verified server version.')
+  }
+  if (isRecord(runtime.ai) && typeof runtime.ai.generator === 'string') {
     aiStatus.value = {
-      generator: status.ai.generator,
-      available: Boolean(status.ai.available),
-      mode: String(status.ai.mode ?? 'Offline')
+      generator: runtime.ai.generator,
+      available: Boolean(runtime.ai.available),
+      mode: String(runtime.ai.mode ?? 'Offline')
     }
   }
 }
@@ -543,6 +555,20 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
 async function refreshProjection() {
   const access = session.value
   if (!access) return
+  if (!gameplayEnabled.value) {
+    try {
+      const state = await request<AuthSession>('/api/auth/session', access)
+      if (session.value?.sessionKey !== access.sessionKey) return
+      if (state.state !== 'authenticated' || !state.projection) {
+        clearSession(access.slot, 'Your session expired. Please sign in again.')
+        return
+      }
+      acceptProjection(state.projection, access)
+    } catch (cause) {
+      error.value = cause instanceof Error ? cause.message : 'Unable to refresh sign-in'
+    }
+    return
+  }
   try {
     const value = await request<HandlerProjection>('/api/dev/handler', access)
     if (session.value?.sessionKey !== access.sessionKey) return
@@ -769,7 +795,7 @@ async function restoreHandler() {
   const access: HandlerAccess = { slot: value.slot, playerId: value.playerId, sessionKey: crypto.randomUUID() }
   session.value = access
   acceptProjection(value, access)
-  if (value.raid) await connectLive()
+  if (gameplayEnabled.value && value.raid) await connectLive()
 }
 
 function resumeView() {
@@ -797,7 +823,7 @@ onMounted(async () => {
   }
   serverReady.value = true
   serverStatus.value = `SERVER READY / ${expectedRulesVersion}`
-  void fetchItemCatalogs()
+  if (gameplayEnabled.value) void fetchItemCatalogs()
   try {
     providers.value = await request('/api/auth/providers', null)
     await restoreHandler()
@@ -823,7 +849,7 @@ onBeforeUnmount(() => {
         <span v-if="aiStatus" class="ai-badge" :class="{ live: aiStatus.available }">
           {{ aiStatus.mode }}
         </span>
-        <span class="environment">DESPERANZA / AUTONOMOUS DUTY / DEVELOPMENT</span>
+        <span class="environment">DESPERANZA / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY ONLY' }} / {{ serverEnvironment }}</span>
       </div>
     </header>
 
@@ -831,8 +857,10 @@ onBeforeUnmount(() => {
       <div class="entry-heading">
         <div>
           <p class="eyebrow">HANDLER CONSOLE / DESPERANZA</p>
-          <h1>Home is a stop,<br /><span>not the end.</span></h1>
-          <p class="intro">Desperanza is home between raids. Enroll once for autonomous duty: a single-person pod carries each Raider through the tunnel to the surface in 60 seconds, then they return by train or service elevator.</p>
+          <h1 v-if="gameplayEnabled">Home is a stop,<br /><span>not the end.</span></h1>
+          <h1 v-else>Account identity,<br /><span>not live gameplay.</span></h1>
+          <p v-if="gameplayEnabled" class="intro">Desperanza is home between raids. Enroll once for autonomous duty: a single-person pod carries each Raider through the tunnel to the surface in 60 seconds, then they return by train or service elevator.</p>
+          <p v-else class="intro">Sign-in verification only. Gameplay is disabled in this server environment; accounts and sessions remain in memory.</p>
         </div>
         <div class="server-status" :class="{ ready: serverReady }" role="status">
           <span class="status-dot"></span>
@@ -842,7 +870,7 @@ onBeforeUnmount(() => {
 
       <div class="entry-dashboard">
         <section class="panel deploy-panel">
-          <p class="eyebrow">01 / AUTONOMOUS DUTY</p>
+          <p class="eyebrow">01 / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY VERIFICATION' }}</p>
           <template v-if="authState === 'age-required'">
             <h2>Age confirmation</h2>
             <p class="panel-note">Draft for designer and legal review: You must be at least 16 years old to play.</p>
@@ -868,12 +896,13 @@ onBeforeUnmount(() => {
               </select>
               <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
             </template>
-            <p class="panel-note">Closing this page does not withdraw your Raider. This experimental server supports two accounts.</p>
+            <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. This experimental server supports two accounts.</p>
+            <p v-else class="panel-note">This experimental server supports two accounts. Sign in to verify your own account and session controls.</p>
           </template>
           <p v-if="error" class="error" role="alert">{{ error }}</p>
         </section>
 
-        <section class="panel briefing-panel">
+        <section v-if="gameplayEnabled" class="panel briefing-panel">
           <p class="eyebrow">02 / THE RECURRING LOOP</p>
           <h2>Home, raid, home</h2>
           <ol class="mission-steps">
@@ -883,8 +912,26 @@ onBeforeUnmount(() => {
           </ol>
           <div class="threat-note"><strong>HANDLER ROLE</strong><span>Monitor comms; pause future admissions. Outcomes never wait on a Handler.</span></div>
         </section>
+        <section v-else class="panel briefing-panel">
+          <p class="eyebrow">02 / ACCOUNT VERIFICATION</p>
+          <h2>Sign in, then sign out</h2>
+          <p class="panel-note">Complete the draft 16+ gate, verify your own Handler name, then test sign-out and signing back in. Sign out all sessions to revoke account access in every browser.</p>
+          <p class="panel-note">Production gameplay remains disabled. A server restart erases these in-memory accounts and sessions.</p>
+        </section>
       </div>
-      <p class="warning">LOCAL DEVELOPMENT ONLY / IN-MEMORY SESSION / SERVER RESTARTS ERASE RAID RESULTS</p>
+      <p class="warning">{{ serverEnvironment }} / IN-MEMORY SESSION / SERVER RESTARTS ERASE RAID RESULTS<span v-if="!gameplayEnabled"> / GAMEPLAY DISABLED</span></p>
+    </section>
+
+    <section v-else-if="!gameplayEnabled" class="panel entry">
+      <p class="eyebrow">ACCOUNT IDENTITY / {{ serverEnvironment }}</p>
+      <h1>Signed in</h1>
+      <p class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Accounts and sessions remain in memory; restart erases them.</p>
+      <div class="handler-actions">
+        <button class="secondary" @click="endSession('signout')">Sign out</button>
+        <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
+        <button class="secondary" @click="endSession('delete')">Delete account</button>
+      </div>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
     </section>
 
     <section v-else class="raid">
@@ -1718,7 +1765,7 @@ onBeforeUnmount(() => {
       </div>
     </section>
     <MobileTabNav
-      v-if="session"
+      v-if="session && gameplayEnabled"
       :active-tab="activeTab"
       :unread-comms="commsUnread"
       :signal-pending="!!handlerProjection?.pendingEconomyNudge"

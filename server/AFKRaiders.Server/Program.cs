@@ -106,6 +106,14 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Method == "GET" && context.Request.Path.Equals("/api/auth/providers"))
+        app.Logger.LogInformation(
+            "Identity ingress: RemoteIpAddress={RemoteIpAddress}; XForwardedProtoPresent={XForwardedProtoPresent}",
+            context.Connection.RemoteIpAddress, context.Request.Headers.ContainsKey("X-Forwarded-Proto"));
+    await next();
+});
 if (trustedProxies.Length > 0 || trustedProxyNetworks.Length > 0)
     app.UseForwardedHeaders();
 app.Use(async (context, next) =>

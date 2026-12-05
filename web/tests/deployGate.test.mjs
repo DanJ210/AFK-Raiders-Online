@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { verifyLiveIdentity } from '../../tools/verify-live-identity.mjs'
 
 const workflow = readFileSync(new URL('../../.github/workflows/deploy-live-test.yml', import.meta.url), 'utf8')
   .replace(/\r\n/g, '\n')
@@ -19,8 +20,6 @@ function runGate(overrides = {}) {
     writeFileSync(join(dir, 'az'), `#!/bin/bash
 case "$*" in
   *"containerapp env show"*) printf '%s\\n' "$MOCK_ENVIRONMENT" ;;
-  *"ASPNETCORE_ENVIRONMENT"*) printf '%s\\n' "$MOCK_ASPNET" ;;
-  *"LiveTesting__Enabled"*) printf '%s\\n' "$MOCK_LIVE" ;;
   *"minReplicas"*) printf '%s\\n' "$MOCK_MIN" ;;
   *"maxReplicas"*) printf '%s\\n' "$MOCK_MAX" ;;
   *"ingress.external"*) printf '%s\\n' "$MOCK_EXTERNAL" ;;
@@ -36,8 +35,6 @@ esac
         AZURE_RESOURCE_GROUP: 'configured',
         GITHUB_STEP_SUMMARY: join(dir, 'summary'),
         MOCK_ENVIRONMENT: 'environment',
-        MOCK_ASPNET: 'LiveTesting',
-        MOCK_LIVE: 'true',
         MOCK_MIN: '1',
         MOCK_MAX: '1',
         MOCK_EXTERNAL: 'true',
@@ -61,14 +58,41 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
 })
 
-test('deployment changes only the image and suppresses resource output', () => {
+test('deployment preserves secrets and unrelated settings while selecting Production', () => {
   const update = workflow.split('      - name: Deploy exact tested image\n')[1]
     .split('\n      - name: ')[0]
   assert.match(update, /az containerapp update/)
   const flags = [...update.matchAll(/--([a-z-]+)/g)].map(match => match[1])
-  assert.deepEqual(flags, ['resource-group', 'name', 'image', 'output'])
+  assert.deepEqual(flags, ['resource-group', 'name', 'image', 'set-env-vars', 'output'])
+  assert.match(update, /--set-env-vars ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production Identity__DevelopmentSignInEnabled=false/)
   assert.match(update, /--output none/)
-  assert.doesNotMatch(workflow, /az containerapp (?:secret|create|delete)|--(?:yaml|set-env-vars|replace-env-vars|remove-env-vars)/)
+  assert.doesNotMatch(workflow, /az containerapp (?:secret|create|delete)|--(?:yaml|replace-env-vars|remove-env-vars)/)
+  assert.match(workflow, /node deployment\/verify-live-identity\.mjs "https:\/\/\$fqdn"/)
+  const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  assert.match(ci, /cp tools\/verify-live-identity\.mjs artifacts\/combined\/verify-live-identity\.mjs/)
+})
+
+function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabled: false },
+  providers = { microsoft: true, development: false }, status = 200) {
+  return async (url, options) => {
+    assert.equal(url.origin, 'https://example.test')
+    assert.equal(options.redirect, 'error')
+    return Response.json(url.pathname === '/health' ? health : providers, { status })
+  }
+}
+
+test('identity smoke requires reachable HTTPS Microsoft discovery and a protected Production runtime', async () => {
+  await verifyLiveIdentity('https://example.test', smokeFetch())
+  await assert.rejects(verifyLiveIdentity('http://example.test', smokeFetch()), /HTTPS origin/)
+  await assert.rejects(verifyLiveIdentity('https://example.test', smokeFetch(undefined, undefined, 400)), /HTTP 200/)
+  await assert.rejects(verifyLiveIdentity('https://example.test',
+    smokeFetch({ environment: 'LiveTesting', gameplayEndpointsEnabled: true })), /Production/)
+  await assert.rejects(verifyLiveIdentity('https://example.test',
+    smokeFetch(undefined, { microsoft: false, development: false })), /Microsoft/)
+  await assert.rejects(verifyLiveIdentity('https://example.test',
+    smokeFetch(undefined, { microsoft: true, development: true })), /fake sign-in/)
+  await assert.rejects(verifyLiveIdentity('https://example.test', async () =>
+    new Response('must-not-appear-in-an-error', { status: 200 })), /valid JSON/)
 })
 
 test('deployment gate accepts the expected live-test topology', { skip: process.platform === 'win32' }, () => {
@@ -79,8 +103,6 @@ test('deployment gate accepts the expected live-test topology', { skip: process.
 test('deployment gate identifies each failed check without printing its value', { skip: process.platform === 'win32' }, () => {
   for (const [variable, message] of [
     ['MOCK_ENVIRONMENT', 'Container Apps environment not found'],
-    ['MOCK_ASPNET', 'ASPNETCORE_ENVIRONMENT must be LiveTesting'],
-    ['MOCK_LIVE', 'LiveTesting__Enabled must be true'],
     ['MOCK_MIN', 'Minimum replicas must be 1'],
     ['MOCK_MAX', 'Maximum replicas must be 1'],
     ['MOCK_EXTERNAL', 'External ingress must be enabled'],

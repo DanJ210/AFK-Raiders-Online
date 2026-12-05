@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -109,12 +110,21 @@ public sealed class OidcIdentityTests
     }
 
     [Theory]
-    [InlineData("100.100.1.33", true)]
-    [InlineData("::ffff:100.100.1.33", true)]
-    [InlineData("100.100.1.34", false)]
-    public async Task AzureIngressOnlyTrustsObservedPeerAndKeepsTheApprovedHttpsCallback(string peer, bool trusted)
+    [InlineData("100.100.1.33", true, "LiveTesting")]
+    [InlineData("::ffff:100.100.1.33", true, "LiveTesting")]
+    [InlineData("100.100.1.34", true, "LiveTesting")]
+    [InlineData("::ffff:100.100.1.23", true, "LiveTesting")]
+    [InlineData("::ffff:127.0.0.1", true, "LiveTesting")]
+    [InlineData("::1", true, "LiveTesting")]
+    [InlineData("100.100.128.1", false, "LiveTesting")]
+    [InlineData("192.0.2.11", false, "LiveTesting")]
+    [InlineData("100.100.1.34", true, "Production")]
+    [InlineData("::ffff:127.0.0.1", true, "Production")]
+    [InlineData("192.0.2.11", false, "Production")]
+    public async Task AzureIngressTrustsBoundedPlatformAndLocalProxyPeersAndKeepsHttpsCallback(
+        string peer, bool trusted, string environment)
     {
-        await using var factory = new OidcFactory(googleEnabled: false, azureIngressPeer: peer);
+        await using var factory = new OidcFactory(googleEnabled: false, azureIngressPeer: peer, environment: environment);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://afk-raiders-live-test.graysky-c3b9c7e8.eastus2.azurecontainerapps.io"),
@@ -122,10 +132,45 @@ public sealed class OidcIdentityTests
         });
         client.DefaultRequestHeaders.Add("X-Forwarded-Proto", "https");
         client.DefaultRequestHeaders.Add("X-Forwarded-Host", "attacker.example.test");
-        using var csrf = await client.GetAsync("/api/auth/csrf");
-        Assert.Equal(trusted ? HttpStatusCode.OK : HttpStatusCode.BadRequest, csrf.StatusCode);
+        client.DefaultRequestHeaders.Add("User-Agent", "do-not-log-this-header");
+        using var discovery = await client.GetAsync("/api/auth/providers");
+        Assert.Equal(trusted ? HttpStatusCode.OK : HttpStatusCode.BadRequest, discovery.StatusCode);
+        var log = Assert.Single(factory.IngressLogs.Entries);
+        Assert.Equal(new[] { "RemoteIpAddress", "XForwardedProtoPresent", "{OriginalFormat}" }, log.Select(field => field.Key));
+        Assert.Equal(IPAddress.Parse(peer), log[0].Value);
+        Assert.Equal(true, log[1].Value);
         if (trusted)
             Assert.NotNull(await CompleteSignIn(factory, client, "Microsoft"));
+    }
+
+    [Fact]
+    public async Task TrustedIngressWithoutProtocolHeaderStillRequiresHttpsAndLogsOnlyPresence()
+    {
+        await using var factory = new OidcFactory(googleEnabled: false,
+            azureIngressPeer: "127.0.0.1", environment: "Production");
+        using var client = factory.CreateClient(ClientOptions());
+        using var response = await client.GetAsync("/api/auth/providers");
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("HttpsRequired", await response.Content.ReadAsStringAsync());
+        Assert.Equal(false, Assert.Single(factory.IngressLogs.Entries)[1].Value);
+    }
+
+    [Fact]
+    public async Task ProductionSupportsMicrosoftIdentityButNeverFakeSignInOrVolatileGameplay()
+    {
+        await using var factory = new OidcFactory(googleEnabled: false,
+            microsoftTenant: "9188040d-6c67-4c5b-b112-36a304b66dad", environment: "Production");
+        using var client = factory.CreateClient(ClientOptions());
+        var providers = await client.GetFromJsonAsync<JsonElement>("/api/auth/providers");
+        Assert.True(providers.GetProperty("microsoft").GetBoolean());
+        Assert.False(providers.GetProperty("development").GetBoolean());
+        Assert.NotNull(await CompleteSignIn(factory, client, "Microsoft"));
+        using var fake = await SendAsync(client, "/api/auth/development", new { slot = "raider-one" });
+        Assert.Equal(HttpStatusCode.NotFound, fake.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/handler")).StatusCode);
+        var health = await client.GetFromJsonAsync<JsonElement>("/health");
+        Assert.Equal("Production", health.GetProperty("environment").GetString());
+        Assert.False(health.GetProperty("gameplayEndpointsEnabled").GetBoolean());
     }
 
     [Fact]
@@ -207,13 +252,14 @@ public sealed class OidcIdentityTests
         Assert.Contains(stateName, new[] { "age-required", "complete-signin" });
         using var complete = await SendAsync(client, endpoint, new { confirmed = true });
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
-        using var response = await client.GetAsync("/api/dev/handler");
+        using var response = await client.GetAsync("/api/auth/session");
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain(FakeProvider.Email, body);
         Assert.DoesNotContain(FakeProvider.RealName, body);
         using var document = JsonDocument.Parse(body);
-        return document.RootElement.GetProperty("playerId").GetString();
+        Assert.Equal("authenticated", document.RootElement.GetProperty("state").GetString());
+        return document.RootElement.GetProperty("projection").GetProperty("playerId").GetString();
     }
 
     private static async Task<(string State, string Nonce, string Challenge)> StartSignIn(HttpClient client, string provider)
@@ -256,17 +302,19 @@ public sealed class OidcIdentityTests
 
     private sealed class OidcFactory(
         bool microsoftEnabled = true, bool googleEnabled = true, string? microsoftTenant = null,
-        string? azureIngressPeer = null, string? webRoot = null)
+        string? azureIngressPeer = null, string? webRoot = null, string environment = "LiveTesting")
         : WebApplicationFactory<Program>
     {
         public FakeProvider Microsoft { get; } = new("Microsoft", microsoftTenant);
         public FakeProvider Google { get; } = new("Google");
+        public IngressLogProvider IngressLogs { get; } = new();
         public FakeProvider Provider(string name) => name == "Microsoft" ? Microsoft : Google;
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
-            builder.UseEnvironment("LiveTesting");
+            builder.UseEnvironment(environment);
             builder.UseSetting("LiveTesting:Enabled", "true");
+            builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
             if (azureIngressPeer is null) builder.UseSetting("Identity:PublicOrigin", "https://localhost");
             if (webRoot is not null) builder.UseWebRoot(webRoot);
             foreach (var name in new[] { "Microsoft", "Google" })
@@ -277,6 +325,7 @@ public sealed class OidcIdentityTests
             }
             builder.ConfigureServices(services =>
             {
+                services.AddSingleton<ILoggerProvider>(IngressLogs);
                 if (azureIngressPeer is not null)
                     services.AddSingleton<IStartupFilter>(new IngressFilter(IPAddress.Parse(azureIngressPeer)));
                 foreach (var fake in new[] { Microsoft, Google })
@@ -307,6 +356,30 @@ public sealed class OidcIdentityTests
                     });
                 }
             });
+        }
+    }
+
+    private sealed class IngressLogProvider : ILoggerProvider
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<string, object?>[]> Entries { get; } = new();
+        public ILogger CreateLogger(string categoryName) => new IngressLogger(Entries);
+        public void Dispose() { }
+
+        private sealed class IngressLogger(System.Collections.Concurrent.ConcurrentQueue<KeyValuePair<string, object?>[]> entries) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+                Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (state is IEnumerable<KeyValuePair<string, object?>> fields)
+                {
+                    var values = fields.ToArray();
+                    if (values.Any(field => field.Key == "{OriginalFormat}"
+                        && field.Value is string format && format.StartsWith("Identity ingress:", StringComparison.Ordinal)))
+                        entries.Enqueue(values);
+                }
+            }
         }
     }
 

@@ -55,7 +55,9 @@ jobs:
         run: node tools/verify-combined-artifact.mjs artifacts/combined
 
       - name: Add container deployment recipe
-        run: cp tools/deploy-container.Dockerfile artifacts/combined/Dockerfile
+        run: |
+          cp tools/deploy-container.Dockerfile artifacts/combined/Dockerfile
+          cp tools/verify-live-identity.mjs artifacts/combined/verify-live-identity.mjs
 
       - name: Upload combined Release artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

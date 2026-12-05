@@ -1,4 +1,4 @@
-# S6-2c identity setup - Microsoft only
+# S6-2c / S6-2e identity setup - Microsoft only
 
 **Stop for designer review; not final deployment acceptance.** Google sign-in
 and Key Vault are deferred. Accounts and revocable sessions remain in memory,
@@ -19,7 +19,11 @@ The server reads **Identity**, not **Authentication**:
 | `Identity:Microsoft:ClientId` | `Identity__Microsoft__ClientId` | Application (client) ID; manual value or existing secret reference |
 | `Identity:Microsoft:ClientSecret` | `Identity__Microsoft__ClientSecret` | Secret reference, e.g. `microsoft-client-secret` |
 | `Identity:PublicOrigin` | `Identity__PublicOrigin` | Approved HTTPS origin above |
-| `Identity:TrustedProxies:0` | `Identity__TrustedProxies__0` | Verified immediate ingress peer; see below |
+| `Identity:TrustedProxies:0` | `Identity__TrustedProxies__0` | Local managed proxy: `127.0.0.1` |
+| `Identity:TrustedProxies:1` | `Identity__TrustedProxies__1` | Local managed proxy: `::1` |
+| `Identity:TrustedProxyNetworks:0` | `Identity__TrustedProxyNetworks__0` | Bounded platform range: `100.100.0.0/17`; see trust boundary below |
+| Hosting environment | `ASPNETCORE_ENVIRONMENT` and `DOTNET_ENVIRONMENT` | Both `Production` on the hosted app |
+| `Identity:DevelopmentSignInEnabled` | `Identity__DevelopmentSignInEnabled` | `false` on the hosted app; Production also blocks fake sign-in independently |
 
 `Authentication__Microsoft__ClientId` and
 `Authentication__Microsoft__ClientSecret` are **not read**. Rename them to
@@ -98,12 +102,18 @@ has explicitly gated fake identities; hosted LiveTesting never enables them.
    - `Identity__Microsoft__ClientSecret`: choose **Secret reference**, then select
      the intended secret (e.g. `microsoft-client-secret`).
    - `Identity__PublicOrigin`: the approved HTTPS origin, with no callback path.
-   - `Identity__TrustedProxies__0`: `100.100.1.33`, after verifying that the
-     current ingress still uses this peer.
+   - `Identity__TrustedProxies__0`: `127.0.0.1`.
+   - `Identity__TrustedProxies__1`: `::1`.
+   - `Identity__TrustedProxyNetworks__0`: `100.100.0.0/17`.
+     These also ship in Production/LiveTesting appsettings. Replace any old
+     indexed exact-peer override rather than leaving a stale higher-priority
+     value or extra entries; never widen to arbitrary sources.
+   - `ASPNETCORE_ENVIRONMENT` and `DOTNET_ENVIRONMENT`: both `Production`.
+   - `Identity__DevelopmentSignInEnabled`: `false`.
    Remove obsolete `Authentication__Microsoft__*` names and leave Google absent.
    Preserve all unrelated variables, secret references, ingress restrictions,
-   `ASPNETCORE_ENVIRONMENT=LiveTesting`, `LiveTesting__Enabled=true`,
-   and the one-replica limit.
+   and the one-replica limit. A retained `LiveTesting__Enabled` variable does
+   not enable gameplay or fake identities in Production.
 3. Save/deploy a **new revision** with the reviewed image. Changing only an
    application-level secret does not create a revision or restart containers.
    After a secret update, restart the intended active revision or deploy a new
@@ -120,28 +130,90 @@ that header, from an explicitly trusted immediate peer, with a one-hop limit.
 It ignores `X-Forwarded-Host` and `X-Forwarded-For`; the canonical callback
 origin comes from `Identity:PublicOrigin`.
 
-Read-only HTTPS probes and the active container's TCP socket table on
-2026-12-04 showed the app port 8080 receiving ingress from
-`::ffff:100.100.1.33` (IPv4 `100.100.1.33`). The bounded
-[LiveTesting settings](../server/AFKRaiders.Server/appsettings.LiveTesting.json)
-set that exact trusted proxy and the approved origin, with no credentials.
-IPv4-mapped peers are recognized by the forwarded-header middleware.
-This observation is for revision `afk-raiders-live-test--0000005`, not a
-guarantee about future revisions or every ingress instance.
+The exact `.33` trust from S6-2c was revision-fragile. On 2026-12-05,
+revision `afk-raiders-live-test--0000007` returned 400 `HttpsRequired` over
+HTTPS. Its app-port socket table showed `::ffff:127.0.0.1`; the local managed
+proxy's upstream sockets showed `100.100.1.23` and `.33`. These are socket
+observations, not request-level log proof; some connections may be probes.
+Existing startup logs confirm LiveTesting but contain no such request diagnostic.
 
-Before enabling the reviewed revision, verify the immediate peer again
-using a harmless HTTPS `/health` probe and the container console's
-`cat /proc/net/tcp6` (look for local port `1F90`, hexadecimal 8080).
-Add only observed/verified ingress peers as indexed
-`Identity__TrustedProxies__0`, `Identity__TrustedProxies__1`, etc.
-For a verified infrastructure network, `Identity:TrustedProxyNetworks`
-accepts indexed CIDRs, but this environment's exposed VNet configuration is
-null, so no CIDR is inferred. The public environment IP is not the immediate
-proxy peer. If the peer changes, identity fails closed until trust is updated.
+[Microsoft's subnet range restrictions](https://learn.microsoft.com/en-us/azure/container-apps/custom-virtual-networks#restrictions-for-subnet-address-ranges)
+document `100.100.0.0/17` as a **workload-profile platform-reserved range**.
+It contains the observed upstream peers but is **not documented as ingress-only**.
+Read-only Azure inspection confirms a configured Consumption workload profile
+(a workload-profile environment, not the legacy consumption-only environment).
+The environment exposes no custom VNet configuration; do not invent a custom
+ingress CIDR. The reviewed
+[Production settings](../server/AFKRaiders.Server/appsettings.Production.json)
+and [LiveTesting settings](../server/AFKRaiders.Server/appsettings.LiveTesting.json)
+trust only this bounded range plus IPv4/IPv6 loopback for the managed local hop.
+IPv4-mapped peers are handled by the middleware. This avoids pinning one ingress
+instance while rejecting addresses outside the boundary. It trusts the managed
+platform/local proxy, not arbitrary app workloads: retain environment isolation,
+no untrusted sidecars, and no direct external port bypass. The other three
+reserved ranges are not trusted. A peer outside this boundary fails closed;
+do not automatically broaden trust if platform topology changes.
+
+**Recheck after the reviewed deployment (and any ingress/topology change):**
+
+1. Confirm `/health` reports `Production`, `gameplayEndpointsEnabled=false`.
+   Azure **Revisions and replicas** must show the intended ready revision
+   serving traffic. Both hosting environment variables must be `Production`.
+2. From an allowlisted network issue one harmless HTTPS
+   `GET /api/auth/providers`. Expect 200 with `microsoft=true`,
+   `development=false`. This request logs **only** the original
+   `RemoteIpAddress` and boolean `XForwardedProtoPresent`, before forwarding
+   consumes the protocol header. It logs neither header values nor URLs,
+   callback parameters, identities, cookies or tokens.
+3. In the Container Apps console logs filter for `Identity ingress:` for the
+   intended revision. If using Azure CLI, capture/filter locally first because
+   `az containerapp logs show --query` does not reliably filter streaming
+   records. This PowerShell prints only the requested diagnostic fields:
+
+   ```powershell
+   $records = az containerapp logs show --name afk-raiders-live-test --resource-group rg-afk-raiders-live-test --type console --tail 100 --format json 2>$null
+   if ($LASTEXITCODE -ne 0) { throw 'Container Apps log query failed; inspect Azure CLI errors privately.' }
+   $found = $false
+   foreach ($record in $records) {
+       if ($record -match 'Identity ingress: RemoteIpAddress=([^;]+); XForwardedProtoPresent=(True|False)') {
+           "RemoteIpAddress=$($Matches[1]); XForwardedProtoPresent=$($Matches[2])"
+           $found = $true
+       }
+   }
+   if (!$found) { Write-Warning 'No ingress diagnostic found; peer remains unconfirmed. Check the active reviewed revision.' }
+   Remove-Variable records, found
+   ```
+
+   If no diagnostic appears, check CLI errors privately and the active revision;
+   missing logs do not establish a peer. Do not paste unfiltered console output.
+   Confirm the peer is loopback (including IPv4-mapped loopback) or inside
+   `100.100.0.0/17`, and header presence is `True`. The public environment IP is
+   not the immediate peer. Socket-table inspection of local port `1F90` (8080)
+   is a supplementary check, not proof about a particular HTTPS request.
+4. Recheck Microsoft documentation and environment isolation before accepting
+   a changed trust boundary; keep the untrusted-peer spoof tests passing.
+
 Never use `/0`, trust all proxies, enable unrestricted
 `ASPNETCORE_FORWARDEDHEADERS_ENABLED`, or expose a direct HTTP/TCP bypass.
 Keep the approved ingress access restrictions and verify there are no
 additional externally exposed container ports.
+
+### Hosting environment and the header
+
+The failing live revision actually runs **LiveTesting**, not Development:
+Azure env configuration, startup logs and `/health` agree. The old DEVELOPMENT
+header was cosmetic, hard-coded Vue text. The reviewed UI uses `/health` to
+display the real environment and whether gameplay is enabled.
+
+Future reviewed deploys set both environment names to **Production** and the
+fake-sign-in flag to false. The server's independent Production guard still
+rejects fake sign-in even if the flag is mistakenly true. Production intentionally
+does not register `RaidClock`, volatile gameplay/dev routes or the SignalR hub.
+The UI therefore shows **IDENTITY ONLY / PRODUCTION**, sign-in/16+ completion,
+the account's own Handler name and sign-out/revoke/delete controls, without
+catalog fetching, gameplay polling or hub connections. This does not authorize
+Production gameplay or durable-account/recovery infrastructure. No shared
+live app was restarted or modified to verify this change.
 
 ### Secret expiry and rotation
 
@@ -161,14 +233,33 @@ additional externally exposed container ports.
 The [deploy workflow](../.github/workflows/deploy-live-test.yml) downloads the
 exact tested artifact, checks the existing topology, builds/pushes a tagged
 image to the existing registry, and runs `az containerapp update --image`
-with resource group/name and `--output none`. It does **not** use YAML, replace
-the environment array, create/delete secrets, update env vars, change ingress,
-resize replicas, or provision infrastructure. Existing portal-managed secrets
-and environment variables/references are preserved. New image contents include
-the LiveTesting identity defaults; environment overrides remain higher priority.
+with resource group/name, `--output none`, and these **merge/upsert** settings:
+`--set-env-vars ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production Identity__DevelopmentSignInEnabled=false`.
+It changes the image and exactly these three nonsecret variables. It does **not**
+use YAML, replace/remove the environment array, create/delete secrets, change
+provider credential/reference variables, alter ingress, resize replicas or
+provision infrastructure. All unrelated portal-managed variables/references and
+secrets remain intact. The image contains the new Production identity/trust
+defaults; existing environment overrides remain higher priority, so clear stale
+indexed proxy overrides through the portal steps above.
 The active app was read-only verified in **Single** revision mode, with no
 additional ingress ports. An image change creates a revision, replaces the
 active image under that policy and restarts the volatile application.
+
+After update, the tested artifact's
+[identity smoke checker](../tools/verify-live-identity.mjs) checks the app FQDN
+over HTTPS, without redirect following or dumping response bodies. `/health`
+must return 200, Production, and gameplay disabled; `/api/auth/providers` must
+return 200 with Microsoft true and development false. It retries at most 12
+times (10-second delays, 15-second timeout per request), then fails the run if
+unreachable or wrong. This is a readiness/provider check, not a real OIDC callback.
+An operator-only ingress allowlist may block GitHub runners: the run then fails
+honestly; it does not loosen ingress. A smoke failure does not roll back the
+already-updated revision. From an allowlisted operator network, independently run:
+
+```powershell
+node tools\verify-live-identity.mjs 'https://afk-raiders-live-test.graysky-c3b9c7e8.eastus2.azurecontainerapps.io'
+```
 
 There is no Container Apps YAML/Bicep in this repo. The existing
 [main.bicep](../infra/live-test/main.bicep) is the historical **App Service**
@@ -186,8 +277,11 @@ After designer approval and deployment of the reviewed image:
    the authorization request uses `common` and the exact Azure Web callback
    registered above. Do not copy callback codes, state, tokens or cookies.
 3. On first sign-in, confirm the draft **16+** gate. Declining it must not grant
-   access. After confirmation, expect your own Raider/Handler projection,
-   not another account's private inventory or messages. Age wording still
+   access. After confirmation on Production, expect **Signed in**, your own
+   Handler name and identity-only account controls; gameplay remains disabled.
+   The server returns your own projection, never another account's private data.
+   Full Raider gameplay inspection requires separately approved non-Production
+   testing; do not enable it in Production to complete this check. Age wording still
    needs designer/legal acceptance.
 4. Select **Sign out**. Reload: private Raider access is gone.
 5. Sign in with the same Microsoft account again. Expect the same Raider
@@ -195,12 +289,13 @@ After designer approval and deployment of the reviewed image:
 6. Before revoke-all, optionally sign into the same account in a second
    independent private browser session. In the first session select
    **Sign out all sessions** and confirm. Reload both: neither may access
-   the Raider; any owner SignalR connection must close.
+   private account projection. Production has no owner SignalR connection;
+   the existing disconnect/revocation behavior remains tested for gameplay hosts.
 7. Record only pass/fail, time and revision, not personal identity or secret
    material. Stop for designer review. Repeat with an approved work/school
    account if available; real tenant consent/policies are not simulated by tests.
 
-If the current deployed image still returns 404 for `/api/auth/providers`,
-it does not contain these identity routes; do not diagnose that as an Entra
-secret failure. The read-only probe on 2026-12-04 returned 404 while `/health`
-returned 200. A real callback on the reviewed deployment remains unverified.
+The earlier 2026-12-04 revision returned provider 404 before identity routes
+were deployed. Revision 7 now returns 400 `HttpsRequired`; do not diagnose
+either as a secret-value failure. A real callback and request-level ingress
+log confirmation on the S6-2e deployment remain pending designer review/deployment.

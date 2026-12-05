@@ -46,6 +46,7 @@ jobs:
           test -f deployment/wwwroot/index.html
           test -d deployment/wwwroot/assets
           test -f deployment/Dockerfile
+          test -f deployment/verify-live-identity.mjs
 
       - name: Azure login
         uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
@@ -68,14 +69,6 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_ENVIRONMENT_NAME }}" \
             --query "name" -o tsv)"
-          aspnet_environment="$(az containerapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
-            --query "properties.template.containers[0].env[?name=='ASPNETCORE_ENVIRONMENT'].value | [0]" -o tsv)"
-          live_test_enabled="$(az containerapp show \
-            --resource-group "$AZURE_RESOURCE_GROUP" \
-            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
-            --query "properties.template.containers[0].env[?name=='LiveTesting__Enabled'].value | [0]" -o tsv)"
           min_replicas="$(az containerapp show \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
@@ -93,14 +86,12 @@ jobs:
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --query "properties.configuration.ingress.targetPort" -o tsv)"
           test -n "$environment_name" || { echo "::error::Container Apps environment not found"; exit 1; }
-          test "$aspnet_environment" = "LiveTesting" || { echo "::error::ASPNETCORE_ENVIRONMENT must be LiveTesting"; exit 1; }
-          test "$live_test_enabled" = "true" || { echo "::error::LiveTesting__Enabled must be true"; exit 1; }
           test "$min_replicas" = "1" || { echo "::error::Minimum replicas must be 1"; exit 1; }
           test "$max_replicas" = "1" || { echo "::error::Maximum replicas must be 1"; exit 1; }
           test "$external" = "true" || { echo "::error::External ingress must be enabled"; exit 1; }
           test "$target_port" = "8080" || { echo "::error::Ingress target port must be 8080"; exit 1; }
 
-          printf 'Container Apps, LiveTesting, and one-replica gates passed.\n' >> "$GITHUB_STEP_SUMMARY"
+          printf 'Container Apps ingress and one-replica gates passed; deployment selects Production.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and push exact tested container image on runner
         shell: bash
@@ -122,12 +113,25 @@ jobs:
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
             --image "$DEPLOY_IMAGE" \
+            --set-env-vars ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production Identity__DevelopmentSignInEnabled=false \
             --output none
+
+      - name: Verify Production HTTPS Microsoft identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          fqdn="$(az containerapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)"
+          test -n "$fqdn" || { echo "::error::Container Apps FQDN is missing"; exit 1; }
+          node deployment/verify-live-identity.mjs "https://$fqdn"
 
       - name: Record authenticated smoke requirement
         shell: bash
         run: |
           {
             echo 'Artifact, ingress and one-replica topology checks completed.'
-            echo 'Authenticated SPA, SignalR, snapshot, two-identity and autonomous-cycle smoke remain an approved private-operator run.'
+            echo 'Production HTTPS Microsoft provider/runtime smoke passed; fake identities and volatile gameplay are disabled.'
+            echo 'Real personal-Microsoft sign-in, draft 16+ gate, own-account isolation, repeat sign-in and revoke-all remain a private-operator acceptance run.'
           } >> "$GITHUB_STEP_SUMMARY"
