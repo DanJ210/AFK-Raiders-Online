@@ -2,10 +2,13 @@ using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Hosting;
 using AFKRaiders.Server.Identity;
+using AFKRaiders.Server.Persistence;
 using AFKRaiders.Server.Realtime;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
 using System.Net;
 using System.Threading.Channels;
@@ -50,6 +53,32 @@ builder.Services.AddSingleton(narrativeChannel.Reader);
 builder.Services.AddSingleton(narrativeChannel.Writer);
 
 builder.Services.AddSingleton(TimeProvider.System);
+var connectionStringName = builder.Configuration["Persistence:ConnectionStringName"] ?? "AfkRaidersSql";
+var persistenceConnectionString = builder.Configuration.GetConnectionString(connectionStringName);
+var sqlPersistenceEnabled = !string.IsNullOrWhiteSpace(persistenceConnectionString);
+if (sqlPersistenceEnabled)
+{
+    builder.Services.AddDbContextFactory<AfkDbContext>(options =>
+    {
+        options.UseSqlServer(
+            persistenceConnectionString!,
+            sql => sql.UseCompatibilityLevel(160));
+    });
+    builder.Services.AddScoped(sp =>
+        sp.GetRequiredService<IDbContextFactory<AfkDbContext>>().CreateDbContext());
+    builder.Services.AddSingleton<IGameStateStore, SqlGameStateStore>();
+    builder.Services.AddSingleton<IRevocableTicketStore, SqlTicketStore>();
+    builder.Services.AddDataProtection()
+        .SetApplicationName("AFK-Raiders-Online")
+        .PersistKeysToDbContext<AfkDbContext>();
+}
+else
+{
+    builder.Services.AddSingleton<IGameStateStore, InMemoryGameStateStore>();
+    builder.Services.AddSingleton<IRevocableTicketStore, InMemoryTicketStore>();
+    builder.Services.AddDataProtection()
+        .SetApplicationName("AFK-Raiders-Online");
+}
 var identity = new IdentityConfiguration(builder);
 
 builder.Services.AddSingleton<INarrativeGenerator>(sp =>
@@ -88,7 +117,9 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     nextId: null,
     BalanceExperimentArm.Arm3Baseline,
     sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>(),
-    builder.Configuration.GetValue("DiaryVariety:PacingEnabled", false)));
+    builder.Configuration.GetValue("DiaryVariety:PacingEnabled", false),
+    stateStore: sp.GetRequiredService<IGameStateStore>(),
+    liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200)));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
 if (gameplayRuntime.IsGameplayEnabled)
@@ -106,6 +137,10 @@ builder.Services.AddCors(options =>
             .AllowCredentials()));
 
 var app = builder.Build();
+if (identity.IncompleteProviders.Count > 0)
+    app.Logger.LogWarning(
+        "Identity providers disabled because required settings are incomplete: {Providers}.",
+        string.Join(", ", identity.IncompleteProviders));
 app.Use(async (context, next) =>
 {
     if (context.Request.Method == "GET" && context.Request.Path.Equals("/api/auth/providers"))
@@ -157,7 +192,8 @@ app.MapGet("/health", () => Results.Ok(new
     service = "AFK Raiders Online",
     environment = app.Environment.EnvironmentName,
     rulesVersion = RaidSimulation.RulesVersion,
-    statePersistence = "InMemory",
+    statePersistence = sqlPersistenceEnabled ? "SqlServer" : "InMemory",
+    liveRaiderCap = builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
     gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled
 }));
 

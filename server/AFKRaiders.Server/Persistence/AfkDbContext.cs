@@ -1,0 +1,237 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace AFKRaiders.Server.Persistence;
+
+public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
+    : DbContext(options), IDataProtectionKeyContext
+{
+    public DbSet<AccountStateEntity> Accounts => Set<AccountStateEntity>();
+    public DbSet<RaiderStateEntity> RaiderStates => Set<RaiderStateEntity>();
+    public DbSet<InventoryStateEntity> InventoryStates => Set<InventoryStateEntity>();
+    public DbSet<BalanceStateEntity> BalanceStates => Set<BalanceStateEntity>();
+    public DbSet<RequestReceiptEntity> RequestReceipts => Set<RequestReceiptEntity>();
+    public DbSet<SharedStockStateEntity> SharedStockStates => Set<SharedStockStateEntity>();
+    public DbSet<SessionTicketEntity> SessionTickets => Set<SessionTicketEntity>();
+    public DbSet<ActiveRaidRecoveryEntity> ActiveRaidRecoveries => Set<ActiveRaidRecoveryEntity>();
+    public DbSet<StoreMetadataEntity> StoreMetadata => Set<StoreMetadataEntity>();
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<AccountStateEntity>(entity =>
+        {
+            entity.HasKey(e => e.AccountId);
+            entity.Property(e => e.AccountId).HasMaxLength(128);
+            entity.Property(e => e.Slot).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.AccessTokenHash).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.RaiderId).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.LegacyRaidId).HasMaxLength(128);
+            entity.Property(e => e.LegacyPlayerId).HasMaxLength(128);
+            entity.Property(e => e.ProviderIssuer).HasMaxLength(512);
+            entity.Property(e => e.ProviderSubjectHash).HasMaxLength(64);
+            entity.HasIndex(e => e.Slot).IsUnique();
+            entity.HasIndex(e => e.AccessTokenHash).IsUnique();
+            entity.HasIndex(e => e.RaiderId).IsUnique();
+            entity.Property(e => e.ProviderIdentityHash).HasMaxLength(64);
+            entity.HasIndex(e => e.ProviderIdentityHash)
+                .IsUnique()
+                .HasFilter("[ProviderIdentityHash] IS NOT NULL");
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<RaiderStateEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.StateType).HasMaxLength(512);
+            entity.Property(e => e.StateTypeHash).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.RaiderId).HasMaxLength(128);
+            entity.Property(e => e.Slot).HasMaxLength(128);
+            entity.Property(e => e.CurrentRaidId).HasMaxLength(128);
+            entity.Property(e => e.StateJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.HasIndex(e => new { e.StateTypeHash, e.RaiderId }).IsUnique();
+            entity.HasIndex(e => e.Slot);
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<InventoryStateEntity>(entity =>
+        {
+            entity.HasKey(e => e.RaiderId);
+            entity.Property(e => e.RaiderId).HasMaxLength(128);
+            entity.Property(e => e.StateJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<BalanceStateEntity>(entity =>
+        {
+            entity.HasKey(e => e.RaiderId);
+            entity.Property(e => e.RaiderId).HasMaxLength(128);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BalanceState_NonNegative",
+                "[Coins] >= 0 AND [FreeSignal] >= 0 AND [BankedSignal] >= 0"));
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<RequestReceiptEntity>(entity =>
+        {
+            entity.HasKey(e => new { e.AccountId, e.RequestKind, e.RequestId });
+            entity.Property(e => e.AccountId).HasMaxLength(128);
+            entity.Property(e => e.RequestKind).HasMaxLength(128);
+            entity.Property(e => e.RequestId).HasMaxLength(128);
+            entity.Property(e => e.ResultJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<SharedStockStateEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.StockType).HasMaxLength(512);
+            entity.Property(e => e.KeyType).HasMaxLength(512);
+            entity.Property(e => e.KeyJson).HasMaxLength(512);
+            entity.Property(e => e.KeyHash).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.StateJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.HasIndex(e => e.KeyHash).IsUnique();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<SessionTicketEntity>(entity =>
+        {
+            entity.HasKey(e => e.Key);
+            entity.Property(e => e.Key).HasMaxLength(128);
+            entity.Property(e => e.AccountId).HasMaxLength(128);
+            entity.Property(e => e.SessionId).HasMaxLength(128);
+            entity.Property(e => e.Ticket).IsRequired();
+            entity.HasIndex(e => e.AccountId);
+            entity.HasIndex(e => new { e.AccountId, e.SessionId });
+            entity.HasIndex(e => e.ExpiresAtUtc);
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<ActiveRaidRecoveryEntity>(entity =>
+        {
+            entity.HasKey(e => e.RaiderId);
+            entity.Property(e => e.RaiderId).HasMaxLength(128);
+            entity.Property(e => e.RaidId).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.RecoveryToken).HasMaxLength(128).IsRequired();
+            entity.HasIndex(e => e.RecoveryToken).IsUnique();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<StoreMetadataEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.SchemaVersion).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+            entity.HasData(new StoreMetadataEntity
+            {
+                Id = 1,
+                SchemaVersion = "s6-3-v1"
+            });
+        });
+    }
+}
+
+public sealed class AccountStateEntity
+{
+    public string AccountId { get; set; } = string.Empty;
+    public string Slot { get; set; } = string.Empty;
+    public string AccessTokenHash { get; set; } = string.Empty;
+    public string RaiderId { get; set; } = string.Empty;
+    public string? LegacyRaidId { get; set; }
+    public string? LegacyPlayerId { get; set; }
+    public string? ProviderIssuer { get; set; }
+    public string? ProviderSubjectHash { get; set; }
+    public string? ProviderIdentityHash { get; set; }
+    public DateTimeOffset? AgeConfirmedAt { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+    public long SessionGeneration { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class RaiderStateEntity
+{
+    public long Id { get; set; }
+    public string StateType { get; set; } = string.Empty;
+    public string StateTypeHash { get; set; } = string.Empty;
+    public string RaiderId { get; set; } = string.Empty;
+    public string Slot { get; set; } = string.Empty;
+    public bool IsHome { get; set; }
+    public string? CurrentRaidId { get; set; }
+    public string StateJson { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class InventoryStateEntity
+{
+    public string RaiderId { get; set; } = string.Empty;
+    public string StateJson { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class BalanceStateEntity
+{
+    public string RaiderId { get; set; } = string.Empty;
+    public int Coins { get; set; }
+    public int FreeSignal { get; set; }
+    public int BankedSignal { get; set; }
+    public int SignalMax { get; set; }
+    public DateTimeOffset LastSignalRegenAt { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class RequestReceiptEntity
+{
+    public string AccountId { get; set; } = string.Empty;
+    public string RequestKind { get; set; } = string.Empty;
+    public string RequestId { get; set; } = string.Empty;
+    public string ResultJson { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class SharedStockStateEntity
+{
+    public long Id { get; set; }
+    public string StockType { get; set; } = string.Empty;
+    public string KeyType { get; set; } = string.Empty;
+    public string KeyJson { get; set; } = string.Empty;
+    public string KeyHash { get; set; } = string.Empty;
+    public string StateJson { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class SessionTicketEntity
+{
+    public string Key { get; set; } = string.Empty;
+    public string? AccountId { get; set; }
+    public string? SessionId { get; set; }
+    public byte[] Ticket { get; set; } = [];
+    public DateTimeOffset CreatedAtUtc { get; set; }
+    public DateTimeOffset LastSeenAtUtc { get; set; }
+    public DateTimeOffset ExpiresAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class ActiveRaidRecoveryEntity
+{
+    public string RaiderId { get; set; } = string.Empty;
+    public string RaidId { get; set; } = string.Empty;
+    public string RecoveryToken { get; set; } = string.Empty;
+    public DateTimeOffset StartedAtUtc { get; set; }
+    public bool DutyEnabled { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class StoreMetadataEntity
+{
+    public int Id { get; set; }
+    public string SchemaVersion { get; set; } = string.Empty;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class AfkDbContextFactory : IDesignTimeDbContextFactory<AfkDbContext>
+{
+    public AfkDbContext CreateDbContext(string[] args)
+    {
+        var connectionString = Environment.GetEnvironmentVariable("AFK_SQL_MIGRATION_CONNECTION")
+            ?? "Server=(localdb)\\mssqllocaldb;Database=afk_raiders_migrations;Trusted_Connection=True;TrustServerCertificate=true;";
+        var options = new DbContextOptionsBuilder<AfkDbContext>()
+            .UseSqlServer(connectionString, sql => sql.UseCompatibilityLevel(160))
+            .Options;
+        return new AfkDbContext(options);
+    }
+}

@@ -25,8 +25,10 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [DIARY_PACING_P3_REPORT.md](DIARY_PACING_P3_REPORT.md) | P3 event-tier diagnosis/routing, complete Hub-thread coverage, bounded pacing retune, 24-hour metrics, and remaining volume/repetition review blockers. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_P3_REPORT.md) |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
-| [S6-2-report.md](S6-2-report.md) | Part A race fix and passed three-run gate; identity implementation in progress. | Local, uncommitted |
+| [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
 | [S6-2-identity-setup.md](S6-2-identity-setup.md) | S6-2c/S6-2e Microsoft-only registration, Container Apps secrets, bounded HTTPS ingress trust, Production identity-only runtime, smoke, rotation and designer verification; Google/Key Vault deferred. | Local, uncommitted |
+| [S6-3-setup.md](S6-3-setup.md) | Azure SQL S1 portal, Entra/managed-identity grants, public/Azure-services networking, env names, migration and explicit alpha reset steps. | Local, uncommitted |
+| [S6-3-report.md](S6-3-report.md) | Durable S6-3 scope, active-raid void recovery, SQL/container evidence, cap/load measurements, tier recommendation and frozen/production limits. | Local, uncommitted |
 
 ### docs/balance/
 
@@ -119,7 +121,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). S6-1 is approved; S6-2 identity implementation is in progress after the Part A gate.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). S6-1 is approved, Microsoft S6-2 is complete, and S6-3 Azure SQL persistence/capacity work is locally verified and stopped for designer review.
 
 ## Starter message for a new chat
 

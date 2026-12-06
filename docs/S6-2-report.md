@@ -1,7 +1,8 @@
 # S6-2: Handler race and identity
 
-**Status:** Part A gate passed; Part B identity in progress. S6-1 was approved
-by the designer on 2026-12-04.
+**Status:** **COMPLETE for Microsoft** (designer verified on the live site on
+2026-12-05: sign-in, sign-out, revoke-all and delete account). Google is
+deferred. S6-1 was approved by the designer on 2026-12-04.
 
 ## S6-2c follow-up (2026-12-04)
 
@@ -26,6 +27,14 @@ and the eight-seed parity SHA-256 remained
 Real deployed personal-account sign-in, post-revision
 ingress peer confirmation, and the earlier deletion/isolation/age-text
 acceptance checks remain separate; this does not complete broader S6-2.
+
+### Designer live acceptance (2026-12-05)
+
+The designer completed the Microsoft live-site acceptance for sign-in,
+sign-out, revoke-all and account deletion. This closes S6-2 for the currently
+approved Microsoft-only scope. Google remains explicitly deferred; this
+completion does not authorize Google, Key Vault, Production gameplay or any
+database migration by itself.
 
 ## Investigation
 

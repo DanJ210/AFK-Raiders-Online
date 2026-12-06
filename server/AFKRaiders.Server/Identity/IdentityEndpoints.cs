@@ -20,6 +20,7 @@ internal sealed class IdentityConfiguration
     public const string PendingScheme = "PendingIdentity";
     public const string SignInRateLimit = "IdentitySignIn";
     private readonly IConfiguration configuration;
+    private readonly List<string> incompleteProviders = [];
 
     public IdentityConfiguration(WebApplicationBuilder builder)
     {
@@ -50,7 +51,6 @@ internal sealed class IdentityConfiguration
                         AutoReplenishment = true
                     }));
         });
-        builder.Services.AddSingleton<InMemoryTicketStore>();
         builder.Services.AddSingleton<IdentityConnections>();
         builder.Services.AddHostedService<DeletedAccountCleanup>();
         builder.Services.AddAuthorization(options =>
@@ -107,13 +107,13 @@ internal sealed class IdentityConfiguration
                 options.SlidingExpiration = false;
             });
         builder.Services.AddOptions<CookieAuthenticationOptions>(CookieScheme)
-            .Configure<InMemoryTicketStore, TimeProvider>((options, store, clock) =>
+            .Configure<IRevocableTicketStore, TimeProvider>((options, store, clock) =>
             {
                 options.SessionStore = store;
                 options.TimeProvider = clock;
             });
         builder.Services.AddOptions<CookieAuthenticationOptions>(PendingScheme)
-            .Configure<InMemoryTicketStore, TimeProvider>((options, store, clock) =>
+            .Configure<IRevocableTicketStore, TimeProvider>((options, store, clock) =>
             {
                 options.SessionStore = store;
                 options.TimeProvider = clock;
@@ -125,6 +125,7 @@ internal sealed class IdentityConfiguration
     public bool DevelopmentEnabled { get; }
     public bool MicrosoftEnabled { get; }
     public bool GoogleEnabled { get; }
+    public IReadOnlyList<string> IncompleteProviders => incompleteProviders;
 
     public bool IsDisabledProviderPath(PathString path) =>
         (!MicrosoftEnabled && (path.Equals("/api/auth/signin/microsoft") || path.Equals("/signin-microsoft")))
@@ -150,7 +151,10 @@ internal sealed class IdentityConfiguration
         var id = configuration[$"Identity:{provider}:ClientId"];
         var secret = configuration[$"Identity:{provider}:ClientSecret"];
         if (string.IsNullOrWhiteSpace(id) != string.IsNullOrWhiteSpace(secret))
-            throw new InvalidOperationException($"Both client ID and client secret are required for {provider}.");
+        {
+            incompleteProviders.Add(provider);
+            return false;
+        }
         return !string.IsNullOrWhiteSpace(id);
     }
 
@@ -262,8 +266,12 @@ internal sealed class IdentityConfiguration
             var subject = pending.Principal?.FindFirstValue(IdentityClaims.SubjectHash);
             if (issuer is null || subject is null) return Results.Ok(new { state = "anonymous" });
             var account = coordinator.FindIdentityAccount(issuer, subject);
-            return Results.Ok(new { state = account is null ? "age-required" :
-                account.DeletedAt is not null ? "recovery-required" : "complete-signin" });
+            return Results.Ok(new
+            {
+                state = account is null
+                    ? coordinator.IdentityCapacityFull() ? "capacity-full" : "age-required"
+                    : account.DeletedAt is not null ? "recovery-required" : "complete-signin"
+            });
         });
         app.MapPost("/api/auth/signin/{provider}", async (string provider, HttpContext context,
             IdentityConnections connections) =>
@@ -309,6 +317,7 @@ internal sealed class IdentityConfiguration
             var account = coordinator.FindIdentityAccount(issuer, subject);
             if (account is null || account.DeletedAt is not null || account.AgeConfirmedAt is null)
                 return Results.Conflict(new { error = "SignInNotReady" });
+            account = coordinator.CreateIdentityAccount(issuer, subject);
             await RotateAsync(context, AccountPrincipal(account));
             return Results.Ok(new { success = true });
         }).RequireRateLimiting(SignInRateLimit);
@@ -363,7 +372,7 @@ internal sealed class IdentityConfiguration
             if (session is not null) connections.AbortSession(session);
             return Results.Ok(new { success = true });
         });
-        app.MapPost("/api/auth/sessions/revoke-all", async (HttpContext context, InMemoryTicketStore tickets,
+        app.MapPost("/api/auth/sessions/revoke-all", async (HttpContext context, IRevocableTicketStore tickets,
             IdentityConnections connections, RaidCoordinator coordinator) =>
         {
             var accountId = context.User.FindFirstValue(IdentityClaims.AccountId)!;
@@ -384,7 +393,7 @@ internal sealed class IdentityConfiguration
             return Results.Ok(new { success = true });
         }).RequireAuthorization(AccountPolicy);
         app.MapDelete("/api/auth/account", async (HttpContext context, RaidCoordinator coordinator,
-            InMemoryTicketStore tickets, IdentityConnections connections) =>
+            IRevocableTicketStore tickets, IdentityConnections connections) =>
         {
             var accountId = context.User.FindFirstValue(IdentityClaims.AccountId)!;
             var generation = IdentityClaims.Generation(context.User);

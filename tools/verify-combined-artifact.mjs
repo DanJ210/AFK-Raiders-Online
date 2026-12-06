@@ -16,6 +16,7 @@ const indexPath = requireFile('wwwroot', 'index.html')
 requireFile('AFKRaiders.Server.dll')
 requireFile('AFKRaiders.Server.deps.json')
 requireFile('appsettings.json')
+requireFile('afk-migrate')
 
 const index = readFileSync(indexPath, 'utf8')
 assert.match(index, /<div[^>]+id=["']app["']/, 'The deployed root is not the Vue application')

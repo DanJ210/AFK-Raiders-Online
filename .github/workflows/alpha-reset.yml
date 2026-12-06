@@ -1,0 +1,97 @@
+name: Alpha reset
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_accounts:
+        description: Keep provider identities/accounts and require fresh Raider provisioning on next sign-in
+        required: true
+        default: false
+        type: boolean
+      confirmation:
+        description: Type RESET_ALPHA_GAME_STATE
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: afk-raiders-live-database
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    if: github.event.inputs.confirmation == 'RESET_ALPHA_GAME_STATE'
+    runs-on: ubuntu-latest
+    environment:
+      name: live-test-database
+    steps:
+      - name: Check out
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Azure login
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          auth-type: SERVICE_PRINCIPAL
+
+      - name: Quiesce app, reset game state and restore one replica
+        env:
+          ConnectionStrings__AfkRaidersSql: >-
+            Server=tcp:${{ vars.AZURE_SQL_SERVER }}.database.windows.net,1433;
+            Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};
+            Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_CONTAINER_APP_NAME: ${{ vars.AZURE_CONTAINER_APP_NAME }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$AZURE_RESOURCE_GROUP" || { echo "::error::AZURE_RESOURCE_GROUP is required"; exit 1; }
+          test -n "$AZURE_CONTAINER_APP_NAME" || { echo "::error::AZURE_CONTAINER_APP_NAME is required"; exit 1; }
+          active_revision="$(az containerapp revision list \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --query "[?properties.active].name | [0]" \
+            -o tsv)"
+          test -n "$active_revision" || { echo "::error::No active Container App revision found"; exit 1; }
+          restore_revision() {
+            az containerapp revision activate \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --name "$AZURE_CONTAINER_APP_NAME" \
+              --revision "$active_revision" \
+              --output none
+          }
+          trap restore_revision EXIT
+          az containerapp revision deactivate \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "$AZURE_CONTAINER_APP_NAME" \
+            --revision "$active_revision" \
+            --output none
+          for attempt in {1..30}; do
+            replicas="$(az containerapp replica list \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --name "$AZURE_CONTAINER_APP_NAME" \
+              --revision "$active_revision" \
+              --query "length(@)" \
+              -o tsv)"
+            test "$replicas" = "0" && break
+            sleep 2
+          done
+          test "$replicas" = "0" || { echo "::error::Revision replicas did not terminate"; exit 1; }
+          dotnet run --project tools/AFKRaiders.AlphaReset/AFKRaiders.AlphaReset.csproj -- \
+            --confirm RESET_ALPHA_GAME_STATE \
+            --keep-accounts ${{ github.event.inputs.keep_accounts }}
+          restore_revision
+          trap - EXIT
+          printf 'Alpha reset completed with the active revision deactivated; that revision was restored.\n' >> "$GITHUB_STEP_SUMMARY"

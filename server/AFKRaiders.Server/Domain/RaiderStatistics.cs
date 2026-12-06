@@ -444,6 +444,28 @@ public sealed class RaiderStatistics : ITransactionalAggregate
         Economy,
         ShieldStreaks);
 
+    internal RaiderStatisticsDurableState CaptureDurable() => new(
+        new Dictionary<string, DangerStatsView>(byDanger, StringComparer.Ordinal),
+        settledRaids.ToArray(),
+        InitialAssetValue,
+        InitialWeaponCount,
+        Since,
+        Economy,
+        ShieldStreaks);
+
+    internal void RestoreDurable(RaiderStatisticsDurableState state)
+    {
+        byDanger.Clear();
+        foreach (var value in state.ByDanger) byDanger.Add(value.Key, value.Value);
+        settledRaids.Clear();
+        settledRaids.AddRange(state.SettledRaids);
+        InitialAssetValue = state.InitialAssetValue;
+        InitialWeaponCount = state.InitialWeaponCount;
+        Since = state.Since;
+        Economy = state.Economy;
+        ShieldStreaks = state.ShieldStreaks;
+    }
+
     void ITransactionalAggregate.RestoreState(object snapshot)
     {
         var state = (RaiderStatisticsSnapshot)snapshot;
@@ -477,3 +499,12 @@ public sealed class RaiderStatistics : ITransactionalAggregate
         EconomyStatsView Economy,
         ShieldStreakView ShieldStreaks);
 }
+
+internal sealed record RaiderStatisticsDurableState(
+    IReadOnlyDictionary<string, DangerStatsView> ByDanger,
+    IReadOnlyList<SettledRaidRecord> SettledRaids,
+    int InitialAssetValue,
+    int InitialWeaponCount,
+    DateTimeOffset? Since,
+    EconomyStatsView Economy,
+    ShieldStreakView ShieldStreaks);

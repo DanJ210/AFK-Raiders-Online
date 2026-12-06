@@ -18,6 +18,7 @@ test('Microsoft-only configuration renders Microsoft but no Google sign-in butto
       providers: { microsoft: true, google: false },
       connecting: false,
       serverReady: true,
+      authState: 'anonymous',
       signInProvider: () => {},
     }),
   }))
@@ -32,11 +33,25 @@ test('Google remains independently optional', async () => {
       providers: { microsoft: false, google: true },
       connecting: false,
       serverReady: true,
+      authState: 'anonymous',
       signInProvider: () => {},
     }),
   }))
   assert.match(html, /Continue with Google/)
   assert.doesNotMatch(html, /Continue with Microsoft/)
+})
+
+test('a completed provider sign-in renders the full-alpha state without account controls', async () => {
+  const panel = app.match(/<template v-if="authState === 'capacity-full'">[\s\S]*?<\/template>/)[0]
+  const { code } = compile(panel, { mode: 'function', prefixIdentifiers: true })
+  const render = new Function('Vue', code)(Vue)
+  const html = await renderToString(Vue.createSSRApp({
+    render,
+    setup: () => ({ authState: 'capacity-full', connecting: false, endSession: () => {} }),
+  }))
+  assert.match(html, /Alpha is full — try again later\./)
+  assert.match(html, /Sign-in succeeded/)
+  assert.doesNotMatch(html, /Age confirmation|Continue with Microsoft/)
 })
 
 test('runtime header and Production identity-only account controls render without gameplay', async () => {
@@ -54,6 +69,7 @@ test('runtime header and Production identity-only account controls render withou
       setup: () => ({
         gameplayEnabled: false, serverEnvironment: 'PRODUCTION',
         session: {}, handlerProjection: { displayName }, error: '', endSession: () => {},
+        serverPersistence: 'SQLSERVER',
       }),
     }))
     assert.match(html, /IDENTITY ONLY \/ PRODUCTION/)
@@ -68,6 +84,7 @@ test('runtime header and Production identity-only account controls render withou
     setup: () => ({
       gameplayEnabled: true, serverEnvironment: 'LIVETESTING', session: {},
       activeTab: 'comms', commsUnread: false, handlerProjection: {}, stashCount: 0, selectMobileTab: () => {},
+      serverPersistence: 'SQLSERVER',
     }),
   }))
   assert.match(html, /AUTONOMOUS DUTY \/ LIVETESTING/)

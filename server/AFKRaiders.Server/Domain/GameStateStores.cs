@@ -105,6 +105,19 @@ internal interface IGameStateStore
         StorageCheckpoint checkpoint = StorageCheckpoint.All);
 }
 
+internal interface IActiveRaidRecoveryStore
+{
+    IReadOnlyList<ActiveRaidRecovery> PendingRaidRecoveries { get; }
+    string PersistenceName { get; }
+}
+
+internal sealed record ActiveRaidRecovery(
+    string RaiderId,
+    string RaidId,
+    string RecoveryToken,
+    DateTimeOffset StartedAtUtc,
+    bool DutyEnabled);
+
 [Flags]
 internal enum StorageCheckpoint
 {
@@ -129,6 +142,13 @@ internal interface ITransactionalStateStore
     void Restore(object snapshot);
     void Clear();
 }
+
+internal interface IPersistentStateStore
+{
+    IReadOnlyList<PersistentStateEntry> PersistentEntries();
+}
+
+internal sealed record PersistentStateEntry(object Key, object Value);
 
 internal interface ITransactionalAggregate
 {
@@ -308,6 +328,19 @@ internal sealed class InMemoryGameStateStore : IGameStateStore
     public IDomainLedgerStore Ledger => ledger;
     public IRequestReceiptStore RequestReceipts => receipts;
     public IPrivateEventStore PrivateEvents => events;
+    internal InMemoryAccountStore AccountStorage => accounts;
+    internal InMemoryInventoryStore InventoryStorage => inventory;
+    internal InMemoryBalanceStore BalanceStorage => balances;
+    internal InMemoryRequestReceiptStore ReceiptStorage => receipts;
+    internal IPersistentStateStore RaiderStorage<TState>() =>
+        (IPersistentStateStore)Raiders<TState>();
+    internal IPersistentStateStore RaiderStorage(Type stateType) =>
+        (IPersistentStateStore)raiderStores[stateType];
+    internal IPersistentStateStore StockStorage<TKey, TStock>()
+        where TKey : notnull =>
+        (IPersistentStateStore)SharedStock<TKey, TStock>();
+    internal IPersistentStateStore StockStorage(Type keyType, Type stockType) =>
+        (IPersistentStateStore)stockStores[(keyType, stockType)];
 
     public IRaiderStateStore<TState> Raiders<TState>()
     {
@@ -553,8 +586,8 @@ internal sealed class InMemoryAccountStore : IAccountStore
     {
         var existing = FindByAccountId(account.AccountId)
             ?? throw new InvalidOperationException("Account does not exist.");
-        if (existing.Slot != account.Slot || existing.AccessTokenHash != account.AccessTokenHash)
-            throw new InvalidOperationException("Account slot and token cannot be changed.");
+        if (existing.Slot != account.Slot)
+            throw new InvalidOperationException("Account slot cannot be changed.");
         if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null
             && accountsByProvider.TryGetValue((account.ProviderIssuer, account.ProviderSubjectHash), out var owner)
             && owner.AccountId != account.AccountId)
@@ -562,7 +595,8 @@ internal sealed class InMemoryAccountStore : IAccountStore
         if (existing.ProviderIssuer is not null && existing.ProviderSubjectHash is not null)
             accountsByProvider.Remove((existing.ProviderIssuer, existing.ProviderSubjectHash));
         accountsBySlot[account.Slot] = account;
-        accountsByToken[account.AccessTokenHash] = account;
+        accountsByToken.Remove(existing.AccessTokenHash);
+        accountsByToken.Add(account.AccessTokenHash, account);
         if (account.ProviderIssuer is not null && account.ProviderSubjectHash is not null)
             accountsByProvider[(account.ProviderIssuer, account.ProviderSubjectHash)] = account;
     }
@@ -597,7 +631,7 @@ internal sealed class InMemoryAccountStore : IAccountStore
 }
 
 internal sealed class InMemoryRaiderStateStore<TState>
-    : IRaiderStateStore<TState>, ITransactionalStateStore
+    : IRaiderStateStore<TState>, ITransactionalStateStore, IPersistentStateStore
 {
     private readonly Dictionary<string, TState> states = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> slots = new(StringComparer.Ordinal);
@@ -658,6 +692,9 @@ internal sealed class InMemoryRaiderStateStore<TState>
         slots.Clear();
         ordered.Clear();
     }
+
+    public IReadOnlyList<PersistentStateEntry> PersistentEntries() =>
+        states.Select(entry => new PersistentStateEntry(entry.Key, entry.Value!)).ToArray();
 }
 
 internal sealed class InMemoryWorldStateStore<TState>
@@ -698,7 +735,7 @@ internal sealed class InMemoryWorldStateStore<TState>
 }
 
 internal sealed class InMemorySharedStockStore<TKey, TStock>
-    : ISharedStockStore<TKey, TStock>, ITransactionalStateStore
+    : ISharedStockStore<TKey, TStock>, ITransactionalStateStore, IPersistentStateStore
     where TKey : notnull
 {
     private readonly Dictionary<TKey, TStock> stocks = [];
@@ -724,6 +761,9 @@ internal sealed class InMemorySharedStockStore<TKey, TStock>
     }
 
     public void Clear() => stocks.Clear();
+
+    public IReadOnlyList<PersistentStateEntry> PersistentEntries() =>
+        stocks.Select(entry => new PersistentStateEntry(entry.Key, entry.Value!)).ToArray();
 }
 
 internal sealed class InMemoryInventoryStore : IInventoryStore
@@ -905,6 +945,13 @@ internal sealed class InMemoryRequestReceiptStore : IRequestReceiptStore
         foreach (var key in receipts.Keys.Where(key => key.AccountId == accountId).ToArray())
             receipts.Remove(key);
     }
+
+    internal void Import(
+        string accountId,
+        string requestKind,
+        string requestId,
+        string json) =>
+        receipts[(accountId, requestKind, requestId)] = json;
 
     public IReadOnlyDictionary<
         (string AccountId, string Kind, string RequestId), string> Snapshot() =>

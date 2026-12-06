@@ -27,7 +27,13 @@ internal static class IdentityClaims
             ? value : null;
 }
 
-public sealed class InMemoryTicketStore(TimeProvider time) : ITicketStore
+public interface IRevocableTicketStore : ITicketStore
+{
+    void RevokeAccount(string accountId);
+    bool HasSession(string accountId, string sessionId);
+}
+
+public sealed class InMemoryTicketStore(TimeProvider time) : IRevocableTicketStore
 {
     private readonly object gate = new();
     private readonly Dictionary<string, byte[]> tickets = new(StringComparer.Ordinal);

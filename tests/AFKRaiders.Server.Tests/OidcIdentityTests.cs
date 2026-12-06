@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
@@ -24,6 +25,27 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class OidcIdentityTests
 {
+    [Theory]
+    [InlineData("Microsoft", true)]
+    [InlineData("Microsoft", false)]
+    [InlineData("Google", true)]
+    [InlineData("Google", false)]
+    public async Task PartialProviderConfigurationDisablesProviderWarnsOnceAndStarts(
+        string provider, bool clientIdPresent)
+    {
+        await using var factory = new PartialProviderFactory(provider, clientIdPresent);
+        using var client = factory.CreateClient(ClientOptions());
+
+        var providers = await client.GetFromJsonAsync<JsonElement>("/api/auth/providers");
+
+        Assert.False(providers.GetProperty(provider.ToLowerInvariant()).GetBoolean());
+        var warning = Assert.Single(factory.Warnings.Entries);
+        Assert.Equal("Identity providers disabled because required settings are incomplete: {Providers}.", warning);
+        Assert.DoesNotContain("test-only-client-id", warning, StringComparison.Ordinal);
+        Assert.DoesNotContain("test-only-client-secret", warning, StringComparison.Ordinal);
+        Assert.Equal(provider, Assert.Single(factory.Warnings.Providers));
+    }
+
     [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
@@ -191,6 +213,50 @@ public sealed class OidcIdentityTests
         Assert.NotNull(coordinator.FindIdentityAccount(factory.Google.Issuer, subjectHash));
     }
 
+    [Fact]
+    public async Task FullAlphaStillCompletesProviderSignInButShowsCapacityState()
+    {
+        await using var factory = new OidcFactory(environment: "Development", liveRaiderCap: 2);
+        var coordinator = factory.Services.GetRequiredService<RaidCoordinator>();
+        coordinator.CreateIdentityAccount("provider-one", "subject-one");
+        coordinator.CreateIdentityAccount("provider-two", "subject-two");
+        using var overflow = factory.CreateClient(ClientOptions());
+
+        using var pending = await SendAsync(
+            overflow, "/api/auth/development", new { slot = "raider-one" });
+
+        Assert.Equal(HttpStatusCode.OK, pending.StatusCode);
+        Assert.Equal("capacity-full", await SessionState(overflow));
+        Assert.Equal(HttpStatusCode.OK,
+            (await SendAsync(overflow, "/api/auth/signout", null)).StatusCode);
+        Assert.Equal("anonymous", await SessionState(overflow));
+    }
+
+    [Fact]
+    public void SoftDeletedAccountKeepsItsCapacityReservationDuringRecoveryWindow()
+    {
+        var clock = new CapacityClock(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var coordinator = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            liveRaiderCapacity: 1);
+        var account = coordinator.CreateIdentityAccount("issuer", "subject");
+
+        coordinator.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
+        Assert.True(coordinator.IdentityCapacityFull());
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.CreateIdentityAccount("other-issuer", "other-subject"));
+        var recovered = coordinator.RecoverIdentityAccount("issuer", "subject");
+
+        Assert.Equal(account.AccountId, recovered.AccountId);
+    }
+
+    private sealed class CapacityClock(DateTimeOffset now) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = now;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     [Theory]
     [InlineData("Microsoft")]
     [InlineData("Google")]
@@ -302,7 +368,8 @@ public sealed class OidcIdentityTests
 
     private sealed class OidcFactory(
         bool microsoftEnabled = true, bool googleEnabled = true, string? microsoftTenant = null,
-        string? azureIngressPeer = null, string? webRoot = null, string environment = "LiveTesting")
+        string? azureIngressPeer = null, string? webRoot = null, string environment = "LiveTesting",
+        int liveRaiderCap = 200)
         : WebApplicationFactory<Program>
     {
         public FakeProvider Microsoft { get; } = new("Microsoft", microsoftTenant);
@@ -314,6 +381,7 @@ public sealed class OidcIdentityTests
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("LiveTesting:Enabled", "true");
+            builder.UseSetting("Alpha:LiveRaiderCap", liveRaiderCap.ToString());
             builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
             if (azureIngressPeer is null) builder.UseSetting("Identity:PublicOrigin", "https://localhost");
             if (webRoot is not null) builder.UseWebRoot(webRoot);
@@ -323,6 +391,7 @@ public sealed class OidcIdentityTests
                 builder.UseSetting($"Identity:{name}:ClientId", enabled ? FakeProvider.ClientId : "");
                 builder.UseSetting($"Identity:{name}:ClientSecret", enabled ? "test-only-secret" : "");
             }
+
             builder.ConfigureServices(services =>
             {
                 services.AddSingleton<ILoggerProvider>(IngressLogs);
@@ -356,6 +425,52 @@ public sealed class OidcIdentityTests
                     });
                 }
             });
+        }
+    }
+
+    private sealed class PartialProviderFactory(string provider, bool clientIdPresent)
+        : WebApplicationFactory<Program>
+    {
+        public ProviderWarningLogProvider Warnings { get; } = new();
+
+        protected override void ConfigureWebHost(IWebHostBuilder builder)
+        {
+            builder.UseEnvironment("Production");
+            builder.UseSetting($"Identity:{provider}:ClientId",
+                clientIdPresent ? "test-only-client-id" : "");
+            builder.UseSetting($"Identity:{provider}:ClientSecret",
+                clientIdPresent ? "" : "test-only-client-secret");
+            builder.ConfigureServices(services =>
+                services.AddSingleton<ILoggerProvider>(Warnings));
+        }
+    }
+
+    private sealed class ProviderWarningLogProvider : ILoggerProvider
+    {
+        public ConcurrentQueue<string> Entries { get; } = new();
+        public ConcurrentQueue<string> Providers { get; } = new();
+        public ILogger CreateLogger(string categoryName) => new WarningLogger(this);
+        public void Dispose() { }
+
+        private sealed class WarningLogger(ProviderWarningLogProvider owner) : ILogger
+        {
+            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+            public bool IsEnabled(LogLevel logLevel) => true;
+            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state,
+                Exception? exception, Func<TState, Exception?, string> formatter)
+            {
+                if (state is not IEnumerable<KeyValuePair<string, object?>> fields)
+                    return;
+                var values = fields.ToArray();
+                var format = values.FirstOrDefault(field => field.Key == "{OriginalFormat}").Value as string;
+                if (format is null
+                    || !format.StartsWith("Identity providers disabled", StringComparison.Ordinal))
+                    return;
+                owner.Entries.Enqueue(format);
+                if (values.FirstOrDefault(field => field.Key == "Providers").Value is string providers)
+                    foreach (var name in providers.Split(',', StringSplitOptions.TrimEntries))
+                        owner.Providers.Enqueue(name);
+            }
         }
     }
 

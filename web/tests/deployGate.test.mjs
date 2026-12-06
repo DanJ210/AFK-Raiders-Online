@@ -64,15 +64,35 @@ test('deployment preserves secrets and unrelated settings while selecting Produc
   assert.match(update, /az containerapp update/)
   const flags = [...update.matchAll(/--([a-z-]+)/g)].map(match => match[1])
   assert.deepEqual(flags, ['resource-group', 'name', 'image', 'set-env-vars', 'output'])
-  assert.match(update, /--set-env-vars ASPNETCORE_ENVIRONMENT=Production DOTNET_ENVIRONMENT=Production Identity__DevelopmentSignInEnabled=false/)
+  assert.match(update, /ASPNETCORE_ENVIRONMENT=Production/)
+  assert.match(update, /DOTNET_ENVIRONMENT=Production/)
+  assert.match(update, /Identity__DevelopmentSignInEnabled=false/)
+  assert.match(update, /Persistence__SqlEngine=SqlServer/)
+  assert.match(update, /ConnectionStrings__AfkRaidersSql=/)
   assert.match(update, /--output none/)
   assert.doesNotMatch(workflow, /az containerapp (?:secret|create|delete)|--(?:yaml|replace-env-vars|remove-env-vars)/)
   assert.match(workflow, /node deployment\/verify-live-identity\.mjs "https:\/\/\$fqdn"/)
+  assert.match(workflow, /needs: migrate/)
+  assert.match(workflow, /live-test-database/)
+  assert.match(workflow, /afk-migrate --connection/)
+  assert.match(workflow, /group: afk-raiders-live-database/)
+  assert.match(workflow, /chmod \+x deployment\/afk-migrate/)
   const ci = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   assert.match(ci, /cp tools\/verify-live-identity\.mjs artifacts\/combined\/verify-live-identity\.mjs/)
+  assert.doesNotMatch(ci, /secrets\.SQL_TEST_SA_PASSWORD/)
 })
 
-function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabled: false },
+test('alpha reset shares deployment serialization and deactivates the active revision', () => {
+  const reset = readFileSync(new URL('../../.github/workflows/alpha-reset.yml', import.meta.url), 'utf8')
+  assert.match(reset, /group: afk-raiders-live-database/)
+  assert.match(reset, /cancel-in-progress: false/)
+  assert.match(reset, /az containerapp revision deactivate/)
+  assert.match(reset, /az containerapp replica list/)
+  assert.match(reset, /az containerapp revision activate/)
+  assert.doesNotMatch(reset, /--max-replicas 0/)
+})
+
+function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabled: false, statePersistence: 'SqlServer' },
   providers = { microsoft: true, development: false }, status = 200) {
   return async (url, options) => {
     assert.equal(url.origin, 'https://example.test')
@@ -86,7 +106,9 @@ test('identity smoke requires reachable HTTPS Microsoft discovery and a protecte
   await assert.rejects(verifyLiveIdentity('http://example.test', smokeFetch()), /HTTPS origin/)
   await assert.rejects(verifyLiveIdentity('https://example.test', smokeFetch(undefined, undefined, 400)), /HTTP 200/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
-    smokeFetch({ environment: 'LiveTesting', gameplayEndpointsEnabled: true })), /Production/)
+    smokeFetch({ environment: 'LiveTesting', gameplayEndpointsEnabled: true, statePersistence: 'SqlServer' })), /Production/)
+  await assert.rejects(verifyLiveIdentity('https://example.test',
+    smokeFetch({ environment: 'Production', gameplayEndpointsEnabled: false, statePersistence: 'InMemory' })), /SQL durability/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
     smokeFetch(undefined, { microsoft: false, development: false })), /Microsoft/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
