@@ -62,9 +62,9 @@ and run this in the application database. Replace the bracketed principal with
 the exact Container App name shown for its system-assigned identity.
 
 ```sql
-CREATE USER [<container-app-name>] FROM EXTERNAL PROVIDER;
-ALTER ROLE db_datareader ADD MEMBER [<container-app-name>];
-ALTER ROLE db_datawriter ADD MEMBER [<container-app-name>];
+CREATE USER [afk-raiders-live-test] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_datareader ADD MEMBER [afk-raiders-live-test];
+ALTER ROLE db_datawriter ADD MEMBER [afk-raiders-live-test];
 ```
 
 Do not grant `db_owner` or `db_ddladmin` to the running app. The application
@@ -74,10 +74,10 @@ The GitHub migration identity is separate. After setting the protected
 `live-test-database` environment's OIDC service principal, run:
 
 ```sql
-CREATE USER [<github-oidc-service-principal-display-name>] FROM EXTERNAL PROVIDER;
-ALTER ROLE db_datareader ADD MEMBER [<github-oidc-service-principal-display-name>];
-ALTER ROLE db_datawriter ADD MEMBER [<github-oidc-service-principal-display-name>];
-ALTER ROLE db_ddladmin ADD MEMBER [<github-oidc-service-principal-display-name>];
+CREATE USER [AFK Raiders GitHub Live Test Deploy] FROM EXTERNAL PROVIDER;
+ALTER ROLE db_datareader ADD MEMBER [AFK Raiders GitHub Live Test Deploy];
+ALTER ROLE db_datawriter ADD MEMBER [AFK Raiders GitHub Live Test Deploy];
+ALTER ROLE db_ddladmin ADD MEMBER [AFK Raiders GitHub Live Test Deploy];
 ```
 
 Verify the two users exist:
@@ -87,8 +87,8 @@ SELECT name, type_desc
 FROM sys.database_principals
 WHERE name IN
 (
-    N'<container-app-name>',
-    N'<github-oidc-service-principal-display-name>'
+    N'afk-raiders-live-test',
+    N'AFK Raiders GitHub Live Test Deploy'
 )
 ORDER BY name;
 ```
@@ -115,16 +115,27 @@ and Key Vault remain deferred. Production gameplay remains disabled by code.
 
 1. In GitHub **Settings > Environments**, create `live-test-database`.
 2. Require at least one designer/operator approval.
-3. Add repository variables used by the workflow:
+3. Add these variables to the `live-test-database` environment:
+   - `AZURE_RESOURCE_GROUP`
    - `AZURE_CLIENT_ID`
    - `AZURE_TENANT_ID`
    - `AZURE_SUBSCRIPTION_ID`
    - `AZURE_SQL_SERVER`
    - `AZURE_SQL_DATABASE`
-4. `AZURE_SQL_SERVER` is the logical server name without
+4. Add `AZURE_SQL_SERVER` and `AZURE_SQL_DATABASE` to the `live-test`
+   environment as well. That environment uses the same values when it updates
+   the Container App connection string.
+5. `AZURE_SQL_SERVER` is the logical server name without
    `.database.windows.net`.
-5. SQL-container CI uses an ephemeral, CI-only throwaway password embedded in
+6. SQL-container CI uses an ephemeral, CI-only throwaway password embedded in
    the workflow. It has no repository or production privileges.
+
+The GitHub migration identity needs `SQL Server Contributor` at the logical
+SQL server scope. The deploy and reset workflows use that narrow control-plane
+permission to create one exact-IP firewall rule for each GitHub-hosted runner,
+wait for Azure SQL rule propagation when `40615` is returned, and remove the
+rule in an `always()` cleanup step. Do not leave a static runner-IP rule in
+place: GitHub-hosted runner addresses can change.
 
 The deploy workflow downloads the exact `afk-migrate` EF Core bundle produced
 by the matching CI run. Its approved `live-test-database` job applies the
@@ -152,10 +163,10 @@ stop/quiesce the live app in the approved operator window, then use an Azure
 CLI/Entra identity that has DML rights:
 
 ```powershell
-$env:ConnectionStrings__AfkRaidersSql = 'Server=tcp:<logical-server>.database.windows.net,1433;Initial Catalog=<database>;Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False'
-dotnet run --project tools\AFKRaiders.AlphaReset\AFKRaiders.AlphaReset.csproj -- `
-  --confirm RESET_ALPHA_GAME_STATE `
-  --keep-accounts false
+$env:ConnectionStrings__AfkRaidersSql = 'Server=tcp:afk-raiders-online-server.database.windows.net,1433;Initial Catalog=afk-raiders-online-database;Authentication=Active Directory Default;Encrypt=Mandatory;TrustServerCertificate=False'
+>> dotnet run --project tools\AFKRaiders.AlphaReset\AFKRaiders.AlphaReset.csproj -- `
+>>   --confirm RESET_ALPHA_GAME_STATE `
+>>   --keep-accounts false
 ```
 
 Set `--keep-accounts true` to retain provider identities/accounts while wiping
