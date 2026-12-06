@@ -2,12 +2,14 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ### S6-3 - Azure SQL foundation, durable accounts/Raider state and live cap (2026-12-05)
 
-- **Status:** Locally implemented and verified; stopped uncommitted for
-  designer review. No deployment, commit or push.
+- **Status:** Locally implemented and verified; Azure SQL migration and
+  Production Container App deployment were smoke-verified on 2026-12-06.
+  Per-run SQL firewall lifecycle hardening is implemented locally and awaits
+  commit/push before its next end-to-end workflow check.
 - **S6-2 dependency:** Microsoft S6-2 is **COMPLETE** for the designer-verified
   live sign-in, sign-out, revoke-all and delete-account flow (2026-12-05).
   Google remains deferred.
@@ -38,13 +40,21 @@ Last updated: 2026-12-05
   `git diff --check` passed. The explicit eight-seed/24h/four-policy parity
   matrix still hashes to
   `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Live deployment verification (2026-12-06):** GitHub Actions migration and
+  deploy jobs passed for the combined-release artifact, the active Container
+  App revision was healthy at 100% traffic, and the HTTPS smoke reported
+  Production, SQL Server persistence, Microsoft enabled, development sign-in
+  disabled and gameplay disabled. The manual one-IP runner rule was removed.
+  The deployment and reset workflows now create and clean one exact-IP rule
+  per run; focused workflow tests pass locally.
 - **Review caveat:** the warm app is quiesced by the reset workflow; the
   persistence path still reloads whole aggregate tables for each S6-3 commit.
   The 200-Raider local probe fits the 30-second pulse, but the 5,000-Raider
   linear estimate does not. Production gameplay remains OFF.
-- **Exact next action:** designer reviews [S6-3-report.md](S6-3-report.md) and
-  [S6-3-setup.md](S6-3-setup.md), approves or revises the S1 tier, then only
-  after approval authorizes the protected migration/deployment and live checks.
+- **Exact next action:** commit and push the per-run firewall workflow
+  hardening, run the protected migration/deployment once more, verify the
+  temporary rule is absent afterward, then resume the remaining S6-3 designer
+  review and live checks without enabling Production gameplay.
 
 ### S6-2e - Ingress HTTPS and Production identity (2026-12-05)
 

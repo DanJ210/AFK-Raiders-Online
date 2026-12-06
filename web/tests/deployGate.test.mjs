@@ -58,6 +58,18 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
 })
 
+test('deployment and reset use temporary per-run Azure SQL firewall rules', () => {
+  const reset = readFileSync(new URL('../../.github/workflows/alpha-reset.yml', import.meta.url), 'utf8')
+    .replace(/\r\n/g, '\n')
+  for (const candidate of [workflow, reset]) {
+    assert.match(candidate, /GitHubActions_\$\{GITHUB_RUN_ID\}_\$\{GITHUB_RUN_ATTEMPT\}/)
+    assert.match(candidate, /az sql server firewall-rule create/)
+    assert.match(candidate, /if: \$\{\{ always\(\) && steps\.sql_firewall\.outcome == 'success' \}\}/)
+    assert.match(candidate, /az sql server firewall-rule delete/)
+    assert.match(candidate, /grep -q '40615'/)
+  }
+})
+
 test('deployment preserves secrets and unrelated settings while selecting Production', () => {
   const update = workflow.split('      - name: Deploy exact tested image\n')[1]
     .split('\n      - name: ')[0]
