@@ -47,6 +47,13 @@ Last updated: 2026-12-06
   disabled and gameplay disabled. The manual one-IP runner rule was removed.
   The deployment and reset workflows now create and clean one exact-IP rule
   per run; focused workflow tests pass locally.
+- **PR #13 review verification (2026-12-06):** firewall cleanup now runs after
+  failed or cancelled creation attempts in both workflows, reconstructing the
+  deterministic rule name when step output is unavailable. The focused
+  deployment/reset suite passed **14/14** in a Debian Node 24 container,
+  including 40615-then-success retries, non-firewall failures, exhaustion,
+  creation-then-failure cleanup, and deletion-call assertions. No product or
+  gameplay decision is open.
 - **Review caveat:** the warm app is quiesced by the reset workflow; the
   persistence path still reloads whole aggregate tables for each S6-3 commit.
   The 200-Raider local probe fits the 30-second pulse, but the 5,000-Raider

@@ -69,9 +69,10 @@ jobs:
           set -euo pipefail
           test -n "$AZURE_RESOURCE_GROUP" || { echo "::error::AZURE_RESOURCE_GROUP is required"; exit 1; }
           test -n "${{ vars.AZURE_SQL_SERVER }}" || { echo "::error::AZURE_SQL_SERVER is required"; exit 1; }
+          rule_name="GitHubActions_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          printf 'rule_name=%s\n' "$rule_name" >> "$GITHUB_OUTPUT"
           runner_ip="$(curl --fail --silent --show-error --retry 3 https://api.ipify.org)"
           [[ "$runner_ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo "::error::GitHub runner IP is not an IPv4 address"; exit 1; }
-          rule_name="GitHubActions_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
           az sql server firewall-rule create \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --server "${{ vars.AZURE_SQL_SERVER }}" \
@@ -79,7 +80,6 @@ jobs:
             --start-ip-address "$runner_ip" \
             --end-ip-address "$runner_ip" \
             --output none
-          printf 'rule_name=%s\n' "$rule_name" >> "$GITHUB_OUTPUT"
 
       - name: Apply protected EF Core migration before image update
         env:
@@ -112,15 +112,16 @@ jobs:
           printf 'Protected Azure SQL migration completed before any image update.\n' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Remove temporary Azure SQL firewall rule
-        if: ${{ always() && steps.sql_firewall.outcome == 'success' }}
+        if: ${{ always() && steps.sql_firewall.outcome != 'skipped' }}
         env:
           SQL_FIREWALL_RULE_NAME: ${{ steps.sql_firewall.outputs.rule_name }}
         shell: bash
         run: |
+          rule_name="${SQL_FIREWALL_RULE_NAME:-GitHubActions_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}}"
           az sql server firewall-rule delete \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --server "${{ vars.AZURE_SQL_SERVER }}" \
-            --name "$SQL_FIREWALL_RULE_NAME" \
+            --name "$rule_name" \
             --output none
 
   deploy:
