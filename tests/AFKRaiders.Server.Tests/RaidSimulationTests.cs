@@ -67,6 +67,28 @@ public sealed class RaidSimulationTests
     }
 
     [Fact]
+    public void DurableCheckpointRestoresTheGeneratedWorldItemsNotOnlyOwnershipFlags()
+    {
+        var original = new RaidSimulation("generated-items", Start, 17, danger: "Low");
+        original.AddAutonomousRaider("one", "raider-one", Start);
+        original.AddAutonomousRaider("two", "raider-two", Start);
+        original.Advance(Start.AddMinutes(3));
+        var expectedCustody = JsonSerializer.Serialize(
+            original.CaptureDurableItemCustody().OrderBy(item => item.ItemInstanceId));
+
+        var restored = new RaidSimulation("generated-items", Start, 17, danger: "Low");
+        restored.RestoreDurableState(original.CaptureDurableState());
+
+        Assert.Equal(
+            expectedCustody,
+            JsonSerializer.Serialize(
+                restored.CaptureDurableItemCustody().OrderBy(item => item.ItemInstanceId)));
+        Assert.Equal(
+            JsonSerializer.Serialize(original.Project("one", Start.AddMinutes(3)).Events),
+            JsonSerializer.Serialize(restored.Project("one", Start.AddMinutes(3)).Events));
+    }
+
+    [Fact]
     public void SimultaneousArrivalsJoinOneWindowBeforeResolution()
     {
         var simulation = Create(0);

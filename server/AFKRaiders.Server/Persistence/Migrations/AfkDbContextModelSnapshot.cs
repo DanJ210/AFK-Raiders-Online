@@ -17,7 +17,7 @@ namespace AFKRaiders.Server.Persistence.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.0")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -105,6 +105,19 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     b.Property<bool>("DutyEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PreAdmissionBalanceJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionInventoryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionRaiderStateJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionRaiderStateType")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<string>("RaidId")
                         .IsRequired()
                         .HasMaxLength(128)
@@ -167,6 +180,102 @@ namespace AFKRaiders.Server.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.DomainLedgerEntryEntity", b =>
+                {
+                    b.Property<string>("EntryId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset>("AtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("BankedSignalDelta")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CoinDelta")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("FreeSignalDelta")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemInstanceId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("RaiderId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("TransactionId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("EntryId");
+
+                    b.HasIndex("ItemInstanceId")
+                        .HasFilter("[ItemInstanceId] IS NOT NULL");
+
+                    b.HasIndex("TransactionId");
+
+                    b.HasIndex("RaiderId", "AtUtc");
+
+                    b.ToTable("DomainLedgerEntries");
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.DomainTransactionEntity", b =>
+                {
+                    b.Property<string>("TransactionId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("AggregateId")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("AggregateType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("Author")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset>("CommittedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("OperationType")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("RulesVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.HasKey("TransactionId");
+
+                    b.HasIndex("AggregateType", "AggregateId", "CommittedAtUtc");
+
+                    b.ToTable("DomainTransactions");
+                });
+
             modelBuilder.Entity("AFKRaiders.Server.Persistence.InventoryStateEntity", b =>
                 {
                     b.Property<string>("RaiderId")
@@ -186,6 +295,39 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     b.HasKey("RaiderId");
 
                     b.ToTable("InventoryStates");
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.RaidSettlementReceiptEntity", b =>
+                {
+                    b.Property<string>("SettlementId")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("RaidId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<string>("RaiderId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("SettledAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("SettlementId");
+
+                    b.HasIndex("RaidId", "RaiderId")
+                        .IsUnique();
+
+                    b.ToTable("RaidSettlementReceipts");
                 });
 
             modelBuilder.Entity("AFKRaiders.Server.Persistence.RaiderStateEntity", b =>
@@ -390,8 +532,78 @@ namespace AFKRaiders.Server.Persistence.Migrations
                         {
                             Id = 1,
                             RowVersion = new byte[0],
-                            SchemaVersion = "s6-3-v1"
+                            SchemaVersion = "s6-4-v1"
                         });
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.WorldCheckpointEntity", b =>
+                {
+                    b.Property<string>("RaidId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("BalanceExperimentArm")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Danger")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("FastPacing")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("InviteHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Revision")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RiskReward")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("RulesVersion")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<int>("Seed")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset>("StartedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("StateJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("StateType")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.Property<bool>("UseTableBackedLoot")
+                        .HasColumnType("bit");
+
+                    b.HasKey("RaidId");
+
+                    b.HasIndex("IsActive")
+                        .IsUnique()
+                        .HasFilter("[IsActive] = 1");
+
+                    b.HasIndex("Revision");
+
+                    b.ToTable("WorldCheckpoints");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
@@ -411,6 +623,15 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("DataProtectionKeys");
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.DomainLedgerEntryEntity", b =>
+                {
+                    b.HasOne("AFKRaiders.Server.Persistence.DomainTransactionEntity", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -96,7 +96,7 @@ public sealed class RaidCoordinator
         this.nextId = nextId ?? (() => Guid.NewGuid().ToString("N"));
         this.narrativeGenerator = narrativeGenerator ?? new TemplateNarrativeGenerator();
         nextAdmissionAt = time.GetUtcNow() + AdmissionPulse;
-        RecoverDurableRaiderState();
+        RecoverDurableState();
     }
 
     private RaiderInventoryState Inventory(HandlerState handler) =>
@@ -170,6 +170,20 @@ public sealed class RaidCoordinator
         handler.BalanceState = balanceStore.Get(handler.PlayerId);
     }
 
+    internal static void RestoreDurableRaiderState(
+        object target,
+        Type stateType,
+        string json)
+    {
+        if (!TryDeserializeDurableRaiderState(stateType, json, out var restored)
+            || restored is null
+            || target is not ITransactionalAggregate aggregate
+            || restored is not ITransactionalAggregate restoredAggregate)
+            throw new InvalidOperationException(
+                $"The pre-admission Raider state type '{stateType.FullName}' cannot be restored.");
+        aggregate.RestoreState(restoredAggregate.SnapshotState());
+    }
+
     internal static bool TrySerializeDurableStock(
         Type stockType, object stock, out string json)
     {
@@ -225,14 +239,45 @@ public sealed class RaidCoordinator
             return true;
         }, captureRollback, checkpoint);
 
-    private void RecoverDurableRaiderState()
+    private void RecoverDurableState()
     {
+        var recoveredRaids = new HashSet<string>(StringComparer.Ordinal);
+        var unreadableCheckpoints = new HashSet<string>(StringComparer.Ordinal);
+        if (stateStore is IDurableWorldCheckpointStore checkpoints)
+        {
+            foreach (var checkpoint in checkpoints.WorldCheckpoints.OrderBy(checkpoint => checkpoint.StartedAtUtc))
+            {
+                try
+                {
+                    var world = RestoreDurableWorldState(checkpoint);
+                    raids.Add(world.Simulation.RaidId, world);
+                    if (checkpoint.IsActive)
+                        raids.ActiveAutonomousRaidId = world.Simulation.RaidId;
+                    recoveredRaids.Add(world.Simulation.RaidId);
+                }
+                catch (WorldCheckpointCorruptionException)
+                {
+                    unreadableCheckpoints.Add(checkpoint.RaidId);
+                }
+            }
+        }
+
+        if (recoveredRaids.Count > 0)
+        {
+            var recoveryTime = time.GetUtcNow();
+            var revisions = new Dictionary<string, RaidRevision>(StringComparer.Ordinal);
+            AdvanceWorlds(recoveryTime, revisions);
+            RefreshAutonomousMembership(recoveryTime);
+            TryCloseAutonomousWorld(recoveryTime);
+        }
+
         if (stateStore is not IActiveRaidRecoveryStore recovery)
             return;
         var now = time.GetUtcNow();
         var pendingByRaider = recovery.PendingRaidRecoveries.ToDictionary(
             pending => pending.RaiderId, StringComparer.Ordinal);
         var needsRecovery = pendingByRaider.Count > 0
+            || unreadableCheckpoints.Count > 0
             || handlers.All().Any(handler => handler.RestoredPendingErrands.Count > 0)
             || handlers.All().Any(handler => handler.IsHome && handler.CurrentRaidId is not null);
         if (!needsRecovery) return;
@@ -240,6 +285,13 @@ public sealed class RaidCoordinator
         {
             foreach (var handler in handlers.All().ToArray())
             {
+                pendingByRaider.TryGetValue(handler.PlayerId, out var pending);
+                if (pending is not null
+                    && !recoveredRaids.Contains(pending.RaidId)
+                    && stateStore is IActiveRaidRecoveryStore recoveryStore)
+                {
+                    recoveryStore.RestorePreAdmissionState(pending);
+                }
                 handler.InventoryState = inventory.Get(handler.PlayerId);
                 handler.BalanceState = balances.Get(handler.PlayerId);
                 if (handler.IsHome && handler.CurrentRaidId is not null)
@@ -257,21 +309,33 @@ public sealed class RaidCoordinator
                         handler.RestoredPendingErrands,
                         recordPlanningDiagnostics: false);
                 }
-                if (!pendingByRaider.TryGetValue(handler.PlayerId, out var pending))
+                if (recoveredRaids.Contains(handler.CurrentRaidId ?? string.Empty)
+                    && raids.Find(handler.CurrentRaidId!) is { } recoveredWorld
+                    && recoveredWorld.Simulation.HasRaider(handler.PlayerId))
+                    continue;
+                if (pending is null && handler.IsHome)
                     continue;
                 handler.IsHome = true;
                 handler.CurrentRaidId = null;
-                handler.DutyEnabled = pending.DutyEnabled;
+                handler.DutyEnabled = pending?.DutyEnabled ?? handler.DutyEnabled;
                 handler.HomeAvailableAt = now + HomeInterval;
                 handler.HubErrandLabel = null;
-                var message = $"Raid {pending.RaidId} was voided after a server restart; committed home inventory and balances were restored.";
+                var raidId = pending?.RaidId ?? "unknown";
+                var recoveryToken = pending?.RecoveryToken ?? $"checkpoint:{handler.PlayerId}";
+                var message = pending is null
+                    ? $"Raid {raidId} checkpoint was unavailable after a server restart; committed home inventory and balances were restored."
+                    : $"Raid {raidId} was voided after a server restart because its checkpoint was unavailable; committed home inventory and balances were restored.";
                 handler.Events.Add(new HandlerEventView(
-                    handler.Events.Count + 1, now, "RestartRaidVoided", message));
+                    handler.Events.Count + 1, now, "RestartRaidCheckpointFallback", message));
                 AddJournalEntry(
-                    handler, null, now, "RestartRaidVoided", "Hub", message,
-                    $"recovery:void:{pending.RecoveryToken}");
+                    handler, null, now, "RestartRaidCheckpointFallback", "Hub", message,
+                    $"recovery:fallback:{recoveryToken}");
             }
-        }, checkpoint: StorageCheckpoint.RaiderState);
+        }, checkpoint: StorageCheckpoint.Inventory
+            | StorageCheckpoint.Balances
+            | StorageCheckpoint.Events
+            | StorageCheckpoint.RaiderState
+            | StorageCheckpoint.WorldState);
     }
 
     public EnrolledHandler EnrollHandler(string slot)
@@ -841,42 +905,63 @@ public sealed class RaidCoordinator
     {
         foreach (var raid in raids.All().OrderBy(raid => raid.Simulation.RaidId, StringComparer.Ordinal))
         {
-            if (raid.Simulation.Advance(at))
+            using var transaction = stateStore.BeginUnitOfWork(
+                checkpoint: StorageCheckpoint.Events
+                    | StorageCheckpoint.WorldState
+                    | StorageCheckpoint.RaiderState);
+            try
             {
+                if (!raid.Simulation.Advance(at))
+                {
+                    transaction.Rollback();
+                    continue;
+                }
+                foreach (var handler in handlers.All().Where(handler =>
+                             handler.CurrentRaidId == raid.Simulation.RaidId && !handler.IsHome))
+                    SyncRaidEventsToHandlerJournal(handler, raid.Simulation);
                 revisions[raid.Simulation.RaidId] =
                     new RaidRevision(raid.Simulation.RaidId, raid.Simulation.Revision);
+                transaction.Commit();
+            }
+            catch
+            {
+                transaction.Rollback();
+                throw;
             }
         }
     }
 
     private void AdmitEligibleRaiders(DateTimeOffset at, Dictionary<string, RaidRevision> revisions)
     {
-        foreach (var handler in EligibleHandlers(at))
+        var eligibleHandlers = EligibleHandlers(at).ToArray();
+        if (eligibleHandlers.Length == 0) return;
+        InTransaction(() =>
         {
-            if (raids.ActiveAutonomousRaidId is null)
+            foreach (var handler in eligibleHandlers)
             {
-                CreateAutonomousWorld(at);
-            }
-            if (raids.ActiveAutonomousRaidId is null) return;
+                if (raids.ActiveAutonomousRaidId is null)
+                    CreateAutonomousWorldCore(at);
+                if (raids.ActiveAutonomousRaidId is null) return;
 
-            var world = raids.Find(raids.ActiveAutonomousRaidId!)
-                ?? throw new InvalidOperationException("The active autonomous raid is missing.");
-            if (!world.Simulation.CanAdmit(at)) return;
-            var participantCount = world.Simulation.ParticipantCount;
-            if (participantCount >= RaidSimulation.MaxRaiders) return;
-            if (world.Simulation.Condition.Danger == "High")
-            {
-                if (IsBlockedFromHigh(handler, at))
+                var world = raids.Find(raids.ActiveAutonomousRaidId)
+                    ?? throw new InvalidOperationException("The active autonomous raid is missing.");
+                if (!world.Simulation.CanAdmit(at)) return;
+                var participantCount = world.Simulation.ParticipantCount;
+                if (participantCount >= RaidSimulation.MaxRaiders) return;
+                if (world.Simulation.Condition.Danger == "High")
                 {
-                    RecordHighBlock(handler, world.Simulation.RaidId, at);
-                    continue;
+                    if (IsBlockedFromHigh(handler, at))
+                    {
+                        RecordHighBlock(handler, world.Simulation.RaidId, at);
+                        continue;
+                    }
+                    RecordHighOffer(handler, world.Simulation.RaidId, at);
                 }
-                RecordHighOffer(handler, world.Simulation.RaidId, at);
+                AdmitToAutonomousWorldCore(handler, world, at);
+                revisions[world.Simulation.RaidId] =
+                    new RaidRevision(world.Simulation.RaidId, world.Simulation.Revision);
             }
-            AdmitToAutonomousWorld(handler, world, at);
-            revisions[world.Simulation.RaidId] =
-                new RaidRevision(world.Simulation.RaidId, world.Simulation.Revision);
-        }
+        });
     }
 
     private void TryStartAutonomousWorld(DateTimeOffset at)
@@ -1666,9 +1751,13 @@ public sealed class RaidCoordinator
             CoinsFromWeaponLiquidations = checked(
                 handler.Stats.Economy.CoinsFromWeaponLiquidations + totalCoins)
         };
-        var eventIds = result.LiquidatedWeapons.Select(item =>
+        var raiderTransactionId = $"{transactionId}:{handler.PlayerId}";
+        var sourceEventIds = result.LiquidatedWeapons.Select(item =>
             $"hub:weapon-liquidation:{transactionId}:{item.Weapon.InstanceId}").ToArray();
-        if (eventIds.Any(sourceEventId => ledger.Contains(handler.PlayerId, sourceEventId)))
+        var ledgerEventIds = sourceEventIds
+            .Select(sourceEventId => $"{handler.PlayerId}:{sourceEventId}")
+            .ToArray();
+        if (ledgerEventIds.Any(entryId => ledger.Contains(handler.PlayerId, entryId)))
             throw new InvalidOperationException($"Weapon liquidation transaction '{transactionId}' was already recorded.");
 
         handler.OwnedWeapons.Clear();
@@ -1676,8 +1765,9 @@ public sealed class RaidCoordinator
         handler.Coins = coinsAfter;
         handler.Stats.RecordEconomy(_ => economyAfter);
 
-        foreach (var (liquidation, sourceEventId) in result.LiquidatedWeapons.Zip(eventIds))
+        foreach (var (liquidation, eventIds) in result.LiquidatedWeapons.Zip(sourceEventIds.Zip(ledgerEventIds)))
         {
+            var (sourceEventId, ledgerEventId) = eventIds;
             var weapon = liquidation.Weapon;
             var text = Content.NarrationContent.Default.Format(
                 "hub.economy-weapon-liquidated",
@@ -1690,10 +1780,10 @@ public sealed class RaidCoordinator
                 handler.OwnedWeapons.Count,
                 handler.Coins);
             if (!ledger.TryAppend(new DomainLedgerEntry(
-                    sourceEventId,
+                    ledgerEventId,
                     handler.PlayerId,
                     $"account:{handler.PlayerId}",
-                    transactionId,
+                    raiderTransactionId,
                     "WeaponLiquidated",
                     at,
                     ItemInstanceId: weapon.InstanceId)))
@@ -2178,11 +2268,13 @@ public sealed class RaidCoordinator
         string text)
     {
         var sourceEventId = $"hub:preparation:{handler.HomeVisit}:{action}";
+        var ledgerTransactionId =
+            $"hub:preparation:{handler.PlayerId}:{handler.HomeVisit}:{action}";
         if (!ledger.TryAppend(new DomainLedgerEntry(
-                sourceEventId,
+                ledgerTransactionId,
                 handler.PlayerId,
                 $"account:{handler.PlayerId}",
-                sourceEventId,
+                ledgerTransactionId,
                 kind,
                 at)))
             return false;
@@ -3305,6 +3397,106 @@ public sealed class RaidCoordinator
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static bool FixedTimeEquals(string left, string right) =>
         CryptographicOperations.FixedTimeEquals(Convert.FromHexString(left), Convert.FromHexString(right));
+    private RaidState RestoreDurableWorldState(DurableWorldCheckpoint checkpoint)
+    {
+        try
+        {
+            if (!Enum.IsDefined(checkpoint.BalanceExperimentArm)
+                || checkpoint.StateType != typeof(RaidState).FullName
+                || checkpoint.RulesVersion != BalanceExperimentRules.RulesVersion(
+                    checkpoint.BalanceExperimentArm))
+                throw new InvalidOperationException(
+                    $"World checkpoint '{checkpoint.RaidId}' is incompatible with the current state or rules.");
+            var simulation = new RaidSimulation(
+                checkpoint.RaidId,
+                checkpoint.StartedAtUtc,
+                checkpoint.Seed,
+                narrator,
+                catalog,
+                useTableBackedLoot: checkpoint.UseTableBackedLoot,
+                fastPacing: checkpoint.FastPacing,
+                riskReward: checkpoint.RiskReward,
+                danger: checkpoint.Danger,
+                conditionMomentum: 0,
+                balanceExperimentArm: checkpoint.BalanceExperimentArm,
+                diaryAsideSelector: diaryAsideSelector);
+            simulation.RestoreDurableState(checkpoint.StateJson);
+            if (simulation.ParticipantCount == 0
+                || simulation.RaidId != checkpoint.RaidId
+                || simulation.Revision != checkpoint.Revision)
+                throw new InvalidOperationException(
+                    $"World checkpoint '{checkpoint.RaidId}' is inconsistent.");
+            return new RaidState(checkpoint.InviteHash, simulation);
+        }
+        catch (JsonException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (InvalidOperationException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (KeyNotFoundException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (NotSupportedException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (IndexOutOfRangeException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+        catch (NullReferenceException exception)
+        {
+            throw new WorldCheckpointCorruptionException(checkpoint.RaidId, exception);
+        }
+    }
+
+    private sealed class WorldCheckpointCorruptionException(string raidId, Exception inner)
+        : Exception($"World checkpoint '{raidId}' is corrupt or unreadable.", inner);
+
+    internal static bool TrySerializeDurableWorldState(
+        Type stateType,
+        object state,
+        out DurableWorldCheckpoint checkpoint)
+    {
+        if (stateType != typeof(RaidState) || state is not RaidState raidState)
+        {
+            checkpoint = null!;
+            return false;
+        }
+        var simulation = raidState.Simulation;
+        checkpoint = new DurableWorldCheckpoint(
+            simulation.RaidId,
+            raidState.InviteHash,
+            stateType.FullName!,
+            simulation.DurableSeed,
+            simulation.StartsAt,
+            BalanceExperimentRules.RulesVersion(simulation.DurableBalanceExperimentArm),
+            simulation.DurableBalanceExperimentArm,
+            simulation.DurableUseTableBackedLoot,
+            simulation.DurableFastPacing,
+            simulation.DurableRiskReward,
+            simulation.Condition.Danger,
+            simulation.CaptureDurableState(),
+            simulation.Revision,
+            IsActive: false);
+        return true;
+    }
+
+    internal static IReadOnlyList<DurableItemCustody> DurableWorldItemCustody(
+        Type stateType,
+        object state) =>
+        stateType == typeof(RaidState) && state is RaidState raidState
+            ? raidState.Simulation.CaptureDurableItemCustody()
+            : [];
+
     private sealed record RaidState(
         string? InviteHash,
         RaidSimulation Simulation) : ITransactionalAggregate

@@ -1,7 +1,7 @@
 # S6-3 Azure SQL foundation, durable state and alpha capacity
 
-**Status:** Locally implemented and verified; stopped for designer review. No
-commit, push or deploy.
+**Status:** Designer-approved and deployed on Azure SQL S1 (2026-12-06).
+Production gameplay remains OFF.
 
 ## Completed dependency
 
@@ -176,6 +176,19 @@ are still in memory. Enabling gameplay would still lose committed in-flight
 world outcomes on restart. The S6-3 void policy restores the Raider safely, but
 that is not evidence that live rewards/world progression are durable enough for
 an alpha enablement decision. The flag remains closed for the designer.
+
+## Designer approval and live verification
+
+S6-3 was approved for its protected Azure SQL S1 deployment. The migration and
+Container App deployment completed successfully on 2026-12-06, and the live
+Production smoke reported SQL Server persistence, Microsoft enabled,
+development sign-in disabled and gameplay disabled. A live Microsoft account
+then survived a Container App restart, verifying the deployed account and
+Raider persistence path rather than only the local SQL-container path.
+
+Production gameplay remains disabled; S6-4 must replace the active-raid void
+path with durable checkpoints and exactly-once settlement before any gameplay
+enablement review.
 
 ## Frozen and validation checklist
 

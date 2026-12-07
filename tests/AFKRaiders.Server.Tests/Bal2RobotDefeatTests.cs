@@ -576,15 +576,28 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
                     && e.ItemInstanceId?.Contains(":defeat:") == true && e.ParticipantIds.Contains("one"));
                 var knockedOut = final.Events.Any(e => e.Kind == "KnockedOut");
                 if (!hadCargo || !knockedOut) continue;
+                var allocatedCargoIds = final.Events
+                    .Where(e => e.Kind == "ItemAllocated"
+                        && e.ItemInstanceId?.Contains(":defeat:") == true
+                        && e.ParticipantIds.Contains("one"))
+                    .Select(e => e.ItemInstanceId!)
+                    .ToArray();
+                var cargoCustody = sim.CaptureDurableItemCustody()
+                    .Where(item => allocatedCargoIds.Contains(item.ItemInstanceId))
+                    .ToArray();
+                Assert.NotEmpty(cargoCustody);
                 if (protect && pocketed?.Contains(":defeat:") == true)
                 {
                     Assert.Contains(final.MyExtractedLoot, i => i.InstanceId == pocketed);
                     Assert.Single(final.MyExtractedLoot);
+                    Assert.Contains(cargoCustody, item =>
+                        item.ItemInstanceId == pocketed && item.Location == "extracted");
                     sawPocketedKo = true;
                 }
                 else if (!protect)
                 {
                     Assert.DoesNotContain(final.MyExtractedLoot, i => i.InstanceId.Contains(":defeat:"));
+                    Assert.All(cargoCustody, item => Assert.Equal("lost", item.Location));
                     sawUnprotectedKo = true;
                 }
             }
