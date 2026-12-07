@@ -14,7 +14,7 @@ var provider = args.FirstOrDefault()?.ToLowerInvariant() switch
         "Usage: AFKRaiders.LoadProbe <InMemory|SqlServer> [2,50,200,500] " +
         "[--queue-wait --queue-hours=<hours>]")
 };
-var counts = args.Length > 1
+var counts = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal)
     ? args[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
     : [2, 50, 200, 500];
 var measureQueueWait = args.Contains("--queue-wait", StringComparer.OrdinalIgnoreCase);
