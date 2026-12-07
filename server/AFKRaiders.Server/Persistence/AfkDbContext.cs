@@ -15,6 +15,10 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
     public DbSet<SharedStockStateEntity> SharedStockStates => Set<SharedStockStateEntity>();
     public DbSet<SessionTicketEntity> SessionTickets => Set<SessionTicketEntity>();
     public DbSet<ActiveRaidRecoveryEntity> ActiveRaidRecoveries => Set<ActiveRaidRecoveryEntity>();
+    public DbSet<WorldCheckpointEntity> WorldCheckpoints => Set<WorldCheckpointEntity>();
+    public DbSet<DomainTransactionEntity> DomainTransactions => Set<DomainTransactionEntity>();
+    public DbSet<DomainLedgerEntryEntity> DomainLedgerEntries => Set<DomainLedgerEntryEntity>();
+    public DbSet<RaidSettlementReceiptEntity> RaidSettlementReceipts => Set<RaidSettlementReceiptEntity>();
     public DbSet<StoreMetadataEntity> StoreMetadata => Set<StoreMetadataEntity>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -112,6 +116,61 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.HasIndex(e => e.RecoveryToken).IsUnique();
             entity.Property(e => e.RowVersion).IsRowVersion();
         });
+        modelBuilder.Entity<WorldCheckpointEntity>(entity =>
+        {
+            entity.HasKey(e => e.RaidId);
+            entity.Property(e => e.RaidId).HasMaxLength(128);
+            entity.Property(e => e.InviteHash).HasMaxLength(64);
+            entity.Property(e => e.StateType).HasMaxLength(512).IsRequired();
+            entity.Property(e => e.RulesVersion).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.BalanceExperimentArm).IsRequired();
+            entity.Property(e => e.Danger).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.StateJson).HasColumnType("nvarchar(max)").IsRequired();
+            entity.HasIndex(e => e.IsActive)
+                .IsUnique()
+                .HasFilter("[IsActive] = 1");
+            entity.HasIndex(e => e.Revision);
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
+        modelBuilder.Entity<DomainTransactionEntity>(entity =>
+        {
+            entity.HasKey(e => e.TransactionId);
+            entity.Property(e => e.TransactionId).HasMaxLength(256);
+            entity.Property(e => e.AggregateType).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.AggregateId).HasMaxLength(256).IsRequired();
+            entity.Property(e => e.OperationType).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.RulesVersion).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.Author).HasMaxLength(128).IsRequired();
+            entity.HasIndex(e => new { e.AggregateType, e.AggregateId, e.CommittedAtUtc });
+        });
+        modelBuilder.Entity<DomainLedgerEntryEntity>(entity =>
+        {
+            entity.HasKey(e => e.EntryId);
+            entity.Property(e => e.EntryId).HasMaxLength(256);
+            entity.Property(e => e.RaiderId).HasMaxLength(128);
+            entity.Property(e => e.AccountId).HasMaxLength(128);
+            entity.Property(e => e.TransactionId).HasMaxLength(256).IsRequired();
+            entity.Property(e => e.Kind).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.ItemInstanceId).HasMaxLength(256);
+            entity.Property(e => e.Detail).HasColumnType("nvarchar(max)");
+            entity.HasIndex(e => new { e.RaiderId, e.AtUtc });
+            entity.HasIndex(e => e.TransactionId);
+            entity.HasIndex(e => e.ItemInstanceId)
+                .HasFilter("[ItemInstanceId] IS NOT NULL");
+            entity.HasOne<DomainTransactionEntity>()
+                .WithMany()
+                .HasForeignKey(e => e.TransactionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<RaidSettlementReceiptEntity>(entity =>
+        {
+            entity.HasKey(e => e.SettlementId);
+            entity.Property(e => e.SettlementId).HasMaxLength(256);
+            entity.Property(e => e.RaidId).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.RaiderId).HasMaxLength(128).IsRequired();
+            entity.HasIndex(e => new { e.RaidId, e.RaiderId }).IsUnique();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+        });
         modelBuilder.Entity<StoreMetadataEntity>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -120,7 +179,7 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.HasData(new StoreMetadataEntity
             {
                 Id = 1,
-                SchemaVersion = "s6-3-v1"
+                SchemaVersion = "s6-4-v1"
             });
         });
     }
@@ -213,6 +272,60 @@ public sealed class ActiveRaidRecoveryEntity
     public string RecoveryToken { get; set; } = string.Empty;
     public DateTimeOffset StartedAtUtc { get; set; }
     public bool DutyEnabled { get; set; } = true;
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class WorldCheckpointEntity
+{
+    public string RaidId { get; set; } = string.Empty;
+    public string? InviteHash { get; set; }
+    public string StateType { get; set; } = string.Empty;
+    public int Seed { get; set; }
+    public DateTimeOffset StartedAtUtc { get; set; }
+    public string RulesVersion { get; set; } = string.Empty;
+    public int BalanceExperimentArm { get; set; }
+    public bool UseTableBackedLoot { get; set; }
+    public bool FastPacing { get; set; }
+    public bool RiskReward { get; set; }
+    public string Danger { get; set; } = string.Empty;
+    public string StateJson { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public bool IsActive { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class DomainTransactionEntity
+{
+    public string TransactionId { get; set; } = string.Empty;
+    public string AggregateType { get; set; } = string.Empty;
+    public string AggregateId { get; set; } = string.Empty;
+    public string OperationType { get; set; } = string.Empty;
+    public string RulesVersion { get; set; } = string.Empty;
+    public string Author { get; set; } = string.Empty;
+    public DateTimeOffset CommittedAtUtc { get; set; }
+}
+
+public sealed class DomainLedgerEntryEntity
+{
+    public string EntryId { get; set; } = string.Empty;
+    public string? RaiderId { get; set; }
+    public string? AccountId { get; set; }
+    public string TransactionId { get; set; } = string.Empty;
+    public string Kind { get; set; } = string.Empty;
+    public DateTimeOffset AtUtc { get; set; }
+    public int CoinDelta { get; set; }
+    public int FreeSignalDelta { get; set; }
+    public int BankedSignalDelta { get; set; }
+    public string? ItemInstanceId { get; set; }
+    public string? Detail { get; set; }
+}
+
+public sealed class RaidSettlementReceiptEntity
+{
+    public string SettlementId { get; set; } = string.Empty;
+    public string RaidId { get; set; } = string.Empty;
+    public string RaiderId { get; set; } = string.Empty;
+    public DateTimeOffset SettledAtUtc { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 

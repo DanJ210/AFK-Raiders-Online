@@ -4,12 +4,54 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-06
 
+### S6-4 - Durable ledger, settlement and raid checkpoints (2026-12-07)
+
+- **Status:** Locally implemented and verified; stopped uncommitted for
+  designer review. No commit, push, migration or deployment was performed.
+- **Bounded scope:** D3 append-only SQL domain transactions/ledger and
+  materialized snapshots; database-unique settlement receipts; durable
+  authoritative world checkpoints at admission/material transitions/terminal
+  outcome/settlement; deterministic completion of committed active raids on
+  restart; keyed SQL persistence with batched admission; crash injection and
+  2/50/200/500 load evidence.
+- **Recovery boundary:** restart advances only already-started valid worlds
+  through the current server time, then settles and closes them. It does not
+  synthesize future raids or replay unrelated Home errands. The void path is
+  limited to missing/corrupt/unreadable checkpoints and emits an explicit
+  `RestartRaidCheckpointFallback` event.
+- **Exactly-once:** settlement IDs and `(raid, Raider)` receipts are unique in
+  SQL. Ledger, custody/balance deltas and materialized world/Raider/inventory
+  snapshots commit together. A post-commit fault now keeps the live store
+  cache aligned with SQL rather than leaving stale rowversions.
+- **Hot path:** SQL admission/settlement no longer loads whole aggregate
+  tables. The 500-Raider first admission sample was **102.03 ms**; worst sampled
+  material tick **434.43 ms**; no-op median **3.36 ms / 0 SQL commands**; every
+  sample reported **0 full-table reloads**. This is local SQL-container
+  evidence, not an Azure DTU guarantee.
+- **Verification (2026-12-07):** final Release server suite passed **727/727**
+  in three consecutive runs (7m20s, 6m42s, 6m53s). SQL integration/crash suite
+  passed **51/51**, including every explicit commit phase for admission,
+  checkpoint and settlement plus corrupt-checkpoint fallback. Web suite passed
+  **46 tests, 9 expected/declared skips, 0 failures**; production build,
+  EF pending-model check, migration bundle, `git diff --check` and load probe
+  passed. Frozen parity SHA remains
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Limitations:** S1 headroom is an estimate from local SQL, not live Azure
+  DTU telemetry; one replica/two-Raiders-per-world remain frozen. Private
+  event cursor/outbox, naming, Signal split, payments and Google stay out of
+  scope. Production gameplay remains OFF and the live database still has the
+  S6-3 schema.
+- **Exact next action:** designer reviews [S6-4-report.md](S6-4-report.md),
+  especially outage completion, corrupt-checkpoint fallback and the local
+  500-Raider S1 estimate. Do not migrate, deploy, enable gameplay or begin S6-5
+  until separately authorized.
+
 ### S6-3 - Azure SQL foundation, durable accounts/Raider state and live cap (2026-12-05)
 
-- **Status:** Locally implemented and verified; Azure SQL migration and
-  Production Container App deployment were smoke-verified on 2026-12-06.
-  Per-run SQL firewall lifecycle hardening is implemented locally and awaits
-  commit/push before its next end-to-end workflow check.
+- **Status:** Designer-approved and deployed to Azure SQL S1. The protected
+  migration and Production Container App smoke checks passed on 2026-12-06.
+  The live account lifecycle was restart-verified: the designer's Microsoft
+  account remained available after a Container App restart.
 - **S6-2 dependency:** Microsoft S6-2 is **COMPLETE** for the designer-verified
   live sign-in, sign-out, revoke-all and delete-account flow (2026-12-05).
   Google remains deferred.
@@ -58,10 +100,9 @@ Last updated: 2026-12-06
   persistence path still reloads whole aggregate tables for each S6-3 commit.
   The 200-Raider local probe fits the 30-second pulse, but the 5,000-Raider
   linear estimate does not. Production gameplay remains OFF.
-- **Exact next action:** commit and push the per-run firewall workflow
-  hardening, run the protected migration/deployment once more, verify the
-  temporary rule is absent afterward, then resume the remaining S6-3 designer
-  review and live checks without enabling Production gameplay.
+- **Exact next action:** S6-3 is accepted. Continue with S6-4 durable domain
+  ledger, deterministic active-world checkpoints/recovery, keyed persistence,
+  crash injection and load verification without enabling Production gameplay.
 
 ### S6-2e - Ingress HTTPS and Production identity (2026-12-05)
 
@@ -205,8 +246,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **S6-3 locally verified for designer review (2026-12-05):** final full server 727/727 ×3 plus post-review 727/727, SQL 31/31, web 45 passed/two expected skips, build/migration/diff and frozen parity SHA passed. Microsoft S6-2 remains complete; Google is deferred. |
-| Active implementation | **None - S6-3 is verified and stopped uncommitted for designer review.** Production migration/deployment, live Azure checks and gameplay enablement remain unauthorized. |
+| Last verified step | **S6-4 locally verified and stopped for designer review (2026-12-07):** Release server 727/727 ×3; SQL 51/51; web 46 passed/9 skipped; build, EF model/bundle, diff, 2/50/200/500 load and frozen parity SHA passed. S6-3 remains approved/deployed on Azure SQL S1 with live account restart persistence. |
+| Active implementation | **None - S6-4 is verified and stopped uncommitted for designer review.** Do not commit, push, migrate, deploy, enable Production gameplay or begin S6-5/S6-7. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -224,10 +265,10 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Decision authority (2026-11-06) | Designer decision: remove the categorical rule that AI cannot decide outcomes, direct systems, or act as agents; future AI participation, including AI-controlled Handlers or Raiders, is allowed subject to approved designs. Remove the offline/zero-cost/no-API-key constraint; cloud-hosted models and paid APIs are allowed. This is permission, not implementation approval. This supersedes the earlier “no AI outcome authority,” “deterministic utility policy,” and “AI voices but never decides” constraints, which remain in the dated ledger history only. Everything else in the frozen list remains unchanged, including trader-only Temptrest, once-per-raid weapon wear, ownership/allocation, once-only settlement, no PvP/theft, no saved opponents as live participants, extraction/KO/pocket semantics, and no Handler economy controls. |
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
-| Current phase | Microsoft S6-2 complete; S6-3 Azure SQL foundation, durable state/sessions, restart void policy and 200-live-Raider cap are locally verified and stopped for review. Google, Production gameplay and wider S6-4/S6-5/S6-6 work remain gated. Mobile Handler tabs, ECON-3b and DIARY PACING P3 remain stopped for separate designer decisions. P1/P2 and F3 remain verified; F4 is paused. |
-| Next proposed step | Designer reviews S6-3, the S1 recommendation and setup guide. On approval, run the protected migration and deployment, complete Azure SQL/managed-identity smoke, then separately decide S6-4 active-world durability; do not enable Production gameplay merely because S6-3 is complete. |
+| Current phase | Microsoft S6-2 complete; S6-3 is designer-approved and deployed on Azure SQL S1. **S6-4 is locally verified and stopped for designer review** with durable ledger, exactly-once settlement, active-world checkpoints/recovery and keyed SQL persistence. Google, Production gameplay, S6-5, S6-7 and unrelated work remain gated. Mobile Handler tabs, ECON-3b and DIARY PACING P3 remain stopped for separate designer decisions. P1/P2 and F3 remain verified; F4 is paused. |
+| Next proposed step | Designer reviews [S6-4-report.md](S6-4-report.md), outage/fallback policy and S1 estimate. On approval, separately authorize the protected S6-4 migration/live 500-Raider validation; keep Production gameplay OFF. Do not start S6-5, S6-7, payments or Google work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | No implementation is active. Review [S6-3-report.md](S6-3-report.md) and [S6-3-setup.md](S6-3-setup.md), decide whether to provision S1 and authorize the protected deployment flow, and keep Production gameplay OFF. The next implementation slice is S6-4 durable active world + atomic settlement, not an implicit continuation of this checkpoint. Do not commit, push or deploy from this handoff. |
+| Next action | No implementation is active. Review [S6-4-report.md](S6-4-report.md), decide the active-raid outage/corrupt-checkpoint policies and authorize or reject a protected S6-4 migration/live-capacity check. Do not commit, push, deploy or enable Production gameplay from this handoff. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

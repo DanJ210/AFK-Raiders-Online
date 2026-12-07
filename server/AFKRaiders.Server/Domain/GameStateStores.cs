@@ -111,12 +111,39 @@ internal interface IActiveRaidRecoveryStore
     string PersistenceName { get; }
 }
 
+internal interface IDurableWorldCheckpointStore
+{
+    IReadOnlyList<DurableWorldCheckpoint> WorldCheckpoints { get; }
+}
+
 internal sealed record ActiveRaidRecovery(
     string RaiderId,
     string RaidId,
     string RecoveryToken,
     DateTimeOffset StartedAtUtc,
     bool DutyEnabled);
+
+internal sealed record DurableWorldCheckpoint(
+    string RaidId,
+    string? InviteHash,
+    string StateType,
+    int Seed,
+    DateTimeOffset StartedAtUtc,
+    string RulesVersion,
+    BalanceExperimentArm BalanceExperimentArm,
+    bool UseTableBackedLoot,
+    bool FastPacing,
+    bool RiskReward,
+    string Danger,
+    string StateJson,
+    int Revision,
+    bool IsActive);
+
+internal sealed record DurableItemCustody(
+    string RaidId,
+    string? RaiderId,
+    string ItemInstanceId,
+    string Location);
 
 [Flags]
 internal enum StorageCheckpoint
@@ -146,6 +173,11 @@ internal interface ITransactionalStateStore
 internal interface IPersistentStateStore
 {
     IReadOnlyList<PersistentStateEntry> PersistentEntries();
+}
+
+internal interface IWorldStateMetadata
+{
+    string? ActiveAutonomousRaidId { get; }
 }
 
 internal sealed record PersistentStateEntry(object Key, object Value);
@@ -332,6 +364,7 @@ internal sealed class InMemoryGameStateStore : IGameStateStore
     internal InMemoryInventoryStore InventoryStorage => inventory;
     internal InMemoryBalanceStore BalanceStorage => balances;
     internal InMemoryRequestReceiptStore ReceiptStorage => receipts;
+    internal InMemoryLedgerStore LedgerStorage => ledger;
     internal IPersistentStateStore RaiderStorage<TState>() =>
         (IPersistentStateStore)Raiders<TState>();
     internal IPersistentStateStore RaiderStorage(Type stateType) =>
@@ -341,6 +374,8 @@ internal sealed class InMemoryGameStateStore : IGameStateStore
         (IPersistentStateStore)SharedStock<TKey, TStock>();
     internal IPersistentStateStore StockStorage(Type keyType, Type stockType) =>
         (IPersistentStateStore)stockStores[(keyType, stockType)];
+    internal IPersistentStateStore WorldStorage(Type stateType) =>
+        (IPersistentStateStore)worldStores[stateType];
 
     public IRaiderStateStore<TState> Raiders<TState>()
     {
@@ -698,12 +733,13 @@ internal sealed class InMemoryRaiderStateStore<TState>
 }
 
 internal sealed class InMemoryWorldStateStore<TState>
-    : IRaidWorldStateStore<TState>, ITransactionalStateStore
+    : IRaidWorldStateStore<TState>, ITransactionalStateStore, IPersistentStateStore, IWorldStateMetadata
 {
     private readonly Dictionary<string, TState> states = new(StringComparer.Ordinal);
     public TState? Find(string raidId) => states.GetValueOrDefault(raidId);
     public IEnumerable<TState> All() => states.Values;
     public string? ActiveAutonomousRaidId { get; set; }
+    string? IWorldStateMetadata.ActiveAutonomousRaidId => ActiveAutonomousRaidId;
     public void Add(string raidId, TState state) => states.Add(raidId, state);
     public void Remove(string raidId) => states.Remove(raidId);
 
@@ -732,6 +768,9 @@ internal sealed class InMemoryWorldStateStore<TState>
         states.Clear();
         ActiveAutonomousRaidId = null;
     }
+
+    public IReadOnlyList<PersistentStateEntry> PersistentEntries() =>
+        states.Select(entry => new PersistentStateEntry(entry.Key, entry.Value!)).ToArray();
 }
 
 internal sealed class InMemorySharedStockStore<TKey, TStock>
@@ -875,6 +914,12 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
         if (!entries.Remove(raiderId, out var stream)) return;
         foreach (var entry in stream) entryIndexes.Remove((raiderId, entry.EntryId));
     }
+
+    internal void Import(DomainLedgerEntry entry) =>
+        TryAppend(entry);
+
+    internal IReadOnlyList<DomainLedgerEntry> AllEntries() =>
+        entries.Values.SelectMany(stream => stream).ToArray();
 
     public InMemoryLedgerCheckpoint Snapshot(bool includeRemovedEntries = false) =>
         new(entries.ToDictionary(

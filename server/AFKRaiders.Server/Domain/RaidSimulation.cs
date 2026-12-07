@@ -2,6 +2,7 @@ using AFKRaiders.Server.Content;
 
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace AFKRaiders.Server.Domain;
@@ -27,6 +28,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
     private readonly IRaidNarrator narrator;
     private readonly DiaryAsideSelector diaryAsideSelector;
     private readonly ILootCatalog catalog;
+    private readonly bool useTableBackedLoot;
     private readonly bool fastPacing;
     private readonly bool riskReward;
     private readonly BalanceExperimentArm balanceExperimentArm;
@@ -93,6 +95,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         this.narrator = narrator ?? new TemplateRaidNarrator();
         this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.catalog = catalog ?? LootCatalog.Default;
+        this.useTableBackedLoot = useTableBackedLoot;
         this.fastPacing = fastPacing;
         this.riskReward = riskReward ?? !fastPacing;
         Condition = danger is not null
@@ -175,6 +178,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
     void ITransactionalAggregate.RestoreState(object snapshot)
     {
         var state = (RaidSimulationSnapshot)snapshot;
+        if (state.Items is null || state.Items.Count != items.Count
+            || state.Opportunities is null || state.Opportunities.Count != opportunities.Length
+            || state.Raiders is null || state.HazardWarnings is null || state.QueuedNarration is null
+            || state.Events is null || state.Encounters is null || state.PendingHandlerActions is null)
+            throw new InvalidOperationException($"Raid '{RaidId}' checkpoint has an invalid collection shape.");
         nextDecisionAt = state.NextDecisionAt;
         nextForecastAt = state.NextForecastAt;
         nextHazardAt = state.NextHazardAt;
@@ -201,7 +209,12 @@ public sealed class RaidSimulation : ITransactionalAggregate
         sharedExtraction = state.SharedExtraction?.Restore();
         departed = state.Departed;
         foreach (var opportunity in opportunities)
-            state.Opportunities[opportunity.Id].RestoreInto(opportunity);
+        {
+            if (!state.Opportunities.TryGetValue(opportunity.Id, out var opportunityState))
+                throw new InvalidOperationException(
+                    $"Raid '{RaidId}' checkpoint is missing opportunity '{opportunity.Id}'.");
+            opportunityState.RestoreInto(opportunity);
+        }
         pendingHandlerActions.Clear();
         pendingHandlerActions.AddRange(state.PendingHandlerActions);
     }
@@ -209,6 +222,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
     public ILootCatalog Catalog => catalog;
 
     public string RaidId { get; }
+    internal int DurableSeed => seed;
+    internal bool DurableUseTableBackedLoot => useTableBackedLoot;
+    internal bool DurableFastPacing => fastPacing;
+    internal bool DurableRiskReward => riskReward;
+    internal BalanceExperimentArm DurableBalanceExperimentArm => balanceExperimentArm;
     internal bool RobotDefeatAwardedJackpot { get; private set; }
     public DateTimeOffset StartsAt { get; }
     public ZoneConditionView Condition { get; }
@@ -219,6 +237,39 @@ public sealed class RaidSimulation : ITransactionalAggregate
     {
         var raider = raiders.Single(r => r.PlayerId == playerId);
         return new(raider.Greed, raider.Mood);
+    }
+
+    internal string CaptureDurableState() =>
+        JsonSerializer.Serialize((RaidSimulationSnapshot)((ITransactionalAggregate)this).SnapshotState());
+
+    internal void RestoreDurableState(string json)
+    {
+        var snapshot = JsonSerializer.Deserialize<RaidSimulationSnapshot>(json)
+            ?? throw new JsonException($"Raid '{RaidId}' has an empty simulation checkpoint.");
+        ((ITransactionalAggregate)this).RestoreState(snapshot);
+    }
+
+    internal IReadOnlyList<DurableItemCustody> CaptureDurableItemCustody()
+    {
+        var result = new List<DurableItemCustody>();
+        foreach (var item in items)
+        {
+            var owner = item.OwnerId;
+            var inBackpack = raiders.FirstOrDefault(raider =>
+                raider.Backpack.Any(candidate => candidate.InstanceId == item.Item.InstanceId));
+            var extracted = raiders.FirstOrDefault(raider =>
+                raider.Extracted.Any(candidate => candidate.InstanceId == item.Item.InstanceId));
+            var location = item.Lost
+                ? "lost"
+                : extracted is not null
+                    ? "extracted"
+                    : inBackpack is not null
+                        ? "backpack"
+                        : "world";
+            owner ??= extracted?.PlayerId ?? inBackpack?.PlayerId;
+            result.Add(new DurableItemCustody(RaidId, owner, item.Item.InstanceId, location));
+        }
+        return result;
     }
     internal RaiderVoiceState VoiceState(string playerId)
     {

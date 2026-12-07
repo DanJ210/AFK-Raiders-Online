@@ -28,7 +28,8 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
 | [S6-2-identity-setup.md](S6-2-identity-setup.md) | S6-2c/S6-2e Microsoft-only registration, Container Apps secrets, bounded HTTPS ingress trust, Production identity-only runtime, smoke, rotation and designer verification; Google/Key Vault deferred. | Local, uncommitted |
 | [S6-3-setup.md](S6-3-setup.md) | Azure SQL S1 portal, Entra/managed-identity grants, public/Azure-services networking, env names, migration and explicit alpha reset steps. | Local, uncommitted |
-| [S6-3-report.md](S6-3-report.md) | Durable S6-3 scope, active-raid void recovery, SQL/container evidence, cap/load measurements, tier recommendation and frozen/production limits. | Local, uncommitted |
+| [S6-3-report.md](S6-3-report.md) | Designer-approved S6-3 Azure SQL S1 deployment, active-raid void policy, live restart persistence, SQL/container evidence and frozen/production limits. | Verified and deployed |
+| [S6-4-report.md](S6-4-report.md) | Durable ledger, database-enforced exactly-once settlement, active-world checkpoints/recovery, keyed SQL hot path, crash evidence, load/DTU estimate and review gate. | Locally verified; not deployed |
 
 ### docs/balance/
 
@@ -121,7 +122,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). S6-1 is approved, Microsoft S6-2 is complete, and S6-3 Azure SQL persistence/capacity work is locally verified and stopped for designer review.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). S6-1 and S6-3 are approved, Microsoft S6-2 is complete, and S6-3 is deployed on Azure SQL S1 with the live Microsoft account verified across a Container App restart. S6-4 durability/checkpoint and hot-path work is locally verified and stopped for designer review; the S6-4 migration is not deployed and Production gameplay remains OFF.
 
 ## Starter message for a new chat
 

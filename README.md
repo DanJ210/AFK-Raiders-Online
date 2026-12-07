@@ -18,12 +18,14 @@ Raiders act autonomously; encounters are resolved by server-owned rules rather t
 
 **Current implementation boundary:** G1-G6 extend the S5 loop with the frozen
 two-Raider-per-world gameplay cap. Microsoft S6-2 is complete; the S6-3 Azure
-SQL foundation adds durable accounts, sessions, home/Raider state, assets,
-balances and request receipts behind a configurable live-Raider cap (default
-200). Active raid checkpoints, the domain ledger and private-event journal
-remain in-memory S6-4/S6-5 work. Production gameplay stays disabled until the
-designer separately enables it. Admission cadence, capacity and home interval
-are experiment settings, not public matchmaking policy or validated balance.
+SQL S1 foundation is approved and deployed with durable accounts, sessions,
+home/Raider state, assets, balances and request receipts behind a configurable
+live-Raider cap (default 200). S6-4 locally adds an append-only SQL domain
+ledger, database-enforced exactly-once settlement, authoritative active-world
+checkpoints and deterministic restart completion. The private event journal
+cursor remains S6-5 work. Production gameplay stays disabled until the designer
+separately enables it. Admission cadence, capacity and home interval are
+experiment settings, not public matchmaking policy or validated balance.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.
 
@@ -104,11 +106,15 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 ## Run locally
 
 **Microsoft S6-2 is complete after live designer verification.** S6-3 is
-implemented locally and stopped for designer review; it is not deployed. The
-current implementation requires HTTPS. Without a named SQL connection it uses
-the in-memory Development store; with `Persistence:ConnectionStringName` set it
-uses EF Core/Azure SQL for accounts, durable sessions, home/Raider state,
-inventory, balances and request receipts. Google and Key Vault are deferred.
+approved and deployed on Azure SQL S1; its live Microsoft account survived a
+Container App restart. S6-4 is implemented locally and stopped for designer
+review. The current implementation requires HTTPS. Without a named SQL
+connection it uses the in-memory Development store; with
+`Persistence:ConnectionStringName` set it uses EF Core/Azure SQL for accounts,
+durable sessions, home/Raider state, inventory, balances, request receipts, the
+append-only domain ledger and active-world checkpoints. SQL recovery resumes
+the last committed in-flight raid and uses void/fallback only when its
+checkpoint is corrupt or unreadable. Google and Key Vault are deferred.
 Setup and limitations are recorded in [the S6-2 report](docs/S6-2-report.md)
 and [the S6-3 setup/report pair](docs/S6-3-setup.md).
 S6-2c targets Microsoft-only sign-in; Google and Key Vault are deferred.
@@ -172,13 +178,13 @@ The model path is local configuration, not a bundled model. Set it in the same t
 
 ## Combined artifact and private Azure live-test hosting
 
-OPS-1 packages the existing bounded, in-memory game as one same-origin
+OPS-1 packages the existing bounded game as one same-origin
 ASP.NET artifact. The Vue/Vite app uses the existing relative `/api` and `/hubs`
 requests; no second browser-side simulation is introduced. `dotnet publish`
 builds `web/dist`, copies it into the publish output's `wwwroot`, and the ASP.NET
 host serves the SPA at `/` with static-file/default/fallback behavior. Service
 metadata moved to `/health`; it reports the service name, environment, current
-rules version, volatile persistence type and whether gameplay endpoints are
+rules version, persistence type and whether gameplay endpoints are
 enabled, without player state.
 
 From the repository root:
@@ -221,9 +227,10 @@ B1 and F1 and no self-service quota request path was available. The actual live
 test therefore uses one **Azure Container App** replica on one Container Apps
 environment, with external HTTPS ingress restricted to the operator's single
 public IPv4 `/32`. This preserves one in-process server, private ingress and
-WebSocket-capable live traffic. S6-3 adds optional Azure SQL durability, but the
-live deployment is not updated until designer review and the protected migration
-workflow. No autoscale, multi-replica deployment or model upload is enabled.
+WebSocket-capable live traffic. S6-3 is deployed with Azure SQL S1 durability.
+The locally implemented S6-4 migration is not deployed and remains at the
+designer-review gate. No autoscale, multi-replica deployment or model upload is
+enabled.
 Structured Container Apps/Log Analytics logging is enabled without gameplay or
 secret-management coupling. See
 [infra/live-test/README.md](infra/live-test/README.md) for the required Azure

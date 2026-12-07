@@ -7,17 +7,46 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AFKRaiders.Server.Persistence;
 
-internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoveryStore
+internal enum SqlCommitPhase
+{
+    BeforeTransaction,
+    AfterTransactionOpened,
+    AfterAggregateLock,
+    BeforeSave,
+    AfterSave,
+    AfterCommit
+}
+
+internal enum SqlCommitKind
+{
+    Other,
+    Admission,
+    Checkpoint,
+    Settlement
+}
+
+internal interface ISqlCommitFaultInjector
+{
+    void BeforePhase(SqlCommitPhase phase, SqlCommitKind kind);
+}
+
+internal sealed class SqlGameStateStore :
+    IGameStateStore,
+    IActiveRaidRecoveryStore,
+    IDurableWorldCheckpointStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new();
     private readonly IDbContextFactory<AfkDbContext> databaseFactory;
     private readonly InMemoryGameStateStore inner = new();
     private readonly HashSet<Type> raiderStateTypes = [];
+    private readonly HashSet<Type> worldStateTypes = [];
     private readonly HashSet<(Type Key, Type Value)> stockTypes = [];
     private readonly Dictionary<string, string> persistedAccounts = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> persistedInventory = new(StringComparer.Ordinal);
     private readonly Dictionary<string, BalanceStateEntity> persistedBalances = new(StringComparer.Ordinal);
     private readonly Dictionary<(string Type, string Key), string> persistedRaiderStates = [];
+    private readonly Dictionary<string, DurableWorldCheckpoint> persistedWorldStates =
+        new(StringComparer.Ordinal);
     private readonly Dictionary<(string StockType, string KeyType, string KeyJson), string> persistedStocks = [];
     private readonly Dictionary<(string AccountId, string Kind, string RequestId), string> persistedReceipts = [];
     private readonly Dictionary<string, byte[]> persistedRaiderVersions = new(StringComparer.Ordinal);
@@ -26,13 +55,21 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
     private readonly Dictionary<string, byte[]> persistedAccountVersions = new(StringComparer.Ordinal);
     private readonly Dictionary<(string, string, string), byte[]> persistedReceiptVersions = [];
     private readonly Dictionary<string, byte[]> persistedRecoveryVersions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> persistedWorldVersions = new(StringComparer.Ordinal);
     private readonly Dictionary<string, byte[]> persistedStockVersions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> persistedLedgerEntryIds = new(StringComparer.Ordinal);
     private List<ActiveRaidRecovery> pendingRaidRecoveries = [];
+    private List<DurableWorldCheckpoint> worldCheckpoints = [];
+    private StorageCheckpoint transactionCheckpoint;
+    private readonly ISqlCommitFaultInjector? faultInjector;
     private int transactionDepth;
 
-    public SqlGameStateStore(IDbContextFactory<AfkDbContext> databaseFactory)
+    public SqlGameStateStore(
+        IDbContextFactory<AfkDbContext> databaseFactory,
+        ISqlCommitFaultInjector? faultInjector = null)
     {
         this.databaseFactory = databaseFactory;
+        this.faultInjector = faultInjector;
         Load();
     }
 
@@ -44,6 +81,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
     public IRequestReceiptStore RequestReceipts => inner.RequestReceipts;
     public IPrivateEventStore PrivateEvents => inner.PrivateEvents;
     public IReadOnlyList<ActiveRaidRecovery> PendingRaidRecoveries => pendingRaidRecoveries;
+    public IReadOnlyList<DurableWorldCheckpoint> WorldCheckpoints => worldCheckpoints;
     internal bool ContainsRaider(string raiderId) =>
         raiderStateTypes.Any(type => inner.RaiderStorage(type).PersistentEntries()
             .Any(entry => entry.Key.Equals(raiderId)));
@@ -57,8 +95,6 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         return store;
     }
 
-    public IRaidWorldStateStore<TState> Worlds<TState>() => inner.Worlds<TState>();
-
     public ISharedStockStore<TKey, TStock> SharedStock<TKey, TStock>()
         where TKey : notnull
     {
@@ -70,13 +106,25 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         bool captureRollback = true,
         StorageCheckpoint checkpoint = StorageCheckpoint.All)
     {
+        if (checkpoint.HasFlag(StorageCheckpoint.Balances)
+            || checkpoint.HasFlag(StorageCheckpoint.Inventory)
+            || checkpoint.HasFlag(StorageCheckpoint.WorldState))
+            checkpoint |= StorageCheckpoint.Ledger;
         var underlying = inner.BeginUnitOfWork(captureRollback, checkpoint);
         var owner = transactionDepth++ == 0;
+        if (owner) transactionCheckpoint = checkpoint;
+        else transactionCheckpoint |= checkpoint;
         return new SqlUnitOfWork(this, underlying, owner);
     }
 
     public void CaptureUnitOfWorkSnapshot(StorageCheckpoint checkpoint = StorageCheckpoint.All) =>
         inner.CaptureUnitOfWorkSnapshot(checkpoint);
+
+    public IRaidWorldStateStore<TState> Worlds<TState>()
+    {
+        worldStateTypes.Add(typeof(TState));
+        return inner.Worlds<TState>();
+    }
 
     private void Load()
     {
@@ -124,6 +172,38 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             persistedReceiptVersions[key] = row.RowVersion;
         }
         RestoreReceiptEntries();
+
+        foreach (var row in database.DomainLedgerEntries.AsNoTracking().OrderBy(row => row.AtUtc))
+        {
+            var entry = ToLedgerEntry(row);
+            inner.LedgerStorage.Import(entry);
+            persistedLedgerEntryIds.Add(entry.EntryId);
+        }
+
+        var checkpointRows = database.WorldCheckpoints.AsNoTracking()
+            .OrderBy(row => row.StartedAtUtc)
+            .ToArray();
+        foreach (var row in checkpointRows)
+        {
+            var checkpoint = new DurableWorldCheckpoint(
+                row.RaidId,
+                row.InviteHash,
+                row.StateType,
+                row.Seed,
+                row.StartedAtUtc,
+                row.RulesVersion,
+                (BalanceExperimentArm)row.BalanceExperimentArm,
+                row.UseTableBackedLoot,
+                row.FastPacing,
+                row.RiskReward,
+                row.Danger,
+                row.StateJson,
+                row.Revision,
+                row.IsActive);
+            persistedWorldStates[row.RaidId] = checkpoint;
+            persistedWorldVersions[row.RaidId] = row.RowVersion;
+        }
+        worldCheckpoints = checkpointRows.Select(row => persistedWorldStates[row.RaidId]).ToList();
 
         var recoveryRows = database.ActiveRaidRecoveries.AsNoTracking()
             .OrderBy(row => row.StartedAtUtc)
@@ -194,10 +274,15 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         {
             if (commit)
             {
-                Persist();
+                Persist(transactionCheckpoint);
                 unit.Underlying.Commit();
             }
             else unit.Underlying.Rollback();
+        }
+        catch (SqlCommittedFaultException exception)
+        {
+            unit.Underlying.Commit();
+            throw exception.InnerException!;
         }
         catch
         {
@@ -207,10 +292,11 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         finally
         {
             transactionDepth = 0;
+            transactionCheckpoint = StorageCheckpoint.None;
         }
     }
 
-    private void Persist()
+    private void Persist(StorageCheckpoint checkpoint)
     {
         var previousAccounts = new Dictionary<string, string>(persistedAccounts, StringComparer.Ordinal);
         var previousInventory = new Dictionary<string, string>(persistedInventory, StringComparer.Ordinal);
@@ -221,31 +307,50 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             persistedStocks);
         var previousReceipts = new Dictionary<(string AccountId, string Kind, string RequestId), string>(
             persistedReceipts);
+        var previousWorlds = new Dictionary<string, DurableWorldCheckpoint>(
+            persistedWorldStates, StringComparer.Ordinal);
+        var previousLedgerIds = new HashSet<string>(persistedLedgerEntryIds, StringComparer.Ordinal);
+        var committed = false;
         try
         {
+            AppendMaterializedLedgerEntries(checkpoint);
+            var commitKind = ClassifyCommit(checkpoint);
             using var database = databaseFactory.CreateDbContext();
+            faultInjector?.BeforePhase(SqlCommitPhase.BeforeTransaction, commitKind);
             using var transaction = database.Database.BeginTransaction();
+            faultInjector?.BeforePhase(SqlCommitPhase.AfterTransactionOpened, commitKind);
             database.StoreMetadata
                 .FromSqlRaw("SELECT * FROM StoreMetadata WITH (UPDLOCK, ROWLOCK) WHERE Id = 1")
                 .Single();
-            var activeRaiderIds = PersistRaiderStates(database);
-            PersistAccounts(database);
-            PersistInventory(database, activeRaiderIds);
-            PersistBalances(database, activeRaiderIds);
-            PersistReceipts(database);
-            PersistStocks(database);
+            faultInjector?.BeforePhase(SqlCommitPhase.AfterAggregateLock, commitKind);
+            if (checkpoint.HasFlag(StorageCheckpoint.RaiderState))
+                PersistRaiderStates(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.Accounts))
+                PersistAccounts(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.Inventory))
+                PersistInventory(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.Balances))
+                PersistBalances(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.Receipts))
+                PersistReceipts(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.SharedStock))
+                PersistStocks(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.WorldState))
+                PersistWorldStates(database);
+            PersistLedger(database);
             var trackedChanges = database.ChangeTracker.Entries()
                 .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 .Select(entry => new TrackedEntityChange(
                     entry.Entity, entry.State == EntityState.Deleted))
                 .ToArray();
+            faultInjector?.BeforePhase(SqlCommitPhase.BeforeSave, commitKind);
             database.SaveChanges();
+            faultInjector?.BeforePhase(SqlCommitPhase.AfterSave, commitKind);
             var versionChanges = VersionChanges.From(trackedChanges);
-            var recoverySnapshot = database.ActiveRaidRecoveries.AsNoTracking()
-                .Select(row => new ActiveRaidRecovery(
-                    row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc, row.DutyEnabled))
-                .ToList();
+            var recoverySnapshot = ActiveRecoveries();
+            var checkpointSnapshot = CurrentCheckpoints();
             transaction.Commit();
+            committed = true;
             versionChanges.Apply(
                 persistedAccountVersions,
                 persistedInventoryVersions,
@@ -253,25 +358,30 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                 persistedRaiderVersions,
                 persistedReceiptVersions,
                 persistedRecoveryVersions,
+                persistedWorldVersions,
                 persistedStockVersions);
             pendingRaidRecoveries = recoverySnapshot;
+            worldCheckpoints = checkpointSnapshot;
+            faultInjector?.BeforePhase(SqlCommitPhase.AfterCommit, commitKind);
         }
-        catch
+        catch (Exception exception)
         {
+            if (committed)
+                throw new SqlCommittedFaultException(exception);
             ReplaceDictionary(persistedAccounts, previousAccounts);
             ReplaceDictionary(persistedInventory, previousInventory);
             ReplaceDictionary(persistedBalances, previousBalances);
             ReplaceDictionary(persistedRaiderStates, previousRaiderStates);
             ReplaceDictionary(persistedStocks, previousStocks);
             ReplaceDictionary(persistedReceipts, previousReceipts);
+            ReplaceDictionary(persistedWorldStates, previousWorlds);
+            ReplaceSet(persistedLedgerEntryIds, previousLedgerIds);
             throw;
         }
     }
 
-    private HashSet<string> PersistRaiderStates(AfkDbContext database)
+    private void PersistRaiderStates(AfkDbContext database)
     {
-        var active = new HashSet<string>(StringComparer.Ordinal);
-        var rows = database.RaiderStates.ToList();
         var current = new Dictionary<(string Type, string Key), (object Value, string Json)>();
         foreach (var type in raiderStateTypes)
         {
@@ -280,18 +390,26 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                 var key = entry.Key.ToString()!;
                 var json = SerializeState(type, entry.Value);
                 current[(type.FullName!, key)] = (entry.Value, json);
-                if (RaidCoordinator.TryGetDurableRaiderIdentity(
-                        entry.Value, out _, out _, out var isHome, out _)
-                    && !isHome)
-                    active.Add(key);
             }
         }
 
-        foreach (var entry in current)
+        var changed = current.Where(entry =>
+            persistedRaiderStates.GetValueOrDefault(entry.Key) != entry.Value.Json)
+            .ToArray();
+        var obsoleteKeys = persistedRaiderStates.Keys
+            .Where(key => !current.ContainsKey(key))
+            .ToArray();
+        var affectedRaiderIds = changed.Select(entry => entry.Key.Key)
+            .Concat(obsoleteKeys.Select(key => key.Key))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedRaiderIds.Length == 0
+            ? []
+            : database.RaiderStates
+                .Where(row => affectedRaiderIds.Contains(row.RaiderId))
+                .ToList();
+        foreach (var entry in changed)
         {
-            var stored = persistedRaiderStates.GetValueOrDefault(entry.Key);
-            if (active.Contains(entry.Key.Key)) continue;
-            if (stored == entry.Value.Json) continue;
             var row = rows.SingleOrDefault(row =>
                 row.StateType == entry.Key.Type && row.RaiderId == entry.Key.Key);
             if (row is null)
@@ -321,16 +439,17 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         }
         foreach (var obsolete in rows.Where(row =>
                      !current.ContainsKey((row.StateType, row.RaiderId))))
+        {
             database.RaiderStates.Remove(obsolete);
+            persistedRaiderStates.Remove((obsolete.StateType, obsolete.RaiderId));
+        }
         PersistRaidRecoveries(database, current);
-        return active;
     }
 
     private void PersistRaidRecoveries(
         AfkDbContext database,
         IReadOnlyDictionary<(string Type, string Key), (object Value, string Json)> states)
     {
-        var rows = database.ActiveRaidRecoveries.ToList();
         var active = new Dictionary<string, (string RaidId, DateTimeOffset StartedAt, bool DutyEnabled)>(
             StringComparer.Ordinal);
         foreach (var state in states.Values)
@@ -343,9 +462,16 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                 throw new InvalidOperationException($"Raider '{raiderId}' has no durable duty state.");
             active[raiderId] = (raidId, DateTimeOffset.UtcNow, dutyEnabled);
         }
+        var affected = active.Keys.Concat(persistedRecoveryVersions.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affected.Length == 0
+            ? []
+            : database.ActiveRaidRecoveries.Where(row => affected.Contains(row.RaiderId)).ToList();
         foreach (var entry in active)
         {
-            var row = rows.SingleOrDefault(candidate => candidate.RaiderId == entry.Key);
+            var existing = rows.SingleOrDefault(candidate => candidate.RaiderId == entry.Key);
+            var row = existing;
             if (row is null)
                 database.ActiveRaidRecoveries.Add(new ActiveRaidRecoveryEntity
                 {
@@ -370,12 +496,21 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
     {
         var current = inner.AccountStorage.Snapshot().Values.ToDictionary(
             account => account.AccountId, StringComparer.Ordinal);
-        var rows = database.Accounts.ToList();
-        foreach (var account in current.Values)
+        var changed = current.Where(entry =>
+            persistedAccounts.GetValueOrDefault(entry.Key) != JsonSerializer.Serialize(entry.Value, JsonOptions))
+            .ToArray();
+        var removed = persistedAccounts.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedIds = changed.Select(entry => entry.Key)
+            .Concat(removed)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedIds.Length == 0
+            ? []
+            : database.Accounts.Where(row => affectedIds.Contains(row.AccountId)).ToList();
+        foreach (var (accountId, account) in changed)
         {
             var json = JsonSerializer.Serialize(account, JsonOptions);
-            if (persistedAccounts.GetValueOrDefault(account.AccountId) == json) continue;
-            var row = rows.SingleOrDefault(row => row.AccountId == account.AccountId);
+            var row = rows.SingleOrDefault(row => row.AccountId == accountId);
             if (row is null)
             {
                 database.Accounts.Add(ToEntity(account));
@@ -395,15 +530,22 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         }
     }
 
-    private void PersistInventory(AfkDbContext database, HashSet<string> activeRaiderIds)
+    private void PersistInventory(AfkDbContext database)
     {
         var current = inner.InventoryStorage.Snapshot();
-        var rows = database.InventoryStates.ToList();
-        foreach (var (raiderId, state) in current)
+        var changed = current.Where(entry =>
+            persistedInventory.GetValueOrDefault(entry.Key) != SerializeInventory(entry.Value)).ToArray();
+        var removed = persistedInventory.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedIds = changed.Select(entry => entry.Key)
+            .Concat(removed)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedIds.Length == 0
+            ? []
+            : database.InventoryStates.Where(row => affectedIds.Contains(row.RaiderId)).ToList();
+        foreach (var (raiderId, state) in changed)
         {
-            if (activeRaiderIds.Contains(raiderId)) continue;
             var json = SerializeInventory(state);
-            if (persistedInventory.GetValueOrDefault(raiderId) == json) continue;
             var row = rows.SingleOrDefault(candidate => candidate.RaiderId == raiderId);
             if (row is null)
                 database.InventoryStates.Add(new InventoryStateEntity
@@ -426,16 +568,22 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         }
     }
 
-    private void PersistBalances(AfkDbContext database, HashSet<string> activeRaiderIds)
+    private void PersistBalances(AfkDbContext database)
     {
         var current = inner.BalanceStorage.Snapshot();
-        var rows = database.BalanceStates.ToList();
-        foreach (var (raiderId, state) in current)
+        var changed = current.Where(entry =>
+            !persistedBalances.TryGetValue(entry.Key, out var previous) || !Equal(previous, entry.Value))
+            .ToArray();
+        var removed = persistedBalances.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedIds = changed.Select(entry => entry.Key)
+            .Concat(removed)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedIds.Length == 0
+            ? []
+            : database.BalanceStates.Where(row => affectedIds.Contains(row.RaiderId)).ToList();
+        foreach (var (raiderId, state) in changed)
         {
-            if (activeRaiderIds.Contains(raiderId)) continue;
-            if (persistedBalances.TryGetValue(raiderId, out var previous)
-                && Equal(previous, state))
-                continue;
             var row = rows.SingleOrDefault(candidate => candidate.RaiderId == raiderId);
             if (row is null)
             {
@@ -457,10 +605,20 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
     private void PersistReceipts(AfkDbContext database)
     {
         var current = inner.ReceiptStorage.Snapshot();
-        var rows = database.RequestReceipts.ToList();
-        foreach (var (key, json) in current)
+        var changed = current.Where(entry =>
+            persistedReceipts.GetValueOrDefault(entry.Key) != entry.Value).ToArray();
+        var removed = persistedReceipts.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedAccountIds = changed.Select(entry => entry.Key.AccountId)
+            .Concat(removed.Select(key => key.AccountId))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedAccountIds.Length == 0
+            ? []
+            : database.RequestReceipts
+                .Where(row => affectedAccountIds.Contains(row.AccountId))
+                .ToList();
+        foreach (var (key, json) in changed)
         {
-            if (persistedReceipts.GetValueOrDefault(key) == json) continue;
             var row = rows.SingleOrDefault(candidate =>
                 candidate.AccountId == key.AccountId
                 && candidate.RequestKind == key.Kind
@@ -494,7 +652,6 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
 
     private void PersistStocks(AfkDbContext database)
     {
-        var rows = database.SharedStockStates.ToList();
         var current = new Dictionary<(string StockType, string KeyType, string KeyJson), string>();
         foreach (var (keyType, stockType) in stockTypes)
             foreach (var entry in ((IPersistentStateStore)inner.StockStorage(keyType, stockType))
@@ -504,9 +661,19 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                 var stateJson = SerializeStock(stockType, entry.Value);
                 current[(stockType.FullName!, keyType.FullName!, keyJson)] = stateJson;
             }
-        foreach (var entry in current)
+        var changed = current.Where(entry =>
+            persistedStocks.GetValueOrDefault(entry.Key) != entry.Value).ToArray();
+        var removed = persistedStocks.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedHashes = changed.Select(entry =>
+                Hash($"{entry.Key.StockType}\0{entry.Key.KeyType}\0{entry.Key.KeyJson}"))
+            .Concat(removed.Select(key => Hash($"{key.StockType}\0{key.KeyType}\0{key.KeyJson}")))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedHashes.Length == 0
+            ? []
+            : database.SharedStockStates.Where(row => affectedHashes.Contains(row.KeyHash)).ToList();
+        foreach (var entry in changed)
         {
-            if (persistedStocks.GetValueOrDefault(entry.Key) == entry.Value) continue;
             var row = rows.SingleOrDefault(candidate =>
                 candidate.StockType == entry.Key.StockType
                 && candidate.KeyType == entry.Key.KeyType
@@ -529,8 +696,299 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         }
         foreach (var row in rows.Where(row =>
                      !current.ContainsKey((row.StockType, row.KeyType, row.KeyJson))))
+        {
             database.SharedStockStates.Remove(row);
+            persistedStocks.Remove((row.StockType, row.KeyType, row.KeyJson));
+        }
     }
+
+    private void PersistWorldStates(AfkDbContext database)
+    {
+        var current = new Dictionary<string, DurableWorldCheckpoint>(StringComparer.Ordinal);
+        foreach (var type in worldStateTypes)
+        {
+            var worldStore = inner.WorldStorage(type);
+            var activeId = ((IWorldStateMetadata)worldStore).ActiveAutonomousRaidId;
+            foreach (var entry in worldStore.PersistentEntries())
+            {
+                if (!RaidCoordinator.TrySerializeDurableWorldState(type, entry.Value, out var checkpoint))
+                    continue;
+                current[checkpoint.RaidId] = checkpoint with
+                {
+                    IsActive = checkpoint.RaidId == activeId
+                };
+            }
+        }
+
+        var changed = current.Where(entry =>
+            !persistedWorldStates.TryGetValue(entry.Key, out var previous)
+            || previous != entry.Value).ToArray();
+        var removed = persistedWorldStates.Keys.Where(key => !current.ContainsKey(key)).ToArray();
+        var affectedIds = changed.Select(entry => entry.Key)
+            .Concat(removed)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var rows = affectedIds.Length == 0
+            ? []
+            : database.WorldCheckpoints.Where(row => affectedIds.Contains(row.RaidId)).ToList();
+        foreach (var (raidId, checkpoint) in changed)
+        {
+            var row = rows.SingleOrDefault(candidate => candidate.RaidId == raidId);
+            if (row is null)
+            {
+                database.WorldCheckpoints.Add(ToEntity(checkpoint));
+            }
+            else
+            {
+                EnsureExpectedVersion(row, persistedWorldVersions, raidId);
+                Apply(row, checkpoint);
+            }
+            persistedWorldStates[raidId] = checkpoint;
+        }
+        foreach (var row in rows.Where(row => !current.ContainsKey(row.RaidId)))
+        {
+            EnsureExpectedVersion(row, persistedWorldVersions, row.RaidId);
+            database.WorldCheckpoints.Remove(row);
+            persistedWorldStates.Remove(row.RaidId);
+        }
+    }
+
+    private void PersistLedger(AfkDbContext database)
+    {
+        var newEntries = inner.LedgerStorage.AllEntries()
+            .Where(entry => !persistedLedgerEntryIds.Contains(entry.EntryId))
+            .GroupBy(entry => entry.EntryId, StringComparer.Ordinal)
+            .Select(group => group.Single())
+            .ToArray();
+        if (newEntries.Length == 0) return;
+
+        var transactionIds = newEntries.Select(entry => entry.TransactionId)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var existingTransactions = database.DomainTransactions
+            .Where(row => transactionIds.Contains(row.TransactionId))
+            .Select(row => row.TransactionId)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var transactionGroup in newEntries.GroupBy(
+                     entry => entry.TransactionId, StringComparer.Ordinal))
+        {
+            if (existingTransactions.Contains(transactionGroup.Key))
+                continue;
+            var first = transactionGroup.First();
+            database.DomainTransactions.Add(new DomainTransactionEntity
+            {
+                TransactionId = transactionGroup.Key,
+                AggregateType = first.ItemInstanceId is null ? "Raider" : "Item",
+                AggregateId = first.RaiderId ?? first.ItemInstanceId ?? "system",
+                OperationType = first.Kind,
+                RulesVersion = RaidSimulation.RulesVersion,
+                Author = "system",
+                CommittedAtUtc = transactionGroup.Min(entry => entry.At)
+            });
+        }
+
+        var entryIds = newEntries.Select(entry => entry.EntryId).ToArray();
+        var existingEntries = database.DomainLedgerEntries
+            .Where(row => entryIds.Contains(row.EntryId))
+            .Select(row => row.EntryId)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var entry in newEntries)
+        {
+            if (existingEntries.Contains(entry.EntryId))
+                continue;
+            database.DomainLedgerEntries.Add(ToEntity(entry));
+            persistedLedgerEntryIds.Add(entry.EntryId);
+        }
+
+        var settlementEntries = newEntries.Where(entry =>
+            entry.Kind == "RaidSettlementStarted").ToArray();
+        if (settlementEntries.Length == 0) return;
+        var settlementIds = settlementEntries.Select(entry => entry.TransactionId).ToArray();
+        var existingSettlements = database.RaidSettlementReceipts
+            .Where(row => settlementIds.Contains(row.SettlementId))
+            .Select(row => row.SettlementId)
+            .ToHashSet(StringComparer.Ordinal);
+        foreach (var entry in settlementEntries)
+        {
+            if (existingSettlements.Contains(entry.TransactionId))
+                continue;
+            var pieces = entry.TransactionId.Split(':', 4, StringSplitOptions.None);
+            if (pieces.Length != 3 || entry.RaiderId is null)
+                throw new InvalidOperationException(
+                    $"Settlement transaction '{entry.TransactionId}' is malformed.");
+            database.RaidSettlementReceipts.Add(new RaidSettlementReceiptEntity
+            {
+                SettlementId = entry.TransactionId,
+                RaidId = pieces[1],
+                RaiderId = entry.RaiderId,
+                SettledAtUtc = entry.At
+            });
+        }
+    }
+
+    private void AppendMaterializedLedgerEntries(StorageCheckpoint checkpoint)
+    {
+        var at = DateTimeOffset.UtcNow;
+        if (checkpoint.HasFlag(StorageCheckpoint.Balances))
+            AppendBalanceLedgerEntries(at);
+        if (checkpoint.HasFlag(StorageCheckpoint.Inventory))
+            AppendInventoryLedgerEntries(at);
+        if (checkpoint.HasFlag(StorageCheckpoint.WorldState))
+            AppendWorldItemLedgerEntries(at);
+    }
+
+    private SqlCommitKind ClassifyCommit(StorageCheckpoint checkpoint)
+    {
+        if (inner.LedgerStorage.AllEntries().Any(entry =>
+                entry.Kind == "RaidSettlementStarted"
+                && !persistedLedgerEntryIds.Contains(entry.EntryId)))
+            return SqlCommitKind.Settlement;
+        if (checkpoint.HasFlag(StorageCheckpoint.WorldState)
+            && ActiveRecoveries().Any(recovery =>
+                !pendingRaidRecoveries.Any(existing =>
+                    existing.RaiderId == recovery.RaiderId
+                    && existing.RaidId == recovery.RaidId)))
+            return SqlCommitKind.Admission;
+        return checkpoint.HasFlag(StorageCheckpoint.WorldState)
+            ? SqlCommitKind.Checkpoint
+            : SqlCommitKind.Other;
+    }
+
+    private void AppendBalanceLedgerEntries(DateTimeOffset at)
+    {
+        foreach (var (raiderId, state) in inner.BalanceStorage.Snapshot())
+        {
+            if (persistedBalances.TryGetValue(raiderId, out var previous) && Equal(previous, state))
+                continue;
+            var transactionId = $"balance:{raiderId}:{MaterializedRevision(
+                persistedBalanceVersions.GetValueOrDefault(raiderId), SerializeBalance(state))}";
+            inner.LedgerStorage.TryAppend(new DomainLedgerEntry(
+                $"ledger:{transactionId}",
+                raiderId,
+                $"account:{raiderId}",
+                transactionId,
+                "BalanceMaterialized",
+                at,
+                state.Coins - (previous?.Coins ?? 0),
+                state.FreeSignal - (previous?.FreeSignal ?? 0),
+                state.BankedSignal - (previous?.BankedSignal ?? 0),
+                Detail: SerializeBalance(state)));
+        }
+    }
+
+    private void AppendInventoryLedgerEntries(DateTimeOffset at)
+    {
+        foreach (var (raiderId, state) in inner.InventoryStorage.Snapshot())
+        {
+            var currentJson = SerializeInventory(state);
+            if (persistedInventory.GetValueOrDefault(raiderId) == currentJson)
+                continue;
+            var previous = persistedInventory.GetValueOrDefault(raiderId) is { } previousJson
+                ? JsonSerializer.Deserialize<InventorySnapshot>(previousJson, JsonOptions)
+                    ?? throw new InvalidOperationException($"Raider inventory '{raiderId}' is unreadable.")
+                : null;
+            var transactionId = $"inventory:{raiderId}:{MaterializedRevision(
+                persistedInventoryVersions.GetValueOrDefault(raiderId), currentJson)}";
+            var changes = InventoryCustodyChanges(previous, JsonSerializer.Deserialize<InventorySnapshot>(
+                currentJson, JsonOptions)!);
+            foreach (var change in changes)
+                inner.LedgerStorage.TryAppend(new DomainLedgerEntry(
+                    $"custody:{transactionId}:{change.ItemInstanceId}:{change.Location}",
+                    raiderId,
+                    $"account:{raiderId}",
+                    transactionId,
+                    "ItemCustodyChanged",
+                    at,
+                    ItemInstanceId: change.ItemInstanceId,
+                    Detail: change.Location));
+        }
+    }
+
+    private void AppendWorldItemLedgerEntries(DateTimeOffset at)
+    {
+        foreach (var type in worldStateTypes)
+        foreach (var entry in inner.WorldStorage(type).PersistentEntries())
+        foreach (var custody in RaidCoordinator.DurableWorldItemCustody(type, entry.Value))
+        {
+            var stateHash = Hash($"{custody.RaiderId ?? "shared"}\0{custody.Location}");
+            var transactionId = $"world-custody:{custody.RaidId}:{stateHash}";
+            inner.LedgerStorage.TryAppend(new DomainLedgerEntry(
+                $"world-item:{custody.RaidId}:{custody.ItemInstanceId}:{stateHash}",
+                custody.RaiderId,
+                custody.RaiderId is null ? null : $"account:{custody.RaiderId}",
+                transactionId,
+                "WorldItemCustodyChanged",
+                at,
+                ItemInstanceId: custody.ItemInstanceId,
+                Detail: custody.Location));
+        }
+    }
+
+    private static IReadOnlyList<InventoryCustodyChange> InventoryCustodyChanges(
+        InventorySnapshot? previous,
+        InventorySnapshot current)
+    {
+        IReadOnlyDictionary<string, string> before = previous is null
+            ? new Dictionary<string, string>(StringComparer.Ordinal)
+            : ItemLocations(previous);
+        var after = ItemLocations(current);
+        return before.Keys.Concat(after.Keys)
+            .Distinct(StringComparer.Ordinal)
+            .Select(itemId => new InventoryCustodyChange(
+                itemId,
+                $"{before.GetValueOrDefault(itemId) ?? "absent"}->{after.GetValueOrDefault(itemId) ?? "absent"}"))
+            .Where(change =>
+                before.GetValueOrDefault(change.ItemInstanceId)
+                    != after.GetValueOrDefault(change.ItemInstanceId))
+            .ToArray();
+    }
+
+    private static IReadOnlyDictionary<string, string> ItemLocations(InventorySnapshot snapshot)
+    {
+        var result = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var weapon in snapshot.OwnedWeapons)
+            result[weapon.InstanceId] = weapon.InstanceId == snapshot.EquippedWeaponInstanceId
+                ? $"equipped:{weapon.CurrentDurability}/{weapon.MaxDurability}"
+                : $"owned:{weapon.CurrentDurability}/{weapon.MaxDurability}";
+        foreach (var item in snapshot.StashItems)
+            result[item.InstanceId] = "stash";
+        foreach (var supply in snapshot.SupplyStock)
+            result[$"supply:{supply.Key}"] = $"supply:{supply.Value}";
+        foreach (var supply in snapshot.StagedSupplies)
+            result[$"supply:{supply.Key}"] = result.GetValueOrDefault($"supply:{supply.Key}") +
+                $";staged:{supply.Value}";
+        if (snapshot.Shield.HasShield)
+            result[$"shield:{snapshot.Shield.Tier}"] =
+                $"shield:{snapshot.Shield.DurabilityCenti}";
+        return result;
+    }
+
+    private static string MaterializedRevision(byte[]? previousVersion, string stateJson) =>
+        Hash($"{Convert.ToHexString(previousVersion ?? [])}\0{stateJson}");
+
+    private List<ActiveRaidRecovery> ActiveRecoveries()
+    {
+        var result = new List<ActiveRaidRecovery>();
+        foreach (var type in raiderStateTypes)
+        foreach (var entry in ((IPersistentStateStore)inner.RaiderStorage(type)).PersistentEntries())
+        {
+            if (!RaidCoordinator.TryGetDurableRaiderIdentity(
+                    entry.Value, out var raiderId, out _, out var isHome, out var raidId)
+                || isHome || raidId is null)
+                continue;
+            RaidCoordinator.TryGetDurableRaiderDuty(entry.Value, out var dutyEnabled);
+            result.Add(new ActiveRaidRecovery(
+                raiderId,
+                raidId,
+                $"raid:{raiderId}:{raidId}",
+                DateTimeOffset.UtcNow,
+                dutyEnabled));
+        }
+        return result.OrderBy(row => row.StartedAtUtc).ToList();
+    }
+
+    private List<DurableWorldCheckpoint> CurrentCheckpoints() =>
+        persistedWorldStates.Values.OrderBy(checkpoint => checkpoint.StartedAtUtc).ToList();
 
     private static void EnsureExpectedVersion<TEntity>(
         TEntity entity,
@@ -572,6 +1030,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         private readonly Dictionary<string, byte[]?> raiders = [];
         private readonly Dictionary<(string, string, string), byte[]?> receipts = [];
         private readonly Dictionary<string, byte[]?> recoveries = [];
+        private readonly Dictionary<string, byte[]?> worlds = [];
         private readonly Dictionary<string, byte[]?> stocks = [];
 
         public static VersionChanges From(IEnumerable<TrackedEntityChange> changes)
@@ -601,6 +1060,9 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
                     case ActiveRaidRecoveryEntity entity:
                         result.recoveries[entity.RaiderId] = change.Deleted ? null : entity.RowVersion;
                         break;
+                    case WorldCheckpointEntity entity:
+                        result.worlds[entity.RaidId] = change.Deleted ? null : entity.RowVersion;
+                        break;
                     case SharedStockStateEntity entity:
                         result.stocks[VersionKey((entity.StockType, entity.KeyType, entity.KeyJson))] =
                             change.Deleted ? null : entity.RowVersion;
@@ -617,6 +1079,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             Dictionary<string, byte[]> raiderVersions,
             Dictionary<(string, string, string), byte[]> receiptVersions,
             Dictionary<string, byte[]> recoveryVersions,
+            Dictionary<string, byte[]> worldVersions,
             Dictionary<string, byte[]> stockVersions)
         {
             Apply(accounts, accountVersions);
@@ -625,6 +1088,7 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             Apply(raiders, raiderVersions);
             Apply(receipts, receiptVersions);
             Apply(recoveries, recoveryVersions);
+            Apply(worlds, worldVersions);
             Apply(stocks, stockVersions);
         }
 
@@ -683,6 +1147,52 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         SessionGeneration = account.SessionGeneration
     };
 
+    private static WorldCheckpointEntity ToEntity(DurableWorldCheckpoint checkpoint) => new()
+    {
+        RaidId = checkpoint.RaidId,
+        InviteHash = checkpoint.InviteHash,
+        StateType = checkpoint.StateType,
+        Seed = checkpoint.Seed,
+        StartedAtUtc = checkpoint.StartedAtUtc,
+        RulesVersion = checkpoint.RulesVersion,
+        BalanceExperimentArm = (int)checkpoint.BalanceExperimentArm,
+        UseTableBackedLoot = checkpoint.UseTableBackedLoot,
+        FastPacing = checkpoint.FastPacing,
+        RiskReward = checkpoint.RiskReward,
+        Danger = checkpoint.Danger,
+        StateJson = checkpoint.StateJson,
+        Revision = checkpoint.Revision,
+        IsActive = checkpoint.IsActive
+    };
+
+    private static DomainLedgerEntryEntity ToEntity(DomainLedgerEntry entry) => new()
+    {
+        EntryId = entry.EntryId,
+        RaiderId = entry.RaiderId,
+        AccountId = entry.AccountId,
+        TransactionId = entry.TransactionId,
+        Kind = entry.Kind,
+        AtUtc = entry.At,
+        CoinDelta = entry.CoinDelta,
+        FreeSignalDelta = entry.FreeSignalDelta,
+        BankedSignalDelta = entry.BankedSignalDelta,
+        ItemInstanceId = entry.ItemInstanceId,
+        Detail = entry.Detail
+    };
+
+    private static DomainLedgerEntry ToLedgerEntry(DomainLedgerEntryEntity row) => new(
+        row.EntryId,
+        row.RaiderId,
+        row.AccountId,
+        row.TransactionId,
+        row.Kind,
+        row.AtUtc,
+        row.CoinDelta,
+        row.FreeSignalDelta,
+        row.BankedSignalDelta,
+        row.ItemInstanceId,
+        row.Detail);
+
     private static void Apply(AccountStateEntity row, AccountRecord account)
     {
         row.Slot = account.Slot;
@@ -696,6 +1206,23 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         row.AgeConfirmedAt = account.AgeConfirmedAt;
         row.DeletedAt = account.DeletedAt;
         row.SessionGeneration = account.SessionGeneration;
+    }
+
+    private static void Apply(WorldCheckpointEntity row, DurableWorldCheckpoint checkpoint)
+    {
+        row.InviteHash = checkpoint.InviteHash;
+        row.StateType = checkpoint.StateType;
+        row.Seed = checkpoint.Seed;
+        row.StartedAtUtc = checkpoint.StartedAtUtc;
+        row.RulesVersion = checkpoint.RulesVersion;
+        row.BalanceExperimentArm = (int)checkpoint.BalanceExperimentArm;
+        row.UseTableBackedLoot = checkpoint.UseTableBackedLoot;
+        row.FastPacing = checkpoint.FastPacing;
+        row.RiskReward = checkpoint.RiskReward;
+        row.Danger = checkpoint.Danger;
+        row.StateJson = checkpoint.StateJson;
+        row.Revision = checkpoint.Revision;
+        row.IsActive = checkpoint.IsActive;
     }
 
     private void RestoreInventory(string raiderId, string json)
@@ -730,6 +1257,14 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             state.Shield,
             state.DeployedShield,
             state.ShieldDecisionVisit), JsonOptions);
+
+    private static string SerializeBalance(RaiderBalanceState state) =>
+        JsonSerializer.Serialize(new BalanceSnapshot(
+            state.Coins,
+            state.FreeSignal,
+            state.BankedSignal,
+            state.SignalMax,
+            state.LastSignalRegenAt), JsonOptions);
 
     private static void Apply(BalanceStateEntity row, RaiderBalanceState state)
     {
@@ -775,6 +1310,12 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         foreach (var entry in source) target.Add(entry.Key, entry.Value);
     }
 
+    private static void ReplaceSet<T>(HashSet<T> target, IReadOnlySet<T> source)
+    {
+        target.Clear();
+        foreach (var entry in source) target.Add(entry);
+    }
+
     private sealed record InventorySnapshot(
         IReadOnlyList<OwnedWeapon> OwnedWeapons,
         string? EquippedWeaponInstanceId,
@@ -785,6 +1326,15 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
         ShieldLoadout Shield,
         ShieldLoadout DeployedShield,
         int ShieldDecisionVisit);
+
+    private sealed record BalanceSnapshot(
+        int Coins,
+        int FreeSignal,
+        int BankedSignal,
+        int SignalMax,
+        DateTimeOffset LastSignalRegenAt);
+
+    private sealed record InventoryCustodyChange(string ItemInstanceId, string Location);
 
     private sealed class SqlUnitOfWork(
         SqlGameStateStore store,
@@ -814,6 +1364,9 @@ internal sealed class SqlGameStateStore : IGameStateStore, IActiveRaidRecoverySt
             if (!Completed) Rollback();
         }
     }
+
+    private sealed class SqlCommittedFaultException(Exception innerException)
+        : Exception("SQL committed before the persistence phase failed.", innerException);
 }
 
 file static class DictionaryExtensions

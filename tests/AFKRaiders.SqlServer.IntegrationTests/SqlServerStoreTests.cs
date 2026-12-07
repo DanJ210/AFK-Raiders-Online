@@ -9,6 +9,8 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
 using System.Security.Claims;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace AFKRaiders.Server.Tests;
 
@@ -28,6 +30,168 @@ public sealed class SqlServerGameStateStoreContractTests : GameStateStoreContrac
 [Collection("SQL Server integration")]
 public sealed class SqlServerCrashRestartTests
 {
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void MidRaidCheckpointCrashMatchesUninterruptedEndState(int crashPhaseValue)
+    {
+        var crashPhase = (SqlCommitPhase)crashPhaseValue;
+        var baselineFactory = SqlServerTestDatabase.CreateFresh();
+        var (baseline, baselineClock, baselineRaider) = AdmitDeterministicRaider(baselineFactory);
+        baselineClock.Now += TimeSpan.FromSeconds(30);
+        baseline.AdvanceRaids();
+        var expected = StableProjection(baseline.GetHandlerProjection(baselineRaider.AccessToken));
+
+        var crashFactory = SqlServerTestDatabase.CreateFresh();
+        var fault = new OneShotSqlCrash(SqlCommitKind.Checkpoint, crashPhase);
+        var (crashed, crashClock, crashRaider) = AdmitDeterministicRaider(crashFactory, fault);
+        fault.Arm();
+        crashClock.Now += TimeSpan.FromSeconds(30);
+        Assert.Throws<SimulatedSqlCrashException>(() => crashed.AdvanceRaids());
+
+        var recovered = DeterministicCoordinator(
+            crashClock, new SqlGameStateStore(crashFactory));
+        var actual = StableProjection(recovered.GetHandlerProjection(crashRaider.AccessToken));
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void SettlementCrashIsExactlyOnceAndMatchesUninterruptedEndState(int crashPhaseValue)
+    {
+        var crashPhase = (SqlCommitPhase)crashPhaseValue;
+        var baselineFactory = SqlServerTestDatabase.CreateFresh();
+        var (baseline, baselineClock, baselineRaider) = AdmitDeterministicRaider(baselineFactory);
+        AdvanceUntilHome(baseline, baselineClock, baselineRaider);
+        var expected = StableProjection(baseline.GetHandlerProjection(baselineRaider.AccessToken));
+
+        var crashFactory = SqlServerTestDatabase.CreateFresh();
+        var fault = new OneShotSqlCrash(SqlCommitKind.Settlement, crashPhase);
+        var (crashed, crashClock, crashRaider) = AdmitDeterministicRaider(crashFactory, fault);
+        fault.Arm();
+        AdvanceUntilCrash(crashed, crashClock, crashRaider);
+
+        var recovered = DeterministicCoordinator(
+            crashClock, new SqlGameStateStore(crashFactory));
+        AdvanceUntilHome(recovered, crashClock, crashRaider);
+        var actual = StableProjection(recovered.GetHandlerProjection(crashRaider.AccessToken));
+
+        Assert.Equal(expected, actual);
+        using var database = crashFactory.CreateDbContext();
+        Assert.Single(database.RaidSettlementReceipts);
+        Assert.Single(database.DomainLedgerEntries.Where(entry =>
+            entry.Kind == "RaidSettlementStarted"));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void AdmissionCrashLeavesNoDuplicateOrCommittedPartialAssets(int crashPhaseValue)
+    {
+        var crashPhase = (SqlCommitPhase)crashPhaseValue;
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var fault = new OneShotSqlCrash(SqlCommitKind.Admission, crashPhase);
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var first = DeterministicCoordinator(clock, new SqlGameStateStore(factory, fault));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("crash-admission-ready"));
+        fault.Arm();
+        clock.Now += TimeSpan.FromSeconds(30);
+        Assert.Throws<SimulatedSqlCrashException>(() => first.AdvanceRaids());
+        if (crashPhase == SqlCommitPhase.AfterCommit)
+            Assert.False(first.GetHandlerProjection(enrolled.AccessToken).IsHome);
+
+        var restarted = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
+        var afterRestart = restarted.GetHandlerProjection(enrolled.AccessToken);
+        if (crashPhase == SqlCommitPhase.AfterCommit)
+        {
+            Assert.False(afterRestart.IsHome);
+            Assert.NotNull(afterRestart.CurrentRaidId);
+        }
+        else
+        {
+            Assert.True(afterRestart.IsHome);
+            Assert.Null(afterRestart.CurrentRaidId);
+            clock.Now += TimeSpan.FromSeconds(30);
+            restarted.AdvanceRaids();
+            afterRestart = restarted.GetHandlerProjection(enrolled.AccessToken);
+            Assert.False(afterRestart.IsHome);
+        }
+
+        using var database = factory.CreateDbContext();
+        Assert.Single(database.Accounts);
+        Assert.Single(database.RaiderStates);
+        Assert.Single(database.InventoryStates);
+        Assert.Single(database.BalanceStates);
+        Assert.Single(database.ActiveRaidRecoveries);
+        Assert.Single(database.WorldCheckpoints);
+    }
+
+    [Fact]
+    public void CorruptCheckpointUsesDocumentedVoidFallback()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var first = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("corrupt-ready"));
+        clock.Now += TimeSpan.FromSeconds(30);
+        first.AdvanceRaids();
+        using (var database = factory.CreateDbContext())
+        {
+            var checkpoint = Assert.Single(database.WorldCheckpoints);
+            var state = JsonNode.Parse(checkpoint.StateJson)!.AsObject();
+            state["Items"] = new JsonArray();
+            checkpoint.StateJson = state.ToJsonString();
+            database.SaveChanges();
+        }
+
+        var restarted = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
+        var projection = restarted.GetHandlerProjection(enrolled.AccessToken);
+
+        Assert.True(projection.IsHome);
+        Assert.Null(projection.CurrentRaidId);
+        Assert.Contains(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
+            entry => entry.Kind == "RestartRaidCheckpointFallback");
+        using var check = factory.CreateDbContext();
+        Assert.Empty(check.ActiveRaidRecoveries);
+        Assert.Empty(check.WorldCheckpoints);
+    }
+
+    [Fact]
+    public void OutageRecoveryCompletesCommittedRaidWithoutStartingFutureRaids()
+    {
+        var recoveredFactory = SqlServerTestDatabase.CreateFresh();
+        var (_, recoveryClock, recoveryRaider) = AdmitDeterministicRaider(recoveredFactory);
+        recoveryClock.Now += TimeSpan.FromHours(1);
+
+        var recovered = DeterministicCoordinator(
+            recoveryClock, new SqlGameStateStore(recoveredFactory));
+        var actual = recovered.GetHandlerProjection(recoveryRaider.AccessToken);
+
+        Assert.True(actual.IsHome);
+        Assert.Null(actual.CurrentRaidId);
+        Assert.Equal(0, actual.Coins);
+        using var database = recoveredFactory.CreateDbContext();
+        Assert.Empty(database.WorldCheckpoints);
+        Assert.Single(database.RaidSettlementReceipts);
+        Assert.Empty(database.ActiveRaidRecoveries);
+    }
+
     [Fact]
     public void DataProtectionKeysSurviveAReplacementContainerScope()
     {
@@ -226,6 +390,9 @@ public sealed class SqlServerCrashRestartTests
         first.Balances.Ensure("raider-crash").Coins = 72;
         first.RequestReceipts.Store(
             "account-crash", "support", "request-crash", new Receipt("accepted"));
+        first.Ledger.TryAppend(new DomainLedgerEntry(
+            "ledger-crash", "raider-crash", "account-crash", "transaction-crash",
+            "CoinsCredited", At: DateTimeOffset.UnixEpoch, CoinDelta: 72));
         transaction.Commit();
 
         var restarted = new SqlGameStateStore(factory);
@@ -235,6 +402,8 @@ public sealed class SqlServerCrashRestartTests
         Assert.True(restarted.RequestReceipts.TryGet<Receipt>(
             "account-crash", "support", "request-crash", out var replay));
         Assert.Equal(new Receipt("accepted"), replay);
+        Assert.Contains(restarted.Ledger.Read("raider-crash"),
+            entry => entry.EntryId == "ledger-crash");
     }
 
     [Fact]
@@ -255,7 +424,7 @@ public sealed class SqlServerCrashRestartTests
     }
 
     [Fact]
-    public void RestartVoidsActiveRaidAndRestoresPreAdmissionAssetsOnce()
+    public void RestartResumesCommittedActiveRaidFromCheckpoint()
     {
         var factory = SqlServerTestDatabase.CreateFresh();
         var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
@@ -269,7 +438,8 @@ public sealed class SqlServerCrashRestartTests
         first.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("restart-ready"));
         clock.Now += TimeSpan.FromSeconds(30);
         first.AdvanceRaids();
-        Assert.NotNull(first.GetHandlerProjection(enrolled.AccessToken).CurrentRaidId);
+        var beforeRestart = first.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(beforeRestart.CurrentRaidId);
 
         var restartedStore = new SqlGameStateStore(factory);
         var restoredAccount = Assert.Single(restartedStore.Accounts.All());
@@ -284,14 +454,15 @@ public sealed class SqlServerCrashRestartTests
             stateStore: restartedStore);
 
         var afterRestart = restarted.GetHandlerProjection(enrolled.AccessToken);
-        Assert.True(afterRestart.IsHome);
-        Assert.Null(afterRestart.CurrentRaidId);
+        Assert.False(afterRestart.IsHome);
+        Assert.Equal(beforeRestart.CurrentRaidId, afterRestart.CurrentRaidId);
+        Assert.NotNull(afterRestart.CurrentRaidId);
         Assert.Equal(beforeAdmission.SignalCurrent - 2, afterRestart.SignalCurrent);
         Assert.Equal(beforeAdmission.StagedSupplies!.OrderBy(item => item.CatalogId),
             afterRestart.StagedSupplies!.OrderBy(item => item.CatalogId));
-        Assert.Empty(new SqlGameStateStore(factory).PendingRaidRecoveries);
-        Assert.Contains(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
-            entry => entry.Kind == "RestartRaidVoided");
+        Assert.Single(new SqlGameStateStore(factory).PendingRaidRecoveries);
+        Assert.DoesNotContain(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
+            entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
     }
 
     [Fact]
@@ -314,8 +485,10 @@ public sealed class SqlServerCrashRestartTests
             BalanceExperimentArm.Arm3Baseline,
             stateStore: new SqlGameStateStore(factory));
 
-        Assert.False(restarted.GetHandlerProjection(enrolled.AccessToken).DutyEnabled);
-        Assert.True(restarted.GetHandlerProjection(enrolled.AccessToken).IsHome);
+        var projection = restarted.GetHandlerProjection(enrolled.AccessToken);
+        Assert.False(projection.DutyEnabled);
+        Assert.False(projection.IsHome);
+        Assert.NotNull(projection.CurrentRaidId);
     }
 
     [Fact]
@@ -356,6 +529,106 @@ public sealed class SqlServerCrashRestartTests
         return services;
     }
 
+    private static (RaidCoordinator Coordinator, ManualTimeProvider Clock, EnrolledHandler Raider)
+        AdmitDeterministicRaider(
+            IDbContextFactory<AfkDbContext> factory,
+            ISqlCommitFaultInjector? fault = null)
+    {
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var coordinator = DeterministicCoordinator(clock, new SqlGameStateStore(factory, fault));
+        var enrolled = coordinator.EnrollHandler("raider-one");
+        coordinator.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("deterministic-ready"));
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        Assert.NotNull(coordinator.GetHandlerProjection(enrolled.AccessToken).CurrentRaidId);
+        return (coordinator, clock, enrolled);
+    }
+
+    private static RaidCoordinator DeterministicCoordinator(
+        ManualTimeProvider clock,
+        IGameStateStore store)
+    {
+        var nextId = 0;
+        var nextSeed = 0;
+        return new RaidCoordinator(
+            clock,
+            null,
+            null,
+            null,
+            fastPacing: false,
+            nextSeed: () => 104729 + nextSeed++,
+            traderSeed: 8675309,
+            nextId: () => $"deterministic-{++nextId:0000}",
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: store);
+    }
+
+    private static void AdvanceUntilHome(
+        RaidCoordinator coordinator,
+        ManualTimeProvider clock,
+        EnrolledHandler raider)
+    {
+        for (var pulse = 0;
+             pulse < 80
+             && !coordinator.GetHandlerProjection(raider.AccessToken).IsHome;
+             pulse++)
+        {
+            clock.Now += TimeSpan.FromSeconds(30);
+            coordinator.AdvanceRaids();
+        }
+        Assert.True(coordinator.GetHandlerProjection(raider.AccessToken).IsHome);
+    }
+
+    private static void AdvanceUntilCrash(
+        RaidCoordinator coordinator,
+        ManualTimeProvider clock,
+        EnrolledHandler raider)
+    {
+        for (var pulse = 0; pulse < 80; pulse++)
+        {
+            clock.Now += TimeSpan.FromSeconds(30);
+            try
+            {
+                coordinator.AdvanceRaids();
+            }
+            catch (SimulatedSqlCrashException)
+            {
+                return;
+            }
+            Assert.NotNull(coordinator.GetHandlerProjection(raider.AccessToken));
+        }
+        throw new Xunit.Sdk.XunitException("The settlement crash phase was not reached.");
+    }
+
+    private static string StableProjection(HandlerProjection projection)
+    {
+        var raid = projection.Raid;
+        return JsonSerializer.Serialize(new ProjectionFingerprint(
+            projection.IsHome,
+            projection.CurrentRaidId,
+            projection.Coins,
+            projection.SignalCurrent,
+            projection.StashCount,
+            projection.StashValue,
+            projection.EquippedWeapon is null
+                ? null
+                : $"{projection.EquippedWeapon.CatalogId}:{projection.EquippedWeapon.CurrentDurability}",
+            projection.OwnedWeapons?
+                .OrderBy(weapon => weapon.CatalogId)
+                .Select(weapon => $"{weapon.CatalogId}:{weapon.CurrentDurability}")
+                .ToArray() ?? [],
+            projection.Stash?
+                .OrderBy(item => item.CatalogId)
+                .Select(item => $"{item.CatalogId}:{item.Value}")
+                .ToArray() ?? [],
+            projection.SupplyStock?.OrderBy(item => item.CatalogId).ToArray() ?? [],
+            projection.Shield,
+            raid?.Revision,
+            raid?.Status,
+            raid?.MyHealth,
+            raid?.Players.OrderBy(player => player.PlayerId).ToArray() ?? []));
+    }
+
     [Fact]
     public void RestartRecoveryConsumesAllActiveRaidMarkersAtomically()
     {
@@ -379,16 +652,53 @@ public sealed class SqlServerCrashRestartTests
             BalanceExperimentArm.Arm3Baseline,
             stateStore: new SqlGameStateStore(factory));
 
-        Assert.True(restarted.GetHandlerProjection(one.AccessToken).IsHome);
-        Assert.True(restarted.GetHandlerProjection(two.AccessToken).IsHome);
-        Assert.Empty(new SqlGameStateStore(factory).PendingRaidRecoveries);
-        Assert.Single(restarted.GetHandlerComms(one.AccessToken).Entries,
-            entry => entry.Kind == "RestartRaidVoided");
-        Assert.Single(restarted.GetHandlerComms(two.AccessToken).Entries,
-            entry => entry.Kind == "RestartRaidVoided");
+        Assert.False(restarted.GetHandlerProjection(one.AccessToken).IsHome);
+        Assert.False(restarted.GetHandlerProjection(two.AccessToken).IsHome);
+        Assert.Equal(2, new SqlGameStateStore(factory).PendingRaidRecoveries.Count);
+        Assert.DoesNotContain(restarted.GetHandlerComms(one.AccessToken).Entries,
+            entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
+        Assert.DoesNotContain(restarted.GetHandlerComms(two.AccessToken).Entries,
+            entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
     }
 
     private sealed record Receipt(string Value);
+
+    private sealed record ProjectionFingerprint(
+        bool IsHome,
+        string? CurrentRaidId,
+        int Coins,
+        int SignalCurrent,
+        int StashCount,
+        int StashValue,
+        string? EquippedWeapon,
+        IReadOnlyList<string> OwnedWeapons,
+        IReadOnlyList<string> Stash,
+        IReadOnlyList<OwnedSupplyStack> SupplyStock,
+        OwnedShieldView? Shield,
+        int? RaidRevision,
+        string? RaidStatus,
+        int? Health,
+        IReadOnlyList<PlayerView> Players);
+
+    private sealed class OneShotSqlCrash(
+        SqlCommitKind targetKind,
+        SqlCommitPhase targetPhase) : ISqlCommitFaultInjector
+    {
+        private bool armed;
+        private bool thrown;
+
+        public void Arm() => armed = true;
+
+        public void BeforePhase(SqlCommitPhase phase, SqlCommitKind kind)
+        {
+            if (!armed || thrown || kind != targetKind || phase != targetPhase)
+                return;
+            thrown = true;
+            throw new SimulatedSqlCrashException();
+        }
+    }
+
+    private sealed class SimulatedSqlCrashException : Exception;
 }
 
 internal sealed class SqlServerTestDatabase
