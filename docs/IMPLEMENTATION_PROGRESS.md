@@ -14,7 +14,8 @@ Last updated: 2026-12-07
   decision changed. Focused verification: four autonomous gate tests, seven
   identity/gate tests, 29 frontend tests and the Vue build passed. Three
   additional Microsoft issuer cases failed during sign-in before the changed
-  session assertions. Browser and live deployment verification remain pending.
+  session assertions. CodeQL timed out; browser and live deployment verification
+  remain pending.
 - **Status:** Implemented and locally verified; stopped for designer review.
   No commit, push, deployment or live configuration change was performed.
 - **Bounded scope:** Production gameplay modes `Off`, `AllowList` and `Everyone`;
