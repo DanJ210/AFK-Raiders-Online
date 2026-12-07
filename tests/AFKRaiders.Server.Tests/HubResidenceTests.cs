@@ -4,6 +4,25 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class HubResidenceTests
 {
+    [Fact]
+    public void OneEligibleRaiderStartsAndJoinsASoloWorldWithoutWaitingForASecondRaider()
+    {
+        var clock = new ManualTime();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 101);
+        var one = coordinator.EnrollHandler("raider-one", "solo");
+        coordinator.ReadyUp(one.AccessToken, new("ready-solo"));
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var admitted = coordinator.GetHandlerProjection(one.AccessToken);
+        Assert.NotNull(admitted.CurrentRaidId);
+        Assert.NotNull(admitted.Raid);
+        Assert.Single(admitted.Raid.Players);
+        Assert.Equal(one.Projection.PlayerId, admitted.Raid.Players[0].PlayerId);
+        Assert.Equal(2, RaidSimulation.MaxRaiders);
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse("2026-10-16T12:00:00Z");

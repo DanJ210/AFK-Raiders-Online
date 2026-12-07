@@ -92,6 +92,32 @@ public sealed class HostingGuardTests
         Assert.Equal("desperanza-bal-4-arm3-econ3b-v1", payload.RulesVersion);
         Assert.Equal("InMemory", payload.StatePersistence);
         Assert.Equal(gameplayEnabled, payload.GameplayEndpointsEnabled);
+        Assert.Equal(gameplayEnabled ? "Everyone" : "Off", payload.GameplayMode);
+    }
+
+    [Theory]
+    [InlineData("AllowList")]
+    [InlineData("Everyone")]
+    public async Task ProductionEnabledModesMapProtectedGameplayRoutesAndScheduler(string mode)
+    {
+        await using var factory = new GuardedApplicationFactory(
+            "Production",
+            liveTestingEnabled: false,
+            gameplayMode: mode);
+        using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dev/status")).StatusCode);
+        client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(client));
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await client.PostAsync("/hubs/raid/negotiate?negotiateVersion=1", content: null)).StatusCode);
+        Assert.Equal(1, factory.Services.GetServices<IHostedService>()
+            .Count(service => service is RaidClock));
+        var health = await client.GetFromJsonAsync<HealthPayload>("/health");
+        Assert.True(health!.GameplayEndpointsEnabled);
+        Assert.Equal(mode, health.GameplayMode);
     }
 
     [Fact]
@@ -134,13 +160,15 @@ public sealed class HostingGuardTests
 
     private sealed class GuardedApplicationFactory(
         string environment,
-        bool liveTestingEnabled) : WebApplicationFactory<Program>
+        bool liveTestingEnabled,
+        string gameplayMode = "Off") : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment(environment);
             builder.UseSetting("LiveTesting:Enabled", liveTestingEnabled.ToString());
             builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
+            builder.UseSetting("Gameplay:Mode", gameplayMode);
         }
     }
 
@@ -149,6 +177,7 @@ public sealed class HostingGuardTests
         string Environment,
         string RulesVersion,
         string StatePersistence,
-        bool GameplayEndpointsEnabled);
+        bool GameplayEndpointsEnabled,
+        string GameplayMode);
 
 }

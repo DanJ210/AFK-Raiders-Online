@@ -21,20 +21,24 @@ export async function verifyLiveIdentity(origin, fetchRequest = fetch) {
     }
   }
   const health = await read('/health')
+  const gameplayMode = health?.gameplayMode
   if (health?.environment !== 'Production'
-    || health?.gameplayEndpointsEnabled !== false
-    || health?.statePersistence !== 'SqlServer')
-    throw new Error('Identity smoke: expected Production with SQL durability and volatile gameplay disabled.')
+    || health?.statePersistence !== 'SqlServer'
+    || !['Off', 'AllowList', 'Everyone'].includes(gameplayMode)
+    || health?.gameplayEndpointsEnabled !== (gameplayMode !== 'Off'))
+    throw new Error('Identity smoke: expected Production with SQL durability and a valid gameplay gate mode.')
   const providers = await read('/api/auth/providers')
   if (providers?.microsoft !== true || providers?.development !== false)
     throw new Error('Identity smoke: Microsoft must be enabled and fake sign-in disabled.')
+  return { gameplayMode }
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   let passed = false
   for (let attempt = 1; attempt <= 12; attempt++) {
     try {
-      await verifyLiveIdentity(process.argv[2])
+      const result = await verifyLiveIdentity(process.argv[2])
+      console.log(`Production identity HTTPS smoke passed. Gameplay gate mode: ${result.gameplayMode}.`)
       passed = true
       break
     } catch {
@@ -42,9 +46,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
     }
   }
   if (!passed) {
-    console.error('Production identity smoke failed: require HTTPS HTTP 200, Microsoft and SQL durability enabled, fake sign-in and volatile gameplay disabled. Response bodies are not logged.')
+    console.error('Production identity smoke failed: require HTTPS HTTP 200, Microsoft and SQL durability enabled, a valid gameplay gate mode, and fake sign-in disabled. Response bodies are not logged.')
     process.exitCode = 1
-  } else {
-    console.log('Production identity HTTPS smoke passed.')
   }
 }

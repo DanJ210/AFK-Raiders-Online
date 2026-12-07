@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.RateLimiting;
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Hosting;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -245,7 +246,10 @@ internal sealed class IdentityConfiguration
         }));
         app.MapGet("/api/auth/csrf", (HttpContext context, IAntiforgery antiforgery) =>
             Results.Ok(new { token = antiforgery.GetAndStoreTokens(context).RequestToken }));
-        app.MapGet("/api/auth/session", async (HttpContext context, RaidCoordinator coordinator) =>
+        app.MapGet("/api/auth/session", async (
+            HttpContext context,
+            RaidCoordinator coordinator,
+            InMemoryGameplayRuntimePolicy gameplayRuntime) =>
         {
             var accountId = context.User.FindFirstValue(IdentityClaims.AccountId);
             var generation = IdentityClaims.Generation(context.User);
@@ -253,8 +257,17 @@ internal sealed class IdentityConfiguration
             {
                 try
                 {
-                    return Results.Ok(new { state = "authenticated", projection = coordinator.ExecuteForIdentity(
-                        accountId, generation.Value, coordinator.GetHandlerProjection) });
+                    var gameplayAccessEnabled = gameplayRuntime.CanAccess(accountId);
+                    return Results.Ok(new
+                    {
+                        state = "authenticated",
+                        accountId,
+                        gameplayMode = gameplayRuntime.Mode.ToString(),
+                        gameplayAccessEnabled,
+                        projection = coordinator.ExecuteForIdentity<HandlerProjection?>(
+                            accountId, generation.Value,
+                            token => gameplayAccessEnabled ? coordinator.GetHandlerProjection(token) : null)
+                    });
                 }
                 catch (RaidAccessException)
                 {

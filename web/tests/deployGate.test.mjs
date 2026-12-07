@@ -276,7 +276,12 @@ test('alpha reset shares deployment serialization and deactivates the active rev
   assert.doesNotMatch(reset, /--max-replicas 0/)
 })
 
-function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabled: false, statePersistence: 'SqlServer' },
+function smokeFetch(health = {
+    environment: 'Production',
+    gameplayEndpointsEnabled: false,
+    gameplayMode: 'Off',
+    statePersistence: 'SqlServer'
+  },
   providers = { microsoft: true, development: false }, status = 200) {
   return async (url, options) => {
     assert.equal(url.origin, 'https://example.test')
@@ -287,12 +292,26 @@ function smokeFetch(health = { environment: 'Production', gameplayEndpointsEnabl
 
 test('identity smoke requires reachable HTTPS Microsoft discovery and a protected Production runtime', async () => {
   await verifyLiveIdentity('https://example.test', smokeFetch())
+  await verifyLiveIdentity('https://example.test', smokeFetch({
+    environment: 'Production',
+    gameplayEndpointsEnabled: true,
+    gameplayMode: 'AllowList',
+    statePersistence: 'SqlServer'
+  }))
+  await verifyLiveIdentity('https://example.test', smokeFetch({
+    environment: 'Production',
+    gameplayEndpointsEnabled: true,
+    gameplayMode: 'Everyone',
+    statePersistence: 'SqlServer'
+  }))
   await assert.rejects(verifyLiveIdentity('http://example.test', smokeFetch()), /HTTPS origin/)
   await assert.rejects(verifyLiveIdentity('https://example.test', smokeFetch(undefined, undefined, 400)), /HTTP 200/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
-    smokeFetch({ environment: 'LiveTesting', gameplayEndpointsEnabled: true, statePersistence: 'SqlServer' })), /Production/)
+    smokeFetch({ environment: 'LiveTesting', gameplayEndpointsEnabled: true, gameplayMode: 'Everyone', statePersistence: 'SqlServer' })), /Production/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
-    smokeFetch({ environment: 'Production', gameplayEndpointsEnabled: false, statePersistence: 'InMemory' })), /SQL durability/)
+    smokeFetch({ environment: 'Production', gameplayEndpointsEnabled: false, gameplayMode: 'Off', statePersistence: 'InMemory' })), /SQL durability/)
+  await assert.rejects(verifyLiveIdentity('https://example.test',
+    smokeFetch({ environment: 'Production', gameplayEndpointsEnabled: false, gameplayMode: 'AllowList', statePersistence: 'SqlServer' })), /gameplay gate/)
   await assert.rejects(verifyLiveIdentity('https://example.test',
     smokeFetch(undefined, { microsoft: false, development: false })), /Microsoft/)
   await assert.rejects(verifyLiveIdentity('https://example.test',

@@ -186,7 +186,13 @@ type DesignateHiddenPocketResponse = {
   success: boolean
   message: string
 }
-type AuthSession = { state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'; projection?: HandlerProjection }
+type AuthSession = {
+  state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'
+  accountId?: string
+  gameplayMode?: 'Off' | 'AllowList' | 'Everyone'
+  gameplayAccessEnabled?: boolean
+  projection?: HandlerProjection | null
+}
 
 const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
@@ -205,7 +211,13 @@ const serverReady = ref(false)
 const serverEnvironment = ref('UNKNOWN')
 const serverPersistence = ref('Unknown')
 const liveRaiderCap = ref(200)
-const gameplayEnabled = ref(false)
+const gameplayEndpointsEnabled = ref(false)
+const gameplayAccessEnabled = ref(false)
+const gameplayMode = ref<'Off' | 'AllowList' | 'Everyone'>('Off')
+const gameplayEnabled = computed(() =>
+  gameplayEndpointsEnabled.value
+  && (!session.value ? gameplayMode.value === 'Everyone' : gameplayAccessEnabled.value))
+const accountId = ref('')
 const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
 const transport = ref('Disconnected')
@@ -216,6 +228,10 @@ const { activeTab, isMobileViewport, selectTab } = useMobileTabs()
 let serverOffset = 0
 let connection: HubConnection | null = null
 let liveRaidId: string | null = null
+let liveGeneration = 0
+let gameplayEpoch = 0
+let sessionRefreshSequence = 0
+let sessionMetadataStale = false
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 let displayTimer: ReturnType<typeof setInterval> | undefined
 
@@ -325,7 +341,12 @@ async function designatePocket(itemInstanceId: string | null) {
 }
 
 function clearSession(_targetSlot?: string, message?: string) {
+  sessionRefreshSequence++
+  gameplayEpoch++
+  liveGeneration++
   session.value = null
+  accountId.value = ''
+  gameplayAccessEnabled.value = false
   handlerProjection.value = null
   projection.value = null
   journalEntries.value = []
@@ -381,11 +402,7 @@ async function fetchItemCatalogs() {
   catalogLoading.value = true
   catalogError.value = ''
   try {
-    const lootResponse = await fetch('/api/dev/catalog')
-    if (!lootResponse.ok) {
-      throw new Error(`Loot catalog HTTP ${lootResponse.status}`)
-    }
-    lootCatalog.value = await lootResponse.json() as LootCatalogView
+    lootCatalog.value = await request<LootCatalogView>('/api/dev/catalog', session.value)
   } catch (cause) {
     catalogError.value = `Loot catalog could not be loaded. Loot rarity may be unavailable. ${cause instanceof Error ? cause.message : 'Unable to contact the local server'}`
   } finally {
@@ -461,7 +478,7 @@ function assertCurrentProjection(value: unknown): asserts value is Projection {
   }
 }
 
-async function verifyServerVersion() {
+async function verifyServerVersion(isCurrent: () => boolean = () => true) {
   let status: unknown
   try {
     status = await request<unknown>('/health', null)
@@ -474,15 +491,20 @@ async function verifyServerVersion() {
       ? ` The server reports ${status.rulesVersion}.` : ''
     throw new Error(`This web client needs ${expectedRulesVersion}.${reported} Restart the server from this repository, then reload the page.`)
   }
-  if (typeof status.environment !== 'string' || typeof status.gameplayEndpointsEnabled !== 'boolean') {
+  if (typeof status.environment !== 'string' || typeof status.gameplayEndpointsEnabled !== 'boolean'
+    || !['Off', 'AllowList', 'Everyone'].includes(String(status.gameplayMode))) {
     throw new Error('The server returned invalid environment metadata.')
   }
+  if (!isCurrent()) return
   serverEnvironment.value = status.environment.toUpperCase()
   serverPersistence.value = typeof status.statePersistence === 'string' ? status.statePersistence : 'Unknown'
   liveRaiderCap.value = typeof status.liveRaiderCap === 'number' ? status.liveRaiderCap : 200
-  gameplayEnabled.value = status.gameplayEndpointsEnabled
-  if (!gameplayEnabled.value) return
-  const runtime = await request<unknown>('/api/dev/status', null)
+  gameplayEndpointsEnabled.value = status.gameplayEndpointsEnabled
+  gameplayMode.value = status.gameplayMode as 'Off' | 'AllowList' | 'Everyone'
+}
+
+async function verifyGameplayRuntime() {
+  const runtime = await request<unknown>('/api/dev/status', session.value)
   if (!isRecord(runtime) || runtime.rulesVersion !== expectedRulesVersion) {
     throw new Error('The gameplay endpoint does not match the verified server version.')
   }
@@ -503,7 +525,9 @@ async function csrfToken(): Promise<string> {
   return value.token
 }
 
-async function request<T>(path: string, _access: HandlerAccess | null, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, access: HandlerAccess | null, init: RequestInit = {}): Promise<T> {
+  const epoch = gameplayEpoch
+  const gameplayRequest = access !== null && path.startsWith('/api/dev/')
   const headers = new Headers(init.headers)
   if (init.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method.toUpperCase()))
     headers.set('X-CSRF-TOKEN', await csrfToken())
@@ -515,15 +539,27 @@ async function request<T>(path: string, _access: HandlerAccess | null, init: Req
       const body: unknown = await response.json()
       if (isRecord(body) && typeof body.error === 'string') reason = body.error
     }
-    throw new Error(reason)
+    if (gameplayRequest && access && (response.status === 403 || response.status === 404)
+      && session.value?.sessionKey === access.sessionKey) {
+      try {
+        await refreshSession(access)
+      } catch (cause) {
+        if (session.value?.sessionKey === access.sessionKey)
+          error.value = cause instanceof Error ? cause.message : 'Unable to revalidate sign-in'
+      }
+    }
+    throw Object.assign(new Error(reason), { status: response.status })
   }
-  return await response.json() as T
+  const value = await response.json() as T
+  if (gameplayRequest && (epoch !== gameplayEpoch || session.value?.sessionKey !== access?.sessionKey))
+    throw new Error('Gameplay access changed while the request was in progress.')
+  return value
 }
 
 function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
-  if (value.raid) assertCurrentProjection(value.raid)
-  if (!session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
+  if (!gameplayAccessEnabled.value || !session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
     && value.raid.raidId === projection.value.raidId && value.raid.revision < projection.value.revision)) return
+  if (value.raid) assertCurrentProjection(value.raid)
   now.value = Date.now()
   serverOffset = Date.parse(value.serverTime) - now.value
   handlerProjection.value = value
@@ -556,18 +592,80 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
   }
 }
 
+async function applySessionState(state: AuthSession, access: HandlerAccess, sequence: number) {
+  const isCurrent = () => session.value?.sessionKey === access.sessionKey && sequence === sessionRefreshSequence
+  if (state.state !== 'authenticated') {
+    clearSession(access.slot, 'Your session expired. Please sign in again.')
+    authState.value = state.state
+    return
+  }
+  if (state.gameplayAccessEnabled === true && !state.projection)
+    throw new Error('The server returned an invalid gameplay session.')
+  const modeChanged = state.gameplayMode !== undefined && state.gameplayMode !== gameplayMode.value
+  const allowed = state.gameplayAccessEnabled === true
+  const accessChanged = allowed !== gameplayAccessEnabled.value
+  accountId.value = state.accountId ?? ''
+  if (state.gameplayMode) gameplayMode.value = state.gameplayMode
+  if (!allowed) {
+    gameplayEpoch++
+    liveGeneration++
+    gameplayAccessEnabled.value = false
+    handlerProjection.value = null
+    projection.value = null
+    journalEntries.value = []
+    readyUpIntent = null
+    aiStatus.value = null
+    void stopOwnedConnection(connection, () => {
+      connection = null
+      liveRaidId = null
+      transport.value = 'Disconnected'
+      error.value = clearLiveWarning(error.value)
+    }).catch(cause => console.error('Unable to stop the released live connection', cause))
+  }
+  sessionMetadataStale ||= modeChanged || accessChanged
+  const refreshMetadata = sessionMetadataStale
+  if (refreshMetadata) {
+    await verifyServerVersion(isCurrent)
+    if (isCurrent()) sessionMetadataStale = false
+  }
+  if (!isCurrent()) return
+  gameplayAccessEnabled.value = allowed
+  if (gameplayAccessEnabled.value && state.projection) {
+    session.value = { ...access, slot: state.projection.slot, playerId: state.projection.playerId }
+    acceptProjection(state.projection, access)
+    if (gameplayEnabled.value && refreshMetadata) {
+      await verifyGameplayRuntime()
+      if (!isCurrent() || !gameplayEnabled.value) return
+      void fetchItemCatalogs()
+      if (state.projection.raid) void connectLive()
+    }
+  }
+}
+
+async function refreshSession(access: HandlerAccess) {
+  const sequence = ++sessionRefreshSequence
+  let state: AuthSession
+  try {
+    state = await request<AuthSession>('/api/auth/session', access)
+  } catch (cause) {
+    if (session.value?.sessionKey === access.sessionKey && sequence === sessionRefreshSequence
+      && cause instanceof Error && 'status' in cause && cause.status === 401) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      authState.value = 'anonymous'
+      return
+    }
+    throw cause
+  }
+  if (session.value?.sessionKey !== access.sessionKey || sequence !== sessionRefreshSequence) return
+  await applySessionState(state, access, sequence)
+}
+
 async function refreshProjection() {
   const access = session.value
   if (!access) return
-  if (!gameplayEnabled.value) {
+  if (!gameplayEnabled.value || sessionMetadataStale) {
     try {
-      const state = await request<AuthSession>('/api/auth/session', access)
-      if (session.value?.sessionKey !== access.sessionKey) return
-      if (state.state !== 'authenticated' || !state.projection) {
-        clearSession(access.slot, 'Your session expired. Please sign in again.')
-        return
-      }
-      acceptProjection(state.projection, access)
+      await refreshSession(access)
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Unable to refresh sign-in'
     }
@@ -575,10 +673,11 @@ async function refreshProjection() {
   }
   try {
     const value = await request<HandlerProjection>('/api/dev/handler', access)
-    if (session.value?.sessionKey !== access.sessionKey) return
+    if (session.value?.sessionKey !== access.sessionKey || !gameplayEnabled.value) return
     acceptProjection(value, access)
     if (value.raid && liveRaidId !== value.raid.raidId) void connectLive()
     if (!value.raid) {
+      liveGeneration++
       await stopOwnedConnection(connection, () => {
         connection = null
         liveRaidId = null
@@ -601,32 +700,35 @@ async function connectLive() {
   const access = session.value
   const raidId = projection.value?.raidId
   if (!access || !raidId || liveRaidId === raidId) return
+  const generation = ++liveGeneration
   try {
     await stopOwnedConnection(connection, () => {
       connection = null
       liveRaidId = raidId
     })
   } catch (cause) {
-    if (session.value?.sessionKey === access.sessionKey && liveRaidId === raidId && !connection) {
+    if (generation === liveGeneration && session.value?.sessionKey === access.sessionKey && liveRaidId === raidId && !connection) {
       liveRaidId = null
       transport.value = 'Disconnected - polling'
       error.value = cause instanceof Error ? cause.message : 'Unable to stop the previous live connection'
     }
     return
   }
-  if (session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) {
-    if (!connection && liveRaidId === raidId) liveRaidId = null
+  if (generation !== liveGeneration || session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) {
+    if (generation === liveGeneration && !connection && liveRaidId === raidId) liveRaidId = null
     return
   }
   let token: string
   try {
     token = await csrfToken()
   } catch (cause) {
-    liveRaidId = null
-    error.value = cause instanceof Error ? cause.message : 'Unable to protect live connection'
+    if (generation === liveGeneration) {
+      liveRaidId = null
+      error.value = cause instanceof Error ? cause.message : 'Unable to protect live connection'
+    }
     return
   }
-  if (session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) return
+  if (generation !== liveGeneration || session.value?.sessionKey !== access.sessionKey || projection.value?.raidId !== raidId) return
   const live = new HubConnectionBuilder()
     .withUrl(`/hubs/raid?raidId=${encodeURIComponent(raidId)}`, {
       headers: { 'X-CSRF-TOKEN': token },
@@ -794,12 +896,12 @@ async function restoreHandler() {
     state = await request<AuthSession>('/api/auth/session', null)
   }
   authState.value = state.state
-  if (state.state !== 'authenticated' || !state.projection) return
-  const value = state.projection
-  const access: HandlerAccess = { slot: value.slot, playerId: value.playerId, sessionKey: crypto.randomUUID() }
+  if (state.state !== 'authenticated') return
+  const access: HandlerAccess = {
+    slot: state.projection?.slot ?? '', playerId: state.projection?.playerId ?? '', sessionKey: crypto.randomUUID(),
+  }
   session.value = access
-  acceptProjection(value, access)
-  if (gameplayEnabled.value && value.raid) await connectLive()
+  await applySessionState(state, access, ++sessionRefreshSequence)
 }
 
 function resumeView() {
@@ -827,7 +929,6 @@ onMounted(async () => {
   }
   serverReady.value = true
   serverStatus.value = `SERVER READY / ${expectedRulesVersion}`
-  if (gameplayEnabled.value) void fetchItemCatalogs()
   try {
     providers.value = await request('/api/auth/providers', null)
     await restoreHandler()
@@ -864,6 +965,7 @@ onBeforeUnmount(() => {
           <h1 v-if="gameplayEnabled">Home is a stop,<br /><span>not the end.</span></h1>
           <h1 v-else>Account identity,<br /><span>not live gameplay.</span></h1>
           <p v-if="gameplayEnabled" class="intro">Desperanza is home between raids. Enroll once for autonomous duty: a single-person pod carries each Raider through the tunnel to the surface in 60 seconds, then they return by train or service elevator.</p>
+          <p v-else-if="gameplayMode === 'AllowList'" class="intro">Alpha testing is invite-only right now. Sign in to verify your account and whether it has operator access.</p>
           <p v-else class="intro">Sign-in verification only. Gameplay is disabled in this server environment; identity state uses {{ serverPersistence }} persistence.</p>
         </div>
         <div class="server-status" :class="{ ready: serverReady }" role="status">
@@ -906,6 +1008,7 @@ onBeforeUnmount(() => {
               <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
             </template>
             <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. The alpha live-Raider cap is {{ liveRaiderCap }}; raid worlds retain the frozen two-Raider gameplay limit.</p>
+            <p v-else-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. The server will show whether this signed-in account is allowed.</p>
             <p v-else class="panel-note">The alpha live-Raider cap is {{ liveRaiderCap }}. Sign in to verify your own account and session controls.</p>
           </template>
           <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -925,16 +1028,22 @@ onBeforeUnmount(() => {
           <p class="eyebrow">02 / ACCOUNT VERIFICATION</p>
           <h2>Sign in, then sign out</h2>
           <p class="panel-note">Complete the draft 16+ gate, verify your own Handler name, then test sign-out and signing back in. Sign out all sessions to revoke account access in every browser.</p>
-          <p class="panel-note">Production gameplay remains disabled. Persistence is {{ serverPersistence }} in this environment.</p>
+          <p v-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. Allowed internal account IDs are configured by the operator.</p>
+          <p v-else class="panel-note">Production gameplay remains disabled. Persistence is {{ serverPersistence }} in this environment.</p>
         </section>
       </div>
-      <p class="warning">{{ serverEnvironment }} / {{ serverPersistence.toUpperCase() }} STATE<span v-if="serverPersistence === 'InMemory'"> / SERVER RESTARTS ERASE STATE</span><span v-if="!gameplayEnabled"> / GAMEPLAY DISABLED</span></p>
+      <p class="warning">{{ serverEnvironment }} / {{ serverPersistence.toUpperCase() }} STATE<span v-if="serverPersistence === 'InMemory'"> / SERVER RESTARTS ERASE STATE</span><span v-if="gameplayMode === 'Off'"> / GAMEPLAY DISABLED</span><span v-else-if="gameplayMode === 'AllowList'"> / INVITE-ONLY ALPHA</span></p>
     </section>
 
     <section v-else-if="!gameplayEnabled" class="panel entry">
       <p class="eyebrow">ACCOUNT IDENTITY / {{ serverEnvironment }}</p>
       <h1>Signed in</h1>
-      <p class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Identity state uses {{ serverPersistence }} persistence.</p>
+      <p v-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. Your account is signed in but is not on the gameplay allowlist.</p>
+      <p v-else class="panel-note">Gameplay is disabled in this server environment. Identity state uses {{ serverPersistence }} persistence.</p>
+      <div class="account-id-field">
+        <span>My account</span>
+        <code>{{ accountId }}</code>
+      </div>
       <div class="handler-actions">
         <button class="secondary" @click="endSession('signout')">Sign out</button>
         <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
@@ -948,6 +1057,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="eyebrow">HANDLER CONSOLE / {{ handlerProjection?.status }}</p>
           <h1>Desperanza</h1>
+          <p class="account-id-inline">My account: <code>{{ accountId }}</code></p>
           <p class="subhead">{{ handlerProjection?.displayName }} / {{ handlerProjection?.dutyEnabled ? 'AUTONOMOUS DUTY ON' : 'FUTURE ADMISSIONS PAUSED' }}
             <span v-if="handlerProjection?.isHome && handlerProjection.homeAvailableAt && secondsRemaining(handlerProjection.homeAvailableAt) > 0">
               / Hub stay: {{ secondsRemaining(handlerProjection.homeAvailableAt) }}s remaining</span>

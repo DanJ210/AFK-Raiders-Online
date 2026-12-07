@@ -1,11 +1,12 @@
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Hosting;
 using AFKRaiders.Server.Identity;
 using Microsoft.AspNetCore.SignalR;
 
 namespace AFKRaiders.Server.Realtime;
 
 public sealed class RaidHub(RaidCoordinator raids, IdentityConnections connections, IRevocableTicketStore tickets,
-    IConfiguration configuration) : Hub
+    IConfiguration configuration, InMemoryGameplayRuntimePolicy gameplayRuntime) : Hub
 {
     public override async Task OnConnectedAsync()
     {
@@ -18,7 +19,8 @@ public sealed class RaidHub(RaidCoordinator raids, IdentityConnections connectio
         try
         {
             if (http is null || accountId is null || sessionId is null || generation is null
-                || !IdentityConfiguration.IsAllowedOrigin(http.Request, configuration))
+                || !IdentityConfiguration.IsAllowedOrigin(http.Request, configuration)
+                || !gameplayRuntime.CanAccess(accountId))
                 throw new RaidAccessException("Unauthorized");
             raids.ExecuteForIdentity(accountId, generation.Value,
                 token => raids.GetRaidForConnection(token, raidId ?? string.Empty));
