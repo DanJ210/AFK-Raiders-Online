@@ -257,14 +257,16 @@ internal sealed class IdentityConfiguration
             {
                 try
                 {
+                    var gameplayAccessEnabled = gameplayRuntime.CanAccess(accountId);
                     return Results.Ok(new
                     {
                         state = "authenticated",
                         accountId,
                         gameplayMode = gameplayRuntime.Mode.ToString(),
-                        gameplayAccessEnabled = gameplayRuntime.CanAccess(accountId),
-                        projection = coordinator.ExecuteForIdentity(
-                            accountId, generation.Value, coordinator.GetHandlerProjection)
+                        gameplayAccessEnabled,
+                        projection = coordinator.ExecuteForIdentity<HandlerProjection?>(
+                            accountId, generation.Value,
+                            token => gameplayAccessEnabled ? coordinator.GetHandlerProjection(token) : null)
                     });
                 }
                 catch (RaidAccessException)

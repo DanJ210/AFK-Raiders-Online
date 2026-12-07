@@ -69,7 +69,7 @@ test('runtime header and Production identity-only account controls render withou
       setup: () => ({
         gameplayEnabled: false, serverEnvironment: 'PRODUCTION',
         gameplayMode: 'Off', accountId: 'account:test-operator',
-        session: {}, handlerProjection: { displayName }, error: '', endSession: () => {},
+        session: {}, handlerProjection: null, error: '', endSession: () => {},
         serverPersistence: 'SQLSERVER',
       }),
     }))
@@ -77,7 +77,7 @@ test('runtime header and Production identity-only account controls render withou
     assert.match(html, /Gameplay is disabled/)
     assert.match(html, /My account/)
     assert.match(html, /account:test-operator/)
-    assert.ok(html.includes(displayName))
+    assert.ok(!html.includes(displayName))
     assert.match(html, /Sign out all sessions/)
     assert.doesNotMatch(html, /DEVELOPMENT|Ready Up|Call Extract|Gameplay navigation/)
   }

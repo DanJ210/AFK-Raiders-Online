@@ -6,6 +6,15 @@ Last updated: 2026-12-07
 
 ### OPS-2 - Production gameplay for the operator account only (2026-12-07)
 
+- **PR review remediation (2026-12-07):** Restrict autonomous
+  preparation/admission for denied accounts without interrupting committed raids,
+  remove gameplay data from denied sessions, refresh client gate state on mode
+  changes and authorization failures, and correct the copied-ID example.
+  Existing S6-4 recovery remains a prerequisite; no gameplay or deployment
+  decision changed. Focused verification: four autonomous gate tests, seven
+  identity/gate tests, 29 frontend tests and the Vue build passed. Three
+  additional Microsoft issuer cases failed during sign-in before the changed
+  session assertions. Browser and live deployment verification remain pending.
 - **Status:** Implemented and locally verified; stopped for designer review.
   No commit, push, deployment or live configuration change was performed.
 - **Bounded scope:** Production gameplay modes `Off`, `AllowList` and `Everyone`;
@@ -332,7 +341,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **OPS-2 locally verified (2026-12-07):** server 733/733, SQL integration 54/54, web 47 passed/9 skipped, Vue build, Off/AllowList/Everyone enforcement, solo admission and frozen parity SHA passed. S6-4 remains the last deployed/migrated release; Production gameplay remains OFF until separate env approval. |
-| Active implementation | **None - OPS-2 is locally verified and stopped for designer review (2026-12-07).** Production remains Off by default. OPS-2 adds server-enforced Off/AllowList/Everyone modes and operator account-ID visibility; S6-5 remains independently blocked on the multi-world decision. Do not commit, push, deploy or apply Container App gameplay env values from this handoff. |
+| Active implementation | **None - OPS-2 PR review remediation is ready for review (2026-12-07).** Verification limitations are recorded above. Production remains Off by default and S6-5 remains blocked on the multi-world decision. No deployment or live configuration change is authorized. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |

@@ -108,10 +108,10 @@ public sealed class OidcIdentityTests
         Assert.Equal("https://login.microsoftonline.com/common/v2.0", options.Authority);
         Assert.IsType<Microsoft.IdentityModel.Validators.AadIssuerValidator>(
             options.TokenValidationParameters.IssuerValidator!.Target);
-        var playerId = await CompleteSignIn(factory, client, "Microsoft");
+        var accountId = await CompleteSignIn(factory, client, "Microsoft");
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "/api/auth/signout", null)).StatusCode);
         Assert.Equal("anonymous", await SessionState(client));
-        Assert.Equal(playerId, await CompleteSignIn(factory, client, "Microsoft"));
+        Assert.Equal(accountId, await CompleteSignIn(factory, client, "Microsoft"));
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(client, "/api/auth/sessions/revoke-all", null)).StatusCode);
         Assert.Equal("anonymous", await SessionState(client));
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dev/handler")).StatusCode);
@@ -209,6 +209,20 @@ public sealed class OidcIdentityTests
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/status")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/handler")).StatusCode);
+        var session = await client.GetFromJsonAsync<JsonElement>("/api/auth/session");
+        Assert.True(session.GetProperty("gameplayAccessEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Object, session.GetProperty("projection").ValueKind);
+    }
+
+    [Fact]
+    public async Task ProductionOffReturnsIdentityOnlySession()
+    {
+        await using var factory = new OidcFactory(environment: "Production", gameplayMode: "Off");
+        using var client = factory.CreateClient(ClientOptions());
+        var accountId = await CompleteSignIn(factory, client, "Microsoft");
+
+        var session = await client.GetFromJsonAsync<JsonElement>("/api/auth/session");
+        AssertIdentityOnlySession(session, accountId, "Off");
     }
 
     [Fact]
@@ -225,17 +239,22 @@ public sealed class OidcIdentityTests
             ?? throw new InvalidOperationException("Authenticated session is missing accountId.");
         Assert.StartsWith("account:", accountId);
         Assert.False(allowedSession.GetProperty("gameplayAccessEnabled").GetBoolean());
+        var coordinator = factory.Services.GetRequiredService<RaidCoordinator>();
+        var accountToken = coordinator.GetIdentityAccessToken(accountId, 0);
+        Assert.Empty(coordinator.GetHandlerProjection(accountToken).LatestPreparationDecisions!);
         factory.Services.GetRequiredService<IConfiguration>()["Gameplay:AllowedAccountIds"] =
             accountId;
+        coordinator.AdvanceRaids();
+        Assert.NotEmpty(coordinator.GetHandlerProjection(accountToken).LatestPreparationDecisions!);
         var healthBody = await (await allowed.GetAsync("/health")).Content.ReadAsStringAsync();
         Assert.DoesNotContain(accountId, healthBody);
         Assert.Contains("\"gameplayMode\":\"AllowList\"", healthBody);
 
         Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/status")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/handler")).StatusCode);
-        Assert.True((await (await allowed.GetAsync("/api/auth/session"))
-            .Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("gameplayAccessEnabled").GetBoolean());
+        var enabledSession = await allowed.GetFromJsonAsync<JsonElement>("/api/auth/session");
+        Assert.True(enabledSession.GetProperty("gameplayAccessEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Object, enabledSession.GetProperty("projection").ValueKind);
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(
             allowed, "/api/dev/handler/ready-up", new { commandId = "allowlist-ready" })).StatusCode);
 
@@ -245,7 +264,7 @@ public sealed class OidcIdentityTests
             .Content.ReadFromJsonAsync<JsonElement>();
         Assert.StartsWith("account:", deniedSession.GetProperty("accountId").GetString());
         Assert.NotEqual(accountId, deniedSession.GetProperty("accountId").GetString());
-        Assert.False(deniedSession.GetProperty("gameplayAccessEnabled").GetBoolean());
+        AssertIdentityOnlySession(deniedSession, deniedSession.GetProperty("accountId").GetString(), "AllowList");
 
         var deniedRequests = new (HttpMethod Method, string Path, object? Body)[]
         {
@@ -276,6 +295,23 @@ public sealed class OidcIdentityTests
                 new Uri("wss://localhost/hubs/raid?raidId=not-allowed"),
                 timeout.Token));
         Assert.Contains("403", websocket.Message);
+
+        factory.Services.GetRequiredService<IConfiguration>()["Gameplay:AllowedAccountIds"] = "";
+        var revokedSession = await allowed.GetFromJsonAsync<JsonElement>("/api/auth/session");
+        AssertIdentityOnlySession(revokedSession, accountId, "AllowList");
+    }
+
+    private static void AssertIdentityOnlySession(JsonElement session, string? accountId, string mode)
+    {
+        Assert.Equal("authenticated", session.GetProperty("state").GetString());
+        Assert.StartsWith("account:", accountId);
+        Assert.Equal(accountId, session.GetProperty("accountId").GetString());
+        Assert.Equal(mode, session.GetProperty("gameplayMode").GetString());
+        Assert.False(session.GetProperty("gameplayAccessEnabled").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, session.GetProperty("projection").ValueKind);
+        Assert.Equal(
+            new[] { "accountId", "gameplayAccessEnabled", "gameplayMode", "projection", "state" },
+            session.EnumerateObject().Select(property => property.Name).Order(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -412,7 +448,7 @@ public sealed class OidcIdentityTests
         Assert.DoesNotContain(FakeProvider.RealName, body);
         using var document = JsonDocument.Parse(body);
         Assert.Equal("authenticated", document.RootElement.GetProperty("state").GetString());
-        return document.RootElement.GetProperty("projection").GetProperty("playerId").GetString();
+        return document.RootElement.GetProperty("accountId").GetString();
     }
 
     private static async Task<(string State, string Nonce, string Challenge)> StartSignIn(HttpClient client, string provider)

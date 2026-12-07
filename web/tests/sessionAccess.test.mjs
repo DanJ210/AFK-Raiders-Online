@@ -1,0 +1,404 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import ts from 'typescript'
+import { clearLiveWarning, stopOwnedConnection } from '../src/liveConnection.ts'
+
+const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
+const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+const names = ['isRecord', 'csrfToken', 'request', 'applySessionState', 'refreshSession', 'refreshProjection', 'restoreHandler']
+const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
+  && names.includes(node.name?.text)).map(node => node.getText(source)).join('\n')
+const compiled = ts.transpileModule(functions, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText
+
+const identity = (mode, enabled, raid = null) => ({
+  state: 'authenticated', accountId: 'account:one', gameplayMode: mode,
+  gameplayAccessEnabled: enabled,
+  projection: enabled ? { slot: 'one', playerId: 'player-one', displayName: 'Operator', raid } : null,
+})
+
+function harness(initialHealthMode = 'Off') {
+  const session = { value: null }
+  const handlerProjection = { value: null }
+  const projection = { value: null }
+  const journalEntries = { value: [] }
+  const error = { value: '' }
+  const gameplayMode = { value: initialHealthMode }
+  const gameplayAccessEnabled = { value: false }
+  const gameplayEndpointsEnabled = { value: initialHealthMode !== 'Off' }
+  const gameplayEnabled = { get value() { return gameplayEndpointsEnabled.value && gameplayAccessEnabled.value } }
+  const accountId = { value: '' }
+  const authState = { value: 'anonymous' }
+  const transport = { value: 'Connected live' }
+  const aiStatus = { value: null }
+  const calls = []
+  let state = identity('Off', false)
+  let healthMode = initialHealthMode
+  let gameplayStatus = 200
+  let sessionStatus = 200
+  let stops = 0
+  let connects = 0
+  let runtimeChecks = 0
+  let healthChecks = 0
+  let healthFails = false
+  let sessionResponse = null
+  const live = { async stop() { stops++ } }
+  const fetch = async path => {
+    calls.push(path)
+    if (path === '/api/auth/session') return sessionResponse ? sessionResponse() : Response.json(state, { status: sessionStatus })
+    if (path.startsWith('/api/dev/')) return Response.json({ error: 'Access denied' }, { status: gameplayStatus })
+    throw new Error(`Unexpected request ${path}`)
+  }
+  const verifyServerVersion = async isCurrent => {
+    healthChecks++
+    if (healthFails) throw new Error('Health unavailable')
+    if (!isCurrent || isCurrent()) {
+      gameplayEndpointsEnabled.value = healthMode !== 'Off'
+      gameplayMode.value = healthMode
+    }
+  }
+  const acceptProjection = value => {
+    handlerProjection.value = value
+    projection.value = value.raid
+  }
+  const clearSession = () => { session.value = null }
+  const api = new Function(
+    'session', 'handlerProjection', 'projection', 'journalEntries', 'error', 'gameplayMode',
+    'gameplayAccessEnabled', 'gameplayEnabled', 'accountId', 'authState', 'transport', 'aiStatus',
+    'fetch', 'verifyServerVersion', 'verifyGameplayRuntime', 'fetchItemCatalogs', 'connectLive',
+    'acceptProjection', 'clearSession', 'stopOwnedConnection', 'clearLiveWarning',
+    `let sessionRefreshSequence = 0, sessionMetadataStale = false, connection = null, liveRaidId = null, readyUpIntent = null,
+       gameplayEpoch = 0, liveGeneration = 0;
+     ${compiled}
+     return { restoreHandler, refreshSession, refreshProjection, request,
+       setLive(value) { connection = value; liveRaidId = 'raid-one' } };`,
+  )(
+    session, handlerProjection, projection, journalEntries, error, gameplayMode,
+    gameplayAccessEnabled, gameplayEnabled, accountId, authState, transport, aiStatus,
+    fetch, verifyServerVersion, async () => { runtimeChecks++ }, () => {}, () => { connects++ },
+    acceptProjection, clearSession, stopOwnedConnection, clearLiveWarning,
+  )
+  return {
+    ...api, session, handlerProjection, projection, journalEntries, error, gameplayMode,
+    gameplayAccessEnabled, gameplayEnabled, accountId, calls, transport, live,
+    setState(value) { state = value },
+    setHealthMode(value) { healthMode = value },
+    setGameplayStatus(value) { gameplayStatus = value },
+    setSessionStatus(value) { sessionStatus = value },
+    setHealthFails(value) { healthFails = value },
+    setSessionResponse(value) { sessionResponse = value },
+    get stops() { return stops }, get connects() { return connects },
+    get runtimeChecks() { return runtimeChecks }, get healthChecks() { return healthChecks },
+  }
+}
+
+test('authenticated denied identity is retained without starting gameplay', async () => {
+  const h = harness('AllowList')
+  h.setState(identity('AllowList', false))
+  await h.restoreHandler()
+  assert.equal(h.accountId.value, 'account:one')
+  assert.equal(h.handlerProjection.value, null)
+  assert.ok(h.session.value)
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.runtimeChecks, 0)
+  assert.equal(h.connects, 0)
+})
+
+test('identity-only polling refreshes health on mode and access changes before starting gameplay', async () => {
+  const h = harness()
+  await h.restoreHandler()
+  h.setHealthMode('AllowList')
+  h.setState(identity('AllowList', true, { raidId: 'raid-one' }))
+  await h.refreshProjection()
+  assert.equal(h.healthChecks, 1)
+  assert.equal(h.gameplayEnabled.value, true)
+  assert.equal(h.runtimeChecks, 1)
+  assert.equal(h.connects, 1)
+  assert.equal(h.session.value.playerId, 'player-one')
+})
+
+for (const status of [403, 404]) {
+  test(`gameplay ${status} revalidates and releases live connection on access loss`, async () => {
+    const h = harness('Everyone')
+    h.setState(identity('Everyone', true, { raidId: 'raid-one' }))
+    await h.restoreHandler()
+    h.setLive(h.live)
+    h.journalEntries.value = ['private gameplay']
+    h.setHealthMode(status === 404 ? 'Off' : 'AllowList')
+    h.setState(identity(status === 404 ? 'Off' : 'AllowList', false))
+    h.setGameplayStatus(status)
+    await h.refreshProjection()
+    assert.ok(h.session.value)
+    assert.equal(h.accountId.value, 'account:one')
+    assert.equal(h.gameplayEnabled.value, false)
+    assert.equal(h.projection.value, null)
+    assert.deepEqual(h.journalEntries.value, [])
+    assert.equal(h.handlerProjection.value, null)
+    assert.equal(h.transport.value, 'Disconnected')
+    assert.equal(h.stops, 1)
+    assert.equal(h.calls.at(-1), '/api/auth/session')
+    assert.equal(h.healthChecks, 2)
+  })
+}
+
+test('a gameplay denial with unchanged access remains an error without signing out', async () => {
+  const h = harness('AllowList')
+  h.setState(identity('AllowList', true))
+  await h.restoreHandler()
+  h.setGameplayStatus(403)
+  await h.refreshProjection()
+  assert.ok(h.session.value)
+  assert.equal(h.gameplayEnabled.value, true)
+  assert.match(h.error.value, /Access denied/)
+})
+
+test('a command denial also revalidates the session', async () => {
+  const h = harness('Everyone')
+  h.setState(identity('Everyone', true))
+  await h.restoreHandler()
+  h.setState(identity('AllowList', false))
+  h.setHealthMode('AllowList')
+  h.setGameplayStatus(403)
+  await assert.rejects(h.request('/api/dev/handler/support/action', h.session.value), /Access denied/)
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.calls.at(-1), '/api/auth/session')
+})
+
+for (const mode of ['Off', 'AllowList']) {
+  test(`health failure during ${mode} access grant is retried before gameplay starts`, async () => {
+    const h = harness(mode)
+    h.setState(identity(mode, false))
+    await h.restoreHandler()
+    const grantedMode = mode === 'Off' ? 'Everyone' : mode
+    h.setState(identity(grantedMode, true, { raidId: 'raid-one' }))
+    h.setHealthMode(grantedMode)
+    h.setHealthFails(true)
+    await h.refreshProjection()
+    assert.equal(h.gameplayEnabled.value, false)
+    assert.match(h.error.value, /Health unavailable/)
+    h.setHealthFails(false)
+    await h.refreshProjection()
+    assert.equal(h.gameplayEnabled.value, true)
+    assert.equal(h.runtimeChecks, 1)
+    assert.equal(h.connects, 1)
+  })
+}
+
+test('an older session response cannot restore access after a newer denial', async () => {
+  const h = harness('Everyone')
+  h.setState(identity('Everyone', true))
+  await h.restoreHandler()
+  let release
+  h.setSessionResponse(() => new Promise(resolve => { release = resolve }))
+  const old = h.refreshSession(h.session.value)
+  h.setSessionResponse(null)
+  h.setState(identity('AllowList', false))
+  h.setHealthMode('AllowList')
+  await h.refreshSession(h.session.value)
+  release(Response.json(identity('Everyone', true)))
+  await old
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.gameplayMode.value, 'AllowList')
+  assert.equal(h.handlerProjection.value, null)
+})
+
+test('expired session during gameplay revalidation is cleared', async () => {
+  const h = harness('Everyone')
+  h.setState(identity('Everyone', true))
+  await h.restoreHandler()
+  h.setSessionStatus(401)
+  h.setGameplayStatus(403)
+  await h.refreshProjection()
+  assert.equal(h.session.value, null)
+})
+
+const realNames = [
+  'isRecord', 'assertCurrentProjection', 'verifyServerVersion', 'verifyGameplayRuntime',
+  'csrfToken', 'request', 'acceptProjection', 'applySessionState', 'refreshSession',
+  'refreshProjection', 'restoreHandler', 'connectLive', 'clearSession',
+]
+const realFunctions = source.statements.filter(node => ts.isFunctionDeclaration(node)
+  && realNames.includes(node.name?.text)).map(node => node.getText(source)).join('\n')
+const realCompiled = ts.transpileModule(realFunctions, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText
+const rulesVersion = app.match(/const expectedRulesVersion = '([^']+)'/)[1]
+const raid = {
+  raidId: 'raid-one', revision: 1, rulesVersion, robot: {}, opportunities: [],
+  myHealth: 40, myMaxHealth: 40, players: [], locations: [], events: [], encounters: [],
+  myInventory: [], myExtractedLoot: [],
+}
+const enabledIdentity = () => ({
+  ...identity('Everyone', true, raid),
+  projection: { ...identity('Everyone', true, raid).projection, serverTime: new Date().toISOString(), comms: [] },
+})
+const flush = () => new Promise(resolve => setImmediate(resolve))
+
+function realHarness() {
+  const session = { value: null }, handlerProjection = { value: null }, projection = { value: null }
+  const journalEntries = { value: [] }, error = { value: '' }, accountId = { value: '' }
+  const gameplayMode = { value: 'Off' }, gameplayAccessEnabled = { value: false }
+  const gameplayEndpointsEnabled = { value: false }, authState = { value: 'anonymous' }
+  const gameplayEnabled = { get value() { return gameplayEndpointsEnabled.value && gameplayAccessEnabled.value } }
+  const serverEnvironment = { value: 'UNKNOWN' }, serverPersistence = { value: 'Unknown' }
+  const liveRaiderCap = { value: 0 }, transport = { value: 'Disconnected' }, aiStatus = { value: null }
+  const now = { value: 0 }, calls = [], connections = []
+  let state = identity('Off', false), mode = 'Off', handlerStatus = 200
+  let csrfResponse = null, handlerResponse = null, startResponse = null
+  const fetch = async path => {
+    calls.push(path)
+    if (path === '/health') return Response.json({
+      rulesVersion, environment: 'Production', gameplayMode: mode,
+      gameplayEndpointsEnabled: mode !== 'Off', statePersistence: 'SqlServer', liveRaiderCap: 200,
+    })
+    if (path === '/api/auth/session') return Response.json(state)
+    if (path === '/api/auth/csrf') return csrfResponse ? csrfResponse() : Response.json({ token: 'csrf' })
+    if (path === '/api/dev/status') return Response.json({ rulesVersion })
+    if (path === '/api/dev/handler') {
+      if (handlerResponse) return handlerResponse()
+      return handlerStatus === 200 ? Response.json(enabledIdentity().projection)
+        : Response.json({ error: 'Access denied' }, { status: handlerStatus })
+    }
+    throw new Error(`Unexpected request ${path}`)
+  }
+  class HubConnectionBuilder {
+    withUrl() { return this }
+    withAutomaticReconnect() { return this }
+    build() {
+      const live = {
+        starts: 0, stops: 0, callbacks: {},
+        on(name, callback) { this.callbacks[name] = callback },
+        onreconnecting(callback) { this.callbacks.reconnecting = callback },
+        onreconnected(callback) { this.callbacks.reconnected = callback },
+        onclose(callback) { this.callbacks.close = callback },
+        async start() { this.starts++; if (startResponse) await startResponse() },
+        async stop() { this.stops++; this.callbacks.close?.() },
+      }
+      connections.push(live)
+      return live
+    }
+  }
+  const api = new Function(
+    'session', 'handlerProjection', 'projection', 'journalEntries', 'error', 'accountId',
+    'gameplayMode', 'gameplayAccessEnabled', 'gameplayEndpointsEnabled', 'gameplayEnabled',
+    'authState', 'serverEnvironment', 'serverPersistence', 'liveRaiderCap', 'transport', 'aiStatus',
+    'now', 'fetch', 'HubConnectionBuilder', 'expectedRulesVersion', 'stopOwnedConnection',
+    'clearLiveWarning', 'liveClosedMessage',
+    `let sessionRefreshSequence = 0, sessionMetadataStale = false, connection = null,
+      liveRaidId = null, liveGeneration = 0, gameplayEpoch = 0, readyUpIntent = null, serverOffset = 0;
+     const fetchItemCatalogs = async () => {};
+     const mergeJournal = (_, entries) => entries;
+     ${realCompiled}
+     return { restoreHandler, refreshProjection, refreshSession, connectLive, request };`,
+  )(
+    session, handlerProjection, projection, journalEntries, error, accountId,
+    gameplayMode, gameplayAccessEnabled, gameplayEndpointsEnabled, gameplayEnabled,
+    authState, serverEnvironment, serverPersistence, liveRaiderCap, transport, aiStatus,
+    now, fetch, HubConnectionBuilder, rulesVersion, stopOwnedConnection, clearLiveWarning,
+    'Live connection closed. Snapshot polling continues; your Raider still runs on the server.',
+  )
+  return {
+    ...api, session, handlerProjection, projection, journalEntries, error, accountId,
+    gameplayMode, gameplayEnabled, gameplayEndpointsEnabled, transport, calls, connections,
+    setState(value) { state = value }, setMode(value) { mode = value },
+    setHandlerStatus(value) { handlerStatus = value },
+    setCsrfResponse(value) { csrfResponse = value },
+    setHandlerResponse(value) { handlerResponse = value },
+    setStartResponse(value) { startResponse = value },
+  }
+}
+
+test('real session and health handling transitions Off to live gameplay and back on 404', async () => {
+  const h = realHarness()
+  await h.restoreHandler()
+  assert.equal(h.accountId.value, 'account:one')
+  assert.equal(h.handlerProjection.value, null)
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.refreshProjection()
+  await flush()
+  assert.equal(h.gameplayMode.value, 'Everyone')
+  assert.equal(h.gameplayEndpointsEnabled.value, true)
+  assert.equal(h.connections.length, 1)
+  assert.equal(h.connections[0].starts, 1)
+  assert.equal(h.projection.value.raidId, 'raid-one')
+  h.setMode('Off')
+  h.setState(identity('Off', false))
+  h.setHandlerStatus(404)
+  await h.refreshProjection()
+  assert.equal(h.connections[0].stops, 1)
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.gameplayMode.value, 'Off')
+  assert.equal(h.handlerProjection.value, null)
+  assert.equal(h.projection.value, null)
+  assert.equal(h.accountId.value, 'account:one')
+  assert.ok(h.session.value)
+})
+
+test('a successful in-flight projection cannot return after revocation and regrant', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.restoreHandler()
+  await flush()
+  let release
+  h.setHandlerResponse(() => new Promise(resolve => { release = resolve }))
+  const old = h.request('/api/dev/handler', h.session.value)
+  h.setState(identity('AllowList', false))
+  h.setMode('AllowList')
+  await h.refreshSession(h.session.value)
+  h.setHandlerResponse(null)
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.refreshSession(h.session.value)
+  release(Response.json(enabledIdentity().projection))
+  await assert.rejects(old, /Gameplay access changed/)
+  assert.equal(h.gameplayEnabled.value, true)
+})
+
+test('a stale CSRF response cannot start a second connection after revocation and regrant', async () => {
+  const h = realHarness()
+  let release
+  h.setCsrfResponse(() => new Promise(resolve => { release = resolve }))
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.restoreHandler()
+  await flush()
+  assert.equal(h.connections.length, 0)
+  h.setState(identity('AllowList', false))
+  h.setMode('AllowList')
+  await h.refreshSession(h.session.value)
+  h.setCsrfResponse(null)
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.refreshSession(h.session.value)
+  await flush()
+  release(Response.json({ token: 'old-csrf' }))
+  await flush()
+  assert.equal(h.connections.length, 1)
+  assert.equal(h.connections[0].starts, 1)
+})
+
+test('revocation stops an in-progress live start and its completion cannot restore live state', async () => {
+  const h = realHarness()
+  let release
+  h.setStartResponse(() => new Promise(resolve => { release = resolve }))
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.restoreHandler()
+  await flush()
+  assert.equal(h.connections[0].starts, 1)
+  h.setState(identity('AllowList', false))
+  h.setMode('AllowList')
+  h.setHandlerStatus(403)
+  await h.refreshProjection()
+  assert.equal(h.connections[0].stops, 1)
+  release()
+  await flush()
+  assert.equal(h.transport.value, 'Disconnected')
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.projection.value, null)
+})

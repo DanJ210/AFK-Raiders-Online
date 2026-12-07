@@ -46,6 +46,7 @@ public sealed class RaidCoordinator
     private readonly bool pacingEnabled;
     private readonly int liveRaiderCapacity;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
+    private readonly Func<string, bool> canParticipateAutonomously;
     private DateTimeOffset nextAdmissionAt;
 
     public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null)
@@ -68,7 +69,8 @@ public sealed class RaidCoordinator
         bool pacingEnabled = false,
         Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision = null,
         IGameStateStore? stateStore = null,
-        int liveRaiderCapacity = 200)
+        int liveRaiderCapacity = 200,
+        Func<string, bool>? canParticipateAutonomously = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -79,6 +81,7 @@ public sealed class RaidCoordinator
         this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
         this.pacingEnabled = pacingEnabled;
         this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
+        this.canParticipateAutonomously = canParticipateAutonomously ?? (_ => true);
         this.stateStore = stateStore ?? new InMemoryGameStateStore();
         if (liveRaiderCapacity < 1)
             throw new ArgumentOutOfRangeException(nameof(liveRaiderCapacity));
@@ -1128,6 +1131,7 @@ public sealed class RaidCoordinator
     private IEnumerable<HandlerState> EligibleHandlers(DateTimeOffset at) =>
         handlers.All()
             .Where(handler => handler.DutyEnabled && handler.IsHome && handler.CurrentRaidId is null
+                && CanParticipateAutonomously(handler)
                 && handler.PreparationCompletedVisit == handler.HomeVisit
                 && (!handler.HomeAvailableAt.HasValue || handler.HomeAvailableAt.Value <= at))
             .OrderBy(handler => handler.Slot, StringComparer.Ordinal);
@@ -1491,7 +1495,8 @@ public sealed class RaidCoordinator
 
     private void PrepareForArrival(HandlerState handler, bool paced = false)
     {
-        if (handler.PreparationCompletedVisit == handler.HomeVisit)
+        if (!CanParticipateAutonomously(handler)
+            || handler.PreparationCompletedVisit == handler.HomeVisit)
             return;
 
         if (handler.PreparationStartedVisit != handler.HomeVisit)
@@ -2210,6 +2215,7 @@ public sealed class RaidCoordinator
             foreach (var earlier in handlers.All()
                 .Where(handler => handler != current
                     && handler.IsHome
+                    && CanParticipateAutonomously(handler)
                     && handler.HomeArrivedAt <= current.HomeArrivedAt
                     && (handler.HomeArrivedAt < current.HomeArrivedAt
                         || string.CompareOrdinal(handler.PlayerId, current.PlayerId) < 0)
@@ -2251,7 +2257,8 @@ public sealed class RaidCoordinator
     private void ProcessDueErrands(DateTimeOffset at)
     {
         foreach (var handler in handlers.All()
-            .Where(handler => handler.IsHome && handler.PendingErrands.Count > 0)
+            .Where(handler => handler.IsHome && handler.PendingErrands.Count > 0
+                && CanParticipateAutonomously(handler))
             .OrderBy(handler => handler.HomeArrivedAt)
             .ThenBy(handler => handler.PlayerId, StringComparer.Ordinal)
             .ThenBy(handler => handler.PendingErrands[0].DueAt))
@@ -2261,6 +2268,13 @@ public sealed class RaidCoordinator
             else
                 CommitDueErrands(handler, at);
         }
+    }
+
+    private bool CanParticipateAutonomously(HandlerState handler)
+    {
+        var account = accounts.FindBySlot(handler.Slot);
+        return account is not null && account.RaiderId == handler.PlayerId
+            && canParticipateAutonomously(account.AccountId);
     }
 
     private static string SupplyDesk(string category) => category switch

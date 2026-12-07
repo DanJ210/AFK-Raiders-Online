@@ -83,10 +83,11 @@ The Production cap remains 200 and the deployment gate still requires
 
    ```text
    Gameplay__Mode=AllowList
-   Gameplay__AllowedAccountIds=account:<copied-internal-account-id>
+   Gameplay__AllowedAccountIds=<copied-internal-account-id>
    ```
 
-   For multiple IDs, use an exact comma- or semicolon-separated list. Values
+   Paste the copied value verbatim, including its `account:` prefix. For multiple
+   IDs, use an exact comma- or semicolon-separated list. Values
    are environment/configuration values; do not add an allowlist API or encode
    IDs in client code.
 4. Save the Container App configuration so Azure creates a new revision.

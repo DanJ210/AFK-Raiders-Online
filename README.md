@@ -30,6 +30,8 @@ gate: `Off` (default), `AllowList` and `Everyone`. A single Raider can start
 and complete a world without waiting for a second. Production gameplay stays
 disabled until the designer separately configures the gate. Admission cadence, capacity and home interval are
 experiment settings, not public matchmaking policy or validated balance.
+Denied accounts receive identity-only sessions and do not autonomously prepare or
+enter new raids; already-committed raids continue to settlement.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.
 

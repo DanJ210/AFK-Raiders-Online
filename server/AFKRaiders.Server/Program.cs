@@ -124,7 +124,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>(),
     builder.Configuration.GetValue("DiaryVariety:PacingEnabled", false),
     stateStore: sp.GetRequiredService<IGameStateStore>(),
-    liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200)));
+    liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
+    canParticipateAutonomously: gameplayRuntime.CanAccess));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
 if (gameplayRuntime.IsGameplayEnabled)
