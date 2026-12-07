@@ -109,6 +109,7 @@ internal interface IActiveRaidRecoveryStore
 {
     IReadOnlyList<ActiveRaidRecovery> PendingRaidRecoveries { get; }
     string PersistenceName { get; }
+    void RestorePreAdmissionState(ActiveRaidRecovery recovery);
 }
 
 internal interface IDurableWorldCheckpointStore
@@ -121,7 +122,11 @@ internal sealed record ActiveRaidRecovery(
     string RaidId,
     string RecoveryToken,
     DateTimeOffset StartedAtUtc,
-    bool DutyEnabled);
+    bool DutyEnabled,
+    string? PreAdmissionRaiderStateType = null,
+    string? PreAdmissionRaiderStateJson = null,
+    string? PreAdmissionInventoryJson = null,
+    string? PreAdmissionBalanceJson = null);
 
 internal sealed record DurableWorldCheckpoint(
     string RaidId,
@@ -921,11 +926,24 @@ internal sealed class InMemoryLedgerStore : IDomainLedgerStore
     internal IReadOnlyList<DomainLedgerEntry> AllEntries() =>
         entries.Values.SelectMany(stream => stream).ToArray();
 
-    public InMemoryLedgerCheckpoint Snapshot(bool includeRemovedEntries = false) =>
-        new(entries.ToDictionary(
+    internal IReadOnlyDictionary<string, int> StreamLengths() =>
+        entries.ToDictionary(
             entry => entry.Key,
             entry => entry.Value.Count,
-            StringComparer.Ordinal),
+            StringComparer.Ordinal);
+
+    internal IReadOnlyList<DomainLedgerEntry> EntriesAfter(
+        IReadOnlyDictionary<string, int> streamLengths) =>
+        entries
+            .SelectMany(entry =>
+            {
+                var start = streamLengths.GetValueOrDefault(entry.Key, 0);
+                return entry.Value.Skip(start);
+            })
+            .ToArray();
+
+    public InMemoryLedgerCheckpoint Snapshot(bool includeRemovedEntries = false) =>
+        new(StreamLengths(),
             includeRemovedEntries
                 ? entries.ToDictionary(entry => entry.Key,
                     entry => (IReadOnlyList<DomainLedgerEntry>)entry.Value.ToArray(), StringComparer.Ordinal)

@@ -61,6 +61,8 @@ internal sealed class SqlGameStateStore :
     private List<ActiveRaidRecovery> pendingRaidRecoveries = [];
     private List<DurableWorldCheckpoint> worldCheckpoints = [];
     private StorageCheckpoint transactionCheckpoint;
+    private IReadOnlyDictionary<string, int> transactionLedgerStreamLengths =
+        new Dictionary<string, int>(StringComparer.Ordinal);
     private readonly ISqlCommitFaultInjector? faultInjector;
     private int transactionDepth;
 
@@ -112,8 +114,15 @@ internal sealed class SqlGameStateStore :
             checkpoint |= StorageCheckpoint.Ledger;
         var underlying = inner.BeginUnitOfWork(captureRollback, checkpoint);
         var owner = transactionDepth++ == 0;
-        if (owner) transactionCheckpoint = checkpoint;
-        else transactionCheckpoint |= checkpoint;
+        if (owner)
+        {
+            transactionCheckpoint = checkpoint;
+            transactionLedgerStreamLengths = inner.LedgerStorage.StreamLengths();
+        }
+        else
+        {
+            transactionCheckpoint |= checkpoint;
+        }
         return new SqlUnitOfWork(this, underlying, owner);
     }
 
@@ -211,7 +220,15 @@ internal sealed class SqlGameStateStore :
         foreach (var row in recoveryRows)
             persistedRecoveryVersions[row.RaiderId] = row.RowVersion;
         pendingRaidRecoveries = recoveryRows.Select(row => new ActiveRaidRecovery(
-            row.RaiderId, row.RaidId, row.RecoveryToken, row.StartedAtUtc, row.DutyEnabled)).ToList();
+            row.RaiderId,
+            row.RaidId,
+            row.RecoveryToken,
+            row.StartedAtUtc,
+            row.DutyEnabled,
+            row.PreAdmissionRaiderStateType,
+            row.PreAdmissionRaiderStateJson,
+            row.PreAdmissionInventoryJson,
+            row.PreAdmissionBalanceJson)).ToList();
     }
 
     private RaiderBalanceState BalanceStorage(string raiderId) =>
@@ -293,6 +310,7 @@ internal sealed class SqlGameStateStore :
         {
             transactionDepth = 0;
             transactionCheckpoint = StorageCheckpoint.None;
+            transactionLedgerStreamLengths = new Dictionary<string, int>(StringComparer.Ordinal);
         }
     }
 
@@ -309,12 +327,15 @@ internal sealed class SqlGameStateStore :
             persistedReceipts);
         var previousWorlds = new Dictionary<string, DurableWorldCheckpoint>(
             persistedWorldStates, StringComparer.Ordinal);
-        var previousLedgerIds = new HashSet<string>(persistedLedgerEntryIds, StringComparer.Ordinal);
+        var newlyIndexedLedgerIds = Array.Empty<string>();
         var committed = false;
         try
         {
             AppendMaterializedLedgerEntries(checkpoint);
-            var commitKind = ClassifyCommit(checkpoint);
+            var pendingLedgerEntries = inner.LedgerStorage.EntriesAfter(
+                transactionLedgerStreamLengths);
+            var activeRecoveries = ActiveRecoveries();
+            var commitKind = ClassifyCommit(checkpoint, pendingLedgerEntries, activeRecoveries);
             using var database = databaseFactory.CreateDbContext();
             faultInjector?.BeforePhase(SqlCommitPhase.BeforeTransaction, commitKind);
             using var transaction = database.Database.BeginTransaction();
@@ -324,7 +345,7 @@ internal sealed class SqlGameStateStore :
                 .Single();
             faultInjector?.BeforePhase(SqlCommitPhase.AfterAggregateLock, commitKind);
             if (checkpoint.HasFlag(StorageCheckpoint.RaiderState))
-                PersistRaiderStates(database);
+                PersistRaiderStates(database, activeRecoveries);
             if (checkpoint.HasFlag(StorageCheckpoint.Accounts))
                 PersistAccounts(database);
             if (checkpoint.HasFlag(StorageCheckpoint.Inventory))
@@ -337,7 +358,7 @@ internal sealed class SqlGameStateStore :
                 PersistStocks(database);
             if (checkpoint.HasFlag(StorageCheckpoint.WorldState))
                 PersistWorldStates(database);
-            PersistLedger(database);
+            newlyIndexedLedgerIds = PersistLedger(database, pendingLedgerEntries);
             var trackedChanges = database.ChangeTracker.Entries()
                 .Where(entry => entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 .Select(entry => new TrackedEntityChange(
@@ -347,7 +368,6 @@ internal sealed class SqlGameStateStore :
             database.SaveChanges();
             faultInjector?.BeforePhase(SqlCommitPhase.AfterSave, commitKind);
             var versionChanges = VersionChanges.From(trackedChanges);
-            var recoverySnapshot = ActiveRecoveries();
             var checkpointSnapshot = CurrentCheckpoints();
             transaction.Commit();
             committed = true;
@@ -360,7 +380,7 @@ internal sealed class SqlGameStateStore :
                 persistedRecoveryVersions,
                 persistedWorldVersions,
                 persistedStockVersions);
-            pendingRaidRecoveries = recoverySnapshot;
+            pendingRaidRecoveries = activeRecoveries;
             worldCheckpoints = checkpointSnapshot;
             faultInjector?.BeforePhase(SqlCommitPhase.AfterCommit, commitKind);
         }
@@ -375,12 +395,15 @@ internal sealed class SqlGameStateStore :
             ReplaceDictionary(persistedStocks, previousStocks);
             ReplaceDictionary(persistedReceipts, previousReceipts);
             ReplaceDictionary(persistedWorldStates, previousWorlds);
-            ReplaceSet(persistedLedgerEntryIds, previousLedgerIds);
+            foreach (var entryId in newlyIndexedLedgerIds)
+                persistedLedgerEntryIds.Remove(entryId);
             throw;
         }
     }
 
-    private void PersistRaiderStates(AfkDbContext database)
+    private void PersistRaiderStates(
+        AfkDbContext database,
+        IReadOnlyList<ActiveRaidRecovery> activeRecoveries)
     {
         var current = new Dictionary<(string Type, string Key), (object Value, string Json)>();
         foreach (var type in raiderStateTypes)
@@ -443,25 +466,14 @@ internal sealed class SqlGameStateStore :
             database.RaiderStates.Remove(obsolete);
             persistedRaiderStates.Remove((obsolete.StateType, obsolete.RaiderId));
         }
-        PersistRaidRecoveries(database, current);
+        PersistRaidRecoveries(database, activeRecoveries);
     }
 
     private void PersistRaidRecoveries(
         AfkDbContext database,
-        IReadOnlyDictionary<(string Type, string Key), (object Value, string Json)> states)
+        IReadOnlyList<ActiveRaidRecovery> recoveries)
     {
-        var active = new Dictionary<string, (string RaidId, DateTimeOffset StartedAt, bool DutyEnabled)>(
-            StringComparer.Ordinal);
-        foreach (var state in states.Values)
-        {
-            if (!RaidCoordinator.TryGetDurableRaiderIdentity(
-                    state.Value, out var raiderId, out _, out var isHome, out var raidId)
-                || isHome || raidId is null)
-                continue;
-            if (!RaidCoordinator.TryGetDurableRaiderDuty(state.Value, out var dutyEnabled))
-                throw new InvalidOperationException($"Raider '{raiderId}' has no durable duty state.");
-            active[raiderId] = (raidId, DateTimeOffset.UtcNow, dutyEnabled);
-        }
+        var active = recoveries.ToDictionary(recovery => recovery.RaiderId, StringComparer.Ordinal);
         var affected = active.Keys.Concat(persistedRecoveryVersions.Keys)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -477,15 +489,23 @@ internal sealed class SqlGameStateStore :
                 {
                     RaiderId = entry.Key,
                     RaidId = entry.Value.RaidId,
-                    RecoveryToken = $"raid:{entry.Key}:{entry.Value.RaidId}",
-                    StartedAtUtc = entry.Value.StartedAt,
-                    DutyEnabled = entry.Value.DutyEnabled
+                    RecoveryToken = entry.Value.RecoveryToken,
+                    StartedAtUtc = entry.Value.StartedAtUtc,
+                    DutyEnabled = entry.Value.DutyEnabled,
+                    PreAdmissionRaiderStateType = entry.Value.PreAdmissionRaiderStateType,
+                    PreAdmissionRaiderStateJson = entry.Value.PreAdmissionRaiderStateJson,
+                    PreAdmissionInventoryJson = entry.Value.PreAdmissionInventoryJson,
+                    PreAdmissionBalanceJson = entry.Value.PreAdmissionBalanceJson
                 });
             else
             {
                 EnsureExpectedVersion(row, persistedRecoveryVersions, entry.Key);
                 row.RaidId = entry.Value.RaidId;
                 row.DutyEnabled = entry.Value.DutyEnabled;
+                row.PreAdmissionRaiderStateType ??= entry.Value.PreAdmissionRaiderStateType;
+                row.PreAdmissionRaiderStateJson ??= entry.Value.PreAdmissionRaiderStateJson;
+                row.PreAdmissionInventoryJson ??= entry.Value.PreAdmissionInventoryJson;
+                row.PreAdmissionBalanceJson ??= entry.Value.PreAdmissionBalanceJson;
             }
         }
         foreach (var row in rows.Where(row => !active.ContainsKey(row.RaiderId)))
@@ -753,34 +773,40 @@ internal sealed class SqlGameStateStore :
         }
     }
 
-    private void PersistLedger(AfkDbContext database)
+    private string[] PersistLedger(
+        AfkDbContext database,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries)
     {
-        var newEntries = inner.LedgerStorage.AllEntries()
-            .Where(entry => !persistedLedgerEntryIds.Contains(entry.EntryId))
+        var newEntries = pendingEntries
             .GroupBy(entry => entry.EntryId, StringComparer.Ordinal)
             .Select(group => group.Single())
             .ToArray();
-        if (newEntries.Length == 0) return;
+        if (newEntries.Length == 0) return [];
 
         var transactionIds = newEntries.Select(entry => entry.TransactionId)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var existingTransactions = database.DomainTransactions
             .Where(row => transactionIds.Contains(row.TransactionId))
-            .Select(row => row.TransactionId)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToDictionary(row => row.TransactionId, StringComparer.Ordinal);
         foreach (var transactionGroup in newEntries.GroupBy(
                      entry => entry.TransactionId, StringComparer.Ordinal))
         {
-            if (existingTransactions.Contains(transactionGroup.Key))
+            var aggregate = SelectTransactionAggregate(transactionGroup);
+            if (existingTransactions.TryGetValue(transactionGroup.Key, out var existing))
+            {
+                if (existing.AggregateType != aggregate.Type
+                    || existing.AggregateId != aggregate.Id)
+                    throw new InvalidOperationException(
+                        $"Domain transaction '{transactionGroup.Key}' is already assigned to another aggregate.");
                 continue;
-            var first = transactionGroup.First();
+            }
             database.DomainTransactions.Add(new DomainTransactionEntity
             {
                 TransactionId = transactionGroup.Key,
-                AggregateType = first.ItemInstanceId is null ? "Raider" : "Item",
-                AggregateId = first.RaiderId ?? first.ItemInstanceId ?? "system",
-                OperationType = first.Kind,
+                AggregateType = aggregate.Type,
+                AggregateId = aggregate.Id,
+                OperationType = transactionGroup.MinBy(entry => entry.At)!.Kind,
                 RulesVersion = RaidSimulation.RulesVersion,
                 Author = "system",
                 CommittedAtUtc = transactionGroup.Min(entry => entry.At)
@@ -790,19 +816,30 @@ internal sealed class SqlGameStateStore :
         var entryIds = newEntries.Select(entry => entry.EntryId).ToArray();
         var existingEntries = database.DomainLedgerEntries
             .Where(row => entryIds.Contains(row.EntryId))
-            .Select(row => row.EntryId)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToDictionary(row => row.EntryId, StringComparer.Ordinal);
+        var newlyIndexed = newEntries
+            .Where(entry => !persistedLedgerEntryIds.Contains(entry.EntryId))
+            .Select(entry => entry.EntryId)
+            .ToArray();
         foreach (var entry in newEntries)
         {
-            if (existingEntries.Contains(entry.EntryId))
+            if (existingEntries.TryGetValue(entry.EntryId, out var existing))
+            {
+                if (existing.RaiderId != entry.RaiderId
+                    || existing.TransactionId != entry.TransactionId
+                    || existing.Kind != entry.Kind)
+                    throw new InvalidOperationException(
+                        $"Domain ledger entry '{entry.EntryId}' is already committed with different data.");
+                persistedLedgerEntryIds.Add(entry.EntryId);
                 continue;
+            }
             database.DomainLedgerEntries.Add(ToEntity(entry));
             persistedLedgerEntryIds.Add(entry.EntryId);
         }
 
         var settlementEntries = newEntries.Where(entry =>
             entry.Kind == "RaidSettlementStarted").ToArray();
-        if (settlementEntries.Length == 0) return;
+        if (settlementEntries.Length == 0) return newlyIndexed;
         var settlementIds = settlementEntries.Select(entry => entry.TransactionId).ToArray();
         var existingSettlements = database.RaidSettlementReceipts
             .Where(row => settlementIds.Contains(row.SettlementId))
@@ -824,6 +861,29 @@ internal sealed class SqlGameStateStore :
                 SettledAtUtc = entry.At
             });
         }
+        return newlyIndexed;
+    }
+
+    private static (string Type, string Id) SelectTransactionAggregate(
+        IEnumerable<DomainLedgerEntry> entries)
+    {
+        var batch = entries.ToArray();
+        var itemIds = batch.Select(entry => entry.ItemInstanceId)
+            .Where(itemId => itemId is not null)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (itemIds.Length == 1)
+            return ("Item", itemIds[0]!);
+
+        var raiderIds = batch.Select(entry => entry.RaiderId)
+            .Where(raiderId => raiderId is not null)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (raiderIds.Length == 1)
+            return ("Raider", raiderIds[0]!);
+
+        var transactionId = batch[0].TransactionId;
+        return ("Batch", transactionId);
     }
 
     private void AppendMaterializedLedgerEntries(StorageCheckpoint checkpoint)
@@ -837,14 +897,15 @@ internal sealed class SqlGameStateStore :
             AppendWorldItemLedgerEntries(at);
     }
 
-    private SqlCommitKind ClassifyCommit(StorageCheckpoint checkpoint)
+    private SqlCommitKind ClassifyCommit(
+        StorageCheckpoint checkpoint,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries,
+        IReadOnlyList<ActiveRaidRecovery> activeRecoveries)
     {
-        if (inner.LedgerStorage.AllEntries().Any(entry =>
-                entry.Kind == "RaidSettlementStarted"
-                && !persistedLedgerEntryIds.Contains(entry.EntryId)))
+        if (pendingEntries.Any(entry => entry.Kind == "RaidSettlementStarted"))
             return SqlCommitKind.Settlement;
         if (checkpoint.HasFlag(StorageCheckpoint.WorldState)
-            && ActiveRecoveries().Any(recovery =>
+            && activeRecoveries.Any(recovery =>
                 !pendingRaidRecoveries.Any(existing =>
                     existing.RaiderId == recovery.RaiderId
                     && existing.RaidId == recovery.RaidId)))
@@ -977,14 +1038,65 @@ internal sealed class SqlGameStateStore :
                 || isHome || raidId is null)
                 continue;
             RaidCoordinator.TryGetDurableRaiderDuty(entry.Value, out var dutyEnabled);
+            var existing = pendingRaidRecoveries.FirstOrDefault(recovery =>
+                recovery.RaiderId == raiderId && recovery.RaidId == raidId);
+            var stateKey = (type.FullName!, raiderId);
+            var inventoryJson = existing?.PreAdmissionInventoryJson
+                ?? persistedInventory.GetValueOrDefault(raiderId)
+                ?? throw new InvalidOperationException(
+                    $"Raider '{raiderId}' has no pre-admission inventory snapshot.");
+            var balanceJson = existing?.PreAdmissionBalanceJson
+                ?? SerializeBalance(persistedBalances.TryGetValue(raiderId, out var balance)
+                    ? balance
+                    : throw new InvalidOperationException(
+                        $"Raider '{raiderId}' has no pre-admission balance snapshot."));
             result.Add(new ActiveRaidRecovery(
                 raiderId,
                 raidId,
                 $"raid:{raiderId}:{raidId}",
-                DateTimeOffset.UtcNow,
-                dutyEnabled));
+                existing?.StartedAtUtc ?? DateTimeOffset.UtcNow,
+                dutyEnabled,
+                existing?.PreAdmissionRaiderStateType
+                    ?? type.FullName,
+                existing?.PreAdmissionRaiderStateJson
+                    ?? persistedRaiderStates.GetValueOrDefault(stateKey)
+                    ?? throw new InvalidOperationException(
+                        $"Raider '{raiderId}' has no pre-admission state snapshot."),
+                inventoryJson,
+                balanceJson));
         }
         return result.OrderBy(row => row.StartedAtUtc).ToList();
+    }
+
+    public void RestorePreAdmissionState(ActiveRaidRecovery recovery)
+    {
+        if (recovery.PreAdmissionRaiderStateType is null
+            || recovery.PreAdmissionRaiderStateJson is null
+            || recovery.PreAdmissionInventoryJson is null
+            || recovery.PreAdmissionBalanceJson is null)
+            throw new InvalidOperationException(
+                $"Recovery '{recovery.RecoveryToken}' does not contain a complete pre-admission snapshot.");
+        var stateType = ResolveType(recovery.PreAdmissionRaiderStateType);
+        var current = ((IPersistentStateStore)inner.RaiderStorage(stateType))
+            .PersistentEntries()
+            .Single(entry => entry.Key.Equals(recovery.RaiderId))
+            .Value;
+        RaidCoordinator.RestoreDurableRaiderState(
+            current,
+            stateType,
+            recovery.PreAdmissionRaiderStateJson);
+        RestoreInventory(recovery.RaiderId, recovery.PreAdmissionInventoryJson);
+        var balanceSnapshot = JsonSerializer.Deserialize<BalanceSnapshot>(
+            recovery.PreAdmissionBalanceJson, JsonOptions)
+            ?? throw new InvalidOperationException(
+                $"Raider '{recovery.RaiderId}' has an empty pre-admission balance snapshot.");
+        var balance = inner.BalanceStorage.Get(recovery.RaiderId);
+        balance.Coins = balanceSnapshot.Coins;
+        balance.FreeSignal = balanceSnapshot.FreeSignal;
+        balance.BankedSignal = balanceSnapshot.BankedSignal;
+        balance.SignalMax = balanceSnapshot.SignalMax;
+        balance.LastSignalRegenAt = balanceSnapshot.LastSignalRegenAt;
+        RaidCoordinator.AttachDurableRaiderState(current, inner.Inventory, inner.Balances);
     }
 
     private List<DurableWorldCheckpoint> CurrentCheckpoints() =>
@@ -1266,6 +1378,14 @@ internal sealed class SqlGameStateStore :
             state.SignalMax,
             state.LastSignalRegenAt), JsonOptions);
 
+    private static string SerializeBalance(BalanceStateEntity state) =>
+        JsonSerializer.Serialize(new BalanceSnapshot(
+            state.Coins,
+            state.FreeSignal,
+            state.BankedSignal,
+            state.SignalMax,
+            state.LastSignalRegenAt), JsonOptions);
+
     private static void Apply(BalanceStateEntity row, RaiderBalanceState state)
     {
         row.Coins = state.Coins;
@@ -1308,12 +1428,6 @@ internal sealed class SqlGameStateStore :
     {
         target.Clear();
         foreach (var entry in source) target.Add(entry.Key, entry.Value);
-    }
-
-    private static void ReplaceSet<T>(HashSet<T> target, IReadOnlySet<T> source)
-    {
-        target.Clear();
-        foreach (var entry in source) target.Add(entry);
     }
 
     private sealed record InventorySnapshot(

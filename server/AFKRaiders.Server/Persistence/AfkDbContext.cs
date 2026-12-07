@@ -113,6 +113,10 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.Property(e => e.RaiderId).HasMaxLength(128);
             entity.Property(e => e.RaidId).HasMaxLength(128).IsRequired();
             entity.Property(e => e.RecoveryToken).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.PreAdmissionRaiderStateType).HasMaxLength(512);
+            entity.Property(e => e.PreAdmissionRaiderStateJson).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.PreAdmissionInventoryJson).HasColumnType("nvarchar(max)");
+            entity.Property(e => e.PreAdmissionBalanceJson).HasColumnType("nvarchar(max)");
             entity.HasIndex(e => e.RecoveryToken).IsUnique();
             entity.Property(e => e.RowVersion).IsRowVersion();
         });
@@ -272,6 +276,10 @@ public sealed class ActiveRaidRecoveryEntity
     public string RecoveryToken { get; set; } = string.Empty;
     public DateTimeOffset StartedAtUtc { get; set; }
     public bool DutyEnabled { get; set; } = true;
+    public string? PreAdmissionRaiderStateType { get; set; }
+    public string? PreAdmissionRaiderStateJson { get; set; }
+    public string? PreAdmissionInventoryJson { get; set; }
+    public string? PreAdmissionBalanceJson { get; set; }
     public byte[] RowVersion { get; set; } = [];
 }
 

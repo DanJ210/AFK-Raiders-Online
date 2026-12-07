@@ -11,6 +11,31 @@ namespace AFKRaiders.Server.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "PreAdmissionBalanceJson",
+                table: "ActiveRaidRecoveries",
+                type: "nvarchar(max)",
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "PreAdmissionInventoryJson",
+                table: "ActiveRaidRecoveries",
+                type: "nvarchar(max)",
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "PreAdmissionRaiderStateJson",
+                table: "ActiveRaidRecoveries",
+                type: "nvarchar(max)",
+                nullable: true);
+
+            migrationBuilder.AddColumn<string>(
+                name: "PreAdmissionRaiderStateType",
+                table: "ActiveRaidRecoveries",
+                type: "nvarchar(512)",
+                maxLength: 512,
+                nullable: true);
+
             migrationBuilder.CreateTable(
                 name: "DomainTransactions",
                 columns: table => new
@@ -145,6 +170,22 @@ namespace AFKRaiders.Server.Persistence.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "PreAdmissionBalanceJson",
+                table: "ActiveRaidRecoveries");
+
+            migrationBuilder.DropColumn(
+                name: "PreAdmissionInventoryJson",
+                table: "ActiveRaidRecoveries");
+
+            migrationBuilder.DropColumn(
+                name: "PreAdmissionRaiderStateJson",
+                table: "ActiveRaidRecoveries");
+
+            migrationBuilder.DropColumn(
+                name: "PreAdmissionRaiderStateType",
+                table: "ActiveRaidRecoveries");
+
             migrationBuilder.DropTable(
                 name: "DomainLedgerEntries");
 

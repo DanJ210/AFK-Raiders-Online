@@ -163,7 +163,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
         queuedNarration.ToArray(),
         raiders.Select(SimRaiderSnapshot.Capture).ToArray(),
         events.ToArray(),
-        items.Select(item => new WorldItemSnapshot(item.OwnerId, item.Lost)).ToArray(),
+        items.Select(item => new WorldItemSnapshot(
+            item.Opportunity,
+            item.Item,
+            item.OwnerId,
+            item.Lost)).ToArray(),
         encounters.ToArray(),
         RobotStateSnapshot.Capture(robot),
         robotEncounter,
@@ -178,11 +182,17 @@ public sealed class RaidSimulation : ITransactionalAggregate
     void ITransactionalAggregate.RestoreState(object snapshot)
     {
         var state = (RaidSimulationSnapshot)snapshot;
-        if (state.Items is null || state.Items.Count != items.Count
+        if (state.Items is null || state.Items.Count == 0
             || state.Opportunities is null || state.Opportunities.Count != opportunities.Length
             || state.Raiders is null || state.HazardWarnings is null || state.QueuedNarration is null
             || state.Events is null || state.Encounters is null || state.PendingHandlerActions is null)
             throw new InvalidOperationException($"Raid '{RaidId}' checkpoint has an invalid collection shape.");
+        var opportunityIds = opportunities.Select(opportunity => opportunity.Id)
+            .ToHashSet(StringComparer.Ordinal);
+        var itemIds = state.Items.Select(item => item.Item.InstanceId).ToHashSet(StringComparer.Ordinal);
+        if (itemIds.Count != state.Items.Count
+            || state.Items.Any(item => !opportunityIds.Contains(item.OpportunityId)))
+            throw new InvalidOperationException($"Raid '{RaidId}' checkpoint has invalid world items.");
         nextDecisionAt = state.NextDecisionAt;
         nextForecastAt = state.NextForecastAt;
         nextHazardAt = state.NextHazardAt;
@@ -197,10 +207,14 @@ public sealed class RaidSimulation : ITransactionalAggregate
         foreach (var raider in state.Raiders) raiders.Add(raider.Restore());
         events.Clear();
         events.AddRange(state.Events);
-        for (var index = 0; index < items.Count; index++)
+        items.Clear();
+        foreach (var item in state.Items)
         {
-            items[index].OwnerId = state.Items[index].OwnerId;
-            items[index].Lost = state.Items[index].Lost;
+            items.Add(new WorldItem(item.OpportunityId, item.Item)
+            {
+                OwnerId = item.OwnerId,
+                Lost = item.Lost
+            });
         }
         encounters.Clear();
         encounters.AddRange(state.Encounters);
@@ -261,6 +275,12 @@ public sealed class RaidSimulation : ITransactionalAggregate
                 raider.Extracted.Any(candidate => candidate.InstanceId == item.Item.InstanceId));
             var location = item.Lost
                 ? "lost"
+                : owner is not null
+                    && raiders.Any(raider => raider.PlayerId == owner
+                        && raider.Activity == "KnockedOut")
+                    && extracted is null
+                    && inBackpack is null
+                    ? "lost"
                 : extracted is not null
                     ? "extracted"
                     : inBackpack is not null
@@ -569,6 +589,13 @@ public sealed class RaidSimulation : ITransactionalAggregate
                         }
                         else
                         {
+                            var worldItem = items.SingleOrDefault(candidate =>
+                                candidate.Item.InstanceId == item.InstanceId);
+                            if (worldItem is not null)
+                            {
+                                worldItem.OwnerId = raider.PlayerId;
+                                worldItem.Lost = true;
+                            }
                             lostCount++;
                             lostValue += item.Value;
                         }
@@ -2180,7 +2207,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
         }
     }
 
-    private sealed record WorldItemSnapshot(string? OwnerId, bool Lost);
+    private sealed record WorldItemSnapshot(
+        string OpportunityId,
+        ItemView Item,
+        string? OwnerId,
+        bool Lost);
 
     private sealed record RobotStateSnapshot(
         string Id,

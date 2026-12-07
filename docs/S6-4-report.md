@@ -45,7 +45,11 @@ balances, owned equipment condition, item custody and stash/supply movement.
 World-item transitions also emit durable custody entries. The snapshot update,
 ledger insert and settlement receipt are in one EF Core transaction. SQL
 primary/unique constraints enforce entry and settlement uniqueness; coordinator
-code does not supply the only guard.
+code does not supply the only guard. Entry and transaction IDs are Raider-
+qualified where their source stream would otherwise collide. One-item
+transactions index the actual item; multi-item batches index the Raider or an
+explicit batch identity. SQL commits persist only entries appended since the
+transaction checkpoint rather than rescanning committed ledger history.
 
 The in-memory store and balance harness remain unchanged by database-generated
 ledger records. Ledger rows survive restart and SQL account cleanup/reset does
@@ -71,10 +75,17 @@ world is settled and closed under the same IDs and unique receipts as an
 uninterrupted run.
 
 The S6-3 void policy remains only for a missing, corrupt or unreadable
-checkpoint. Structural checkpoint validation rejects shortened item arrays and
-missing opportunity state. Corrupt checkpoint rows are removed while the
-affected Raider is restored to committed home assets and receives a
-`RestartRaidCheckpointFallback` event.
+checkpoint. Complete item identities, opportunity IDs, ownership and loss flags
+are included in the checkpoint rather than restoring flags by array index.
+Structural validation rejects invalid item identity/opportunity mappings and
+missing opportunity state. Knockout commits the forfeited world-item loss
+state while hidden-pocket salvage remains extracted.
+
+Each active recovery marker also contains the exact pre-admission Raider,
+inventory and balance snapshots. Corrupt checkpoint rows are removed while the
+affected Raider is atomically restored from those snapshots and receives a
+`RestartRaidCheckpointFallback` event. Private journal mutations participate in
+the same rollback checkpoint as world advancement.
 
 ### SQL hot path
 
@@ -113,22 +124,22 @@ worlds, five 30-second material ticks plus five same-time no-op pulses:
 
 | Raiders | First material tick | Material median | Material max | No-op median | No-op max | Median/full-reload max |
 |---:|---:|---:|---:|---:|---:|---:|
-| 2 | 407.97 ms | 60.87 ms | 407.97 ms | 0.75 ms | 1.11 ms | 4 commands / 0 |
-| 50 | 103.63 ms | 85.19 ms | 190.36 ms | 0.69 ms | 0.80 ms | 8 commands / 0 |
-| 200 | 91.20 ms | 91.20 ms | 295.16 ms | 1.88 ms | 2.56 ms | 8 commands / 0 |
-| 500 | 102.03 ms | 102.03 ms | 434.43 ms | 3.36 ms | 5.22 ms | 8 commands / 0 |
+| 2 | 255.35 ms | 48.19 ms | 255.35 ms | 0.16 ms | 0.28 ms | 4 commands / 0 |
+| 50 | 98.97 ms | 71.81 ms | 148.57 ms | 0.48 ms | 1.49 ms | 8 commands / 0 |
+| 200 | 77.66 ms | 77.66 ms | 241.29 ms | 0.93 ms | 2.06 ms | 8 commands / 0 |
+| 500 | 79.79 ms | 81.79 ms | 353.50 ms | 3.40 ms | 19.95 ms | 8 commands / 0 |
 
-The 500-Raider first admission burst is 102 ms, below the 2-second target.
-The worst sampled material tick at 500 is 434 ms. Every sampled population and
+The 500-Raider first admission burst is 79.79 ms, below the 2-second target.
+The worst sampled material tick at 500 is 353.50 ms. Every sampled population and
 tick reported zero table-wide reloads. No-op timer behavior remains database-
 free and unchanged in shape.
 
 ## Azure SQL S1 estimate
 
 These are local-container timings, not an Azure DTU benchmark. The 500-Raider
-first burst consumes about 5% of the 2-second latency budget; even the sampled
-worst tick consumes about 22%, leaving roughly 1.57 seconds of combined
-Azure/network/DTU overhead before the threshold (about 4.6 times the sampled
+first burst consumes about 4% of the 2-second latency budget; even the sampled
+worst tick consumes about 18%, leaving roughly 1.65 seconds of combined
+Azure/network/DTU overhead before the threshold (about 5.7 times the sampled
 worst-case application/database latency).
 
 That gives Standard S1 (20 DTU) a plausible alpha margin for this one-replica,
@@ -145,8 +156,10 @@ if DTU consumption consumes the latency margin or causes throttling. No
 - [x] Final Release server suite: **727/727** in three consecutive runs
       (7m20s, 6m42s, 6m53s).
 - [x] SQL Server-container contract/integration/crash suite: **51/51**.
+- [x] Post-review server and SQL rerun: **728/728** server tests and **54/54**
+      SQL integration tests; the 12 frozen parity fingerprints passed.
 - [x] Every admission/checkpoint/settlement commit phase faulted and recovered.
-- [x] SQL load probe: 2/50/200/500, first 500 admission 102.03 ms, zero
+- [x] SQL load probe: 2/50/200/500, first 500 admission 79.79 ms, zero
       table-wide hot-path reloads.
 - [x] Web suite: **46 passed, 9 skipped, 0 failed**; Vue/Vite production build
       passed.

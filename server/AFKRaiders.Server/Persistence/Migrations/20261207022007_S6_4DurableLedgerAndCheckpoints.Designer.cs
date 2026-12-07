@@ -108,6 +108,19 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     b.Property<bool>("DutyEnabled")
                         .HasColumnType("bit");
 
+                    b.Property<string>("PreAdmissionBalanceJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionInventoryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionRaiderStateJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PreAdmissionRaiderStateType")
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
                     b.Property<string>("RaidId")
                         .IsRequired()
                         .HasMaxLength(128)

@@ -6,6 +6,17 @@ Last updated: 2026-12-06
 
 ### S6-4 - Durable ledger, settlement and raid checkpoints (2026-12-07)
 
+- **PR #14 review remediation (2026-12-07, complete):** fixed exact
+  pre-admission recovery, complete world-item checkpointing, knockout custody
+  classification, journal rollback, globally unique ledger identities,
+  incremental pending-ledger persistence and transaction aggregate indexing.
+  Scope is limited to the seven unresolved review threads; S6-3/S6-4 deployment
+  gates remain unchanged. Post-review verification passed **728/728** server
+  tests, **54/54** SQL integration tests, all 12 frozen gameplay fingerprints,
+  EF model drift and `git diff --check`. The refreshed 500-Raider SQL sample
+  completed its first material tick in **79.79 ms**, worst material tick in
+  **353.50 ms**, with **0 full-table reloads** and a **3.40 ms** no-op median.
+  Next action remains designer review; no migration or deployment was run.
 - **Status:** Locally implemented and verified; stopped uncommitted for
   designer review. No commit, push, migration or deployment was performed.
 - **Bounded scope:** D3 append-only SQL domain transactions/ledger and

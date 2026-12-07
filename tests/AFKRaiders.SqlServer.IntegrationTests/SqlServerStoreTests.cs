@@ -149,8 +149,17 @@ public sealed class SqlServerCrashRestartTests
         var first = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
         var enrolled = first.EnrollHandler("raider-one");
         first.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("corrupt-ready"));
+        var beforeAdmission = first.GetHandlerProjection(enrolled.AccessToken);
         clock.Now += TimeSpan.FromSeconds(30);
         first.AdvanceRaids();
+        using (var persisted = factory.CreateDbContext())
+        {
+            var recovery = Assert.Single(persisted.ActiveRaidRecoveries);
+            Assert.False(string.IsNullOrWhiteSpace(recovery.PreAdmissionRaiderStateType));
+            Assert.False(string.IsNullOrWhiteSpace(recovery.PreAdmissionRaiderStateJson));
+            Assert.False(string.IsNullOrWhiteSpace(recovery.PreAdmissionInventoryJson));
+            Assert.False(string.IsNullOrWhiteSpace(recovery.PreAdmissionBalanceJson));
+        }
         using (var database = factory.CreateDbContext())
         {
             var checkpoint = Assert.Single(database.WorldCheckpoints);
@@ -165,11 +174,108 @@ public sealed class SqlServerCrashRestartTests
 
         Assert.True(projection.IsHome);
         Assert.Null(projection.CurrentRaidId);
+        Assert.Equal(beforeAdmission.Coins, projection.Coins);
+        Assert.Equal(beforeAdmission.SignalCurrent, projection.SignalCurrent);
+        Assert.Equal(beforeAdmission.SupplyStock!.OrderBy(item => item.CatalogId),
+            projection.SupplyStock!.OrderBy(item => item.CatalogId));
+        Assert.Equal(beforeAdmission.StagedSupplies!.OrderBy(item => item.CatalogId),
+            projection.StagedSupplies!.OrderBy(item => item.CatalogId));
         Assert.Contains(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
             entry => entry.Kind == "RestartRaidCheckpointFallback");
         using var check = factory.CreateDbContext();
         Assert.Empty(check.ActiveRaidRecoveries);
         Assert.Empty(check.WorldCheckpoints);
+    }
+
+    [Fact]
+    public void PreparationEntryIdsAreUniqueAcrossRaiderStreams()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
+        var coordinator = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
+        var one = coordinator.EnrollHandler("raider-one");
+        var two = coordinator.EnrollHandler("raider-two");
+
+        using var database = factory.CreateDbContext();
+        var readyEntries = database.DomainLedgerEntries
+            .Where(entry => entry.Kind == "PreparationReady")
+            .ToArray();
+
+        Assert.Equal(2, readyEntries.Length);
+        Assert.Equal(2, readyEntries.Select(entry => entry.EntryId).Distinct().Count());
+        Assert.Equal(2, readyEntries.Select(entry => entry.TransactionId).Distinct().Count());
+        Assert.Contains(readyEntries, entry => entry.RaiderId == one.Projection.PlayerId);
+        Assert.Contains(readyEntries, entry => entry.RaiderId == two.Projection.PlayerId);
+    }
+
+    [Fact]
+    public void CustodyTransactionsUseItemAndBatchAggregatePolicies()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var store = new SqlGameStateStore(factory);
+        using (var seed = store.BeginUnitOfWork())
+        {
+            store.Inventory.Ensure("raider-indexed", () =>
+                ShopCatalog.CreateWeaponInstance(ShopCatalog.GetStarterWeapon(), "weapon-indexed"));
+            seed.Commit();
+        }
+        using (var change = store.BeginUnitOfWork())
+        {
+            store.Inventory.Get("raider-indexed").Stash.ReplaceItems([
+                new ItemView("item-indexed", "catalog-indexed", "Indexed Item", 42, "Test item")
+            ]);
+            change.Commit();
+        }
+
+        using var database = factory.CreateDbContext();
+        var transaction = database.DomainTransactions.Single(
+            row => row.AggregateId == "item-indexed");
+
+        Assert.Equal("Item", transaction.AggregateType);
+        Assert.Equal("item-indexed", transaction.AggregateId);
+
+        using (var batch = store.BeginUnitOfWork())
+        {
+            store.Inventory.Get("raider-indexed").Stash.ReplaceItems([
+                new ItemView("item-indexed", "catalog-indexed", "Indexed Item", 42, "Test item"),
+                new ItemView("item-batch-one", "catalog-batch-one", "Batch One", 4, "Test item"),
+                new ItemView("item-batch-two", "catalog-batch-two", "Batch Two", 6, "Test item")
+            ]);
+            batch.Commit();
+        }
+
+        using var latest = factory.CreateDbContext();
+        var batchEntryIds = latest.DomainLedgerEntries
+            .Where(entry => entry.ItemInstanceId == "item-batch-one"
+                || entry.ItemInstanceId == "item-batch-two")
+            .Select(entry => entry.TransactionId)
+            .ToArray();
+        var batchTransactionId = Assert.Single(batchEntryIds.Distinct());
+        var batchTransaction = latest.DomainTransactions.Single(
+            row => row.TransactionId == batchTransactionId);
+        Assert.Equal("Raider", batchTransaction.AggregateType);
+        Assert.Equal("raider-indexed", batchTransaction.AggregateId);
+    }
+
+    [Fact]
+    public void CheckpointRollbackRestoresPrivateJournalEntries()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var fault = new OneShotSqlCrash(
+            SqlCommitKind.Checkpoint,
+            SqlCommitPhase.BeforeSave);
+        var (coordinator, clock, enrolled) = AdmitDeterministicRaider(factory, fault);
+        var before = JsonSerializer.Serialize(
+            coordinator.GetHandlerComms(enrolled.AccessToken).Entries);
+        fault.Arm();
+        clock.Now += TimeSpan.FromSeconds(30);
+
+        Assert.Throws<SimulatedSqlCrashException>(() => coordinator.AdvanceRaids());
+
+        Assert.Equal(
+            before,
+            JsonSerializer.Serialize(
+                coordinator.GetHandlerComms(enrolled.AccessToken).Entries));
     }
 
     [Fact]

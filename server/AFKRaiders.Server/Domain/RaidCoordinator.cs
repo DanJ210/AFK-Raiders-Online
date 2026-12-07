@@ -170,6 +170,20 @@ public sealed class RaidCoordinator
         handler.BalanceState = balanceStore.Get(handler.PlayerId);
     }
 
+    internal static void RestoreDurableRaiderState(
+        object target,
+        Type stateType,
+        string json)
+    {
+        if (!TryDeserializeDurableRaiderState(stateType, json, out var restored)
+            || restored is null
+            || target is not ITransactionalAggregate aggregate
+            || restored is not ITransactionalAggregate restoredAggregate)
+            throw new InvalidOperationException(
+                $"The pre-admission Raider state type '{stateType.FullName}' cannot be restored.");
+        aggregate.RestoreState(restoredAggregate.SnapshotState());
+    }
+
     internal static bool TrySerializeDurableStock(
         Type stockType, object stock, out string json)
     {
@@ -271,6 +285,13 @@ public sealed class RaidCoordinator
         {
             foreach (var handler in handlers.All().ToArray())
             {
+                pendingByRaider.TryGetValue(handler.PlayerId, out var pending);
+                if (pending is not null
+                    && !recoveredRaids.Contains(pending.RaidId)
+                    && stateStore is IActiveRaidRecoveryStore recoveryStore)
+                {
+                    recoveryStore.RestorePreAdmissionState(pending);
+                }
                 handler.InventoryState = inventory.Get(handler.PlayerId);
                 handler.BalanceState = balances.Get(handler.PlayerId);
                 if (handler.IsHome && handler.CurrentRaidId is not null)
@@ -292,7 +313,6 @@ public sealed class RaidCoordinator
                     && raids.Find(handler.CurrentRaidId!) is { } recoveredWorld
                     && recoveredWorld.Simulation.HasRaider(handler.PlayerId))
                     continue;
-                pendingByRaider.TryGetValue(handler.PlayerId, out var pending);
                 if (pending is null && handler.IsHome)
                     continue;
                 handler.IsHome = true;
@@ -311,7 +331,11 @@ public sealed class RaidCoordinator
                     handler, null, now, "RestartRaidCheckpointFallback", "Hub", message,
                     $"recovery:fallback:{recoveryToken}");
             }
-        }, checkpoint: StorageCheckpoint.RaiderState | StorageCheckpoint.WorldState);
+        }, checkpoint: StorageCheckpoint.Inventory
+            | StorageCheckpoint.Balances
+            | StorageCheckpoint.Events
+            | StorageCheckpoint.RaiderState
+            | StorageCheckpoint.WorldState);
     }
 
     public EnrolledHandler EnrollHandler(string slot)
@@ -882,7 +906,9 @@ public sealed class RaidCoordinator
         foreach (var raid in raids.All().OrderBy(raid => raid.Simulation.RaidId, StringComparer.Ordinal))
         {
             using var transaction = stateStore.BeginUnitOfWork(
-                checkpoint: StorageCheckpoint.WorldState | StorageCheckpoint.RaiderState);
+                checkpoint: StorageCheckpoint.Events
+                    | StorageCheckpoint.WorldState
+                    | StorageCheckpoint.RaiderState);
             try
             {
                 if (!raid.Simulation.Advance(at))
@@ -1725,9 +1751,13 @@ public sealed class RaidCoordinator
             CoinsFromWeaponLiquidations = checked(
                 handler.Stats.Economy.CoinsFromWeaponLiquidations + totalCoins)
         };
-        var eventIds = result.LiquidatedWeapons.Select(item =>
+        var raiderTransactionId = $"{transactionId}:{handler.PlayerId}";
+        var sourceEventIds = result.LiquidatedWeapons.Select(item =>
             $"hub:weapon-liquidation:{transactionId}:{item.Weapon.InstanceId}").ToArray();
-        if (eventIds.Any(sourceEventId => ledger.Contains(handler.PlayerId, sourceEventId)))
+        var ledgerEventIds = sourceEventIds
+            .Select(sourceEventId => $"{handler.PlayerId}:{sourceEventId}")
+            .ToArray();
+        if (ledgerEventIds.Any(entryId => ledger.Contains(handler.PlayerId, entryId)))
             throw new InvalidOperationException($"Weapon liquidation transaction '{transactionId}' was already recorded.");
 
         handler.OwnedWeapons.Clear();
@@ -1735,8 +1765,9 @@ public sealed class RaidCoordinator
         handler.Coins = coinsAfter;
         handler.Stats.RecordEconomy(_ => economyAfter);
 
-        foreach (var (liquidation, sourceEventId) in result.LiquidatedWeapons.Zip(eventIds))
+        foreach (var (liquidation, eventIds) in result.LiquidatedWeapons.Zip(sourceEventIds.Zip(ledgerEventIds)))
         {
+            var (sourceEventId, ledgerEventId) = eventIds;
             var weapon = liquidation.Weapon;
             var text = Content.NarrationContent.Default.Format(
                 "hub.economy-weapon-liquidated",
@@ -1749,10 +1780,10 @@ public sealed class RaidCoordinator
                 handler.OwnedWeapons.Count,
                 handler.Coins);
             if (!ledger.TryAppend(new DomainLedgerEntry(
-                    sourceEventId,
+                    ledgerEventId,
                     handler.PlayerId,
                     $"account:{handler.PlayerId}",
-                    transactionId,
+                    raiderTransactionId,
                     "WeaponLiquidated",
                     at,
                     ItemInstanceId: weapon.InstanceId)))
@@ -2237,11 +2268,13 @@ public sealed class RaidCoordinator
         string text)
     {
         var sourceEventId = $"hub:preparation:{handler.HomeVisit}:{action}";
+        var ledgerTransactionId =
+            $"hub:preparation:{handler.PlayerId}:{handler.HomeVisit}:{action}";
         if (!ledger.TryAppend(new DomainLedgerEntry(
-                sourceEventId,
+                ledgerTransactionId,
                 handler.PlayerId,
                 $"account:{handler.PlayerId}",
-                sourceEventId,
+                ledgerTransactionId,
                 kind,
                 at)))
             return false;
