@@ -10,11 +10,22 @@ var provider = args.FirstOrDefault()?.ToLowerInvariant() switch
 {
     "sql" or "sqlserver" => "SqlServer",
     "memory" or "inmemory" => "InMemory",
-    _ => throw new ArgumentException("Usage: AFKRaiders.LoadProbe <InMemory|SqlServer> [2,50,200,500]")
+    _ => throw new ArgumentException(
+        "Usage: AFKRaiders.LoadProbe <InMemory|SqlServer> [2,50,200,500] " +
+        "[--queue-wait --queue-hours=<hours>]")
 };
-var counts = args.Length > 1
+var counts = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal)
     ? args[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
     : [2, 50, 200, 500];
+var measureQueueWait = args.Contains("--queue-wait", StringComparer.OrdinalIgnoreCase);
+var queueWindowHours = int.TryParse(
+    args.FirstOrDefault(arg => arg.StartsWith("--queue-hours=", StringComparison.OrdinalIgnoreCase))
+        ?.Split('=', 2).Last(),
+    out var parsedQueueWindowHours)
+    ? parsedQueueWindowHours
+    : 1;
+if (queueWindowHours < 1)
+    throw new ArgumentException("--queue-hours must be at least 1.");
 var runs = new List<ProbeResult>();
 
 foreach (var count in counts)
@@ -24,6 +35,13 @@ foreach (var count in counts)
     IGameStateStore store;
     if (provider == "SqlServer")
     {
+        if (!string.Equals(
+                Environment.GetEnvironmentVariable("AFK_SQL_LOAD_PROBE_ALLOW_DESTRUCTIVE"),
+                "DELETE_TEST_DATABASE",
+                StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "SqlServer mode deletes and recreates the target database. Set " +
+                "AFK_SQL_LOAD_PROBE_ALLOW_DESTRUCTIVE=DELETE_TEST_DATABASE only for a disposable local test database.");
         var connectionString = Environment.GetEnvironmentVariable("AFK_SQL_INTEGRATION_CONNECTION")
             ?? throw new InvalidOperationException(
                 "AFK_SQL_INTEGRATION_CONNECTION is required for the SQL Server load probe.");
@@ -41,8 +59,13 @@ foreach (var count in counts)
     }
     else store = new InMemoryGameStateStore();
 
+    var nextWorldSeed = 101;
+    var nextRaidOrdinal = 0;
     var coordinator = new RaidCoordinator(
-        clock, null, null, null, false, null, null, null,
+        clock, null, null, null, false,
+        () => nextWorldSeed++,
+        101,
+        () => $"probe-raid-{++nextRaidOrdinal:0000}",
         BalanceExperimentArm.Arm3Baseline,
         stateStore: store,
         liveRaiderCapacity: count);
@@ -58,6 +81,9 @@ foreach (var count in counts)
         coordinator.ReadyUp(
             raider.AccessToken,
             new ReadyUpRequest($"probe-ready:{raider.Projection.PlayerId}"));
+    var queueReadyAt = clock.Now;
+    var firstAdmissions = new Dictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+    var concurrentWorldsObserved = 0;
 
     var durations = new List<double>();
     var commandCounts = new List<long>();
@@ -74,6 +100,8 @@ foreach (var count in counts)
         commandCounts.Add(counter?.Commands ?? 0);
         rowCounts.Add(counter?.RowsAffected ?? 0);
         fullTableReloads.Add(counter?.FullTableReloads ?? 0);
+        if (measureQueueWait)
+            RecordAdmissions(coordinator, firstAdmissions, ref concurrentWorldsObserved);
     }
 
     var noOpDurations = new List<double>();
@@ -98,6 +126,37 @@ foreach (var count in counts)
     fullTableReloads.Sort();
     noOpDurations.Sort();
     noOpCommandCounts.Sort();
+    QueueWaitResult? queueWait = null;
+    if (measureQueueWait)
+    {
+        var remainingQueueTicks =
+            (int)(TimeSpan.FromHours(queueWindowHours).TotalSeconds / 30) - 5;
+        while (firstAdmissions.Count < enrolled.Length && remainingQueueTicks > 0)
+        {
+            clock.Now += TimeSpan.FromSeconds(30);
+            coordinator.AdvanceRaids();
+            RecordAdmissions(coordinator, firstAdmissions, ref concurrentWorldsObserved);
+            remainingQueueTicks--;
+        }
+        var waits = firstAdmissions.Values
+            .Select(admittedAt => (admittedAt - queueReadyAt).TotalSeconds)
+            .Order()
+            .ToArray();
+        queueWait = new QueueWaitResult(
+            firstAdmissions.Count,
+            concurrentWorldsObserved,
+            waits.Length == 0 ? null : waits[0],
+            waits.Length == 0 ? null : Percentile(waits, 0.5),
+            waits.Length == 0 ? null : Percentile(waits, 0.95),
+            waits.Length == 0 ? null : waits[^1],
+            waits.Length == 0 ? null : waits.Average(),
+            firstAdmissions.Count == 0
+                ? null
+                : firstAdmissions.Values.Max(),
+            firstAdmissions.Count == enrolled.Length,
+            firstAdmissions.Count < enrolled.Length,
+            queueWindowHours);
+    }
     runs.Add(new ProbeResult(
         provider, count, durations[durations.Count / 2],
         commandCounts[commandCounts.Count / 2],
@@ -113,13 +172,41 @@ foreach (var count in counts)
         durations.Max(),
         commandCounts.Max(),
         rowCounts.Max(),
-        fullTableReloads.Max()));
+        fullTableReloads.Max(),
+        queueWait));
 }
 
 Console.WriteLine(JsonSerializer.Serialize(runs, new JsonSerializerOptions
 {
     WriteIndented = true
 }));
+
+static void RecordAdmissions(
+    RaidCoordinator coordinator,
+    IDictionary<string, DateTimeOffset> firstAdmissions,
+    ref int concurrentWorldsObserved)
+{
+    var snapshot = coordinator.GetAdmissionProbeSnapshot();
+    concurrentWorldsObserved = Math.Max(
+        concurrentWorldsObserved,
+        snapshot
+            .Where(raider => raider.CurrentRaidId is not null)
+            .Select(raider => raider.CurrentRaidId!)
+            .Distinct(StringComparer.Ordinal)
+            .Count());
+    foreach (var raider in snapshot)
+    {
+        if (raider.LastAdmittedAt is not { } admittedAt)
+            continue;
+        firstAdmissions.TryAdd(raider.PlayerId, admittedAt);
+    }
+}
+
+static double Percentile(double[] sortedValues, double percentile)
+{
+    var index = (int)Math.Ceiling(percentile * sortedValues.Length) - 1;
+    return sortedValues[Math.Clamp(index, 0, sortedValues.Length - 1)];
+}
 
 file sealed class FixedClock(DateTimeOffset now) : TimeProvider
 {
@@ -243,4 +330,18 @@ file sealed record ProbeResult(
     double MaxTickMilliseconds,
     long MaxSqlCommands,
     long MaxRowsAffected,
-    long MaxFullTableReloads);
+    long MaxFullTableReloads,
+    QueueWaitResult? QueueWait);
+
+file sealed record QueueWaitResult(
+    int RaidersAdmitted,
+    int MaximumConcurrentWorlds,
+    double? MinimumWaitSeconds,
+    double? MedianWaitSeconds,
+    double? P95WaitSeconds,
+    double? MaximumWaitSeconds,
+    double? AverageWaitSeconds,
+    DateTimeOffset? LastAdmissionAtUtc,
+    bool AllAdmitted,
+    bool WindowElapsed,
+    int WindowHours);

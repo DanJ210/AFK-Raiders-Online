@@ -827,6 +827,19 @@ public sealed class RaidCoordinator
         }
     }
 
+    internal IReadOnlyList<AdmissionProbeSnapshot> GetAdmissionProbeSnapshot()
+    {
+        lock (gate)
+        {
+            return handlers.All()
+                .Select(handler => new AdmissionProbeSnapshot(
+                    handler.PlayerId,
+                    handler.LastAdmittedAt,
+                    handler.CurrentRaidId))
+                .ToArray();
+        }
+    }
+
     private IReadOnlyList<RaidRevision> AdvanceRaidsAt(DateTimeOffset now)
     {
         var revisions = new Dictionary<string, RaidRevision>(StringComparer.Ordinal);
@@ -4052,6 +4065,11 @@ public sealed record RaidRevision(string RaidId, int Revision);
 public sealed record CreatedRaid(string RaidId, string InviteCode, string PlayerId, string AccessToken, RaidProjection Projection);
 public sealed record JoinedRaid(string RaidId, string PlayerId, string AccessToken, RaidProjection Projection);
 public sealed record EnrolledHandler(string AccessToken, HandlerProjection Projection);
+internal sealed record AdmissionProbeSnapshot(
+    string PlayerId,
+    DateTimeOffset? LastAdmittedAt,
+    string? CurrentRaidId);
+
 public sealed record ReadyUpRequest(string CommandId);
 public sealed record HandlerProjection(
     string Slot,
