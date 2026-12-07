@@ -1,8 +1,10 @@
 # S6-4 durable ledger, settlement and raid checkpoints
 
-**Status:** Implemented locally and verified; stopped uncommitted for designer
-review. No commit, push, migration or deployment was performed. Production
-gameplay remains OFF.
+**Status:** Approved, merged, migrated and deployed. PR #14 merged to `main` as
+`fe6980e`; GitHub Actions run
+[47765537971](https://github.com/DanJ210/AFK-Raiders-Online/actions/runs/47765537971)
+applied the protected EF migration and deployed the exact tested image. Both
+jobs and every step succeeded. Production gameplay remains OFF.
 
 ## Approved dependency and live verification
 
@@ -12,6 +14,13 @@ checks passed. The deployed Production health metadata reported SQL Server
 persistence, Microsoft enabled, Development sign-in disabled and gameplay
 disabled. The live Microsoft account survived a Container App restart, proving
 the deployed durable account/Raider path.
+
+S6-4 was approved by the designer and merged in PR #14. On 2026-12-07,
+deployment workflow run 47765537971 downloaded the exact artifact from
+successful `main` CI run 47764432618, applied the migration before any image
+update, removed its exact-IP SQL firewall rule, deployed the matching image,
+and passed the Production HTTPS identity/runtime smoke. The deployment remains
+one replica.
 
 ## Frozen scope
 
@@ -60,7 +69,10 @@ not reinterpret prior ledger entries as mutable snapshot state.
 `WorldCheckpoints` stores the authoritative raid seed, start/deadline context,
 rules version, balance arm, constructor inputs, serialized simulation state,
 revision and active marker. A filtered unique index permits only one active
-world.
+world **across the entire `WorldCheckpoints` table**. The unique index is on
+`IsActive` with predicate `[IsActive] = 1`; it is not scoped by raid, region,
+queue, world slot or server partition. Any number of `IsActive = 0` rows are
+allowed, but only one `IsActive = 1` row can exist.
 
 Material world advancement, admission, terminal Downed/KO/extraction and final
 settlement are committed through explicit coordinator transactions. Admission
@@ -86,6 +98,61 @@ inventory and balance snapshots. Corrupt checkpoint rows are removed while the
 affected Raider is atomically restored from those snapshots and receives a
 `RestartRaidCheckpointFallback` event. Private journal mutations participate in
 the same rollback checkpoint as world advancement.
+
+## One-active-world concurrency gate
+
+This is a server-wide concurrency limit. SQL allows one active checkpoint, the
+coordinator has one global `ActiveAutonomousRaidId`, and admission stops when
+that world contains two Raiders. With the frozen two-Raider-per-world rule,
+the whole server supports at most two Raiders actively raiding.
+
+The deterministic 200-Raider in-memory queue probe ran for four simulated
+hours after all 200 Raiders used Ready Up:
+
+| Unique Raiders admitted | Maximum concurrent worlds | Minimum wait | Median observed wait | p95 observed wait | Maximum observed wait | Still unadmitted |
+|---:|---:|---:|---:|---:|---:|---:|
+| 6 | 1 | 30 seconds | 17 minutes | 3 hours 39 minutes 30 seconds | 3 hours 39 minutes 30 seconds | 194 |
+
+```powershell
+dotnet build tools\AFKRaiders.LoadProbe\AFKRaiders.LoadProbe.csproj -c Release --no-restore
+dotnet run --project tools\AFKRaiders.LoadProbe\AFKRaiders.LoadProbe.csproj `
+  -c Release --no-build -- InMemory 200 --queue-wait --queue-hours=4
+```
+
+The last first-time admission in the window occurred at simulated
+2026-12-05T15:39:30Z. The queue metrics matched on a second Release run with
+fixed world/trader seeds. The other 194 had waited at least four hours and had not
+been admitted. Returning Raiders can also recycle ahead of never-admitted
+Raiders because eligibility is ordered by slot, not first-time queue age.
+Consequently, 200 divided by two and multiplied by the 22-minute deadline is
+not a valid maximum wait estimate.
+
+S6-5 is stopped at this gate. The private journal work is independent in
+principle, but continuing it without resolving world concurrency would avoid,
+rather than address, the approved alpha load requirement.
+
+### Multi-world design options
+
+All options preserve two Raiders per world:
+
+1. **Named world lanes/slots.** Add `WorldLaneId`; maintain an active raid ID
+   per lane; make the filtered unique index `(WorldLaneId, IsActive=1)`; add a
+   rowversioned lane row locked with `UPDLOCK, ROWLOCK`. Fixed lanes are the
+   smallest explicit parallel model.
+2. **Many active rows.** Remove the global filtered index and store
+   `Active`/`Closed` status on each checkpoint. Maintain an active-world set
+   and add durable two-Raider membership rows; lock each world while filling
+   it. This permits dynamic parallelism but requires broader coordinator and
+   recovery changes.
+3. **Durable queue pairs.** Add queue/allocation rows, atomically claim the
+   next fair pair, and create one world for that pair. Enforce one active
+   checkpoint per queue shard with a locked shard row. This addresses
+   never-admitted starvation and exposes queue age, but is the largest change.
+4. **Static partitions.** Pre-create world-partition rows, each owning at most
+   one active world and one lock row. This is operationally similar to lanes,
+   with parallel capacity selected by the designer/operator.
+
+The designer must select one and define fairness before S6-5 resumes.
 
 ### SQL hot path
 
@@ -171,19 +238,18 @@ if DTU consumption consumes the latency margin or causes throttling. No
 
 ## Readiness and stop point
 
-Evidence supports designer review of local S6-4 correctness and alpha S1
-capacity suitability. It does **not** authorize applying the S6-4 migration,
-releasing an image, enabling Production gameplay or changing a replica count.
-The live deployed database remains the S6-3 schema until the protected
-migration is separately approved.
+S6-4 is approved, migrated and deployed. Evidence supports its correctness and
+restart policy, but the one-active-world topology blocks a claim that the
+200-Raider live cap provides useful raid concurrency. Production gameplay and
+the one-replica topology remain unchanged.
 
-Designer review should decide:
+Designer review must now decide:
 
-1. whether deterministic immediate completion through the server-time recovery
-   boundary is accepted for in-flight raids;
-2. whether the documented corrupt-checkpoint void fallback is acceptable;
-3. whether the local 500-Raider S1 estimate is sufficient to authorize the
-   protected live migration/load test.
+1. which multi-world schema/lock model replaces the global active index;
+2. what fairness rule prevents returning Raiders bypassing never-admitted
+   Raiders;
+3. when the gated synthetic live-S1 procedure in
+   [S6-4-live-S1-load-test.md](S6-4-live-S1-load-test.md) may run.
 
-No private journal cursor, naming flow, Signal purchase/split, payment path or
-Google provider was changed.
+No live S1 synthetic load was run. No private journal cursor, naming flow,
+Signal purchase/split, payment path or Google provider was changed.

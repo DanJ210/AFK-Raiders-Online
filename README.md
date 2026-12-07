@@ -20,11 +20,13 @@ Raiders act autonomously; encounters are resolved by server-owned rules rather t
 two-Raider-per-world gameplay cap. Microsoft S6-2 is complete; the S6-3 Azure
 SQL S1 foundation is approved and deployed with durable accounts, sessions,
 home/Raider state, assets, balances and request receipts behind a configurable
-live-Raider cap (default 200). S6-4 locally adds an append-only SQL domain
-ledger, database-enforced exactly-once settlement, authoritative active-world
-checkpoints and deterministic restart completion. The private event journal
-cursor remains S6-5 work. Production gameplay stays disabled until the designer
-separately enables it. Admission cadence, capacity and home interval are
+live-Raider cap (default 200). S6-4 is approved, migrated and deployed with an
+append-only SQL domain ledger, database-enforced exactly-once settlement,
+authoritative active-world checkpoints and deterministic restart completion.
+Its SQL index and coordinator currently allow only one active raid world for
+the whole server, so the 200-Raider cap is not a concurrency claim; S6-5 is
+stopped pending a multi-world design. Production gameplay stays disabled until
+the designer separately enables it. Admission cadence, capacity and home interval are
 experiment settings, not public matchmaking policy or validated balance.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.
@@ -105,10 +107,10 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 
 ## Run locally
 
-**Microsoft S6-2 is complete after live designer verification.** S6-3 is
-approved and deployed on Azure SQL S1; its live Microsoft account survived a
-Container App restart. S6-4 is implemented locally and stopped for designer
-review. The current implementation requires HTTPS. Without a named SQL
+**Microsoft S6-2 is complete after live designer verification.** S6-3 and S6-4
+are approved, migrated and deployed on Azure SQL S1; the live Microsoft
+account survived a Container App restart. S6-5 is stopped pending a
+multi-world design. The current implementation requires HTTPS. Without a named SQL
 connection it uses the in-memory Development store; with
 `Persistence:ConnectionStringName` set it uses EF Core/Azure SQL for accounts,
 durable sessions, home/Raider state, inventory, balances, request receipts, the
@@ -227,10 +229,9 @@ B1 and F1 and no self-service quota request path was available. The actual live
 test therefore uses one **Azure Container App** replica on one Container Apps
 environment, with external HTTPS ingress restricted to the operator's single
 public IPv4 `/32`. This preserves one in-process server, private ingress and
-WebSocket-capable live traffic. S6-3 is deployed with Azure SQL S1 durability.
-The locally implemented S6-4 migration is not deployed and remains at the
-designer-review gate. No autoscale, multi-replica deployment or model upload is
-enabled.
+WebSocket-capable live traffic. S6-3 and S6-4 are deployed with Azure SQL S1
+durability. S6-5 remains blocked on a multi-world design; no autoscale,
+multi-replica deployment or model upload is enabled.
 Structured Container Apps/Log Analytics logging is enabled without gameplay or
 secret-management coupling. See
 [infra/live-test/README.md](infra/live-test/README.md) for the required Azure
