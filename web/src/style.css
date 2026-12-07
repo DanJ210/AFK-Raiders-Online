@@ -65,6 +65,10 @@ select:focus, input:focus { border-color: var(--lime); }
 .raid-head { display: flex; justify-content: space-between; align-items: center; }
 .raid-head h1 { margin: 8px 0 2px; font-size: 42px; }
 .subhead { margin-top: 6px; }
+.account-id-field { display: grid; gap: 6px; margin: 20px 0; padding: 14px; border: 1px solid var(--line); background: #101518; }
+.account-id-field span, .account-id-inline { color: #8f9892; font: 11px Consolas, monospace; letter-spacing: .04em; }
+.account-id-field code, .account-id-inline code { color: #d9e8d0; overflow-wrap: anywhere; }
+.account-id-inline { margin: 0 0 5px; }
 .handler-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
 .duty-toggle { width: auto; }
 .home-dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }

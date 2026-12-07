@@ -4,6 +4,40 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-07
 
+### OPS-2 - Production gameplay for the operator account only (2026-12-07)
+
+- **Status:** Implemented and locally verified; stopped for designer review.
+  No commit, push, deployment or live configuration change was performed.
+- **Bounded scope:** Production gameplay modes `Off`, `AllowList` and `Everyone`;
+  internal-account allowlisting; signed-in self-service account-ID visibility;
+  server-side enforcement on every gameplay endpoint/projection and the
+  SignalR hub; identity-only invite messaging for denied accounts; smoke/docs;
+  focused gate/solo-world verification.
+- **Designer prerequisite:** The operator-only enablement does not depend on
+  S6-5, Raider naming, the Signal split or a live S1 load test. It retains S6-3
+  SQL durability, S6-4 checkpoints/ledger/recovery and the alpha reset.
+- **Frozen:** Arm 3/rules/fingerprints, ECON-3b, diary pacing off, one replica,
+  200-Raider cap, two-Raider maximum and no payments/Google.
+- **Solo behavior checked:** admission requires no second Raider. The first
+  eligible Raider creates a world and enters immediately; the second Raider is
+  capacity, not a minimum. A solo world therefore can complete autonomously.
+- **Verification (2026-12-07):** Release server **733/733**; SQL integration
+  **54/54**; web **47 passed/9 expected skips**; focused gate **54/54**; Vue
+  build passed; parity SHA remains
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Operator configuration:** sign in, copy **My account** from the identity
+  view or authenticated `/api/auth/session`, then set
+  `Gameplay__Mode=AllowList` and
+  `Gameplay__AllowedAccountIds=<internal account ID>` in the Container App.
+  Later set `Gameplay__Mode=Everyone` for all authenticated accounts. The
+  mode/list are config/env only.
+- **Restart safety:** a Container App revision restart uses S6-4 checkpoint
+  recovery to finish valid committed in-flight worlds through the server-time
+  boundary, then settle/close them. Production still defaults to Off.
+- **Next action:** designer reviews [OPS-2-report.md](OPS-2-report.md), then
+  separately approves applying the Container App env values. Do not commit,
+  push, deploy or enable live gameplay from this handoff.
+
 ### S6-4 - Durable ledger, settlement and raid checkpoints (2026-12-07)
 
 - **PR #14 review remediation (2026-12-07, complete):** fixed exact
@@ -297,8 +331,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **S6-4 approved, merged, migrated and deployed (2026-12-07):** PR #14 merged to `main`; GitHub Actions run 47765537971 migrated Azure SQL and deployed the exact tested image successfully. CI, protected migration and Production identity/runtime smoke passed. Production gameplay remains OFF. |
-| Active implementation | **None - S6-5 is blocked for designer review (2026-12-07).** S6-4 deployment status is corrected, the 200-Raider queue is measured, and the safe non-executing S1 plan is documented. Do not implement S6-5 until the designer selects a multi-world schema, lock and fairness model. |
+| Last verified step | **OPS-2 locally verified (2026-12-07):** server 733/733, SQL integration 54/54, web 47 passed/9 skipped, Vue build, Off/AllowList/Everyone enforcement, solo admission and frozen parity SHA passed. S6-4 remains the last deployed/migrated release; Production gameplay remains OFF until separate env approval. |
+| Active implementation | **None - OPS-2 is locally verified and stopped for designer review (2026-12-07).** Production remains Off by default. OPS-2 adds server-enforced Off/AllowList/Everyone modes and operator account-ID visibility; S6-5 remains independently blocked on the multi-world decision. Do not commit, push, deploy or apply Container App gameplay env values from this handoff. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -316,10 +350,10 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Decision authority (2026-11-06) | Designer decision: remove the categorical rule that AI cannot decide outcomes, direct systems, or act as agents; future AI participation, including AI-controlled Handlers or Raiders, is allowed subject to approved designs. Remove the offline/zero-cost/no-API-key constraint; cloud-hosted models and paid APIs are allowed. This is permission, not implementation approval. This supersedes the earlier “no AI outcome authority,” “deterministic utility policy,” and “AI voices but never decides” constraints, which remain in the dated ledger history only. Everything else in the frozen list remains unchanged, including trader-only Temptrest, once-per-raid weapon wear, ownership/allocation, once-only settlement, no PvP/theft, no saved opponents as live participants, extraction/KO/pocket semantics, and no Handler economy controls. |
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
-| Current phase | Microsoft S6-2 complete; S6-3 and S6-4 are approved and deployed on Azure SQL S1, with Production gameplay still OFF. S6-5 is blocked: the S6-4 filtered unique index enforces one active world for the whole server, while the coordinator has one global active-world pointer and two Raiders per world. |
-| Next proposed step | Designer selects a multi-world topology/schema/lock design from [S6-4-report.md](S6-4-report.md), then reauthorizes S6-5. The live-S1 synthetic-load procedure may be run only as an operator-controlled, non-Production-gameplay test with cleanup and Azure metric capture. Do not start S6-5 before this gate is resolved. |
+| Current phase | Microsoft S6-2 complete; S6-3 and S6-4 are approved and deployed on Azure SQL S1. OPS-2 is locally verified and stopped for review: Production defaults to `Off`, with server-enforced `AllowList` and `Everyone` modes available through environment/config only. S6-5 remains blocked on the S6-4 one-active-world concurrency redesign. |
+| Next proposed step | Designer reviews [OPS-2-report.md](OPS-2-report.md), obtains the operator's authenticated **My account** ID and separately approves Container App `Gameplay__Mode=AllowList` plus `Gameplay__AllowedAccountIds=<account ID>`. Later, multi-world design approval can resume S6-5 independently. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Complete the S6-4 follow-up report, queue measurement and safe S1 operator procedure, then stop. Designer must decide the active-world concurrency redesign before S6-5 resumes. Do not migrate, push, deploy or enable Production gameplay from this handoff. |
+| Next action | Review OPS-2 and, only after separate approval, apply the Container App env values. Do not commit, push, deploy or enable Production gameplay from this handoff. New revisions are safe through S6-4 recovery; the 200 cap, one replica and two-Raider maximum remain frozen. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

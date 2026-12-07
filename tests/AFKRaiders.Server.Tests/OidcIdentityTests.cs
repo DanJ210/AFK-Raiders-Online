@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Protocols;
@@ -193,6 +194,88 @@ public sealed class OidcIdentityTests
         var health = await client.GetFromJsonAsync<JsonElement>("/health");
         Assert.Equal("Production", health.GetProperty("environment").GetString());
         Assert.False(health.GetProperty("gameplayEndpointsEnabled").GetBoolean());
+        Assert.Equal("Off", health.GetProperty("gameplayMode").GetString());
+    }
+
+    [Fact]
+    public async Task ProductionEveryoneAllowsEveryAuthenticatedAccount()
+    {
+        await using var factory = new OidcFactory(
+            googleEnabled: false,
+            environment: "Production",
+            gameplayMode: "Everyone");
+        using var client = factory.CreateClient(ClientOptions());
+        await CompleteSignIn(factory, client, "Microsoft");
+
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/handler")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ProductionAllowListExposesOwnAccountIdAndDeniesEveryGameplaySurfaceElsewhere()
+    {
+        await using var factory = new OidcFactory(
+            environment: "Production",
+            gameplayMode: "AllowList");
+        using var allowed = factory.CreateClient(ClientOptions());
+        await CompleteSignIn(factory, allowed, "Microsoft");
+        var allowedSession = await (await allowed.GetAsync("/api/auth/session"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        var accountId = allowedSession.GetProperty("accountId").GetString()
+            ?? throw new InvalidOperationException("Authenticated session is missing accountId.");
+        Assert.StartsWith("account:", accountId);
+        Assert.False(allowedSession.GetProperty("gameplayAccessEnabled").GetBoolean());
+        factory.Services.GetRequiredService<IConfiguration>()["Gameplay:AllowedAccountIds"] =
+            accountId;
+        var healthBody = await (await allowed.GetAsync("/health")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain(accountId, healthBody);
+        Assert.Contains("\"gameplayMode\":\"AllowList\"", healthBody);
+
+        Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/handler")).StatusCode);
+        Assert.True((await (await allowed.GetAsync("/api/auth/session"))
+            .Content.ReadFromJsonAsync<JsonElement>())
+            .GetProperty("gameplayAccessEnabled").GetBoolean());
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(
+            allowed, "/api/dev/handler/ready-up", new { commandId = "allowlist-ready" })).StatusCode);
+
+        using var denied = factory.CreateClient(ClientOptions());
+        await CompleteSignIn(factory, denied, "Google");
+        var deniedSession = await (await denied.GetAsync("/api/auth/session"))
+            .Content.ReadFromJsonAsync<JsonElement>();
+        Assert.StartsWith("account:", deniedSession.GetProperty("accountId").GetString());
+        Assert.NotEqual(accountId, deniedSession.GetProperty("accountId").GetString());
+        Assert.False(deniedSession.GetProperty("gameplayAccessEnabled").GetBoolean());
+
+        var deniedRequests = new (HttpMethod Method, string Path, object? Body)[]
+        {
+            (HttpMethod.Get, "/api/dev/status", null),
+            (HttpMethod.Get, "/api/dev/catalog", null),
+            (HttpMethod.Get, "/api/dev/handler", null),
+            (HttpMethod.Get, "/api/dev/handler/comms", null),
+            (HttpMethod.Put, "/api/dev/handler/duty", new { enabled = false }),
+            (HttpMethod.Post, "/api/dev/handler/ready-up", new { commandId = "denied-ready" }),
+            (HttpMethod.Post, "/api/dev/handler/item/appraise", new { catalogId = "bandage_white" }),
+            (HttpMethod.Post, "/api/dev/handler/support/action", new { commandId = "denied", actionType = "Calm" }),
+            (HttpMethod.Post, "/api/dev/handler/pocket/designate", new { commandId = "denied-pocket", itemInstanceId = (string?)null }),
+            (HttpMethod.Get, "/api/raids/not-the-account-raid", null),
+            (HttpMethod.Post, "/hubs/raid/negotiate?negotiateVersion=1", null)
+        };
+        foreach (var (method, path, body) in deniedRequests)
+        {
+            using var response = await SendAsync(denied, method, path, body);
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        var deniedSocketClient = factory.Server.CreateWebSocketClient();
+        deniedSocketClient.ConfigureRequest = request =>
+            request.Headers["Cookie"] = factory.Google.SessionCookie;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var websocket = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await deniedSocketClient.ConnectAsync(
+                new Uri("wss://localhost/hubs/raid?raidId=not-allowed"),
+                timeout.Token));
+        Assert.Contains("403", websocket.Message);
     }
 
     [Fact]
@@ -318,6 +401,10 @@ public sealed class OidcIdentityTests
         Assert.Contains(stateName, new[] { "age-required", "complete-signin" });
         using var complete = await SendAsync(client, endpoint, new { confirmed = true });
         Assert.Equal(HttpStatusCode.OK, complete.StatusCode);
+        fake.SessionCookie = Assert.Single(
+            complete.Headers.GetValues("Set-Cookie"),
+            value => value.StartsWith("__Host-afk-session=", StringComparison.Ordinal))
+            .Split(';')[0];
         using var response = await client.GetAsync("/api/auth/session");
         response.EnsureSuccessStatusCode();
         var body = await response.Content.ReadAsStringAsync();
@@ -349,11 +436,18 @@ public sealed class OidcIdentityTests
     }
 
     private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string path, object? body)
+        => await SendAsync(client, HttpMethod.Post, path, body);
+
+    private static async Task<HttpResponseMessage> SendAsync(
+        HttpClient client,
+        HttpMethod method,
+        string path,
+        object? body)
     {
         using var csrfResponse = await client.GetAsync("/api/auth/csrf");
         csrfResponse.EnsureSuccessStatusCode();
         var token = (await csrfResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("token").GetString();
-        using var request = new HttpRequestMessage(HttpMethod.Post, path);
+        using var request = new HttpRequestMessage(method, path);
         request.Headers.Add("X-CSRF-TOKEN", token);
         if (body is not null) request.Content = JsonContent.Create(body);
         return await client.SendAsync(request);
@@ -369,7 +463,7 @@ public sealed class OidcIdentityTests
     private sealed class OidcFactory(
         bool microsoftEnabled = true, bool googleEnabled = true, string? microsoftTenant = null,
         string? azureIngressPeer = null, string? webRoot = null, string environment = "LiveTesting",
-        int liveRaiderCap = 200)
+        int liveRaiderCap = 200, string gameplayMode = "Off")
         : WebApplicationFactory<Program>
     {
         public FakeProvider Microsoft { get; } = new("Microsoft", microsoftTenant);
@@ -382,6 +476,7 @@ public sealed class OidcIdentityTests
             builder.UseEnvironment(environment);
             builder.UseSetting("LiveTesting:Enabled", "true");
             builder.UseSetting("Alpha:LiveRaiderCap", liveRaiderCap.ToString());
+            builder.UseSetting("Gameplay:Mode", gameplayMode);
             builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
             if (azureIngressPeer is null) builder.UseSetting("Identity:PublicOrigin", "https://localhost");
             if (webRoot is not null) builder.UseWebRoot(webRoot);
@@ -530,6 +625,7 @@ public sealed class OidcIdentityTests
         public bool VerifiedPkce { get; private set; }
         public Claim[] PendingClaims { get; set; } = [];
         public AuthenticationToken[] SavedTokens { get; set; } = [];
+        public string? SessionCookie { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

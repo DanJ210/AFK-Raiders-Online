@@ -68,12 +68,15 @@ test('runtime header and Production identity-only account controls render withou
       components,
       setup: () => ({
         gameplayEnabled: false, serverEnvironment: 'PRODUCTION',
+        gameplayMode: 'Off', accountId: 'account:test-operator',
         session: {}, handlerProjection: { displayName }, error: '', endSession: () => {},
         serverPersistence: 'SQLSERVER',
       }),
     }))
     assert.match(html, /IDENTITY ONLY \/ PRODUCTION/)
     assert.match(html, /Gameplay is disabled/)
+    assert.match(html, /My account/)
+    assert.match(html, /account:test-operator/)
     assert.ok(html.includes(displayName))
     assert.match(html, /Sign out all sessions/)
     assert.doesNotMatch(html, /DEVELOPMENT|Ready Up|Call Extract|Gameplay navigation/)
@@ -83,6 +86,7 @@ test('runtime header and Production identity-only account controls render withou
     components,
     setup: () => ({
       gameplayEnabled: true, serverEnvironment: 'LIVETESTING', session: {},
+      gameplayMode: 'Everyone', accountId: 'account:test-operator',
       activeTab: 'comms', commsUnread: false, handlerProjection: {}, stashCount: 0, selectMobileTab: () => {},
       serverPersistence: 'SQLSERVER',
     }),
@@ -90,4 +94,27 @@ test('runtime header and Production identity-only account controls render withou
   assert.match(html, /AUTONOMOUS DUTY \/ LIVETESTING/)
   assert.match(html, /Gameplay navigation/)
   assert.doesNotMatch(html, /Gameplay is disabled/)
+})
+
+test('Production allow-list denials render invite-only messaging and own account ID', async () => {
+  const panel = app.match(/<section v-else-if="!gameplayEnabled"[\s\S]*?<\/section>/)[0]
+    .replace('v-else-if', 'v-if')
+  const { code } = compile(panel, { mode: 'function', prefixIdentifiers: true })
+  const render = new Function('Vue', code)(Vue)
+  const html = await renderToString(Vue.createSSRApp({
+    render,
+    setup: () => ({
+      gameplayEnabled: false,
+      gameplayMode: 'AllowList',
+      accountId: 'account:invite-check',
+      serverEnvironment: 'PRODUCTION',
+      serverPersistence: 'SQLSERVER',
+      handlerProjection: { displayName: 'Operator' },
+      error: '',
+      endSession: () => {},
+    }),
+  }))
+  assert.match(html, /Alpha testing is invite-only right now/)
+  assert.match(html, /account:invite-check/)
+  assert.doesNotMatch(html, /Ready Up|Call Extract/)
 })

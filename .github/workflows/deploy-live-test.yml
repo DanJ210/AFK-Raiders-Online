@@ -232,6 +232,6 @@ jobs:
         run: |
           {
             echo 'Artifact, ingress and one-replica topology checks completed.'
-            echo 'Production HTTPS Microsoft provider/runtime smoke passed; fake identities and volatile gameplay are disabled.'
+            echo 'Production HTTPS Microsoft provider/runtime smoke passed; fake identities are disabled and the smoke reported the active gameplay gate mode.'
             echo 'Real personal-Microsoft sign-in, draft 16+ gate, own-account isolation, repeat sign-in and revoke-all remain a private-operator acceptance run.'
           } >> "$GITHUB_STEP_SUMMARY"

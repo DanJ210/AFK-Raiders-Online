@@ -25,8 +25,10 @@ append-only SQL domain ledger, database-enforced exactly-once settlement,
 authoritative active-world checkpoints and deterministic restart completion.
 Its SQL index and coordinator currently allow only one active raid world for
 the whole server, so the 200-Raider cap is not a concurrency claim; S6-5 is
-stopped pending a multi-world design. Production gameplay stays disabled until
-the designer separately enables it. Admission cadence, capacity and home interval are
+stopped pending a multi-world design. OPS-2 adds a server-enforced Production
+gate: `Off` (default), `AllowList` and `Everyone`. A single Raider can start
+and complete a world without waiting for a second. Production gameplay stays
+disabled until the designer separately configures the gate. Admission cadence, capacity and home interval are
 experiment settings, not public matchmaking policy or validated balance.
 
 Field opportunities now have three authored variants at each of Market, Salvage Yard, and Service Depot. A world seed selects one per location, so the world still has three shared opportunities and six finite draws; the selected activity and event text differ without changing ownership or settlement. The expanded loot and opportunity weights remain experimental pending human review and broader distribution sampling.

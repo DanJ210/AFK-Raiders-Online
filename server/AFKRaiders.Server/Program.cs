@@ -5,6 +5,7 @@ using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Persistence;
 using AFKRaiders.Server.Realtime;
 using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.SignalR;
@@ -80,6 +81,10 @@ else
         .SetApplicationName("AFK-Raiders-Online");
 }
 var identity = new IdentityConfiguration(builder);
+builder.Services.AddSingleton<IAuthorizationHandler, GameplayAccessAuthorizationHandler>();
+builder.Services.AddAuthorization(options =>
+    options.AddPolicy(InMemoryGameplayRuntimePolicy.GameplayPolicy, policy =>
+        policy.AddRequirements(new GameplayAccessRequirement())));
 
 builder.Services.AddSingleton<INarrativeGenerator>(sp =>
 {
@@ -194,7 +199,8 @@ app.MapGet("/health", () => Results.Ok(new
     rulesVersion = RaidSimulation.RulesVersion,
     statePersistence = sqlPersistenceEnabled ? "SqlServer" : "InMemory",
     liveRaiderCap = builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
-    gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled
+    gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled,
+    gameplayMode = gameplayRuntime.Mode.ToString()
 }));
 
 if (gameplayRuntime.IsDevelopment)
@@ -253,14 +259,14 @@ if (gameplayRuntime.IsGameplayEnabled)
             available = generator.IsAvailable,
             mode = generator.IsAvailable ? "Live SLM (ONNX GenAI)" : "Offline (Template Fallback)"
         }
-    }));
+    })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapGet("/api/dev/catalog", (ILootCatalog catalog) => Results.Ok(new
     {
         version = catalog.ContentVersion,
         items = catalog.Items,
         pool = catalog.Pool,
         opportunities = catalog.Opportunities
-    }));
+    })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapGet("/api/dev/handler", (HttpRequest request, RaidCoordinator raids) =>
     {
         try
@@ -271,7 +277,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.Unauthorized();
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapGet("/api/dev/handler/comms", (HttpRequest request, RaidCoordinator raids, int? sinceSequence, int? limit) =>
     {
         try
@@ -282,7 +290,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.Unauthorized();
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapPut("/api/dev/handler/duty", (SetDutyRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
@@ -293,7 +303,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.Unauthorized();
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapPost("/api/dev/handler/ready-up", (ReadyUpRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
@@ -308,7 +320,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapPost("/api/dev/handler/item/appraise", (AppraiseItemRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
@@ -323,7 +337,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapPost("/api/dev/handler/support/action", (HandlerSupportActionRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
@@ -338,7 +354,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapPost("/api/dev/handler/pocket/designate", (DesignateHiddenPocketRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
     {
         try
@@ -353,7 +371,9 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.BadRequest(new { error = exception.Reason });
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
 
     app.MapGet("/api/raids/{raidId}", (string raidId, HttpRequest request, RaidCoordinator raids) =>
     {
@@ -365,9 +385,13 @@ if (gameplayRuntime.IsGameplayEnabled)
         {
             return Results.Unauthorized();
         }
-    }).RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
 
-    app.MapHub<RaidHub>("/hubs/raid").RequireAuthorization(IdentityConfiguration.AccountPolicy);
+    app.MapHub<RaidHub>("/hubs/raid").RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
 }
 
 app.Run();

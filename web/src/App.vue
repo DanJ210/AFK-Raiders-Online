@@ -186,7 +186,13 @@ type DesignateHiddenPocketResponse = {
   success: boolean
   message: string
 }
-type AuthSession = { state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'; projection?: HandlerProjection }
+type AuthSession = {
+  state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'
+  accountId?: string
+  gameplayMode?: 'Off' | 'AllowList' | 'Everyone'
+  gameplayAccessEnabled?: boolean
+  projection?: HandlerProjection
+}
 
 const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
@@ -205,7 +211,13 @@ const serverReady = ref(false)
 const serverEnvironment = ref('UNKNOWN')
 const serverPersistence = ref('Unknown')
 const liveRaiderCap = ref(200)
-const gameplayEnabled = ref(false)
+const gameplayEndpointsEnabled = ref(false)
+const gameplayAccessEnabled = ref(false)
+const gameplayMode = ref<'Off' | 'AllowList' | 'Everyone'>('Off')
+const gameplayEnabled = computed(() =>
+  gameplayEndpointsEnabled.value
+  && (!session.value ? gameplayMode.value === 'Everyone' : gameplayAccessEnabled.value))
+const accountId = ref('')
 const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
 const transport = ref('Disconnected')
@@ -326,6 +338,8 @@ async function designatePocket(itemInstanceId: string | null) {
 
 function clearSession(_targetSlot?: string, message?: string) {
   session.value = null
+  accountId.value = ''
+  gameplayAccessEnabled.value = false
   handlerProjection.value = null
   projection.value = null
   journalEntries.value = []
@@ -474,14 +488,18 @@ async function verifyServerVersion() {
       ? ` The server reports ${status.rulesVersion}.` : ''
     throw new Error(`This web client needs ${expectedRulesVersion}.${reported} Restart the server from this repository, then reload the page.`)
   }
-  if (typeof status.environment !== 'string' || typeof status.gameplayEndpointsEnabled !== 'boolean') {
+  if (typeof status.environment !== 'string' || typeof status.gameplayEndpointsEnabled !== 'boolean'
+    || !['Off', 'AllowList', 'Everyone'].includes(String(status.gameplayMode))) {
     throw new Error('The server returned invalid environment metadata.')
   }
   serverEnvironment.value = status.environment.toUpperCase()
   serverPersistence.value = typeof status.statePersistence === 'string' ? status.statePersistence : 'Unknown'
   liveRaiderCap.value = typeof status.liveRaiderCap === 'number' ? status.liveRaiderCap : 200
-  gameplayEnabled.value = status.gameplayEndpointsEnabled
-  if (!gameplayEnabled.value) return
+  gameplayEndpointsEnabled.value = status.gameplayEndpointsEnabled
+  gameplayMode.value = status.gameplayMode as 'Off' | 'AllowList' | 'Everyone'
+}
+
+async function verifyGameplayRuntime() {
   const runtime = await request<unknown>('/api/dev/status', null)
   if (!isRecord(runtime) || runtime.rulesVersion !== expectedRulesVersion) {
     throw new Error('The gameplay endpoint does not match the verified server version.')
@@ -567,7 +585,14 @@ async function refreshProjection() {
         clearSession(access.slot, 'Your session expired. Please sign in again.')
         return
       }
+      accountId.value = state.accountId ?? ''
+      gameplayAccessEnabled.value = state.gameplayAccessEnabled === true
+      if (state.gameplayMode) gameplayMode.value = state.gameplayMode
       acceptProjection(state.projection, access)
+      if (gameplayEnabled.value) {
+        await verifyGameplayRuntime()
+        void fetchItemCatalogs()
+      }
     } catch (cause) {
       error.value = cause instanceof Error ? cause.message : 'Unable to refresh sign-in'
     }
@@ -795,11 +820,18 @@ async function restoreHandler() {
   }
   authState.value = state.state
   if (state.state !== 'authenticated' || !state.projection) return
+  accountId.value = state.accountId ?? ''
+  gameplayAccessEnabled.value = state.gameplayAccessEnabled === true
+  if (state.gameplayMode) gameplayMode.value = state.gameplayMode
   const value = state.projection
   const access: HandlerAccess = { slot: value.slot, playerId: value.playerId, sessionKey: crypto.randomUUID() }
   session.value = access
   acceptProjection(value, access)
-  if (gameplayEnabled.value && value.raid) await connectLive()
+  if (gameplayEnabled.value) {
+    await verifyGameplayRuntime()
+    void fetchItemCatalogs()
+    if (value.raid) await connectLive()
+  }
 }
 
 function resumeView() {
@@ -827,7 +859,6 @@ onMounted(async () => {
   }
   serverReady.value = true
   serverStatus.value = `SERVER READY / ${expectedRulesVersion}`
-  if (gameplayEnabled.value) void fetchItemCatalogs()
   try {
     providers.value = await request('/api/auth/providers', null)
     await restoreHandler()
@@ -864,6 +895,7 @@ onBeforeUnmount(() => {
           <h1 v-if="gameplayEnabled">Home is a stop,<br /><span>not the end.</span></h1>
           <h1 v-else>Account identity,<br /><span>not live gameplay.</span></h1>
           <p v-if="gameplayEnabled" class="intro">Desperanza is home between raids. Enroll once for autonomous duty: a single-person pod carries each Raider through the tunnel to the surface in 60 seconds, then they return by train or service elevator.</p>
+          <p v-else-if="gameplayMode === 'AllowList'" class="intro">Alpha testing is invite-only right now. Sign in to verify your account and whether it has operator access.</p>
           <p v-else class="intro">Sign-in verification only. Gameplay is disabled in this server environment; identity state uses {{ serverPersistence }} persistence.</p>
         </div>
         <div class="server-status" :class="{ ready: serverReady }" role="status">
@@ -906,6 +938,7 @@ onBeforeUnmount(() => {
               <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
             </template>
             <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. The alpha live-Raider cap is {{ liveRaiderCap }}; raid worlds retain the frozen two-Raider gameplay limit.</p>
+            <p v-else-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. The server will show whether this signed-in account is allowed.</p>
             <p v-else class="panel-note">The alpha live-Raider cap is {{ liveRaiderCap }}. Sign in to verify your own account and session controls.</p>
           </template>
           <p v-if="error" class="error" role="alert">{{ error }}</p>
@@ -925,16 +958,22 @@ onBeforeUnmount(() => {
           <p class="eyebrow">02 / ACCOUNT VERIFICATION</p>
           <h2>Sign in, then sign out</h2>
           <p class="panel-note">Complete the draft 16+ gate, verify your own Handler name, then test sign-out and signing back in. Sign out all sessions to revoke account access in every browser.</p>
-          <p class="panel-note">Production gameplay remains disabled. Persistence is {{ serverPersistence }} in this environment.</p>
+          <p v-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. Allowed internal account IDs are configured by the operator.</p>
+          <p v-else class="panel-note">Production gameplay remains disabled. Persistence is {{ serverPersistence }} in this environment.</p>
         </section>
       </div>
-      <p class="warning">{{ serverEnvironment }} / {{ serverPersistence.toUpperCase() }} STATE<span v-if="serverPersistence === 'InMemory'"> / SERVER RESTARTS ERASE STATE</span><span v-if="!gameplayEnabled"> / GAMEPLAY DISABLED</span></p>
+      <p class="warning">{{ serverEnvironment }} / {{ serverPersistence.toUpperCase() }} STATE<span v-if="serverPersistence === 'InMemory'"> / SERVER RESTARTS ERASE STATE</span><span v-if="gameplayMode === 'Off'"> / GAMEPLAY DISABLED</span><span v-else-if="gameplayMode === 'AllowList'"> / INVITE-ONLY ALPHA</span></p>
     </section>
 
     <section v-else-if="!gameplayEnabled" class="panel entry">
       <p class="eyebrow">ACCOUNT IDENTITY / {{ serverEnvironment }}</p>
       <h1>Signed in</h1>
-      <p class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Identity state uses {{ serverPersistence }} persistence.</p>
+      <p v-if="gameplayMode === 'AllowList'" class="panel-note">{{ handlerProjection?.displayName }} / Alpha testing is invite-only right now. Your account is signed in but is not on the gameplay allowlist.</p>
+      <p v-else class="panel-note">{{ handlerProjection?.displayName }} / Gameplay is disabled in this server environment. Identity state uses {{ serverPersistence }} persistence.</p>
+      <div class="account-id-field">
+        <span>My account</span>
+        <code>{{ accountId }}</code>
+      </div>
       <div class="handler-actions">
         <button class="secondary" @click="endSession('signout')">Sign out</button>
         <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
@@ -948,6 +987,7 @@ onBeforeUnmount(() => {
         <div>
           <p class="eyebrow">HANDLER CONSOLE / {{ handlerProjection?.status }}</p>
           <h1>Desperanza</h1>
+          <p class="account-id-inline">My account: <code>{{ accountId }}</code></p>
           <p class="subhead">{{ handlerProjection?.displayName }} / {{ handlerProjection?.dutyEnabled ? 'AUTONOMOUS DUTY ON' : 'FUTURE ADMISSIONS PAUSED' }}
             <span v-if="handlerProjection?.isHome && handlerProjection.homeAvailableAt && secondsRemaining(handlerProjection.homeAvailableAt) > 0">
               / Hub stay: {{ secondsRemaining(handlerProjection.homeAvailableAt) }}s remaining</span>
