@@ -1,6 +1,9 @@
 # S6-4 live Azure SQL S1 load-test procedure
 
-**Status:** Plan only. It was not run. The current one-active-world topology is
+**Status:** Operator-run workflow and isolated tool added; **not run**. The
+workflow is [live-s1-load-test.yml](../.github/workflows/live-s1-load-test.yml)
+and the tool is [AFKRaiders.LiveS1LoadProbe](../tools/AFKRaiders.LiveS1LoadProbe/).
+The current one-active-world topology is
 a blocker, so no operator should execute this procedure until the designer
 approves and the multi-world schema, queue fairness, and isolated-load tool are
 implemented and reviewed.
@@ -10,7 +13,8 @@ implemented and reviewed.
 The live test must:
 
 - use the existing S1 Azure SQL database and a unique synthetic namespace;
-- keep real-user Production gameplay endpoints OFF for the entire run;
+- keep the live Production configuration unchanged (`AllowList` for the
+  designer account) for the entire run;
 - never use `AFKRaiders.AlphaReset` and never run the existing
   `AFKRaiders.LoadProbe` SQL mode against the live connection;
 - never issue `EnsureDeleted`, `DROP`, `TRUNCATE`, table-wide `DELETE`, or a
@@ -20,8 +24,8 @@ The live test must:
 - fail closed if the preflight checks, cleanup, or post-cleanup counts fail.
 
 The current SQL load-probe mode recreates its entire target database and is
-therefore forbidden on the live database. A reviewed `LiveSqlIsolated` tool
-mode must be added before execution. That mode must own a run namespace in
+therefore forbidden on the live database. The isolated live tool owns a
+generated run namespace in
 every generated account, Raider, raid and stock key and must reject a
 connection target unless the operator also supplies the exact run
 confirmation.
@@ -39,7 +43,7 @@ Add a manually dispatched GitHub Actions workflow protected by the
 | `confirmation` | exact `RUN_SYNTHETIC_S1_LOAD` | Second-person intent confirmation |
 
 Generate the run namespace as
-`s1load:<utc-date>:<GITHUB_RUN_ID>:<GITHUB_RUN_ATTEMPT>`. Persist it in the
+`s1load-<utc-date>-<GITHUB_RUN_ID>-<GITHUB_RUN_ATTEMPT>`. Persist it in the
 artifact and step summary. Do not accept an arbitrary namespace that could
 match a real record.
 
@@ -49,11 +53,11 @@ same `afk-raiders-live-database` concurrency group and
 
 ## Operator procedure
 
-1. Confirm the selected multi-world design is merged, its migration is applied,
+1. Confirm S6-4b is merged, its migration is applied,
    and the `LiveSqlIsolated` tool has passed adversarial namespace tests.
-2. Confirm the live health endpoint reports `Production`,
-   `statePersistence = SqlServer`, one replica and
-   `gameplayEndpointsEnabled = false`.
+2. Confirm the workflow preflight reports `Production`,
+   `statePersistence = SqlServer`, one replica, live `AllowList`, and the
+   configured 200 cap. It does not change those values.
 3. Confirm Azure SQL has no active real-world checkpoint, recovery marker or
    gameplay transaction outside the synthetic namespace. Abort otherwise.
 4. Confirm the active live schema migration is the reviewed load-test schema.
@@ -120,3 +124,8 @@ The operator records:
 
 No live load result exists yet. This procedure is a gate artifact, not
 evidence of S1 capacity or permission to run gameplay.
+
+Meaningful 200/500 admission results depend on S6-4b removing the
+one-active-world gate. The tool is intentionally safe to build/review now,
+but the current operator must not interpret a pre-S6-4b run as representative
+of the approved future topology.

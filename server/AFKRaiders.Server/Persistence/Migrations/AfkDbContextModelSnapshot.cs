@@ -297,6 +297,90 @@ namespace AFKRaiders.Server.Persistence.Migrations
                     b.ToTable("InventoryStates");
                 });
 
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.PrivateEventCursorEntity", b =>
+                {
+                    b.Property<string>("AccountId")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset?>("LastPrunedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("LastSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("RaiderId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<long>("RetentionFloorSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("AccountId");
+
+                    b.HasIndex("RaiderId")
+                        .IsUnique();
+
+                    b.ToTable("PrivateEventCursors");
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.PrivateEventOutboxEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("AccountId")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
+                    b.Property<DateTimeOffset>("ExpiresAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("OccurredAtUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte[]>("Payload")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourceEventId")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("nvarchar(512)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAtUtc");
+
+                    b.HasIndex("AccountId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("AccountId", "SourceEventId")
+                        .IsUnique();
+
+                    b.ToTable("PrivateEventOutbox");
+                });
+
             modelBuilder.Entity("AFKRaiders.Server.Persistence.RaidSettlementReceiptEntity", b =>
                 {
                     b.Property<string>("SettlementId")
@@ -466,6 +550,10 @@ namespace AFKRaiders.Server.Persistence.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
 
+                    b.Property<string>("IsolationNamespace")
+                        .HasMaxLength(128)
+                        .HasColumnType("nvarchar(128)");
+
                     b.Property<string>("KeyHash")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -532,7 +620,7 @@ namespace AFKRaiders.Server.Persistence.Migrations
                         {
                             Id = 1,
                             RowVersion = new byte[0],
-                            SchemaVersion = "s6-4-v1"
+                            SchemaVersion = "s6-5-v1"
                         });
                 });
 
@@ -631,6 +719,24 @@ namespace AFKRaiders.Server.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TransactionId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.PrivateEventCursorEntity", b =>
+                {
+                    b.HasOne("AFKRaiders.Server.Persistence.AccountStateEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("AFKRaiders.Server.Persistence.PrivateEventOutboxEntity", b =>
+                {
+                    b.HasOne("AFKRaiders.Server.Persistence.AccountStateEntity", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

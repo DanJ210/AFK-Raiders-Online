@@ -188,10 +188,11 @@ public sealed class StorageTransactionIntegrationTests
 
         public void ThrowNext(string kind) => failureKind = kind;
         public void ThrowOnNextRemove() => failRemove = true;
+        public bool IncludeFullJournalInProjection => inner.IncludeFullJournalInProjection;
         public int Count(string raiderId) => inner.Count(raiderId);
         public PrivateJournalCursor Cursor(string raiderId) => inner.Cursor(raiderId);
         public IReadOnlyList<HandlerJournalEntryView> Read(string raiderId) => inner.Read(raiderId);
-        public PagedCommsResponse Page(string raiderId, int sinceSequence, int limit) =>
+        public PagedCommsResponse Page(string raiderId, long? sinceSequence, int limit) =>
             inner.Page(raiderId, sinceSequence, limit);
         public bool Upsert(string raiderId, HandlerJournalEntryView entry)
         {
@@ -209,5 +210,6 @@ public sealed class StorageTransactionIntegrationTests
             failRemove = false;
             throw new InvalidOperationException("Injected private-event removal failure.");
         }
+        public int Prune(DateTimeOffset cutoffUtc) => inner.Prune(cutoffUtc);
     }
 }

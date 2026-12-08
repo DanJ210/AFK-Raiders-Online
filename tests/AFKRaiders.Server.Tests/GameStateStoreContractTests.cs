@@ -110,6 +110,12 @@ public abstract class GameStateStoreContractTests
     public void PrivateEventsUseAStableCursorAndUpdateBySourceId()
     {
         var store = CreateStore();
+        using (var accountSeed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-1", "raider-one", "token-1", "raider-1"));
+            accountSeed.Commit();
+        }
         var original = Entry("event-1", sequence: 1, text: "original");
         var enrichment = original with
         {
@@ -125,10 +131,131 @@ public abstract class GameStateStoreContractTests
         Assert.Equal("enriched", Assert.Single(store.PrivateEvents.Read("raider-1")).Text);
 
         var page = store.PrivateEvents.Page("raider-1", sinceSequence: 0, limit: 50);
-        Assert.Equal(1, page.NextSequence);
+        Assert.Equal(2, page.NextSequence);
         Assert.False(page.HasMore);
         Assert.Equal(original.SourceEventId, Assert.Single(page.Entries).SourceEventId);
-        Assert.Equal(1, store.PrivateEvents.Cursor("raider-1").LastSequence);
+        Assert.Equal(2, store.PrivateEvents.Cursor("raider-1").LastSequence);
+    }
+
+    [Fact]
+    public void PrivateEventsDoNotAdvanceAfterRepeatingACommittedSource()
+    {
+        var store = CreateStore();
+        var original = Entry("event-deduplicated", sequence: 1, text: "committed");
+        using (var accountSeed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-deduplicated", "raider-deduplicated",
+                "token-deduplicated", "raider-deduplicated"));
+            store.PrivateEvents.Upsert("raider-deduplicated", original);
+            accountSeed.Commit();
+        }
+
+        using (var repeat = store.BeginUnitOfWork(checkpoint: StorageCheckpoint.Events))
+        {
+            Assert.False(store.PrivateEvents.Upsert(
+                "raider-deduplicated",
+                original with { Sequence = 2 }));
+            repeat.Commit();
+        }
+
+        Assert.Equal(1, store.PrivateEvents.Count("raider-deduplicated"));
+        Assert.Equal(1, store.PrivateEvents.Cursor("raider-deduplicated").LastSequence);
+        Assert.Equal(1, Assert.Single(store.PrivateEvents.Page(
+            "raider-deduplicated", sinceSequence: 0, limit: 200).Entries).Sequence);
+    }
+
+    [Fact]
+    public void PrivateEventPagingExcludesSupersededCommittedSourcesBeforeTheLimit()
+    {
+        var store = CreateStore();
+        using (var seed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-paging", "raider-paging", "token-paging", "raider-paging"));
+            for (var sequence = 1; sequence <= 300; sequence++)
+                store.PrivateEvents.Upsert(
+                    "raider-paging",
+                    Entry($"event-{sequence}", sequence, $"event {sequence}"));
+            seed.Commit();
+        }
+
+        store.PrivateEvents.Upsert(
+            "raider-paging",
+            Entry("event-1", 301, "enriched event 1"));
+
+        var page = store.PrivateEvents.Page(
+            "raider-paging", sinceSequence: 0, limit: 200);
+        var reset = store.PrivateEvents.Page(
+            "raider-paging", sinceSequence: null, limit: 200);
+
+        Assert.Equal(200, page.Entries.Count);
+        Assert.Equal(
+            Enumerable.Range(2, 200).Select(value => (long)value),
+            page.Entries.Select(entry => entry.Sequence));
+        Assert.Equal(201, page.NextSequence);
+        Assert.True(page.HasMore);
+        Assert.Equal("initial_snapshot", reset.SnapshotReset);
+        Assert.Equal(page.Entries, reset.Entries);
+        Assert.Equal(page.NextSequence, reset.NextSequence);
+    }
+
+    [Fact]
+    public void PrivateEventReconnectHonorsGapsAndExplicitRetentionReset()
+    {
+        var store = CreateStore();
+        var now = DateTimeOffset.Parse("2026-12-07T12:00:00Z");
+        using (var seed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-reconnect", "raider-reconnect", "token-reconnect", "raider-reconnect"));
+            foreach (var (index, occurred) in new[]
+                     {
+                         now.AddMinutes(-1),
+                         now.AddHours(-1),
+                         now.AddDays(-1),
+                         now.AddDays(-31)
+                     }.Select((at, index) => (index, at)))
+            {
+                store.PrivateEvents.Upsert(
+                    "raider-reconnect",
+                    Entry($"event-{index}", index + 1, $"event {index}") with { At = occurred });
+            }
+            seed.Commit();
+        }
+
+        Assert.Equal(4, store.PrivateEvents.Page(
+            "raider-reconnect", sinceSequence: 0, limit: 200).Entries.Count);
+        Assert.Equal(
+            new long[] { 2, 3, 4 },
+            store.PrivateEvents.Page(
+                "raider-reconnect", sinceSequence: 1, limit: 200)
+                .Entries.Select(entry => entry.Sequence));
+        Assert.Equal(
+            new long[] { 3, 4 },
+            store.PrivateEvents.Page(
+                "raider-reconnect", sinceSequence: 2, limit: 200)
+                .Entries.Select(entry => entry.Sequence));
+        Assert.Equal(
+            new long[] { 4 },
+            store.PrivateEvents.Page(
+                "raider-reconnect", sinceSequence: 3, limit: 200)
+                .Entries.Select(entry => entry.Sequence));
+
+        using (var recent = store.BeginUnitOfWork())
+        {
+            store.PrivateEvents.Upsert(
+                "raider-reconnect",
+                Entry("event-recent", 5, "recent") with { At = now });
+            recent.Commit();
+        }
+        Assert.Equal(1, store.PrivateEvents.Prune(now.AddDays(-30)));
+        var expired = store.PrivateEvents.Page(
+            "raider-reconnect", sinceSequence: 0, limit: 200);
+        Assert.Equal("cursor_expired", expired.SnapshotReset);
+        Assert.Equal(4, expired.Cursor!.RetentionFloorSequence);
+        Assert.Equal(5, Assert.Single(store.PrivateEvents.Page(
+            "raider-reconnect", sinceSequence: 4, limit: 200).Entries).Sequence);
     }
 
     [Fact]
@@ -226,6 +353,12 @@ public abstract class GameStateStoreContractTests
         var committed = new DomainLedgerEntry(
             "ledger-existing", "raider-existing", "account-existing", "transaction-existing",
             "CoinsCredited", DateTimeOffset.UnixEpoch);
+        using (var accountSeed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-existing", "raider-existing-slot", "token-existing", "raider-existing"));
+            accountSeed.Commit();
+        }
         store.PrivateEvents.Upsert("raider-existing", original);
         Assert.True(store.Ledger.TryAppend(committed));
 

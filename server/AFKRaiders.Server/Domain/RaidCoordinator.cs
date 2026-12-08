@@ -853,8 +853,7 @@ public sealed class RaidCoordinator
             PrepareUncompletedHomeVisits();
             ProcessDueErrands(nextAdmissionAt);
             TryCloseAutonomousWorld(nextAdmissionAt);
-            RecordHubActivities(nextAdmissionAt);
-            RecordHomeReadiness(nextAdmissionAt);
+            RecordCommittedHomeEvents(nextAdmissionAt);
             AdmitEligibleRaiders(nextAdmissionAt, revisions);
             AdvancePacedPresentation(nextAdmissionAt);
             nextAdmissionAt += AdmissionPulse;
@@ -864,8 +863,7 @@ public sealed class RaidCoordinator
         PrepareUncompletedHomeVisits();
         ProcessDueErrands(now);
         TryCloseAutonomousWorld(now);
-        RecordHubActivities(now);
-        RecordHomeReadiness(now);
+        RecordCommittedHomeEvents(now);
         AdvancePacedPresentation(now);
         return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
     }
@@ -2360,6 +2358,7 @@ public sealed class RaidCoordinator
                         handler.DiaryPacing?.TouchThreadLog(sourceEventId, "HubActivity", activityAt);
                     }
                 }
+
                 else
                 {
                     AddJournalEntry(handler, null, activityAt, "HubActivity", "Hub", flavor,
@@ -2368,6 +2367,31 @@ public sealed class RaidCoordinator
                 }
             }
         }
+    }
+
+    private void RecordCommittedHomeEvents(DateTimeOffset at)
+    {
+        if (!pacingEnabled
+            && !handlers.All().Any(handler =>
+                handler.IsHome
+                && (handler.NextHubActivityAt is { } activityAt && activityAt <= at
+                    || !handler.HomeReadinessLogged
+                    && handler.HomeAvailableAt is { } readyAt
+                    && readyAt <= at)))
+            return;
+        if (stateStore is not IDurableJournalStore)
+        {
+            RecordHubActivities(at);
+            RecordHomeReadiness(at);
+            return;
+        }
+        InTransaction(
+            () =>
+            {
+                RecordHubActivities(at);
+                RecordHomeReadiness(at);
+            },
+            checkpoint: StorageCheckpoint.Events | StorageCheckpoint.RaiderState);
     }
 
     private void AdvancePacedPresentation(DateTimeOffset at)
@@ -2674,7 +2698,6 @@ public sealed class RaidCoordinator
         RaidProjection? raidProjection = null;
         if (handler.CurrentRaidId is { } raidId && raids.Find(raidId) is { } world)
         {
-            SyncRaidEventsToHandlerJournal(handler, world.Simulation);
             raidProjection = world.Simulation.Project(handler.PlayerId, at);
             if (pacingEnabled && handler.IsHome)
             {
@@ -2739,7 +2762,10 @@ public sealed class RaidCoordinator
         return new HandlerProjection(handler.Slot, handler.PlayerId, DisplayName(handler.Slot), handler.DutyEnabled,
             status, handler.HomeAvailableAt, handler.CurrentRaidId, raidProjection,
             handler.LastExtractedLoot, handler.Events.ToArray(), at,
-            handler.LastReturnSummary, privateEvents.Read(handler.PlayerId),
+            handler.LastReturnSummary,
+            privateEvents.IncludeFullJournalInProjection
+                ? privateEvents.Read(handler.PlayerId)
+                : null,
             handler.Coins, handler.Stash.TotalValue, handler.Stash.Count, HomeStash.MaxCapacity,
             handler.Stash.Items, handler.Stash.GetGroups(),
             equippedWeapon, handler.OwnedWeapons.ToArray(), supplyList, stagedList, shopCatalogView,
@@ -2848,8 +2874,16 @@ public sealed class RaidCoordinator
     {
         lock (gate)
         {
-            var state = GetAuthorizedHandler(accessToken);
+            return InTransaction(() => AppraiseItemCore(accessToken, catalogId, itemName));
+        }
+    }
 
+    private ItemAppraisalView AppraiseItemCore(
+        string accessToken,
+        string catalogId,
+        string? itemName)
+    {
+        var state = GetAuthorizedHandler(accessToken);
             string name = itemName ?? catalogId;
             int value = 10;
             int rarity = 1;
@@ -2899,19 +2933,37 @@ public sealed class RaidCoordinator
             AddJournalEntry(state, null, now, "ItemAppraisal", "Hub", logText, $"hub:appraise:{catalogId}:{DateTimeOffset.UtcNow.Ticks}");
 
             return appraisal;
+    }
+
+    public int CleanupPrivateEventRetention()
+    {
+        lock (gate)
+        {
+            var cutoffUtc = time.GetUtcNow().AddDays(-30);
+            return InTransaction(
+                () =>
+                {
+                    var removed = privateEvents.Prune(cutoffUtc);
+                    foreach (var handler in handlers.All())
+                        handler.Events.RemoveAll(entry => entry.At <= cutoffUtc);
+                    return removed;
+                },
+                checkpoint: StorageCheckpoint.Events | StorageCheckpoint.RaiderState);
         }
     }
 
-    public PagedCommsResponse GetHandlerComms(string accessToken, int sinceSequence = 0, int limit = 50)
+    public PagedCommsResponse GetHandlerComms(
+        string accessToken,
+        long? sinceSequence = null,
+        int limit = 200)
     {
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
-            if (state.CurrentRaidId is { } raidId && raids.Find(raidId) is { } world)
-            {
-                SyncRaidEventsToHandlerJournal(state, world.Simulation);
-            }
-            return privateEvents.Page(state.PlayerId, sinceSequence, limit);
+            var page = privateEvents.Page(state.PlayerId, sinceSequence, limit);
+            return page.SnapshotReset is null
+                ? page
+                : page with { Snapshot = ProjectHandler(state, time.GetUtcNow()) };
         }
     }
 
@@ -3209,16 +3261,27 @@ public sealed class RaidCoordinator
         {
             lock (gate)
             {
-                string? rejectionReason = null;
-                var flavor = result.Source == "Generated" ? OnnxGenAiNarrativeGenerator.ValidateAmbient(result.Text, out rejectionReason, allowedTerms) : null;
-                if (Current() && flavor is not null)
-                    simulation.ApplyNarration(evt.Sequence, evt.Text, flavor);
-                else simulation.FinishNarration(evt.Sequence, Current() ? "Fallback" : "Expired",
-                    !Current() ? (simulation.Completed ? "WorldCompleted" : "StaleAfterGeneration") :
-                    result.FailureReason ?? (rejectionReason is null ? "NoAcceptedAside" : $"RejectedAtDelivery:{rejectionReason}"));
-                foreach (var state in handlers.All())
-                    if (simulation.HasRaider(state.PlayerId))
-                        SyncRaidEventsToHandlerJournal(state, simulation);
+                InTransaction(() =>
+                {
+                    string? rejectionReason = null;
+                    var flavor = result.Source == "Generated"
+                        ? OnnxGenAiNarrativeGenerator.ValidateAmbient(
+                            result.Text, out rejectionReason, allowedTerms)
+                        : null;
+                    if (Current() && flavor is not null)
+                        simulation.ApplyNarration(evt.Sequence, evt.Text, flavor);
+                    else simulation.FinishNarration(
+                        evt.Sequence, Current() ? "Fallback" : "Expired",
+                        !Current()
+                            ? (simulation.Completed ? "WorldCompleted" : "StaleAfterGeneration")
+                            : result.FailureReason
+                                ?? (rejectionReason is null
+                                    ? "NoAcceptedAside"
+                                    : $"RejectedAtDelivery:{rejectionReason}"));
+                    foreach (var state in handlers.All())
+                        if (simulation.HasRaider(state.PlayerId))
+                            SyncRaidEventsToHandlerJournal(state, simulation);
+                }, checkpoint: StorageCheckpoint.Events | StorageCheckpoint.WorldState);
             }
         }
         _ = narrator.EnqueueEnrichmentAsync(new(simulation.RaidId, evt.ParticipantIds[0], evt.Sequence, evt.Kind,
@@ -3366,7 +3429,7 @@ public sealed class RaidCoordinator
                 return;
         }
         var entry = new HandlerJournalEntryView(
-            privateEvents.Count(handler.PlayerId) + 1,
+            privateEvents.Cursor(handler.PlayerId).LastSequence + 1,
             sourceEventId,
             raidId,
             at,
@@ -4152,7 +4215,7 @@ public sealed record ReturnSummaryView(
 );
 
 public sealed record HandlerJournalEntryView(
-    int Sequence,
+    long Sequence,
     string SourceEventId,
     string? RaidId,
     DateTimeOffset At,
@@ -4183,9 +4246,18 @@ public sealed record HandlerJournalEntryView(
 public sealed record PagedCommsResponse(
     IReadOnlyList<HandlerJournalEntryView> Entries,
     int TotalCount,
-    int NextSequence,
-    bool HasMore
-);
+    long NextSequence,
+    bool HasMore,
+    PrivateJournalCursor? Cursor = null,
+    string? SnapshotReset = null,
+    HandlerProjection? Snapshot = null)
+{
+    internal static PagedCommsResponse CreateSnapshotReset(
+        string raiderId,
+        PrivateJournalCursor cursor,
+        string reason) =>
+        new([], 0, cursor.LastSequence, false, cursor, reason);
+}
 
 public sealed class RaidAccessException(string reason) : Exception(reason)
 {

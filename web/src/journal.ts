@@ -29,9 +29,25 @@ export function narrationLabel(source = 'CanonFallback'): string {
   return source
 }
 
+export type EnrichmentRuntimeStatus = {
+  generator: string
+  available: boolean
+  mode: string
+}
+
+export function enrichmentHeaderLabel(
+  environment: string,
+  status: EnrichmentRuntimeStatus | null,
+): string | null {
+  if (environment.toUpperCase() !== 'DEVELOPMENT' || !status) return null
+  const mode = status.mode.trim() || (status.available ? 'available' : 'unavailable')
+  const truthfulMode = mode.replace(/\boffline\b/gi, 'unavailable')
+  return `AI enrichment: ${status.generator} / ${truthfulMode}`
+}
+
 export function enrichmentExplanation(status = 'NotRequested', reason?: string | null): string {
   if (status === 'NotRequested' && reason === 'ModelUnavailable')
-    return 'Live AI is offline because the model is unavailable. This eligible entry stays authored; configure the model path and restart the backend.'
+    return 'Live AI enrichment is unavailable because the model is unavailable. This eligible entry stays authored; configure the model path and restart the backend.'
   if (status === 'NotRequested' && reason === 'LiveBudgetBusy')
     return 'Another live AI aside is pending for this world. This entry stays authored to avoid an inference backlog.'
   switch (status) {

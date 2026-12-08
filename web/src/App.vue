@@ -1,6 +1,17 @@
 <script setup lang="ts">
-import { mergeJournal, serverTickProgressPercent } from './journal'
-import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
+import {
+  enrichmentHeaderLabel,
+  mergeJournal,
+  serverTickProgressPercent,
+} from './journal'
+import {
+  clearLiveWarning,
+  liveClosedMessage,
+  liveConnectionLabel,
+  liveConnectionTone,
+  stopOwnedConnection,
+  type LiveTransportState,
+} from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
@@ -167,6 +178,16 @@ type HandlerProjection = {
   shield?: OwnedShieldView | null
   currentThread?: ActivityThreadView | null
   pendingEconomyNudge?: string | null
+  journalCursor?: { raiderId: string; lastSequence: number; retentionFloorSequence: number } | null
+}
+type PagedCommsResponse = {
+  entries: HandlerJournalEntryView[]
+  totalCount: number
+  nextSequence: number
+  hasMore: boolean
+  cursor?: HandlerProjection['journalCursor']
+  snapshotReset?: string | null
+  snapshot?: HandlerProjection | null
 }
 type OwnedShieldView = {
   tier: string; catalogId: string | null; name: string | null; color: string | null
@@ -220,7 +241,10 @@ const gameplayEnabled = computed(() =>
 const accountId = ref('')
 const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
-const transport = ref('Disconnected')
+const transport = ref<LiveTransportState>('Disconnected')
+const enrichmentDebugLabel = computed(() => enrichmentHeaderLabel(serverEnvironment.value, aiStatus.value))
+const connectionLabel = computed(() => liveConnectionLabel(transport.value))
+const connectionTone = computed(() => liveConnectionTone(transport.value))
 const now = ref(Date.now())
 const journalEntries = ref<HandlerJournalEntryView[]>([])
 const commsUnread = ref(false)
@@ -232,6 +256,9 @@ let liveGeneration = 0
 let gameplayEpoch = 0
 let sessionRefreshSequence = 0
 let sessionMetadataStale = false
+let journalSyncInFlight = false
+let journalConsumerKey: string | null = null
+let journalCursor: number | null = null
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 let displayTimer: ReturnType<typeof setInterval> | undefined
 
@@ -350,6 +377,8 @@ function clearSession(_targetSlot?: string, message?: string) {
   handlerProjection.value = null
   projection.value = null
   journalEntries.value = []
+  journalConsumerKey = null
+  journalCursor = null
   readyUpIntent = null
   void stopOwnedConnection(connection, () => {
     connection = null
@@ -512,7 +541,7 @@ async function verifyGameplayRuntime() {
     aiStatus.value = {
       generator: runtime.ai.generator,
       available: Boolean(runtime.ai.available),
-      mode: String(runtime.ai.mode ?? 'Offline')
+      mode: String(runtime.ai.mode ?? 'Unavailable')
     }
   }
 }
@@ -556,7 +585,52 @@ async function request<T>(path: string, access: HandlerAccess | null, init: Requ
   return value
 }
 
-function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
+async function syncPrivateJournal(access: HandlerAccess) {
+  if (journalSyncInFlight || !gameplayEnabled.value
+    || !session.value || session.value.sessionKey !== access.sessionKey
+    || !accountId.value) return
+  journalSyncInFlight = true
+  try {
+    const consumerKey = `${accountId.value}:${access.sessionKey}`
+    if (journalConsumerKey !== consumerKey) {
+      journalConsumerKey = consumerKey
+      journalCursor = null
+      journalEntries.value = []
+    }
+    let cursor = journalCursor
+    while (session.value?.sessionKey === access.sessionKey && gameplayEnabled.value) {
+      const query = cursor === null ? '' : `?sinceSequence=${encodeURIComponent(cursor)}&limit=200`
+      const page = await request<PagedCommsResponse>(
+        `/api/dev/handler/comms${query}`, access)
+      if (page.snapshotReset) {
+        if (page.snapshot) acceptProjection(page.snapshot, access, false)
+        journalEntries.value = mergeJournal(
+          [],
+          page.snapshot?.fullJournal ?? page.entries,
+        )
+        cursor = page.nextSequence
+      } else {
+        journalEntries.value = mergeJournal(journalEntries.value, page.entries)
+        cursor = page.nextSequence
+      }
+      journalCursor = cursor
+      if (!page.hasMore) break
+    }
+  } catch (cause) {
+    if (session.value?.sessionKey === access.sessionKey)
+      error.value = cause instanceof Error
+        ? `Private journal sync failed: ${cause.message}`
+        : 'Private journal sync failed.'
+  } finally {
+    journalSyncInFlight = false
+  }
+}
+
+function acceptProjection(
+  value: HandlerProjection,
+  access: HandlerAccess,
+  syncJournal = true,
+) {
   if (!gameplayAccessEnabled.value || !session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
     && value.raid.raidId === projection.value.raidId && value.raid.revision < projection.value.revision)) return
   if (value.raid) assertCurrentProjection(value.raid)
@@ -567,7 +641,7 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
 
   if (value.fullJournal && value.fullJournal.length > 0) {
     journalEntries.value = mergeJournal(journalEntries.value, value.fullJournal)
-  } else {
+  } else if (journalEntries.value.length === 0) {
     const fallbackEvents = [
       ...(value.comms ?? []).map((e, idx) => ({
         sequence: idx + 1,
@@ -588,8 +662,10 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
         text: e.text
       }))
     ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    journalEntries.value = fallbackEvents
+    journalEntries.value = mergeJournal(journalEntries.value, fallbackEvents)
   }
+  if (syncJournal && typeof syncPrivateJournal === 'function')
+    void syncPrivateJournal(access)
 }
 
 async function applySessionState(state: AuthSession, access: HandlerAccess, sequence: number) {
@@ -613,6 +689,8 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     handlerProjection.value = null
     projection.value = null
     journalEntries.value = []
+    journalConsumerKey = null
+    journalCursor = null
     readyUpIntent = null
     aiStatus.value = null
     void stopOwnedConnection(connection, () => {
@@ -633,6 +711,7 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
   if (gameplayAccessEnabled.value && state.projection) {
     session.value = { ...access, slot: state.projection.slot, playerId: state.projection.playerId }
     acceptProjection(state.projection, access)
+    if (!state.projection.raid && !connection) transport.value = 'At home - polling'
     if (gameplayEnabled.value && refreshMetadata) {
       await verifyGameplayRuntime()
       if (!isCurrent() || !gameplayEnabled.value) return
@@ -738,7 +817,7 @@ async function connectLive() {
   connection = live
   liveRaidId = raidId
   transport.value = 'Connecting'
-  live.on('RaidChanged', () => {
+  live.on('SnapshotChanged', () => {
     if (connection === live && session.value?.sessionKey === access.sessionKey) void refreshProjection()
   })
   live.onreconnecting(() => {
@@ -950,9 +1029,9 @@ onBeforeUnmount(() => {
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="AFK Raiders home"><span class="brand-mark">AR</span><span>AFK <strong>RAIDERS</strong></span></a>
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <span v-if="aiStatus" class="ai-badge" :class="{ live: aiStatus.available }">
-          {{ aiStatus.mode }}
+      <div class="header-status">
+        <span v-if="enrichmentDebugLabel" class="ai-badge" :class="{ live: aiStatus?.available }" :title="enrichmentDebugLabel">
+          {{ enrichmentDebugLabel }}
         </span>
         <span class="environment">DESPERANZA / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY ONLY' }} / {{ serverEnvironment }}</span>
       </div>
@@ -1066,7 +1145,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <div class="handler-actions">
-          <span class="live-badge">{{ transport }}</span>
+          <span class="live-badge" :class="`is-${connectionTone}`" role="status">{{ connectionLabel }}</span>
           <button class="secondary duty-toggle" @click="toggleDuty">
             {{ handlerProjection?.dutyEnabled ? 'Pause future admissions' : 'Resume autonomous duty' }}
           </button>

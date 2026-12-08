@@ -16,6 +16,8 @@ public static class AlphaResetOperations
                 """
                 DELETE FROM [SessionTickets];
                 DELETE FROM [ActiveRaidRecoveries];
+                DELETE FROM [PrivateEventOutbox];
+                DELETE FROM [PrivateEventCursors];
                 DELETE FROM [DomainLedgerEntries];
                 DELETE FROM [RaidSettlementReceipts];
                 DELETE FROM [DomainTransactions];

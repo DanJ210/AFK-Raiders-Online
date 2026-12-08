@@ -1,8 +1,13 @@
 # OPS-2 Production gameplay for the operator account
 
-**Status:** Implemented and locally verified; stopped uncommitted for designer
-review. No commit, push, Container App configuration change or deployment was
-performed. Production gameplay remains Off by default.
+**Status:** Approved, merged, migrated, deployed and live on 2026-12-07.
+Production runs `Gameplay__Mode=AllowList`; the designer's Microsoft account is
+allowlisted and completed autonomous solo gameplay successfully.
+
+The reviewed OPS-2 change followed the normal reviewed build/migration/deploy
+path. `Off` remains the application default for an unconfigured Production
+deployment; the live Container App environment is the explicit AllowList
+exception. No game rules or capacity values changed.
 
 ## Approved boundary
 
@@ -74,7 +79,7 @@ The Production cap remains 200 and the deployment gate still requires
 
 ## Operator enablement
 
-1. Deploy this reviewed build with the default `Gameplay__Mode=Off` behavior.
+1. Deploy the reviewed build.
 2. Sign in as the designer through Microsoft. On the **Signed in** page, copy
    the `My account` value. Alternatively, while signed in, read only the
    `accountId` property from `/api/auth/session`. Do not use an email, provider
@@ -129,5 +134,5 @@ policy. Keep one replica, Production HTTPS and the S6-4 migration/schema.
       without exposing list contents.
 - [x] `git diff --check` passed after the final documentation edit.
 
-No live database, Container App revision, gameplay clock or account allowlist
-was changed.
+Live operator acceptance on 2026-12-07 confirmed `AllowList`, the designer's
+own account ID, a successful solo raid, and no second Raider requirement.

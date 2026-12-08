@@ -10,6 +10,8 @@ const workflow = readFileSync(new URL('../../.github/workflows/deploy-live-test.
   .replace(/\r\n/g, '\n')
 const resetWorkflow = readFileSync(new URL('../../.github/workflows/alpha-reset.yml', import.meta.url), 'utf8')
   .replace(/\r\n/g, '\n')
+const loadWorkflow = readFileSync(new URL('../../.github/workflows/live-s1-load-test.yml', import.meta.url), 'utf8')
+  .replace(/\r\n/g, '\n')
 const step = workflow.split('      - name: Enforce Container Apps and live-test gates\n')[1]
   .split('\n      - name: ')[0]
 const script = step.split('        run: |\n')[1]
@@ -191,6 +193,14 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/)
   assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/)
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
+})
+
+test('live S1 workload treats confirmation as data and requires gameplay to be off', () => {
+  assert.match(loadWorkflow, /CONFIRMATION_INPUT: \$\{\{ inputs\.confirmation \}\}/)
+  assert.match(loadWorkflow, /test "\$CONFIRMATION_INPUT" = "RUN_SYNTHETIC_S1_LOAD"/)
+  assert.doesNotMatch(loadWorkflow, /test "\$\{\{ inputs\.confirmation \}\}"/)
+  assert.match(loadWorkflow, /jq -r \.gameplayMode health\.json.*= "Off"/s)
+  assert.match(loadWorkflow, /S6-4b isolation is not implemented/)
 })
 
 test('deployment and reset use temporary per-run Azure SQL firewall rules', () => {

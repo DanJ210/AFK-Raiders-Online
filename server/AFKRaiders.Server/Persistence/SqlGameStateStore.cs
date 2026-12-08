@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.IO.Compression;
 using AFKRaiders.Server.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,11 +34,13 @@ internal interface ISqlCommitFaultInjector
 internal sealed class SqlGameStateStore :
     IGameStateStore,
     IActiveRaidRecoveryStore,
-    IDurableWorldCheckpointStore
+    IDurableWorldCheckpointStore,
+    IDurableJournalStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new();
     private readonly IDbContextFactory<AfkDbContext> databaseFactory;
     private readonly InMemoryGameStateStore inner = new();
+    private readonly SqlPrivateEventStore privateEvents;
     private readonly HashSet<Type> raiderStateTypes = [];
     private readonly HashSet<Type> worldStateTypes = [];
     private readonly HashSet<(Type Key, Type Value)> stockTypes = [];
@@ -64,24 +67,38 @@ internal sealed class SqlGameStateStore :
     private IReadOnlyDictionary<string, int> transactionLedgerStreamLengths =
         new Dictionary<string, int>(StringComparer.Ordinal);
     private readonly ISqlCommitFaultInjector? faultInjector;
+    private readonly string? isolationNamespace;
     private int transactionDepth;
 
     public SqlGameStateStore(
         IDbContextFactory<AfkDbContext> databaseFactory,
-        ISqlCommitFaultInjector? faultInjector = null)
+        ISqlCommitFaultInjector? faultInjector = null,
+        string? isolationNamespace = null)
     {
         this.databaseFactory = databaseFactory;
         this.faultInjector = faultInjector;
+        this.isolationNamespace = string.IsNullOrWhiteSpace(isolationNamespace)
+            ? null
+            : isolationNamespace.Trim();
+        if (this.isolationNamespace?.Length > 96)
+            throw new ArgumentException(
+                "The SQL isolation namespace cannot exceed 96 characters.",
+                nameof(isolationNamespace));
+        privateEvents = new SqlPrivateEventStore(
+            databaseFactory, inner.PrivateEventStorage, TryResolveAccountId,
+            isolationNamespace);
         Load();
     }
 
     public string PersistenceName => "SqlServer";
+    private string IsolationPrefix =>
+        isolationNamespace is null ? string.Empty : $"{isolationNamespace}-";
     public IAccountStore Accounts => inner.Accounts;
     public IInventoryStore Inventory => inner.Inventory;
     public IBalanceStore Balances => inner.Balances;
     public IDomainLedgerStore Ledger => inner.Ledger;
     public IRequestReceiptStore RequestReceipts => inner.RequestReceipts;
-    public IPrivateEventStore PrivateEvents => inner.PrivateEvents;
+    public IPrivateEventStore PrivateEvents => privateEvents;
     public IReadOnlyList<ActiveRaidRecovery> PendingRaidRecoveries => pendingRaidRecoveries;
     public IReadOnlyList<DurableWorldCheckpoint> WorldCheckpoints => worldCheckpoints;
     internal bool ContainsRaider(string raiderId) =>
@@ -138,7 +155,14 @@ internal sealed class SqlGameStateStore :
     private void Load()
     {
         using var database = databaseFactory.CreateDbContext();
-        foreach (var row in database.Accounts.AsNoTracking().OrderBy(row => row.AccountId))
+        var accountRows = database.Accounts.AsNoTracking();
+        if (isolationNamespace is not null)
+            accountRows = accountRows.Where(row =>
+                row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            accountRows = accountRows.Where(row =>
+                !row.RaiderId.StartsWith("s1load-"));
+        foreach (var row in accountRows.OrderBy(row => row.AccountId))
         {
             var account = ToAccount(row);
             inner.Accounts.Add(account);
@@ -146,7 +170,14 @@ internal sealed class SqlGameStateStore :
             persistedAccountVersions[account.AccountId] = row.RowVersion;
         }
 
-        foreach (var row in database.BalanceStates.AsNoTracking())
+        var balanceRows = database.BalanceStates.AsNoTracking();
+        if (isolationNamespace is not null)
+            balanceRows = balanceRows.Where(row =>
+                row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            balanceRows = balanceRows.Where(row =>
+                !row.RaiderId.StartsWith("s1load-"));
+        foreach (var row in balanceRows)
         {
             var balance = BalanceStorage(row.RaiderId);
             balance.Coins = row.Coins;
@@ -158,23 +189,50 @@ internal sealed class SqlGameStateStore :
             persistedBalanceVersions[row.RaiderId] = row.RowVersion;
         }
 
-        foreach (var row in database.InventoryStates.AsNoTracking())
+        var inventoryRows = database.InventoryStates.AsNoTracking();
+        if (isolationNamespace is not null)
+            inventoryRows = inventoryRows.Where(row =>
+                row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            inventoryRows = inventoryRows.Where(row =>
+                !row.RaiderId.StartsWith("s1load-"));
+        foreach (var row in inventoryRows)
         {
             RestoreInventory(row.RaiderId, row.StateJson);
             persistedInventory[row.RaiderId] = row.StateJson;
             persistedInventoryVersions[row.RaiderId] = row.RowVersion;
         }
 
-        foreach (var row in database.RaiderStates.AsNoTracking())
+        var raiderRows = database.RaiderStates.AsNoTracking();
+        if (isolationNamespace is not null)
+            raiderRows = raiderRows.Where(row =>
+                row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            raiderRows = raiderRows.Where(row =>
+                !row.RaiderId.StartsWith("s1load-"));
+        foreach (var row in raiderRows)
         {
             var type = ResolveType(row.StateType);
             LoadRaiderState(type, row);
         }
 
-        foreach (var row in database.SharedStockStates.AsNoTracking())
+        var stockRows = database.SharedStockStates.AsNoTracking();
+        if (isolationNamespace is not null)
+            stockRows = stockRows.Where(row =>
+                row.IsolationNamespace == isolationNamespace);
+        else
+            stockRows = stockRows.Where(row => row.IsolationNamespace == null);
+        foreach (var row in stockRows)
             LoadStockState(ResolveType(row.KeyType), ResolveType(row.StockType), row);
 
-        foreach (var row in database.RequestReceipts.AsNoTracking())
+        var receiptRows = database.RequestReceipts.AsNoTracking();
+        if (isolationNamespace is not null)
+            receiptRows = receiptRows.Where(row =>
+                row.AccountId.StartsWith(IsolationPrefix));
+        else
+            receiptRows = receiptRows.Where(row =>
+                !row.AccountId.StartsWith("s1load-"));
+        foreach (var row in receiptRows)
         {
             var key = (row.AccountId, row.RequestKind, row.RequestId);
             persistedReceipts.Add(key, row.ResultJson);
@@ -182,15 +240,29 @@ internal sealed class SqlGameStateStore :
         }
         RestoreReceiptEntries();
 
-        foreach (var row in database.DomainLedgerEntries.AsNoTracking().OrderBy(row => row.AtUtc))
+        var ledgerRows = database.DomainLedgerEntries.AsNoTracking();
+        if (isolationNamespace is not null)
+            ledgerRows = ledgerRows.Where(row =>
+                row.RaiderId != null && row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            ledgerRows = ledgerRows.Where(row =>
+                row.RaiderId == null && !row.TransactionId.Contains("s1load-")
+                || row.RaiderId != null && !row.RaiderId.StartsWith("s1load-"));
+        foreach (var row in ledgerRows.OrderBy(row => row.AtUtc))
         {
             var entry = ToLedgerEntry(row);
             inner.LedgerStorage.Import(entry);
             persistedLedgerEntryIds.Add(entry.EntryId);
         }
 
-        var checkpointRows = database.WorldCheckpoints.AsNoTracking()
-            .OrderBy(row => row.StartedAtUtc)
+        var checkpointQuery = database.WorldCheckpoints.AsNoTracking();
+        if (isolationNamespace is not null)
+            checkpointQuery = checkpointQuery.Where(row =>
+                row.RaidId.StartsWith(IsolationPrefix));
+        else
+            checkpointQuery = checkpointQuery.Where(row =>
+                !row.RaidId.StartsWith("s1load-"));
+        var checkpointRows = checkpointQuery.OrderBy(row => row.StartedAtUtc)
             .ToArray();
         foreach (var row in checkpointRows)
         {
@@ -214,8 +286,14 @@ internal sealed class SqlGameStateStore :
         }
         worldCheckpoints = checkpointRows.Select(row => persistedWorldStates[row.RaidId]).ToList();
 
-        var recoveryRows = database.ActiveRaidRecoveries.AsNoTracking()
-            .OrderBy(row => row.StartedAtUtc)
+        var recoveryQuery = database.ActiveRaidRecoveries.AsNoTracking();
+        if (isolationNamespace is not null)
+            recoveryQuery = recoveryQuery.Where(row =>
+                row.RaiderId.StartsWith(IsolationPrefix));
+        else
+            recoveryQuery = recoveryQuery.Where(row =>
+                !row.RaiderId.StartsWith("s1load-"));
+        var recoveryRows = recoveryQuery.OrderBy(row => row.StartedAtUtc)
             .ToArray();
         foreach (var row in recoveryRows)
             persistedRecoveryVersions[row.RaiderId] = row.RowVersion;
@@ -229,7 +307,12 @@ internal sealed class SqlGameStateStore :
             row.PreAdmissionRaiderStateJson,
             row.PreAdmissionInventoryJson,
             row.PreAdmissionBalanceJson)).ToList();
+        privateEvents.Load();
     }
+
+    private string? TryResolveAccountId(string raiderId) =>
+        inner.Accounts.All()
+            .SingleOrDefault(account => account.RaiderId == raiderId)?.AccountId;
 
     private RaiderBalanceState BalanceStorage(string raiderId) =>
         inner.BalanceStorage.Ensure(raiderId);
@@ -354,6 +437,8 @@ internal sealed class SqlGameStateStore :
                 PersistBalances(database);
             if (checkpoint.HasFlag(StorageCheckpoint.Receipts))
                 PersistReceipts(database);
+            if (checkpoint.HasFlag(StorageCheckpoint.Events))
+                privateEvents.Persist(database);
             if (checkpoint.HasFlag(StorageCheckpoint.SharedStock))
                 PersistStocks(database);
             if (checkpoint.HasFlag(StorageCheckpoint.WorldState))
@@ -382,6 +467,8 @@ internal sealed class SqlGameStateStore :
                 persistedStockVersions);
             pendingRaidRecoveries = activeRecoveries;
             worldCheckpoints = checkpointSnapshot;
+            if (checkpoint.HasFlag(StorageCheckpoint.Events))
+                privateEvents.Commit();
             faultInjector?.BeforePhase(SqlCommitPhase.AfterCommit, commitKind);
         }
         catch (Exception exception)
@@ -685,8 +772,9 @@ internal sealed class SqlGameStateStore :
             persistedStocks.GetValueOrDefault(entry.Key) != entry.Value).ToArray();
         var removed = persistedStocks.Keys.Where(key => !current.ContainsKey(key)).ToArray();
         var affectedHashes = changed.Select(entry =>
-                Hash($"{entry.Key.StockType}\0{entry.Key.KeyType}\0{entry.Key.KeyJson}"))
-            .Concat(removed.Select(key => Hash($"{key.StockType}\0{key.KeyType}\0{key.KeyJson}")))
+                StockHash(entry.Key.StockType, entry.Key.KeyType, entry.Key.KeyJson))
+            .Concat(removed.Select(key =>
+                StockHash(key.StockType, key.KeyType, key.KeyJson)))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var rows = affectedHashes.Length == 0
@@ -697,14 +785,17 @@ internal sealed class SqlGameStateStore :
             var row = rows.SingleOrDefault(candidate =>
                 candidate.StockType == entry.Key.StockType
                 && candidate.KeyType == entry.Key.KeyType
-                && candidate.KeyJson == entry.Key.KeyJson);
+                && candidate.KeyJson == entry.Key.KeyJson
+                && candidate.IsolationNamespace == isolationNamespace);
             if (row is null)
                 database.SharedStockStates.Add(new SharedStockStateEntity
                 {
                     StockType = entry.Key.StockType,
                     KeyType = entry.Key.KeyType,
                     KeyJson = entry.Key.KeyJson,
-                    KeyHash = Hash($"{entry.Key.StockType}\0{entry.Key.KeyType}\0{entry.Key.KeyJson}"),
+                    KeyHash = StockHash(
+                        entry.Key.StockType, entry.Key.KeyType, entry.Key.KeyJson),
+                    IsolationNamespace = isolationNamespace,
                     StateJson = entry.Value
                 });
             else
@@ -721,6 +812,14 @@ internal sealed class SqlGameStateStore :
             persistedStocks.Remove((row.StockType, row.KeyType, row.KeyJson));
         }
     }
+
+    private string StockHash(
+        string stockType,
+        string keyType,
+        string keyJson) =>
+        Hash(isolationNamespace is null
+            ? $"{stockType}\0{keyType}\0{keyJson}"
+            : $"{isolationNamespace}\0{stockType}\0{keyType}\0{keyJson}");
 
     private void PersistWorldStates(AfkDbContext database)
     {
@@ -868,6 +967,16 @@ internal sealed class SqlGameStateStore :
         IEnumerable<DomainLedgerEntry> entries)
     {
         var batch = entries.ToArray();
+        if (batch[0].TransactionId.StartsWith("world-custody:", StringComparison.Ordinal))
+        {
+            var custodyRaiderIds = batch.Select(entry => entry.RaiderId)
+                .Where(raiderId => raiderId is not null)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            return custodyRaiderIds.Length == 1
+                ? ("Raider", custodyRaiderIds[0]!)
+                : ("Batch", batch[0].TransactionId);
+        }
         var itemIds = batch.Select(entry => entry.ItemInstanceId)
             .Where(itemId => itemId is not null)
             .Distinct(StringComparer.Ordinal)
@@ -1440,6 +1549,320 @@ internal sealed class SqlGameStateStore :
         ShieldLoadout Shield,
         ShieldLoadout DeployedShield,
         int ShieldDecisionVisit);
+
+    private sealed class SqlPrivateEventStore(
+        IDbContextFactory<AfkDbContext> databaseFactory,
+        InMemoryPrivateEventStore staging,
+        Func<string, string?> resolveAccountId,
+        string? isolationNamespace) : IPrivateEventStore
+    {
+        private const int MaximumCommittedLookupEntries = 20_000;
+        private readonly Dictionary<
+            (string RaiderId, string SourceEventId),
+            HandlerJournalEntryView> committedLookup = [];
+
+        public bool IncludeFullJournalInProjection => false;
+
+        public void Load()
+        {
+            using var database = databaseFactory.CreateDbContext();
+            var rows = database.PrivateEventCursors.AsNoTracking();
+            if (isolationNamespace is not null)
+                rows = rows.Where(row =>
+                    row.RaiderId.StartsWith($"{isolationNamespace}-"));
+            else
+                rows = rows.Where(row =>
+                    !row.RaiderId.StartsWith("s1load-"));
+            foreach (var row in rows)
+                staging.InitializeCursor(
+                    row.RaiderId, row.LastSequence, row.RetentionFloorSequence);
+        }
+
+        public int Count(string raiderId)
+        {
+            var accountId = resolveAccountId(raiderId);
+            if (accountId is null) return staging.Read(raiderId).Count;
+            var staged = staging.Read(raiderId);
+            using var database = databaseFactory.CreateDbContext();
+            var committedCount = database.PrivateEventOutbox.Count(
+                row => row.AccountId == accountId);
+            if (staged.Count == 0) return committedCount;
+            var stagedSources = staged.Select(entry => entry.SourceEventId).ToArray();
+            var stagedCommittedCount = database.PrivateEventOutbox.Count(
+                row => row.AccountId == accountId
+                    && stagedSources.Contains(row.SourceEventId));
+            return committedCount + staged.Count - stagedCommittedCount;
+        }
+
+        public PrivateJournalCursor Cursor(string raiderId) => staging.Cursor(raiderId);
+
+        public IReadOnlyList<HandlerJournalEntryView> Read(string raiderId)
+        {
+            var accountId = resolveAccountId(raiderId);
+            if (accountId is null) return staging.Read(raiderId);
+            using var database = databaseFactory.CreateDbContext();
+            var committed = database.PrivateEventOutbox.AsNoTracking()
+                .Where(row => row.AccountId == accountId)
+                .OrderBy(row => row.Sequence)
+                .Select(row => row.Payload)
+                .AsEnumerable()
+                .Select(Deserialize)
+                .ToArray();
+            return MergeBySource(committed, staging.Read(raiderId));
+        }
+
+        public PagedCommsResponse Page(
+            string raiderId,
+            long? sinceSequence,
+            int limit)
+        {
+            var cursor = Cursor(raiderId);
+            string? snapshotReset = null;
+            var pageStart = sinceSequence;
+            if (pageStart is null)
+            {
+                snapshotReset = "initial_snapshot";
+                pageStart = cursor.RetentionFloorSequence;
+            }
+            else if (pageStart.Value < cursor.RetentionFloorSequence
+                || pageStart.Value > cursor.LastSequence)
+            {
+                snapshotReset = pageStart.Value > cursor.LastSequence
+                    ? "cursor_ahead_of_stream"
+                    : "cursor_expired";
+                pageStart = cursor.RetentionFloorSequence;
+            }
+
+            var accountId = resolveAccountId(raiderId);
+            using var database = databaseFactory.CreateDbContext();
+            var pending = staging.Read(raiderId)
+                .Where(entry => entry.Sequence > pageStart.Value)
+                .ToArray();
+            var pendingSourceIds = pending
+                .Select(entry => entry.SourceEventId)
+                .ToArray();
+            var committedQuery = database.PrivateEventOutbox.AsNoTracking()
+                .Where(row => row.AccountId == accountId
+                    && row.Sequence > pageStart.Value);
+            if (pendingSourceIds.Length > 0)
+                committedQuery = committedQuery.Where(
+                    row => !pendingSourceIds.Contains(row.SourceEventId));
+            var rows = committedQuery
+                .OrderBy(row => row.Sequence)
+                .Select(row => row.Payload)
+                .Take(Math.Clamp(limit, 1, 200))
+                .AsEnumerable()
+                .Select(Deserialize)
+                .ToArray();
+            var entries = MergeBySource(rows, pending)
+                .Where(entry => entry.Sequence > pageStart.Value)
+                .OrderBy(entry => entry.Sequence)
+                .Take(Math.Clamp(limit, 1, 200))
+                .ToArray();
+            var next = entries.Length == 0
+                ? pageStart.Value
+                : entries.Max(entry => entry.Sequence);
+            var hasMore = cursor.LastSequence > next;
+            return new PagedCommsResponse(
+                entries,
+                Count(raiderId),
+                next,
+                hasMore,
+                cursor,
+                snapshotReset);
+        }
+
+        public bool Upsert(string raiderId, HandlerJournalEntryView entry)
+        {
+            var accountId = resolveAccountId(raiderId);
+            if (accountId is null)
+                throw new InvalidOperationException(
+                    $"Raider '{raiderId}' has no durable account for its private journal.");
+            if (staging.TryRead(raiderId, entry.SourceEventId, out var staged)
+                && staged with { Sequence = entry.Sequence } == entry)
+                return false;
+            var lookupKey = (raiderId, entry.SourceEventId);
+            if (!committedLookup.TryGetValue(lookupKey, out var committed))
+            {
+                using var database = databaseFactory.CreateDbContext();
+                var payload = database.PrivateEventOutbox.AsNoTracking()
+                    .Where(row => row.AccountId == accountId
+                        && row.SourceEventId == entry.SourceEventId)
+                    .Select(row => row.Payload)
+                    .SingleOrDefault();
+                if (payload is not null)
+                {
+                    committed = Deserialize(payload);
+                    RememberCommitted(lookupKey, committed);
+                }
+            }
+            if (committed is not null
+                && committed with { Sequence = entry.Sequence } == entry)
+                return false;
+            return staging.Upsert(raiderId, entry);
+        }
+
+        public void Remove(string raiderId)
+        {
+            staging.Remove(raiderId);
+            foreach (var key in committedLookup.Keys
+                         .Where(key => key.RaiderId == raiderId)
+                         .ToArray())
+                committedLookup.Remove(key);
+        }
+
+        public void Persist(AfkDbContext database)
+        {
+            foreach (var (raiderId, entries) in staging.Snapshot().Streams)
+            {
+                var accountId = resolveAccountId(raiderId)
+                    ?? throw new InvalidOperationException(
+                        $"Raider '{raiderId}' has no durable account for its private journal.");
+                if (entries.Count == 0) continue;
+                var cursor = database.PrivateEventCursors
+                    .SingleOrDefault(row => row.AccountId == accountId);
+                if (cursor is null)
+                {
+                    cursor = new PrivateEventCursorEntity
+                    {
+                        AccountId = accountId,
+                        RaiderId = raiderId
+                    };
+                    database.PrivateEventCursors.Add(cursor);
+                }
+                var sourceIds = entries.Select(entry => entry.SourceEventId).ToArray();
+                var existing = database.PrivateEventOutbox
+                    .Where(row => row.AccountId == accountId
+                        && sourceIds.Contains(row.SourceEventId))
+                    .ToDictionary(row => row.SourceEventId, StringComparer.Ordinal);
+                foreach (var entry in entries.OrderBy(entry => entry.Sequence))
+                {
+                    if (!existing.TryGetValue(entry.SourceEventId, out var row))
+                    {
+                        row = new PrivateEventOutboxEntity
+                        {
+                            AccountId = accountId,
+                            SourceEventId = entry.SourceEventId
+                        };
+                        database.PrivateEventOutbox.Add(row);
+                    }
+                    row.Sequence = entry.Sequence;
+                    row.OccurredAtUtc = entry.At;
+                    row.ExpiresAtUtc = entry.At.AddDays(30);
+                    row.Payload = Serialize(entry);
+                }
+                cursor.LastSequence = Math.Max(
+                    cursor.LastSequence,
+                    entries.Max(entry => entry.Sequence));
+            }
+        }
+
+        public void Commit()
+        {
+            foreach (var (raiderId, entries) in staging.Snapshot().Streams)
+            {
+                if (entries.Count > 0)
+                {
+                    foreach (var entry in entries)
+                        RememberCommitted((raiderId, entry.SourceEventId), entry);
+                    staging.InitializeCursor(
+                        raiderId,
+                        entries.Max(entry => entry.Sequence),
+                        staging.Cursor(raiderId).RetentionFloorSequence);
+                }
+            }
+            staging.ClearAll();
+        }
+
+        public int Prune(DateTimeOffset cutoffUtc)
+        {
+            using var database = databaseFactory.CreateDbContext();
+            using var transaction = database.Database.BeginTransaction();
+            var expiresBy = cutoffUtc.AddDays(30);
+            var expired = database.PrivateEventOutbox
+                .Where(row => row.ExpiresAtUtc <= expiresBy
+                    && (isolationNamespace != null
+                        ? row.AccountId.StartsWith($"account:{isolationNamespace}-")
+                        : !row.AccountId.StartsWith("account:s1load-")))
+                .GroupBy(row => row.AccountId)
+                .Select(group => new
+                {
+                    AccountId = group.Key,
+                    Floor = group.Max(row => row.Sequence),
+                    Count = group.Count()
+                })
+                .ToArray();
+            foreach (var group in expired)
+            {
+                var cursor = database.PrivateEventCursors
+                    .SingleOrDefault(row => row.AccountId == group.AccountId);
+                if (cursor is null) continue;
+                cursor.RetentionFloorSequence = Math.Max(
+                    cursor.RetentionFloorSequence, group.Floor);
+                cursor.LastPrunedAtUtc = cutoffUtc.AddDays(30);
+            }
+            var removed = database.PrivateEventOutbox
+                .Where(row => row.ExpiresAtUtc <= expiresBy
+                    && (isolationNamespace != null
+                        ? row.AccountId.StartsWith($"account:{isolationNamespace}-")
+                        : !row.AccountId.StartsWith("account:s1load-")))
+                .ExecuteDelete();
+            database.SaveChanges();
+            transaction.Commit();
+            foreach (var group in expired)
+            {
+                var cursor = database.PrivateEventCursors
+                    .Single(row => row.AccountId == group.AccountId);
+                staging.InitializeCursor(
+                    cursor.RaiderId,
+                    cursor.LastSequence,
+                    cursor.RetentionFloorSequence);
+            }
+            committedLookup.Clear();
+            staging.Prune(cutoffUtc);
+            return removed;
+        }
+
+        private void RememberCommitted(
+            (string RaiderId, string SourceEventId) key,
+            HandlerJournalEntryView entry)
+        {
+            if (committedLookup.Count >= MaximumCommittedLookupEntries)
+                committedLookup.Clear();
+            committedLookup[key] = entry;
+        }
+
+        private static IReadOnlyList<HandlerJournalEntryView> MergeBySource(
+            IEnumerable<HandlerJournalEntryView> existing,
+            IEnumerable<HandlerJournalEntryView> incoming)
+        {
+            var merged = existing.Concat(incoming)
+                .GroupBy(entry => entry.SourceEventId, StringComparer.Ordinal)
+                .Select(group => group.MaxBy(entry => entry.Sequence)!)
+                .OrderBy(entry => entry.Sequence)
+                .ToArray();
+            return merged;
+        }
+
+        private static byte[] Serialize(HandlerJournalEntryView entry)
+        {
+            var json = JsonSerializer.SerializeToUtf8Bytes(entry);
+            using var output = new MemoryStream();
+            using (var compressor = new BrotliStream(
+                       output, CompressionLevel.Fastest, leaveOpen: true))
+                compressor.Write(json);
+            return output.ToArray();
+        }
+
+        private static HandlerJournalEntryView Deserialize(byte[] payload)
+        {
+            using var input = new MemoryStream(payload);
+            using var decompressor = new BrotliStream(input, CompressionMode.Decompress);
+            return JsonSerializer.Deserialize<HandlerJournalEntryView>(decompressor)
+                ?? throw new InvalidOperationException(
+                    "A durable private event payload is unreadable.");
+        }
+    }
 
     private sealed record BalanceSnapshot(
         int Coins,

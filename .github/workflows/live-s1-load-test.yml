@@ -1,0 +1,199 @@
+name: Live S1 isolated load test
+
+on:
+  workflow_dispatch:
+    inputs:
+      raider_count:
+        description: Synthetic Raider count (2-500)
+        required: true
+        default: '200'
+        type: number
+      window_minutes:
+        description: Fixed workload window in minutes (10-60)
+        required: true
+        default: '30'
+        type: number
+      seed:
+        description: Positive reproducible gameplay seed
+        required: true
+        default: '8675309'
+        type: number
+      confirmation:
+        description: Type RUN_SYNTHETIC_S1_LOAD
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: afk-raiders-live-database
+  cancel-in-progress: false
+
+jobs:
+  isolated-load:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: live-test-database
+    env:
+      AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+      AFK_LIVE_SQL_CONNECTION: >-
+        Server=tcp:${{ vars.AZURE_SQL_SERVER }}.database.windows.net,1433;
+        Initial Catalog=${{ vars.AZURE_SQL_DATABASE }};
+        Authentication=Active Directory Default;
+        Encrypt=Mandatory;TrustServerCertificate=False
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Validate operator inputs and create namespace
+        id: preflight_input
+        shell: bash
+        env:
+          CONFIRMATION_INPUT: ${{ inputs.confirmation }}
+        run: |
+          set -euo pipefail
+          test "$CONFIRMATION_INPUT" = "RUN_SYNTHETIC_S1_LOAD" \
+            || { echo "::error::Exact confirmation is required"; exit 1; }
+          test "${{ inputs.raider_count }}" -ge 2
+          test "${{ inputs.raider_count }}" -le 500
+          test "${{ inputs.window_minutes }}" -ge 10
+          test "${{ inputs.window_minutes }}" -le 60
+          test "${{ inputs.seed }}" -gt 0
+          namespace="s1load-$(date -u +%Y%m%d)-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          printf 'namespace=%s\n' "$namespace" >> "$GITHUB_OUTPUT"
+          printf 'RUN_NAMESPACE=%s\n' "$namespace" >> "$GITHUB_ENV"
+          printf 'RUN_STARTED_UTC=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Azure login
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          auth-type: SERVICE_PRINCIPAL
+
+      - name: Enforce isolated live runtime prerequisite
+        shell: bash
+        run: |
+          set -euo pipefail
+          fqdn="$(az containerapp show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --name "${{ vars.AZURE_CONTAINER_APP_NAME }}" \
+            --query "properties.configuration.ingress.fqdn" -o tsv)"
+          curl --fail --silent --show-error "https://$fqdn/health" > health.json
+          test "$(jq -r .environment health.json)" = "Production"
+          test "$(jq -r .statePersistence health.json)" = "SqlServer"
+          test "$(jq -r .privateJournalSchema health.json)" = "s6-5-v1"
+          test "$(jq -r .gameplayMode health.json)" = "Off" \
+            || { echo "::error::S6-4b isolation is not implemented; Production gameplay must be Off before the synthetic workload."; exit 1; }
+          test "$(jq -r .liveRaiderCap health.json)" = "200"
+          printf 'Production gameplay is Off, so the synthetic tool cannot contend with live admissions.\n'
+
+      - name: Build isolated tool
+        shell: bash
+        run: >-
+          dotnet publish tools/AFKRaiders.LiveS1LoadProbe/AFKRaiders.LiveS1LoadProbe.csproj
+          -c Release -o live-s1-tool
+
+      - name: Add temporary Azure SQL firewall rule
+        id: sql_firewall
+        shell: bash
+        run: |
+          set -euo pipefail
+          rule_name="S1Load_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
+          printf 'rule_name=%s\n' "$rule_name" >> "$GITHUB_OUTPUT"
+          runner_ip="$(curl --fail --silent --show-error --retry 3 https://api.ipify.org)"
+          az sql server firewall-rule create \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --server "${{ vars.AZURE_SQL_SERVER }}" \
+            --name "$rule_name" \
+            --start-ip-address "$runner_ip" \
+            --end-ip-address "$runner_ip" \
+            --output none
+
+      - name: Run fixed synthetic namespace workload
+        id: workload
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..11}; do
+            set +e
+            ./live-s1-tool/AFKRaiders.LiveS1LoadProbe \
+              --confirmation "RUN_SYNTHETIC_S1_LOAD" \
+              --namespace "$RUN_NAMESPACE" \
+              --raider-count "${{ inputs.raider_count }}" \
+              --window-minutes "${{ inputs.window_minutes }}" \
+              --seed "${{ inputs.seed }}" \
+              2>&1 | tee live-s1-result.json
+            status=${PIPESTATUS[0]}
+            set -e
+            if test "$status" -eq 0; then break; fi
+            if ! grep -q '40615' live-s1-result.json || test "$attempt" -eq 11; then
+              exit "$status"
+            fi
+            echo "Firewall propagation retry $attempt/11."
+            sleep 30
+          done
+          printf 'RUN_ENDED_UTC=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_ENV"
+
+      - name: Manifest-only cleanup retry
+        if: ${{ always() && steps.preflight_input.outcome == 'success' }}
+        shell: bash
+        run: |
+          ./live-s1-tool/AFKRaiders.LiveS1LoadProbe \
+            --cleanup-only \
+            --confirmation "RUN_SYNTHETIC_S1_LOAD" \
+            --namespace "$RUN_NAMESPACE" \
+            --raider-count 2 \
+            --window-minutes 10 \
+            --seed 1 \
+            > cleanup-result.json
+
+      - name: Capture Azure SQL S1 metrics
+        if: ${{ always() && env.RUN_STARTED_UTC != '' }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          end="${RUN_ENDED_UTC:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+          resource="$(az sql db show \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --server "${{ vars.AZURE_SQL_SERVER }}" \
+            --name "${{ vars.AZURE_SQL_DATABASE }}" \
+            --query id -o tsv)"
+          az monitor metrics list \
+            --resource "$resource" \
+            --metric "dtu_consumption_percent" "cpu_percent" "data_io_percent" "log_write_percent" \
+            --aggregation Average Maximum \
+            --interval PT1M \
+            --start-time "$RUN_STARTED_UTC" \
+            --end-time "$end" \
+            > azure-s1-metrics.json
+
+      - name: Upload sanitized metrics and cleanup receipt
+        if: ${{ always() && steps.preflight_input.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-s1-${{ steps.preflight_input.outputs.namespace }}
+          path: |
+            health.json
+            live-s1-result.json
+            live-s1-manifest.json
+            cleanup-result.json
+            azure-s1-metrics.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Remove temporary Azure SQL firewall rule
+        if: ${{ always() && steps.sql_firewall.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          az sql server firewall-rule delete \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --server "${{ vars.AZURE_SQL_SERVER }}" \
+            --name "${{ steps.sql_firewall.outputs.rule_name }}" \
+            --output none
