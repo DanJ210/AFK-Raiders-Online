@@ -1,11 +1,19 @@
 <script setup lang="ts">
 import {
+  enrichmentHeaderLabel,
   loadJournalCursor,
   mergeJournal,
   saveJournalCursor,
   serverTickProgressPercent,
 } from './journal'
-import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
+import {
+  clearLiveWarning,
+  liveClosedMessage,
+  liveConnectionLabel,
+  liveConnectionTone,
+  stopOwnedConnection,
+  type LiveTransportState,
+} from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
@@ -235,7 +243,10 @@ const gameplayEnabled = computed(() =>
 const accountId = ref('')
 const serverStatus = ref('Checking game server')
 const aiStatus = ref<{ generator: string; available: boolean; mode: string } | null>(null)
-const transport = ref('Disconnected')
+const transport = ref<LiveTransportState>('Disconnected')
+const enrichmentDebugLabel = computed(() => enrichmentHeaderLabel(serverEnvironment.value, aiStatus.value))
+const connectionLabel = computed(() => liveConnectionLabel(transport.value))
+const connectionTone = computed(() => liveConnectionTone(transport.value))
 const now = ref(Date.now())
 const journalEntries = ref<HandlerJournalEntryView[]>([])
 const commsUnread = ref(false)
@@ -528,7 +539,7 @@ async function verifyGameplayRuntime() {
     aiStatus.value = {
       generator: runtime.ai.generator,
       available: Boolean(runtime.ai.available),
-      mode: String(runtime.ai.mode ?? 'Offline')
+      mode: String(runtime.ai.mode ?? 'Unavailable')
     }
   }
 }
@@ -689,6 +700,7 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
   if (gameplayAccessEnabled.value && state.projection) {
     session.value = { ...access, slot: state.projection.slot, playerId: state.projection.playerId }
     acceptProjection(state.projection, access)
+    if (!state.projection.raid && !connection) transport.value = 'At home - polling'
     if (gameplayEnabled.value && refreshMetadata) {
       await verifyGameplayRuntime()
       if (!isCurrent() || !gameplayEnabled.value) return
@@ -1006,9 +1018,9 @@ onBeforeUnmount(() => {
   <main class="shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="AFK Raiders home"><span class="brand-mark">AR</span><span>AFK <strong>RAIDERS</strong></span></a>
-      <div style="display: flex; align-items: center; gap: 12px;">
-        <span v-if="aiStatus" class="ai-badge" :class="{ live: aiStatus.available }">
-          {{ aiStatus.mode }}
+      <div class="header-status">
+        <span v-if="enrichmentDebugLabel" class="ai-badge" :class="{ live: aiStatus?.available }" :title="enrichmentDebugLabel">
+          {{ enrichmentDebugLabel }}
         </span>
         <span class="environment">DESPERANZA / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY ONLY' }} / {{ serverEnvironment }}</span>
       </div>
@@ -1122,7 +1134,7 @@ onBeforeUnmount(() => {
           </p>
         </div>
         <div class="handler-actions">
-          <span class="live-badge">{{ transport }}</span>
+          <span class="live-badge" :class="`is-${connectionTone}`" role="status">{{ connectionLabel }}</span>
           <button class="secondary duty-toggle" @click="toggleDuty">
             {{ handlerProjection?.dutyEnabled ? 'Pause future admissions' : 'Resume autonomous duty' }}
           </button>

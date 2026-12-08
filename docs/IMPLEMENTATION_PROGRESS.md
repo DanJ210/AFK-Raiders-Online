@@ -4,6 +4,32 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-07
 
+### UI-1 - Truthful Production enrichment and connection status (2026-12-07)
+
+- **Status:** Locally verified; stopped uncommitted for designer review.
+- **Bounded scope:** Production must not label unavailable optional AI enrichment
+  as the game being offline. Development may retain detailed enrichment
+  diagnostics. The existing live-connection indicator remains a separate state,
+  with `Reconnecting…` during SignalR recovery and `Offline` only after the live
+  connection fails or closes.
+- **Prerequisites:** OPS-2 is deployed; the Production enrichment service is
+  optional, and no server gameplay, rules, parity, persistence or endpoint
+  behavior is in scope.
+- **Implemented:** Production suppresses the optional-enrichment header badge;
+  Development keeps a responsive, sanitized diagnostic label. Live state maps
+  SignalR transport to `Connecting…`, `Reconnecting…`, `Connected live`,
+  `Polling` and `Offline`; at-home authentication now reports polling rather
+  than an artificial offline state. Event-detail enrichment explanations no
+  longer describe model unavailability as the game being offline.
+- **Verification (2026-12-07):** full web suite **66 passed / 9 expected skips /
+  0 failed**; Vue production build and `git diff --check` passed. Isolated
+  rendered checks at 1280px and 390px had no horizontal overflow with the long
+  Development diagnostic, and the Production render showed no enrichment badge
+  while its separate connection badge could show `Offline`.
+- **Limitations / next action:** no Production deployment, commit or push was
+  performed. Designer reviews the uncommitted client-only slice, including the
+  existing S6-5 handoff that remains pending.
+
 ### OPS-2 - Production gameplay for the operator account only (2026-12-07)
 
 - **PR review remediation (2026-12-07):** Restrict autonomous
@@ -345,8 +371,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **S6-5 private journal/cursor and reconnect locally verified for designer review (2026-12-07):** server 741/741 in three consecutive runs, SQL/crash 59/59, web 63 passed/9 skipped, Vue build, EF drift, `git diff --check`, safe-load tool build and frozen parity SHA passed. No migration, deployment, commit, push or live load was performed. |
-| Active implementation | **None - S6-5 is ready for designer review (2026-12-07).** Bounded completed scope: S6-4/OPS-2 status follow-ups, 3/10/200 concurrency measurement and S6-4b design recommendation, a non-executing safe live-S1 workflow/tool, and D7/D8 SQL journal/cursor/reconnect. Frozen gameplay, Arm 3, rules/fingerprints, ECON-3b, diary pacing off, one replica, two Raiders/world and the global S6-4b limit remain unchanged. |
+| Last verified step | **UI-1 truthful enrichment and connection status locally verified for designer review (2026-12-07):** full web suite 66 passed/9 expected skips, Vue production build, `git diff --check`, and isolated 1280px/390px overflow checks passed. No server gameplay change, deployment, commit or push occurred. S6-5 remains separately verified and pending review. |
+| Active implementation | **None - UI-1 is locally verified and stopped for designer review (2026-12-07).** Production hides optional-enrichment status, Development retains a sanitized diagnostic, and the independent live-connection badge now reports only transport state. No server gameplay, rules, parity, persistence or endpoint behavior changed. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -365,9 +391,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer reviews the local S6-5 change/report. After approval, schedule its protected migration/release separately, then implement S6-4b before any 200/500 claim or wider access. The safe live-S1 workflow exists but was not run. |
+| Next proposed step | Designer reviews the uncommitted UI-1 client slice, then returns to the separate local S6-5 review. After S6-5 approval, schedule its protected migration/release separately, then implement S6-4b before any 200/500 claim or wider access. The safe live-S1 workflow exists but was not run. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Designer reviews [S6-5-report.md](S6-5-report.md). Do not commit, push, migrate, deploy or change the live Gameplay mode from this handoff. The 200 cap, one replica, two-Raider maximum and S6-4b exclusion remain frozen. |
+| Next action | Designer reviews UI-1, then [S6-5-report.md](S6-5-report.md). Do not commit, push, migrate, deploy or change the live Gameplay mode from this handoff. The 200 cap, one replica, two-Raider maximum and S6-4b exclusion remain frozen. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

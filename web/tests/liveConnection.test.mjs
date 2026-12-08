@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from '../src/liveConnection.ts'
+import { clearLiveWarning, liveClosedMessage, liveConnectionLabel, liveConnectionTone, stopOwnedConnection } from '../src/liveConnection.ts'
+
+test('live connection labels reflect transport state rather than AI enrichment', () => {
+  assert.equal(liveConnectionLabel('Connecting'), 'Connecting…')
+  assert.equal(liveConnectionLabel('Reconnecting - polling'), 'Reconnecting…')
+  assert.equal(liveConnectionLabel('Connected live'), 'Connected live')
+  assert.equal(liveConnectionLabel('Disconnected - polling'), 'Offline')
+  assert.equal(liveConnectionLabel('At home - polling'), 'Polling')
+  assert.equal(liveConnectionTone('Reconnecting - polling'), 'reconnecting')
+  assert.equal(liveConnectionTone('Disconnected - polling'), 'offline')
+})
 
 test('intentional stop releases ownership before the close callback', async () => {
   let warning = ''

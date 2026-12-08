@@ -338,6 +338,22 @@ test('real session and health handling transitions Off to live gameplay and back
   assert.ok(h.session.value)
 })
 
+test('an authenticated Raider at home shows polling instead of an artificial offline state', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState({
+    ...identity('Everyone', true),
+    projection: {
+      ...identity('Everyone', true).projection,
+      serverTime: new Date().toISOString(),
+      comms: [],
+    },
+  })
+  await h.restoreHandler()
+  assert.equal(h.transport.value, 'At home - polling')
+  assert.equal(h.connections.length, 0)
+})
+
 test('a successful in-flight projection cannot return after revocation and regrant', async () => {
   const h = realHarness()
   h.setMode('Everyone')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, journalCategories, loadJournalCursor, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, saveJournalCursor, serverTickProgressPercent } from '../src/journal.ts'
+import { diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, journalCategories, loadJournalCursor, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, saveJournalCursor, serverTickProgressPercent } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -16,7 +16,30 @@ test('narration badges distinguish authored content from accepted AI without tre
   assert.match(enrichmentExplanation('Expired'), /became stale/)
   assert.match(enrichmentExplanation('FutureStatus'), /Unrecognized.*FutureStatus/)
   assert.match(enrichmentExplanation('NotRequested', 'LiveBudgetBusy'), /avoid an inference backlog/)
-  assert.match(enrichmentExplanation('NotRequested', 'ModelUnavailable'), /Live AI is offline.*restart the backend/)
+  assert.match(enrichmentExplanation('NotRequested', 'ModelUnavailable'), /Live AI enrichment is unavailable.*restart the backend/)
+})
+
+test('enrichment status is hidden outside Development and never calls unavailability offline', () => {
+  const unavailable = {
+    generator: 'Phi-3.5 Mini',
+    available: false,
+    mode: 'Offline (Template Fallback)',
+  }
+  assert.equal(enrichmentHeaderLabel('PRODUCTION', unavailable), null)
+  assert.equal(enrichmentHeaderLabel('LIVETESTING', unavailable), null)
+  assert.equal(
+    enrichmentHeaderLabel('Development', unavailable),
+    'AI enrichment: Phi-3.5 Mini / unavailable (Template Fallback)',
+  )
+  assert.doesNotMatch(enrichmentHeaderLabel('Development', unavailable), /\boffline\b/i)
+  assert.equal(
+    enrichmentHeaderLabel('DEVELOPMENT', {
+      generator: 'Phi-3.5 Mini',
+      available: true,
+      mode: 'Local model',
+    }),
+    'AI enrichment: Phi-3.5 Mini / Local model',
+  )
 })
 
 test('diary badges coexist with hub and actual encounter categories and drive the same filters', () => {
