@@ -3,12 +3,14 @@
 **Status:** Design and cost review only. No code, configuration, infrastructure,
 rules, balance, pacing or production behavior is changed or authorized.
 
-**Decision needed:** choose whether live enrichment should proceed to a
-hosted-model spike after diary pacing P4, continue only with templates, or be
-rejected. The recommended path is a gated hosted `gpt-4.1-nano` spike in
-Microsoft Foundry with templates as the permanent automatic fallback. CPU
-Phi-3.5 in a separate Container App is not recommended for production scale on
-the available evidence.
+**Decision status (updated 2026-12-07):** the designer has promoted AI
+narration to a core pillar. The model, budget and delivery recommendation now
+lives in [AI-2 hosted AI Narrator design](AI-2-narrator-design.md). This
+options document remains the source for the existing architecture, measured
+Phi-3.5 baseline, P4 volume math, rate/cost comparisons and cited sources.
+Templates remain the permanent automatic fallback, and CPU Phi-3.5 in a
+separate Container App is not recommended for production scale on the
+available evidence.
 
 Prices are USD estimates accessed on **2026-12-07**. They are planning
 estimates, not Azure quotes. The hosted model assumptions use a 30-day month,
@@ -374,23 +376,34 @@ risk but does not solve the live variety objective.
 
 ## 4. Recommendation
 
-### Hosting and model decision
+### Narrator design is the current recommendation
 
-Proceed, only after P4 and designer approval, with:
+Do not use the historical 60-attempt Tier 1-only option below as the product
+target. The designer direction now makes P4-scale AI narration a core pillar.
+Use [AI-2 hosted AI Narrator design](AI-2-narrator-design.md) for:
 
-1. a hosted pay-as-you-go `gpt-4.1-nano` spike in Microsoft Foundry;
-2. `Phi-4-mini` as the second low-cost benchmark;
-3. one request pipeline for both, with no simulation coupling; and
-4. templates as the default and permanent fallback.
+- the final normal/quality model tier;
+- the P4 400-800 unit population and 800-attempt/Raider/day hard cap;
+- per-Raider memory, callbacks, running bits and anti-repetition;
+- blind 20-packet model evaluation and the full-prose appendix;
+- factual/privacy/safety validation and the AI-3 through AI-6 delivery plan.
+
+The evidence and mechanics below remain reusable:
+
+1. benchmark hosted `gpt-4.1-nano` and `Phi-4-mini` through one decoupled
+   request pipeline;
+2. retain the listed Phi-3.5 measurements as a self-hosted baseline;
+3. keep templates as the immediate and permanent automatic fallback; and
+4. never couple a model response to simulation mutation.
 
 Do not choose the CPU Container App for production from present evidence.
-Retain it only as an optional privacy/portability benchmark for the 1-Raider
-case.
 
-### Which entries receive enrichment
+### Historical first-spike priority group
 
-Enrich **material Tier 1 moments only**, not every visible line or routine
-thread update. Start with these priority groups:
+The original low-risk spike prioritized these material Tier 1 moments. They
+remain useful canary coverage and prioritization, but the narrator design's
+P4-selected Tier 1 plus asides target supersedes this as the final eligibility
+set:
 
 1. `Downed`, `KnockedOut`, `Extracted`, `DeadlineExpired`;
 2. `RobotCombatStarted`, `RobotDefeated`, `RobotEscaped`,
@@ -401,7 +414,7 @@ thread update. Start with these priority groups:
 5. `EncounterResolved` and a new-location `Arrived` only if Tier 1 membership
    survives P4.
 
-Exclude:
+The historical first spike excluded:
 
 - routine `AreaDiary`, `Travel`, `Search`, `AreaActivityStarted`,
   `PersonalityChanged` and Hub ticks from hosted generation in the first
@@ -411,13 +424,14 @@ Exclude:
 - AAR and item appraisal text until the privacy/minimization contract is
   separately approved.
 
-This is a presentation prioritization, not a change to
+That was a presentation prioritization, not a change to
 [DiaryEventRouting.cs](../server/AFKRaiders.Server/Domain/DiaryEventRouting.cs)
 or the P4 material/non-material decision.
 
-### Per-Raider budget
+### Historical 60-attempt budget scenario
 
-Set a hard daily cap of **60 hosted model attempts per Raider, UTC day**,
+The previous conservative option used a hard daily cap of **60 hosted model
+attempts per Raider, UTC day**,
 including requests that time out, are throttled, are content-filtered or are
 rejected. At 200 Raiders this is no more than 12,000 attempts/day before
 application-output caching. The cap costs about **$17.28/month at 200 Raiders**
@@ -434,10 +448,9 @@ Within that cap:
 - if the daily or global budget is exhausted, return the authored line and
   record the budget reason.
 
-The actual 60/day choice should be treated as an experimental product budget
-and tuned after acceptance/variety measurement. It is intentionally far below
-the P4 150-350 aside target; AI is a selective enhancement, not a requirement
-for every aside.
+Keep this table as a low-budget comparison. It is intentionally far below the
+P4 400-800 combined target and is superseded by the narrator design's
+recommended cap. AI is now a product pillar, not a selective enhancement.
 
 ### Caching
 
@@ -537,13 +550,16 @@ denominator, privacy class, and event priority:
 2. **Run P4 diary pacing.** Decide which 250-450 factual entries and 150-350
    asides remain visible, and which events are Tier 1 versus thread/details.
    Record actual 24-hour counts, not only targets.
-3. **Approve AI-2 policy.** Confirm hosted provider, Tier 1 eligibility,
-   60-attempt budget, privacy minimization, Regional/Data Zone versus Global
-   processing and safety/tone acceptance thresholds.
-4. **Run an offline design spike:** compare `gpt-4.1-nano`, `Phi-4-mini` and
-   authored fallback on a review set. Report prompt/input/output tokens,
-   p50/p95 latency, rejection/fallback rate, recent-repeat rate, factual
-   violations, `A.R.C.` spelling, consumer-safety blocks and hardware/region.
+3. **Approve the narrator policy.** Resolve the open questions in
+   [AI-2 hosted AI Narrator design](AI-2-narrator-design.md), including the
+   normal/quality model tier, P4 eligibility, per-Raider cap, privacy
+   minimization, Regional/Data Zone versus Global processing and
+   safety/tone acceptance thresholds.
+4. **Run an offline design spike:** compare `gpt-4.1-nano`, `Phi-4-mini`,
+   `gpt-4.1`, measured Phi-3.5 and authored fallback on the same blind 20
+   fact packets. Report prompt/input/output tokens, p50/p95 latency,
+   rejection/fallback rate, recent-repeat rate, factual violations, `A.R.C.`
+   spelling, consumer-safety blocks and hardware/region.
 5. **Implement a disabled hosted adapter behind a presentation-only feature
    flag.** Add no simulation behavior. Keep deterministic tests on the template
    provider.
@@ -551,9 +567,10 @@ denominator, privacy class, and event priority:
    429, timeout, stale-event, queue-full, identity failure, restart and
    reconnect behavior. The 200-Raider production claim also remains dependent on
    S6-4b multi-world topology.
-7. **Enable a designer-only canary** with the 60/day cap and automatic
-   fallback. Measure several multi-day samples; do not infer quality from one
-   fixed prompt.
+7. **Enable a designer-only canary** with the approved narrator cap and
+   automatic fallback. The proposed P4 ceiling is 800 attempts/Raider/day
+   including at most four quality-tier calls. Measure several multi-day
+   samples; do not infer quality from one fixed prompt.
 8. **Review and decide rollout.** Only then widen by account or population.
 
 If P4 is not approved or misses the target, use the measured P3/production
@@ -562,16 +579,15 @@ rows per Raider.
 
 ## 6. Review decisions
 
-This document stops for designer review. The decisions requested are:
+The options and arithmetic review is complete, but the implementation decision
+now belongs to [AI-2 hosted AI Narrator design](AI-2-narrator-design.md).
+Review that document's open questions for model tier, 800-attempt P4 ceiling,
+shared-versus-recipient prose, memory retention, processing geography, blind
+sample thresholds and AI-3 through AI-6 ordering.
 
-- approve `gpt-4.1-nano` as the primary hosted spike model;
-- approve or reject Tier 1-only eligibility;
-- approve the 60 hosted attempts/Raider/day cap;
-- require Regional/Data Zone or permit Global Standard processing;
-- keep AAR/private inventory on templates during the first hosted slice; and
-- authorize P4 first, then the disabled hosted spike.
-
-No code, configuration, infrastructure, commit or push is included.
+This options document no longer requests approval of the historical 60/day
+selective-enhancement choice. No code, configuration, infrastructure, model
+deployment, commit or push is included.
 
 ## Sources
 
