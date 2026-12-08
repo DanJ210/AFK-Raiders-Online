@@ -192,6 +192,21 @@ expose either in-memory environment without the approved private-ingress gate.
 
 The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it when ready. In-memory Development state is lost; SQL-configured durable state survives.
 
+## Offline narrator spike
+
+`NARRATOR-SPIKE` is a standalone blind evaluation tool, not a game-server or
+runtime integration. It uses synthetic N01-N20 fact packets, local catalog/lore
+files, six explicitly configured Foundry deployments, local Phi-3.5 and
+authored templates. It never reads live Production data and does not change
+rules, fingerprints or gameplay. See the
+[setup guide](docs/NARRATOR-SPIKE-setup.md) for exact Foundry portal, Entra
+keyless access and scoring steps.
+
+```powershell
+dotnet run --project tools\NarratorSpike\NarratorSpike.csproj -c Release -- --self-test
+dotnet run --project tools\NarratorSpike\NarratorSpike.csproj -c Release -- --config tools\NarratorSpike\narrator-spike.example.json --estimate
+```
+
 ## Combined artifact and private Azure live-test hosting
 
 OPS-1 packages the existing bounded game as one same-origin

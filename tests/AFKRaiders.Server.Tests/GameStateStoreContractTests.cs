@@ -138,6 +138,69 @@ public abstract class GameStateStoreContractTests
     }
 
     [Fact]
+    public void PrivateEventsDoNotAdvanceAfterRepeatingACommittedSource()
+    {
+        var store = CreateStore();
+        var original = Entry("event-deduplicated", sequence: 1, text: "committed");
+        using (var accountSeed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-deduplicated", "raider-deduplicated",
+                "token-deduplicated", "raider-deduplicated"));
+            store.PrivateEvents.Upsert("raider-deduplicated", original);
+            accountSeed.Commit();
+        }
+
+        using (var repeat = store.BeginUnitOfWork(checkpoint: StorageCheckpoint.Events))
+        {
+            Assert.False(store.PrivateEvents.Upsert(
+                "raider-deduplicated",
+                original with { Sequence = 2 }));
+            repeat.Commit();
+        }
+
+        Assert.Equal(1, store.PrivateEvents.Count("raider-deduplicated"));
+        Assert.Equal(1, store.PrivateEvents.Cursor("raider-deduplicated").LastSequence);
+        Assert.Equal(1, Assert.Single(store.PrivateEvents.Page(
+            "raider-deduplicated", sinceSequence: 0, limit: 200).Entries).Sequence);
+    }
+
+    [Fact]
+    public void PrivateEventPagingExcludesSupersededCommittedSourcesBeforeTheLimit()
+    {
+        var store = CreateStore();
+        using (var seed = store.BeginUnitOfWork())
+        {
+            store.Accounts.Add(new AccountRecord(
+                "account-paging", "raider-paging", "token-paging", "raider-paging"));
+            for (var sequence = 1; sequence <= 300; sequence++)
+                store.PrivateEvents.Upsert(
+                    "raider-paging",
+                    Entry($"event-{sequence}", sequence, $"event {sequence}"));
+            seed.Commit();
+        }
+
+        store.PrivateEvents.Upsert(
+            "raider-paging",
+            Entry("event-1", 301, "enriched event 1"));
+
+        var page = store.PrivateEvents.Page(
+            "raider-paging", sinceSequence: 0, limit: 200);
+        var reset = store.PrivateEvents.Page(
+            "raider-paging", sinceSequence: null, limit: 200);
+
+        Assert.Equal(200, page.Entries.Count);
+        Assert.Equal(
+            Enumerable.Range(2, 200).Select(value => (long)value),
+            page.Entries.Select(entry => entry.Sequence));
+        Assert.Equal(201, page.NextSequence);
+        Assert.True(page.HasMore);
+        Assert.Equal("initial_snapshot", reset.SnapshotReset);
+        Assert.Equal(page.Entries, reset.Entries);
+        Assert.Equal(page.NextSequence, reset.NextSequence);
+    }
+
+    [Fact]
     public void PrivateEventReconnectHonorsGapsAndExplicitRetentionReset()
     {
         var store = CreateStore();

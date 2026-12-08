@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import {
   enrichmentHeaderLabel,
-  loadJournalCursor,
   mergeJournal,
-  saveJournalCursor,
   serverTickProgressPercent,
 } from './journal'
 import {
@@ -259,6 +257,8 @@ let gameplayEpoch = 0
 let sessionRefreshSequence = 0
 let sessionMetadataStale = false
 let journalSyncInFlight = false
+let journalConsumerKey: string | null = null
+let journalCursor: number | null = null
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 let displayTimer: ReturnType<typeof setInterval> | undefined
 
@@ -377,6 +377,8 @@ function clearSession(_targetSlot?: string, message?: string) {
   handlerProjection.value = null
   projection.value = null
   journalEntries.value = []
+  journalConsumerKey = null
+  journalCursor = null
   readyUpIntent = null
   void stopOwnedConnection(connection, () => {
     connection = null
@@ -589,23 +591,30 @@ async function syncPrivateJournal(access: HandlerAccess) {
     || !accountId.value) return
   journalSyncInFlight = true
   try {
-    let cursor = loadJournalCursor(localStorage, accountId.value)
+    const consumerKey = `${accountId.value}:${access.sessionKey}`
+    if (journalConsumerKey !== consumerKey) {
+      journalConsumerKey = consumerKey
+      journalCursor = null
+      journalEntries.value = []
+    }
+    let cursor = journalCursor
     while (session.value?.sessionKey === access.sessionKey && gameplayEnabled.value) {
       const query = cursor === null ? '' : `?sinceSequence=${encodeURIComponent(cursor)}&limit=200`
       const page = await request<PagedCommsResponse>(
         `/api/dev/handler/comms${query}`, access)
       if (page.snapshotReset) {
         if (page.snapshot) acceptProjection(page.snapshot, access, false)
-        journalEntries.value = page.snapshot?.fullJournal
-          ? mergeJournal([], page.snapshot.fullJournal)
-          : []
-        cursor = page.cursor?.lastSequence ?? page.nextSequence
+        journalEntries.value = mergeJournal(
+          [],
+          page.snapshot?.fullJournal ?? page.entries,
+        )
+        cursor = page.nextSequence
       } else {
         journalEntries.value = mergeJournal(journalEntries.value, page.entries)
         cursor = page.nextSequence
       }
-      saveJournalCursor(localStorage, accountId.value, cursor)
-      if (!page.hasMore || page.snapshotReset) break
+      journalCursor = cursor
+      if (!page.hasMore) break
     }
   } catch (cause) {
     if (session.value?.sessionKey === access.sessionKey)
@@ -632,7 +641,7 @@ function acceptProjection(
 
   if (value.fullJournal && value.fullJournal.length > 0) {
     journalEntries.value = mergeJournal(journalEntries.value, value.fullJournal)
-  } else {
+  } else if (journalEntries.value.length === 0) {
     const fallbackEvents = [
       ...(value.comms ?? []).map((e, idx) => ({
         sequence: idx + 1,
@@ -653,7 +662,7 @@ function acceptProjection(
         text: e.text
       }))
     ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    journalEntries.value = fallbackEvents
+    journalEntries.value = mergeJournal(journalEntries.value, fallbackEvents)
   }
   if (syncJournal && typeof syncPrivateJournal === 'function')
     void syncPrivateJournal(access)
@@ -680,6 +689,8 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     handlerProjection.value = null
     projection.value = null
     journalEntries.value = []
+    journalConsumerKey = null
+    journalCursor = null
     readyUpIntent = null
     aiStatus.value = null
     void stopOwnedConnection(connection, () => {

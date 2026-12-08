@@ -2,17 +2,50 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
+
+### NARRATOR-SPIKE - blind offline model sample (2026-12-08)
+
+- **Status:** Locally verified and stopped uncommitted for the designer's
+  deployment/run/scoring; docs and standalone evaluation tool only.
+- **Decision authority:** Designer approved the AI-2 answers as
+  [Designer rulings 2026-12-08](AI-2-narrator-design.md#6-designer-rulings-2026-12-08).
+- **Bounded scope:** exact Foundry portal/keyless setup, six hosted candidates,
+  local Phi-3.5 and template controls, Appendix A packets, a 20-entry single-
+  Raider sequence, deterministic validators, blinded Markdown review and a
+  separately sealed key/metrics file.
+- **Prerequisites:** no deployed Foundry models exist in this repository task;
+  the designer deploys and runs after the artifacts are complete. The tool
+  must use sanitized offline packets and never contact game endpoints.
+- **Unresolved decisions:** none for this spike. Provider availability, quota
+  and live production privacy remain explicit deployment-time checks.
+- **Implemented:** [NARRATOR-SPIKE-setup.md](NARRATOR-SPIKE-setup.md) records
+  exact Foundry portal deployment, Global Standard, Entra `Cognitive Services
+  User`, keyless token, local Phi-3.5 and cents-level run steps.
+  [NarratorSpike](../tools/NarratorSpike) reads the versioned online catalogs,
+  builds N01-N20 plus N20's four trait variants and S01-S20, calls only
+  explicitly configured deployments, validates facts/`A.R.C.`/proper nouns/
+  safety/length and writes blinded Markdown/CSV plus a sealed key with metrics.
+- **Verification (2026-12-08):** Release build passed with 0 warnings/errors;
+  the self-test verified 23 blind cases, 20 consecutive cases, prompt guide
+  loading, all template validators and blinded output generation. No hosted
+  call was made. The no-cache planning estimate was **$0.5531**.
+- **Limitations / next action:** designer deploys the six named candidates,
+  supplies a local Phi directory, runs the tool, scores the blind files and
+  opens the sealed key only after scoring. No production integration is
+  authorized.
 
 ### AI-2b - AI Narrator design (2026-12-07)
 
-- **Status:** Design complete; stopped uncommitted for designer review.
+- **Status:** Designer-approved offline design baseline (2026-12-08); the
+  separate NARRATOR-SPIKE artifacts are locally verified.
 - **Decision authority:** AI narration is a core pillar. A hosted model
   smarter than the measured Phi-3.5 baseline should write P4-authorized
   prose; templates are immediate automatic fallback, not the product target.
 - **Bounded scope:** narrator architecture, fact packets, owner-private memory,
   callbacks/running bits, anti-repetition, safety/factual validation, hosted
-  model evaluation, P4-scale costs and the AI-3 through AI-6 delivery plan.
+  model evaluation, P4-scale costs and the `NARRATOR-3` through `NARRATOR-6`
+  delivery plan.
   No code, config, infrastructure, secrets, gameplay authority, rules,
   fingerprints or balance harness changes are authorized.
 - **Dependencies:** P4 must define and measure the final visible Tier 1/aside
@@ -21,7 +54,8 @@ Last updated: 2026-12-07
   defines fact packets, trait/mood voice, short/long-term S6 SQL memory,
   callback and anti-repetition lifecycles, factual/privacy/safety validation,
   asynchronous fallback, hosted normal/quality model evaluation, the P4
-  400-800 unit and 1/20/200/1,000 Raider cost tables, the AI-3 through AI-6
+  400-800 unit and 1/20/200/1,000 Raider cost tables, the `NARRATOR-3` through
+  `NARRATOR-6`
   delivery plan, measurements and the 20-packet blind appendix. The
   [AI-2 options document](AI-2-enrichment-options.md) preserves its existing
   architecture/cost sources but now points recommendation decisions to the
@@ -30,9 +64,8 @@ Last updated: 2026-12-07
   documents resolve; editor diagnostics and `git diff --check` passed.
   No model calls, prose benchmark, deployment, code, config, infrastructure,
   secret, rules, fingerprint or balance-harness change occurred.
-- **Next action:** designer answers the open model/cap/privacy/memory/P4
-  questions and approves or revises the design. Do not begin AI-3 before that
-  review and the P4/S6-5 dependencies.
+- **Next action:** designer deploys/runs/scores the isolated NARRATOR-SPIKE.
+  Do not begin NARRATOR-3 before review and the P4/S6-5 dependencies.
 
 ### UI-1 - Truthful Production enrichment and connection status (2026-12-07)
 
@@ -182,9 +215,34 @@ Last updated: 2026-12-07
 
 ### S6-5 - Private event journal/cursor and reconnect (verified 2026-12-07)
 
-- **Status:** Implemented and locally verified; stopped for designer review. This slice implements the D7/D8
+- **Status:** Implemented and locally verified; PR-review remediation is **Verified**. This slice implements the D7/D8
   private outbox/cursor/reconnect behavior and keeps S6-4b multi-world changes,
   Gameplay mode, rules and balance out of scope.
+- **Active review scope (2026-12-08):** resolve the active PR's eleven unresolved
+  comments covering durable journal deduplication/paging/retention, atomic Hub
+  activity persistence, per-consumer cursor buffering, workflow input safety
+  and the S6-4b live-load isolation gate. No migration, deployment, gameplay,
+  rules-version or balance change is authorized.
+- **Review prerequisites:** the existing S6-5 local implementation, S6-3/S6-4
+  SQL contracts and the frozen S6-4b prerequisite remain authoritative.
+- **Unresolved decisions:** none for this remediation. The existing production
+  `AllowList` mode means the protected live-S1 workload must refuse to run
+  until a separately approved isolation prerequisite is satisfied.
+- **Review verification (2026-12-08):** affected server contracts **15/15**;
+  full SQL integration/crash suite **65/65**; web **67 passed / 9 expected
+  skips**; Vue production build, isolated live-S1 tool build, editor diagnostics
+  and `git diff --check` passed. The monolithic server baseline was not awaited
+  to completion because its unrelated parity cohorts include multi-minute cases
+  on this machine; the changed contracts and full SQL/server-edge coverage were
+  run directly.
+- **Review outcome:** reset snapshots replay bounded retained pages; per-tab
+  cursors stay paired with their applied buffer; committed sources do not
+  redeliver; SQL counts/paging avoid full payload reads and pre-limit
+  supersession; Home events and retention copies persist atomically; retained
+  account reprovisioning clears prior journal state; workflow input and SQL
+  transaction/live-isolation prerequisites are enforced.
+- **Next action:** resolve the eleven addressed review threads, then resume the
+  separate designer review/commit decision. No migration or deployment occurred.
 - **Implemented follow-up:** release/live facts are corrected; 3/10/200
   in-memory and SQL queue waits are measured; the bounded-shard recommendation
   is documented; the safe live-S1 workflow/tool exists but was not run.
@@ -401,8 +459,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **AI-2b hosted AI Narrator design completed for designer review (2026-12-07):** the new design links to the preserved AI-2 options/cost basis, covers P4-scale model tiers, S6 SQL memory, anti-repetition, factual/privacy/safety fallback, model evaluation, delivery and open decisions. All local links, editor diagnostics and `git diff --check` passed. No model call, code/config/infrastructure/secret, gameplay, deployment, commit or push occurred. UI-1 remains separately verified and pending review. |
-| Active implementation | **None - AI-2b is complete and stopped for designer review (2026-12-07).** The narrator proposal is documentation-only and does not authorize AI-3 implementation, hosted deployment or gameplay authority. P4 final eligibility and S6-5 durable private journal remain prerequisites. |
+| Last verified step | **NARRATOR-SPIKE completed locally (2026-12-08):** the designer rulings, exact Foundry/Entra setup, six-model offline tool, Phi/template controls, 23 blind cases, 20-entry sequence, deterministic validators and blinded review/sealed metrics outputs are implemented. Release build passed with 0 warnings/errors, self-test passed and the no-cache estimate was $0.5531. No hosted call, secret, game-server/rules/fingerprint change, deployment, commit or push occurred. |
+| Active implementation | **None - S6-5 PR-review remediation is verified and stopped (2026-12-08).** NARRATOR-SPIKE is complete and stopped for the designer's independent deployment/run/scoring. No migration, deployment, gameplay/rules/balance decision or S6-4b scope changed. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -421,9 +479,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer reviews AI-2b, then the separate UI-1 and local S6-5 review queue. After P4 and S6-5 are approved, the narrator's disabled AI-3 spike can be reconsidered; S6-5 migration remains separate, and S6-4b must land before any 200/500 claim or wider gameplay access. The safe live-S1 workflow exists but was not run. |
+| Next proposed step | Complete the separate S6-5 review remediation. In parallel, the designer may deploy and run the isolated NARRATOR-SPIKE, score the blind artifacts, and unseal metrics. Runtime NARRATOR-3 remains separately gated by P4 and S6-5; S6-4b must land before any 200/500 claim or wider gameplay access. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Designer reviews [AI-2-narrator-design.md](AI-2-narrator-design.md), then resumes the separate UI-1 and [S6-5-report.md](S6-5-report.md) review queue. Do not commit, push, call hosted models, provision, migrate, deploy or change the live Gameplay mode from this handoff. The 200 cap, one replica, two-Raider maximum and S6-4b exclusion remain frozen. |
+| Next action | Resume the separately active S6-5 review work. For NARRATOR-SPIKE, stop after handoff: the designer follows [NARRATOR-SPIKE-setup.md](NARRATOR-SPIKE-setup.md), deploys/runs/scores and keeps `NARRATOR-3` disabled. Do not commit, push, provision, migrate, call live game data or change the live Gameplay mode from this narrator handoff. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

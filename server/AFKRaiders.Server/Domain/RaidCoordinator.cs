@@ -853,8 +853,7 @@ public sealed class RaidCoordinator
             PrepareUncompletedHomeVisits();
             ProcessDueErrands(nextAdmissionAt);
             TryCloseAutonomousWorld(nextAdmissionAt);
-            RecordHubActivities(nextAdmissionAt);
-            RecordHomeReadiness(nextAdmissionAt);
+            RecordCommittedHomeEvents(nextAdmissionAt);
             AdmitEligibleRaiders(nextAdmissionAt, revisions);
             AdvancePacedPresentation(nextAdmissionAt);
             nextAdmissionAt += AdmissionPulse;
@@ -864,8 +863,7 @@ public sealed class RaidCoordinator
         PrepareUncompletedHomeVisits();
         ProcessDueErrands(now);
         TryCloseAutonomousWorld(now);
-        RecordHubActivities(now);
-        RecordHomeReadiness(now);
+        RecordCommittedHomeEvents(now);
         AdvancePacedPresentation(now);
         return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
     }
@@ -2360,6 +2358,7 @@ public sealed class RaidCoordinator
                         handler.DiaryPacing?.TouchThreadLog(sourceEventId, "HubActivity", activityAt);
                     }
                 }
+
                 else
                 {
                     AddJournalEntry(handler, null, activityAt, "HubActivity", "Hub", flavor,
@@ -2368,6 +2367,31 @@ public sealed class RaidCoordinator
                 }
             }
         }
+    }
+
+    private void RecordCommittedHomeEvents(DateTimeOffset at)
+    {
+        if (!pacingEnabled
+            && !handlers.All().Any(handler =>
+                handler.IsHome
+                && (handler.NextHubActivityAt is { } activityAt && activityAt <= at
+                    || !handler.HomeReadinessLogged
+                    && handler.HomeAvailableAt is { } readyAt
+                    && readyAt <= at)))
+            return;
+        if (stateStore is not IDurableJournalStore)
+        {
+            RecordHubActivities(at);
+            RecordHomeReadiness(at);
+            return;
+        }
+        InTransaction(
+            () =>
+            {
+                RecordHubActivities(at);
+                RecordHomeReadiness(at);
+            },
+            checkpoint: StorageCheckpoint.Events | StorageCheckpoint.RaiderState);
     }
 
     private void AdvancePacedPresentation(DateTimeOffset at)
@@ -2914,7 +2938,18 @@ public sealed class RaidCoordinator
     public int CleanupPrivateEventRetention()
     {
         lock (gate)
-            return privateEvents.Prune(time.GetUtcNow().AddDays(-30));
+        {
+            var cutoffUtc = time.GetUtcNow().AddDays(-30);
+            return InTransaction(
+                () =>
+                {
+                    var removed = privateEvents.Prune(cutoffUtc);
+                    foreach (var handler in handlers.All())
+                        handler.Events.RemoveAll(entry => entry.At <= cutoffUtc);
+                    return removed;
+                },
+                checkpoint: StorageCheckpoint.Events | StorageCheckpoint.RaiderState);
+        }
     }
 
     public PagedCommsResponse GetHandlerComms(

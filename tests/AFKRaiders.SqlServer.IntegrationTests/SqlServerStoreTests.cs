@@ -502,6 +502,11 @@ public sealed class SqlServerCrashRestartTests
         var originalRaiderId = original.RaiderId;
         await using (var database = factory.CreateDbContext())
             await AlphaResetOperations.ResetGameStateAsync(database, keepAccounts: true);
+        await using (var resetCheck = factory.CreateDbContext())
+        {
+            Assert.Empty(await resetCheck.PrivateEventOutbox.AsNoTracking().ToListAsync());
+            Assert.Empty(await resetCheck.PrivateEventCursors.AsNoTracking().ToListAsync());
+        }
 
         var restartedStore = new SqlGameStateStore(factory);
         var restarted = new RaidCoordinator(
@@ -519,6 +524,9 @@ public sealed class SqlServerCrashRestartTests
         Assert.Single(await check.RaiderStates.AsNoTracking().ToListAsync());
         Assert.Single(await check.BalanceStates.AsNoTracking().ToListAsync());
         Assert.Single(await check.InventoryStates.AsNoTracking().ToListAsync());
+        Assert.Equal(
+            restored.RaiderId,
+            (await check.PrivateEventCursors.AsNoTracking().SingleAsync()).RaiderId);
     }
 
     [Fact]
@@ -534,6 +542,11 @@ public sealed class SqlServerCrashRestartTests
         first.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
         await using (var database = factory.CreateDbContext())
             await AlphaResetOperations.ResetGameStateAsync(database, keepAccounts: true);
+        await using (var resetCheck = factory.CreateDbContext())
+        {
+            Assert.Empty(await resetCheck.PrivateEventOutbox.AsNoTracking().ToListAsync());
+            Assert.Empty(await resetCheck.PrivateEventCursors.AsNoTracking().ToListAsync());
+        }
 
         var restarted = new RaidCoordinator(
             clock, null, null, null, false, null, null, null,
@@ -546,6 +559,10 @@ public sealed class SqlServerCrashRestartTests
         Assert.NotEqual(account.RaiderId, recovered.RaiderId);
         Assert.NotEmpty(restarted.GetIdentityAccessToken(
             recovered.AccountId, recovered.SessionGeneration));
+        await using var check = factory.CreateDbContext();
+        Assert.Equal(
+            recovered.RaiderId,
+            (await check.PrivateEventCursors.AsNoTracking().SingleAsync()).RaiderId);
     }
 
     [Fact]
@@ -710,6 +727,59 @@ public sealed class SqlServerCrashRestartTests
         Assert.False(projection.DutyEnabled);
         Assert.False(projection.IsHome);
         Assert.NotNull(projection.CurrentRaidId);
+    }
+
+    [Fact]
+    public void RestartPreservesCommittedHubActivityAndHomeReadiness()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var first = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.SetDuty(enrolled.AccessToken, false);
+
+        clock.Now += TimeSpan.FromMinutes(11);
+        first.AdvanceRaids();
+
+        var restarted = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var entries = restarted.GetHandlerComms(
+            enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries;
+
+        Assert.Contains(entries, entry => entry.Kind == "HubReady");
+        Assert.Contains(entries, entry => entry.Kind == "HubActivity");
+        Assert.Contains(
+            restarted.GetHandlerProjection(enrolled.AccessToken).Comms,
+            entry => entry.Kind is "HubReady" or "HubActivity");
+    }
+
+    [Fact]
+    public void RetentionPrunePersistsCopiedCommsRemoval()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var first = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var enrolled = first.EnrollHandler("raider-one");
+        first.SetDuty(enrolled.AccessToken, false);
+        clock.Now += TimeSpan.FromMinutes(11);
+        first.AdvanceRaids();
+        clock.Now += TimeSpan.FromDays(31);
+
+        Assert.True(first.CleanupPrivateEventRetention() > 0);
+
+        var restarted = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        Assert.Empty(restarted.GetHandlerProjection(enrolled.AccessToken).Comms);
     }
 
     [Fact]

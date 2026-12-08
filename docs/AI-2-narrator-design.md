@@ -1,7 +1,7 @@
 # AI-2b: hosted AI Narrator design
 
-**Status:** Design proposal for designer review. No model is selected for
-deployment, and no code, configuration, infrastructure, secret, gameplay,
+**Status:** Approved offline-evaluation baseline for `NARRATOR-SPIKE` on
+2026-12-08. No production model, runtime integration, gameplay authority,
 rules, fingerprint or balance-harness change is authorized.
 
 **Designer direction (2026-12-07):** AI narration is a core pillar of AFK
@@ -33,11 +33,11 @@ Recommended tiering:
 
 - **Normal Tier:** `gpt-4.1-nano` for all P4-selected Tier 1 reactions and
   scheduled Raider asides.
-- **Comparison Tier:** Foundry-hosted `Phi-4-mini` in the same blind spike;
-  benchmark it as an interchangeable normal-tier candidate, not as a hidden
-  second call in production.
-- **Quality Tier:** `gpt-4.1` for at most four rare moments per Raider-day,
-  such as a milestone, major return, memorable defeat or daily recap.
+- **Mini-class comparison:** `gpt-4.1-mini` in the same blind spike.
+- **Current complete tier-family comparison:** `gpt-5.4-nano`,
+  `gpt-5.4-mini` and `gpt-5.4`, the newest Foundry family with explicit
+  nano/mini/quality equivalents on the 2026-12-08 catalog check.
+- **Quality Tier:** `gpt-4.1` for approved milestones and the daily recap.
 - **Baseline:** self-hosted Phi-3.5 remains the measured control. Its 8.29s warm
   CPU result and 20.22-70.04s initialization do not satisfy the live production
   target, but it proves the existing fallback/upsert path and provides a
@@ -298,7 +298,7 @@ rollout. P4 must confirm the final event membership, especially:
   `ExtractionDecision` and `CrossedPaths`.
 
 P4 is a prerequisite, not a document reference that silently expands the
-existing Tier 1 set. Until it completes, AI-3 remains disabled and the options
+existing Tier 1 set. Until it completes, NARRATOR-3 remains disabled and the options
 document's P4 upper-bound math is only planning evidence.
 
 ## 2. Hard boundaries
@@ -408,8 +408,11 @@ timestamp or replays a settlement.
 | Tier | Model | Role | Evidence/measurement needed |
 |---|---|---|---|
 | Normal primary | `gpt-4.1-nano` | P4 Tier 1/asides; cheap hosted routing | preserve the options document's $0.10/M input, $0.40/M output and published Tier 1 quota; blind quality spike |
-| Normal comparison | Foundry `Phi-4-mini` | same packets and normal-tier fallback benchmark | preserve the options document's $0.075/M input, $0.30/M output estimate; confirm deployment availability and quota |
-| Quality | `gpt-4.1` | up to four milestones/recaps per Raider-day | higher-cost creative quality, instruction following and longer memory summary; exact deployment price and quota recheck before approval |
+| Mini-class comparison | `gpt-4.1-mini` | normal-tier quality/latency/cost comparison | benchmark the same packets and sequence |
+| Current normal | `gpt-5.4-nano` | latest complete-family nano comparison | confirm deployment availability, latency and current Global Standard rate |
+| Current mini | `gpt-5.4-mini` | latest complete-family mini comparison | confirm deployment availability, latency and current Global Standard rate |
+| Quality | `gpt-4.1` | approved milestones and one daily recap | higher-cost creative quality, instruction following and longer memory summary; exact deployment price and quota recheck before approval |
+| Current quality | `gpt-5.4` | current complete-family quality comparison | benchmark milestones, recaps and the fixed blind packets |
 | Measured baseline | self-hosted Phi-3.5 mini ONNX | quality/latency control, not recommended live production | existing 13.42s cold / 8.29s warm response and 20.22-70.04s initialization evidence |
 | Permanent control | authored templates | immediate fallback and repeat/quality control | zero incremental model cost; current finite variety is the product problem being measured |
 
@@ -432,13 +435,16 @@ content-filter and timeout rates.
 
 ### 3.3 Blind 20-packet sample
 
-Before enabling AI-3, run the same fixed 20 fact packets through:
+Before enabling NARRATOR-3, run the same fixed 20 fact packets through:
 
 1. `gpt-4.1-nano`;
-2. `Phi-4-mini`;
+2. `gpt-4.1-mini`;
 3. `gpt-4.1`;
-4. Phi-3.5;
-5. the selected authored fallback.
+4. `gpt-5.4-nano`;
+5. `gpt-5.4-mini`;
+6. `gpt-5.4`;
+7. Phi-3.5;
+8. the selected authored fallback.
 
 Order is randomized and model labels are withheld from the designers. The
 sample contains a balanced set of:
@@ -465,7 +471,7 @@ rhythm, overused frames and trait distinctness.
 
 No model-output appendix is prefilled by this design document. Generating those
 rows without an approved, identified deployment would falsely attribute prose
-to a model. Completing and reviewing Appendix A is an AI-3 release gate.
+to a model. Completing and reviewing Appendix A is a NARRATOR-3 release gate.
 
 ### 3.4 Existing P4 cost basis
 
@@ -488,7 +494,7 @@ The old options document's **60-attempt/day** row remains a valid low-budget
 scenario and should stay in that document as a cost reference:
 
 | Raiders at 60/day | Monthly `gpt-4.1-nano` |
-|---:|---:|
+|---|---:|
 | 1 | $0.086 |
 | 20 | $1.73 |
 | 200 | $17.28 |
@@ -500,28 +506,36 @@ the P4 population on templates.
 ### 3.5 Tiered production cost and rate planning
 
 For planning, use a hard **800 provider attempts per Raider per UTC day**
-ceiling so all P4 units can be attempted. Reserve at most **four quality-tier**
-attempts inside that ceiling; the remaining 796 maximum attempts use the normal
-tier. A similarity retry counts as an attempt. Rejected, timed-out, filtered and
-throttled attempts also consume the cap.
+ceiling so all P4 units can be attempted. The alpha canary is **200 normal plus
+one quality attempt per Raider per UTC day**. Approved milestones and the daily
+recap use quality calls inside the eventual 800-attempt ceiling; NARRATOR-3
+must define the measured quality subcap before wider enablement. A similarity
+retry counts as an attempt. Rejected, timed-out, filtered and throttled
+attempts also consume the cap.
 
 Quality-tier arithmetic is deliberately explicit and provisional:
 
 - quality request assumption: 900 input + 220 output tokens;
 - `gpt-4.1` planning price: `$2.00/M` input + `$8.00/M` output;
 - quality request: about **$0.00356**;
-- four quality requests/day: **$0.4272/Raider/month** at 30 days;
+- one daily quality recap: **$0.1068/Raider/month** at 30 days before any
+  separately eligible milestone;
 - normal request remains the options document's `gpt-4.1-nano`
   **$0.000048/request**.
 
-At the P4 low/high totals:
+The approved canary is 200 normal plus one quality attempt per day:
 
-| Raiders | Tiered monthly cost at 400-800 units/day |
-|---:|---:|
-| 1 | $1.00-$1.57 |
-| 20 | $19.95-$31.47 |
-| 200 | $199.49-$314.69 |
-| 1,000 | $997.44-$1,573.44 |
+| Raiders | Canary monthly cost |
+|---|---:|
+| 1 | $0.39 |
+| 20 | $7.90 |
+| 200 | $78.96 |
+| 1,000 | $394.80 |
+
+For the later 800-attempt ceiling, all-normal use is **$1.152/Raider/month**.
+Each normal request replaced by one quality request adds about
+**$0.10536/Raider/month**. The exact quality subcap is therefore a NARRATOR-3
+measurement and approval item, not an assumed four calls/day.
 
 The quality-tier price must be rechecked in the selected Azure region/offer
 before implementation. Taxes, networking, logs, Key Vault, application hosting,
@@ -530,9 +544,9 @@ options document.
 
 At 1,000 Raiders and P4's 800/day upper bound:
 
-- normal request average: about 553 req/min and 191k tokens/min if 796/day are
+- normal-only request average: about 556 req/min and 192k tokens/min if all
   normal;
-- quality request average: about 2.8 req/min and 3.1k tokens/min;
+- quality load depends on the approved milestone/daily quality subcap;
 - the cited `gpt-4.1-nano` Tier 1 quota of 5,000 RPM / 5,000,000 TPM fits the
   average comfortably;
 - the cited `gpt-4.1` Tier 1 quota of 1,000 RPM / 1,000,000 TPM also fits the
@@ -549,8 +563,8 @@ Recommend this canary sequence:
 
 1. 1 designer Raider: cap 200 normal attempts/day and 1 quality/day;
 2. after factual/variety evidence: 20 internal Raiders at the same cap;
-3. after P4/S6-4b load evidence: cap 800 normal-plus-quality attempts/day,
-   retaining the four-quality subcap;
+3. after P4/S6-4b load evidence: cap 800 normal-plus-quality attempts/day, with
+   a measured quality subcap approved by the NARRATOR-3 exit review;
 4. never exceed the cap merely because the provider accepts more;
 5. stop model calls after the cap and use the authored fallback.
 
@@ -561,7 +575,7 @@ and is counted per owner.
 
 ## 4. Delivery plan
 
-### AI-3 - fact packets, hosted adapter and fallback
+### NARRATOR-3 - fact packets, hosted adapter and fallback
 
 **Goal:** prove that hosted prose can update a single committed source without
 changing gameplay.
@@ -581,7 +595,7 @@ changing gameplay.
 **Exit:** 100% committed fact isolation; no gameplay/fingerprint change; blind
 sample accepted for designer review; no silent factual mismatch.
 
-### AI-4 - rolling and durable Raider memory
+### NARRATOR-4 - rolling and durable Raider memory
 
 **Goal:** continuity across entries, raids and reconnects.
 
@@ -594,7 +608,7 @@ sample accepted for designer review; no silent factual mismatch.
 **Exit:** memory is owner-only, bounded, prunable and restart-safe; S6-5
 reconnect/replay never regenerates or duplicates prose.
 
-### AI-5 - callbacks, running bits and anti-repetition
+### NARRATOR-5 - callbacks, running bits and anti-repetition
 
 **Goal:** make the chronicle feel personal without drifting from facts.
 
@@ -608,12 +622,12 @@ reconnect/replay never regenerates or duplicates prose.
 fabricated callback survives, and designer review confirms that trait voices
 are distinct rather than four costumes over one stock shape.
 
-### AI-6 - quality-tier milestones and daily recap
+### NARRATOR-6 - quality-tier milestones and daily recap
 
 **Goal:** use a stronger model only where the added context earns its cost.
 
 - classify approved milestone/recap events;
-- enforce the four/day quality subcap;
+- enforce the approved measured quality subcap inside the 800-attempt ceiling;
 - produce a concise account-owner recap from bounded summaries;
 - keep the factual journal intact if recap generation fails;
 - remeasure cost, latency, privacy, safety and summary fidelity at 1, 20, 200
@@ -622,9 +636,8 @@ are distinct rather than four costumes over one stock shape.
 **Exit:** quality prose is measurably better in blind review, remains
 fact-grounded, and the hard budget/429 fallback path is proven.
 
-The `AI-3` through `AI-6` labels in this document are the new narrator delivery
-sequence. They overlap some historical roadmap labels, so the progress ledger
-and README must distinguish them explicitly before implementation.
+The `NARRATOR-3` through `NARRATOR-6` labels are the narrator delivery sequence.
+They deliberately avoid the historical G/AI roadmap labels.
 
 ## 5. Dependencies and slice measurements
 
@@ -657,38 +670,34 @@ and README must distinguish them explicitly before implementation.
 | Safety/privacy | provider blocks, application blocks, unknown-noun rejects, cross-owner test results and memory retention/deletion proof |
 | Frozen behavior | gameplay fingerprints, balance harness hashes and deterministic template tests unchanged |
 
-## 6. Open designer questions
+## 6. Designer rulings 2026-12-08
 
-1. Approve the normal + quality tier: `gpt-4.1-nano` plus `gpt-4.1` for four
-   rare calls/day, with `Phi-4-mini` evaluated as the second normal-tier model?
-2. Approve the **800 attempts/Raider/day** hard cap, including the
-   400-800 P4 population and similarity retries, instead of the earlier
-   60-attempt selective-enhancement option?
-3. Should shared committed events receive one common AI aside for all
-   participants, or per-recipient prose with shared facts? This design
-   recommends per-recipient prose plus owner-private memory, but it changes the
-   current shared-aside behavior.
-4. Which long-term memories may use another Raider's approved display name?
-   This design defaults to internal IDs and generic labels unless the social
-   display/privacy policy explicitly permits names.
-5. Should the long-term summary retain the full account lifetime (bounded by
-   pruning) or 90 days plus permanent milestones?
-6. Which events qualify as quality-tier milestones and recaps, and should the
-   daily recap be one quality call or generated asynchronously from a cheaper
-   normal-tier summary?
-7. After P4, is every selected Tier 1 entry eligible for an AI voice aside, or
-   must a smaller Tier 1 priority subset be retained while other Tier 1 facts
-   stay template-only?
-8. Approve Global Standard for the normal tier, or require Regional/Data Zone
-   deployment despite higher regional/quota constraints? Private packets still
-   receive the sanitization rules in either case.
-9. What designer pass thresholds replace or refine 1-5 scoring for voice,
-   variety, fact accuracy and humor?
-10. Should the new narrator slices be named `AI-3` through `AI-6` as written,
-    or prefixed `NARRATOR-3` through `NARRATOR-6` to avoid the historical
-    roadmap labels?
+1. **Model tiers:** normal is `gpt-4.1-nano` and quality is `gpt-4.1`.
+   Include `gpt-4.1-mini` and the current complete tiered family
+   (`gpt-5.4-nano`, `gpt-5.4-mini`, `gpt-5.4`) explicitly in the evaluation.
+2. **Volume:** 800 attempts per Raider per UTC day is the long-term maximum.
+   The alpha canary is 200 normal attempts plus one quality attempt per day.
+3. **Shared events:** generate per-recipient prose from shared facts while
+   preserving one committed factual event.
+4. **Other Raiders:** use generic labels until S6-7; approved display names may
+   be used after that boundary.
+5. **Memory:** retain lifetime memory, bounded by pruning, plus permanent
+   milestone anchors.
+6. **Quality moments:** first extraction, every 10th extraction, record haul,
+   KO streak and a resolved grudge are milestones. Produce one daily recap via
+   the quality tier.
+7. **Eligibility:** every P4 Tier 1 entry is eligible.
+8. **Deployment:** use Global Standard for the alpha with sanitized packets;
+   revisit before payments or a wide launch.
+9. **Acceptance:** any factual failure is a failure. Passing averages are
+   voice >= 4, variety >= 4 and humor >= 3.5.
+10. **Slice names:** use `NARRATOR-3` through `NARRATOR-6`.
 
-## Appendix A - blind sample record (required before AI-3 enablement)
+These rulings authorize only the offline spike and approved design direction.
+They do not enable a production call path, deploy a model, provision a
+resource, send private live data or change gameplay.
+
+## Appendix A - blind sample record (required before NARRATOR-3 enablement)
 
 The evaluation runner must append one row for every packet/model pair. Packet
 facts and the verbatim output remain in this document or an attached reviewed

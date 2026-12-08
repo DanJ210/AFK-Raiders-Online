@@ -114,6 +114,10 @@ internal interface IActiveRaidRecoveryStore
     void RestorePreAdmissionState(ActiveRaidRecovery recovery);
 }
 
+internal interface IDurableJournalStore
+{
+}
+
 internal interface IDurableWorldCheckpointStore
 {
     IReadOnlyList<DurableWorldCheckpoint> WorldCheckpoints { get; }
@@ -1058,28 +1062,35 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
     public PagedCommsResponse Page(string raiderId, long? sinceSequence, int limit)
     {
         var cursor = Cursor(raiderId);
-        if (sinceSequence is null)
-            return PagedCommsResponse.CreateSnapshotReset(
-                raiderId, cursor, "initial_snapshot");
-        if (sinceSequence.Value < cursor.RetentionFloorSequence
-            || sinceSequence.Value > cursor.LastSequence)
-            return PagedCommsResponse.CreateSnapshotReset(
-                raiderId, cursor,
-                sinceSequence.Value > cursor.LastSequence
-                    ? "cursor_ahead_of_stream"
-                    : "cursor_expired");
+        string? snapshotReset = null;
+        var pageStart = sinceSequence;
+        if (pageStart is null)
+        {
+            snapshotReset = "initial_snapshot";
+            pageStart = cursor.RetentionFloorSequence;
+        }
+        else if (pageStart.Value < cursor.RetentionFloorSequence
+            || pageStart.Value > cursor.LastSequence)
+        {
+            snapshotReset = pageStart.Value > cursor.LastSequence
+                ? "cursor_ahead_of_stream"
+                : "cursor_expired";
+            pageStart = cursor.RetentionFloorSequence;
+        }
         var stream = events.GetValueOrDefault(raiderId) ?? [];
         var entries = stream
-            .Where(entry => entry.Sequence > sinceSequence.Value)
+            .Where(entry => entry.Sequence > pageStart.Value)
             .OrderBy(entry => entry.Sequence)
             .Take(Math.Clamp(limit, 1, 200))
             .ToArray();
-        var next = entries.Length == 0 ? sinceSequence.Value : entries.Max(entry => entry.Sequence);
+        var next = entries.Length == 0 ? pageStart.Value : entries.Max(entry => entry.Sequence);
         return new PagedCommsResponse(
             entries,
             stream.Count,
             next,
-            stream.Any(entry => entry.Sequence > next));
+            stream.Any(entry => entry.Sequence > next),
+            cursor,
+            snapshotReset);
     }
 
     public bool Upsert(string raiderId, HandlerJournalEntryView entry)
@@ -1092,25 +1103,11 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         if (indexes.TryGetValue((raiderId, entry.SourceEventId), out var index))
         {
             var previous = stream[index];
-            if (previous.Text == entry.Text
-                && previous.FactsText == entry.FactsText
-                && previous.Flavor == entry.Flavor
-                && previous.NarrativeSource == entry.NarrativeSource
-                && previous.EnrichmentStatus == entry.EnrichmentStatus
-                && previous.EnrichmentReason == entry.EnrichmentReason)
+            if (previous with { Sequence = entry.Sequence } == entry)
                 return false;
             var sequence = Math.Max(entry.Sequence, lastSequences.GetValueOrDefault(raiderId) + 1);
             lastSequences[raiderId] = sequence;
-            stream[index] = previous with
-            {
-                Sequence = sequence,
-                Text = entry.Text,
-                FactsText = entry.FactsText,
-                Flavor = entry.Flavor,
-                NarrativeSource = entry.NarrativeSource,
-                EnrichmentStatus = entry.EnrichmentStatus,
-                EnrichmentReason = entry.EnrichmentReason
-            };
+            stream[index] = entry with { Sequence = sequence };
             return true;
         }
         var nextSequence = Math.Max(entry.Sequence, lastSequences.GetValueOrDefault(raiderId) + 1);
@@ -1119,6 +1116,21 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         indexes.Add((raiderId, entry.SourceEventId), stream.Count);
         stream.Add(entry);
         return true;
+    }
+
+    internal bool TryRead(
+        string raiderId,
+        string sourceEventId,
+        out HandlerJournalEntryView entry)
+    {
+        if (events.TryGetValue(raiderId, out var stream)
+            && indexes.TryGetValue((raiderId, sourceEventId), out var index))
+        {
+            entry = stream[index];
+            return true;
+        }
+        entry = null!;
+        return false;
     }
 
     public void Remove(string raiderId)
@@ -1135,7 +1147,7 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         var removed = 0;
         foreach (var (raiderId, stream) in events.ToArray())
         {
-            var expired = stream.Where(entry => entry.At < cutoffUtc).ToArray();
+            var expired = stream.Where(entry => entry.At <= cutoffUtc).ToArray();
             if (expired.Length == 0) continue;
             retentionFloors[raiderId] = Math.Max(
                 retentionFloors.GetValueOrDefault(raiderId),

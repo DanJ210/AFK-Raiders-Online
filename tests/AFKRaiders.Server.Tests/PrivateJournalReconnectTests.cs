@@ -38,9 +38,35 @@ public sealed class PrivateJournalReconnectTests
         Assert.Equal(oldSequence, response.NextSequence);
     }
 
+    [Fact]
+    public void RetentionPrunesCopiedCommsFromReplacementSnapshots()
+    {
+        var clock = new JournalClock(DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var coordinator = new RaidCoordinator(
+            clock, null, null, null, false,
+            () => 104729, 8675309, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new InMemoryGameStateStore());
+        var handler = coordinator.EnrollHandler("raider-one");
+        coordinator.SetDuty(handler.AccessToken, false);
+        clock.Now += TimeSpan.FromMinutes(11);
+        coordinator.AdvanceRaids();
+        Assert.Contains(
+            coordinator.GetHandlerProjection(handler.AccessToken).Comms,
+            entry => entry.Kind is "HubReady" or "HubActivity");
+
+        clock.Now += TimeSpan.FromDays(31);
+        Assert.True(coordinator.CleanupPrivateEventRetention() > 0);
+        var response = coordinator.GetHandlerComms(
+            handler.AccessToken, sinceSequence: 0, limit: 200);
+
+        Assert.NotNull(response.SnapshotReset);
+        Assert.Empty(response.Snapshot!.Comms);
+    }
+
     private sealed class JournalClock(DateTimeOffset now) : TimeProvider
     {
-        public DateTimeOffset Now { get; } = now;
+        public DateTimeOffset Now { get; set; } = now;
         public override DateTimeOffset GetUtcNow() => Now;
     }
 }

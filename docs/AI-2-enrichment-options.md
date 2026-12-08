@@ -386,7 +386,8 @@ Use [AI-2 hosted AI Narrator design](AI-2-narrator-design.md) for:
 - the P4 400-800 unit population and 800-attempt/Raider/day hard cap;
 - per-Raider memory, callbacks, running bits and anti-repetition;
 - blind 20-packet model evaluation and the full-prose appendix;
-- factual/privacy/safety validation and the AI-3 through AI-6 delivery plan.
+- factual/privacy/safety validation and the `NARRATOR-3` through `NARRATOR-6`
+  delivery plan.
 
 The evidence and mechanics below remain reusable:
 
@@ -583,7 +584,7 @@ The options and arithmetic review is complete, but the implementation decision
 now belongs to [AI-2 hosted AI Narrator design](AI-2-narrator-design.md).
 Review that document's open questions for model tier, 800-attempt P4 ceiling,
 shared-versus-recipient prose, memory retention, processing geography, blind
-sample thresholds and AI-3 through AI-6 ordering.
+sample thresholds and `NARRATOR-3` through `NARRATOR-6` ordering.
 
 This options document no longer requests approval of the historical 60/day
 selective-enhancement choice. No code, configuration, infrastructure, model

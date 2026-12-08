@@ -53,9 +53,11 @@ jobs:
       - name: Validate operator inputs and create namespace
         id: preflight_input
         shell: bash
+        env:
+          CONFIRMATION_INPUT: ${{ inputs.confirmation }}
         run: |
           set -euo pipefail
-          test "${{ inputs.confirmation }}" = "RUN_SYNTHETIC_S1_LOAD" \
+          test "$CONFIRMATION_INPUT" = "RUN_SYNTHETIC_S1_LOAD" \
             || { echo "::error::Exact confirmation is required"; exit 1; }
           test "${{ inputs.raider_count }}" -ge 2
           test "${{ inputs.raider_count }}" -le 500
@@ -75,7 +77,7 @@ jobs:
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
           auth-type: SERVICE_PRINCIPAL
 
-      - name: Verify live runtime is unchanged
+      - name: Enforce isolated live runtime prerequisite
         shell: bash
         run: |
           set -euo pipefail
@@ -87,9 +89,10 @@ jobs:
           test "$(jq -r .environment health.json)" = "Production"
           test "$(jq -r .statePersistence health.json)" = "SqlServer"
           test "$(jq -r .privateJournalSchema health.json)" = "s6-5-v1"
-          test "$(jq -r .gameplayMode health.json)" = "AllowList"
+          test "$(jq -r .gameplayMode health.json)" = "Off" \
+            || { echo "::error::S6-4b isolation is not implemented; Production gameplay must be Off before the synthetic workload."; exit 1; }
           test "$(jq -r .liveRaiderCap health.json)" = "200"
-          printf 'Production remains on the approved designer AllowList; the synthetic tool runs outside the live app coordinator.\n'
+          printf 'Production gameplay is Off, so the synthetic tool cannot contend with live admissions.\n'
 
       - name: Build isolated tool
         shell: bash

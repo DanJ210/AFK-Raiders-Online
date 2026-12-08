@@ -34,7 +34,8 @@ internal interface ISqlCommitFaultInjector
 internal sealed class SqlGameStateStore :
     IGameStateStore,
     IActiveRaidRecoveryStore,
-    IDurableWorldCheckpointStore
+    IDurableWorldCheckpointStore,
+    IDurableJournalStore
 {
     private static readonly JsonSerializerOptions JsonOptions = new();
     private readonly IDbContextFactory<AfkDbContext> databaseFactory;
@@ -1555,6 +1556,11 @@ internal sealed class SqlGameStateStore :
         Func<string, string?> resolveAccountId,
         string? isolationNamespace) : IPrivateEventStore
     {
+        private const int MaximumCommittedLookupEntries = 20_000;
+        private readonly Dictionary<
+            (string RaiderId, string SourceEventId),
+            HandlerJournalEntryView> committedLookup = [];
+
         public bool IncludeFullJournalInProjection => false;
 
         public void Load()
@@ -1572,7 +1578,21 @@ internal sealed class SqlGameStateStore :
                     row.RaiderId, row.LastSequence, row.RetentionFloorSequence);
         }
 
-        public int Count(string raiderId) => Read(raiderId).Count;
+        public int Count(string raiderId)
+        {
+            var accountId = resolveAccountId(raiderId);
+            if (accountId is null) return staging.Read(raiderId).Count;
+            var staged = staging.Read(raiderId);
+            using var database = databaseFactory.CreateDbContext();
+            var committedCount = database.PrivateEventOutbox.Count(
+                row => row.AccountId == accountId);
+            if (staged.Count == 0) return committedCount;
+            var stagedSources = staged.Select(entry => entry.SourceEventId).ToArray();
+            var stagedCommittedCount = database.PrivateEventOutbox.Count(
+                row => row.AccountId == accountId
+                    && stagedSources.Contains(row.SourceEventId));
+            return committedCount + staged.Count - stagedCommittedCount;
+        }
 
         public PrivateJournalCursor Cursor(string raiderId) => staging.Cursor(raiderId);
 
@@ -1597,61 +1617,98 @@ internal sealed class SqlGameStateStore :
             int limit)
         {
             var cursor = Cursor(raiderId);
-            if (sinceSequence is null)
-                return PagedCommsResponse.CreateSnapshotReset(
-                    raiderId, cursor, "initial_snapshot");
-            if (sinceSequence.Value < cursor.RetentionFloorSequence
-                || sinceSequence.Value > cursor.LastSequence)
-                return PagedCommsResponse.CreateSnapshotReset(
-                    raiderId,
-                    cursor,
-                    sinceSequence.Value > cursor.LastSequence
-                        ? "cursor_ahead_of_stream"
-                        : "cursor_expired");
+            string? snapshotReset = null;
+            var pageStart = sinceSequence;
+            if (pageStart is null)
+            {
+                snapshotReset = "initial_snapshot";
+                pageStart = cursor.RetentionFloorSequence;
+            }
+            else if (pageStart.Value < cursor.RetentionFloorSequence
+                || pageStart.Value > cursor.LastSequence)
+            {
+                snapshotReset = pageStart.Value > cursor.LastSequence
+                    ? "cursor_ahead_of_stream"
+                    : "cursor_expired";
+                pageStart = cursor.RetentionFloorSequence;
+            }
 
             var accountId = resolveAccountId(raiderId);
             using var database = databaseFactory.CreateDbContext();
-            var rows = database.PrivateEventOutbox.AsNoTracking()
+            var pending = staging.Read(raiderId)
+                .Where(entry => entry.Sequence > pageStart.Value)
+                .ToArray();
+            var pendingSourceIds = pending
+                .Select(entry => entry.SourceEventId)
+                .ToArray();
+            var committedQuery = database.PrivateEventOutbox.AsNoTracking()
                 .Where(row => row.AccountId == accountId
-                    && row.Sequence > sinceSequence.Value)
+                    && row.Sequence > pageStart.Value);
+            if (pendingSourceIds.Length > 0)
+                committedQuery = committedQuery.Where(
+                    row => !pendingSourceIds.Contains(row.SourceEventId));
+            var rows = committedQuery
                 .OrderBy(row => row.Sequence)
-                .Take(Math.Clamp(limit, 1, 200))
                 .Select(row => row.Payload)
+                .Take(Math.Clamp(limit, 1, 200))
                 .AsEnumerable()
                 .Select(Deserialize)
                 .ToArray();
-            var pending = staging.Read(raiderId)
-                .Where(entry => entry.Sequence > sinceSequence.Value)
-                .ToArray();
             var entries = MergeBySource(rows, pending)
-                .Where(entry => entry.Sequence > sinceSequence.Value)
+                .Where(entry => entry.Sequence > pageStart.Value)
                 .OrderBy(entry => entry.Sequence)
                 .Take(Math.Clamp(limit, 1, 200))
                 .ToArray();
             var next = entries.Length == 0
-                ? sinceSequence.Value
+                ? pageStart.Value
                 : entries.Max(entry => entry.Sequence);
             var hasMore = cursor.LastSequence > next;
             return new PagedCommsResponse(
                 entries,
-                database.PrivateEventOutbox.Count(row => row.AccountId == accountId)
-                    + CountNew(staging.Read(raiderId), committedSources: null),
+                Count(raiderId),
                 next,
                 hasMore,
-                cursor);
+                cursor,
+                snapshotReset);
         }
 
         public bool Upsert(string raiderId, HandlerJournalEntryView entry)
         {
-            if (resolveAccountId(raiderId) is null)
+            var accountId = resolveAccountId(raiderId);
+            if (accountId is null)
                 throw new InvalidOperationException(
                     $"Raider '{raiderId}' has no durable account for its private journal.");
+            if (staging.TryRead(raiderId, entry.SourceEventId, out var staged)
+                && staged with { Sequence = entry.Sequence } == entry)
+                return false;
+            var lookupKey = (raiderId, entry.SourceEventId);
+            if (!committedLookup.TryGetValue(lookupKey, out var committed))
+            {
+                using var database = databaseFactory.CreateDbContext();
+                var payload = database.PrivateEventOutbox.AsNoTracking()
+                    .Where(row => row.AccountId == accountId
+                        && row.SourceEventId == entry.SourceEventId)
+                    .Select(row => row.Payload)
+                    .SingleOrDefault();
+                if (payload is not null)
+                {
+                    committed = Deserialize(payload);
+                    RememberCommitted(lookupKey, committed);
+                }
+            }
+            if (committed is not null
+                && committed with { Sequence = entry.Sequence } == entry)
+                return false;
             return staging.Upsert(raiderId, entry);
         }
 
         public void Remove(string raiderId)
         {
             staging.Remove(raiderId);
+            foreach (var key in committedLookup.Keys
+                         .Where(key => key.RaiderId == raiderId)
+                         .ToArray())
+                committedLookup.Remove(key);
         }
 
         public void Persist(AfkDbContext database)
@@ -1703,11 +1760,17 @@ internal sealed class SqlGameStateStore :
         public void Commit()
         {
             foreach (var (raiderId, entries) in staging.Snapshot().Streams)
+            {
                 if (entries.Count > 0)
+                {
+                    foreach (var entry in entries)
+                        RememberCommitted((raiderId, entry.SourceEventId), entry);
                     staging.InitializeCursor(
                         raiderId,
                         entries.Max(entry => entry.Sequence),
                         staging.Cursor(raiderId).RetentionFloorSequence);
+                }
+            }
             staging.ClearAll();
         }
 
@@ -1755,16 +1818,19 @@ internal sealed class SqlGameStateStore :
                     cursor.LastSequence,
                     cursor.RetentionFloorSequence);
             }
+            committedLookup.Clear();
             staging.Prune(cutoffUtc);
             return removed;
         }
 
-        private static int CountNew(
-            IReadOnlyList<HandlerJournalEntryView> staged,
-            IReadOnlySet<string>? committedSources) =>
-            committedSources is null
-                ? staged.Count
-                : staged.Count(entry => !committedSources.Contains(entry.SourceEventId));
+        private void RememberCommitted(
+            (string RaiderId, string SourceEventId) key,
+            HandlerJournalEntryView entry)
+        {
+            if (committedLookup.Count >= MaximumCommittedLookupEntries)
+                committedLookup.Clear();
+            committedLookup[key] = entry;
+        }
 
         private static IReadOnlyList<HandlerJournalEntryView> MergeBySource(
             IEnumerable<HandlerJournalEntryView> existing,

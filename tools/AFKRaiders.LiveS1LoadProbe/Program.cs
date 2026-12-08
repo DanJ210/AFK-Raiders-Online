@@ -30,7 +30,7 @@ if (string.IsNullOrWhiteSpace(runNamespace)
 
 var options = new DbContextOptionsBuilder<AfkDbContext>()
     .UseSqlServer(connectionString, sql =>
-        sql.UseCompatibilityLevel(160).EnableRetryOnFailure())
+        sql.UseCompatibilityLevel(160))
     .Options;
 var factory = new ProbeFactory(options);
 var realAccountCountBefore = 0;
