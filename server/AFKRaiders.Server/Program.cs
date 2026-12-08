@@ -111,6 +111,16 @@ builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
+var diaryPacingOptions = new DiaryPacingOptions(
+    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 3.00),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 120),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMinimumSeconds", 60),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMaximumSeconds", 300),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:HardSilenceCapSeconds", 300),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMinimumSeconds", 8),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMaximumSeconds", 15),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:BurstWindowSeconds", 90),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:MaximumBurstEntries", 2));
 builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<IRaidNarrator>(),
@@ -122,10 +132,11 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     nextId: null,
     BalanceExperimentArm.Arm3Baseline,
     sp.GetRequiredService<AFKRaiders.Server.Content.DiaryAsideSelector>(),
-    builder.Configuration.GetValue("DiaryVariety:PacingEnabled", false),
+    builder.Configuration.GetValue("DiaryVariety:PacingEnabled", true),
     stateStore: sp.GetRequiredService<IGameStateStore>(),
     liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
-    canParticipateAutonomously: gameplayRuntime.CanAccess));
+    canParticipateAutonomously: gameplayRuntime.CanAccess,
+    diaryPacingOptions: diaryPacingOptions));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddSignalR();
 if (gameplayRuntime.IsGameplayEnabled)

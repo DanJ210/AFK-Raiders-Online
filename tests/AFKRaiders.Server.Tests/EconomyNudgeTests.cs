@@ -44,7 +44,8 @@ public sealed class EconomyNudgeTests
         Assert.Equal(firstAction, projection.PendingEconomyNudge);
         Assert.Contains(projection.FullJournal!, entry =>
             entry.SourceEventId == "hub:economy-nudge:different-request:rejected"
-            && entry.Text == "rejected: nudge already pending");
+            && entry.FactsText == "rejected: nudge already pending"
+            && entry.Text.Contains("did not pass Signal validation", StringComparison.Ordinal));
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "rejected: nudge already pending");
     }
@@ -70,11 +71,13 @@ public sealed class EconomyNudgeTests
 
         Assert.Single(outcomes);
         Assert.Equal("applied", outcomes[0].Outcome);
-        Assert.Contains(journal, entry => entry.Text.Contains(
-            "reserve shifted 20 percentage points", StringComparison.Ordinal));
+        Assert.Contains(journal, entry => entry.FactsText?.Contains(
+            "reserve shifted 20 percentage points", StringComparison.Ordinal) == true);
         var journalLines = journal.ToList();
-        Assert.True(journalLines.FindIndex(entry => entry.Text.Contains("Save accepted", StringComparison.Ordinal))
-            < journalLines.FindIndex(entry => entry.Text.Contains("Save nudge applied", StringComparison.Ordinal)));
+        Assert.True(journalLines.FindIndex(entry =>
+                entry.SourceEventId.EndsWith(":pending", StringComparison.Ordinal))
+            < journalLines.FindIndex(entry =>
+                entry.SourceEventId.EndsWith(":applied", StringComparison.Ordinal)));
         Assert.Null(coordinator.GetHandlerProjection(enrolled.AccessToken).PendingEconomyNudge);
 
         coordinator.AdvanceRaids();
@@ -101,7 +104,7 @@ public sealed class EconomyNudgeTests
         Assert.Null(admitted.PendingEconomyNudge);
         Assert.Equal(7, admitted.SignalCurrent);
         Assert.Single(admitted.FullJournal!, entry =>
-            entry.Text == "expired: no decision before raid. Refunded 3 Signal.");
+            entry.FactsText == "expired: no decision before raid. Refunded 3 Signal.");
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "expired: no decision before raid");
 
@@ -111,7 +114,7 @@ public sealed class EconomyNudgeTests
         Assert.Equal(7, coordinator.GetHandlerProjection(enrolled.AccessToken).SignalCurrent);
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken));
         Assert.Single(coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!,
-            entry => entry.Text == "expired: no decision before raid. Refunded 3 Signal.");
+            entry => entry.FactsText == "expired: no decision before raid. Refunded 3 Signal.");
     }
 
     [Fact]
@@ -134,7 +137,7 @@ public sealed class EconomyNudgeTests
         var admitted = coordinator.GetHandlerProjection(enrolled.AccessToken);
         Assert.Equal(9, admitted.SignalCurrent);
         Assert.Single(admitted.FullJournal!, entry =>
-            entry.Text == "expired: no decision before raid. Refunded 2 Signal.");
+            entry.FactsText == "expired: no decision before raid. Refunded 2 Signal.");
     }
 
     [Fact]

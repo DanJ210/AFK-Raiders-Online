@@ -73,7 +73,7 @@ test('the Handler Channel displays newest journal entries first without mutating
   assert.deepEqual(entries.map(entry => entry.sequence), [1, 2, 3])
 })
 
-test('the Handler Channel tracks scroll position and unread jumps from the newest-first top edge', () => {
+test('the unified diary tracks scroll position and unread jumps from the newest-first top edge', () => {
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
   const component = readFileSync(
     new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
@@ -83,7 +83,7 @@ test('the Handler Channel tracks scroll position and unread jumps from the newes
   assert.match(component, /const nearTop = element\.scrollTop < 40/)
   assert.match(component, /element\.scrollTop = 0/)
   assert.match(component, /@click="scrollToTop"/)
-  assert.match(component, /↑ New transmission received/)
+  assert.match(component, /↑ New diary entry/)
 })
 
 test('failure reason updates survive source-id merging without changing facts', () => {
@@ -127,16 +127,16 @@ test('exit decisions, travel and activity duration keep their numbers available 
   }
 })
 
-test('the diary uses native expandable records and wraps long populated content', () => {
+test('the diary keeps technical records behind one default-off Details toggle', () => {
   const component = readFileSync(new URL('../src/components/DiaryEntryText.vue', import.meta.url), 'utf8')
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
   const comms = readFileSync(new URL('../src/components/HandlerCommsPanel.vue', import.meta.url), 'utf8')
   const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
-  assert.match(component, /<details v-if="presentation.changed"/)
-  assert.match(component, /<summary>Event details<\/summary>/)
-  assert.match(component, /\{\{ presentation.record \}\}/)
+  assert.doesNotMatch(component, /<details/)
   assert.match(app, /<HandlerCommsPanel/)
   assert.match(comms, /<DiaryEntryText :event="event"\s*\/>/)
+  assert.match(comms, /Details \{\{ detailsVisible \? 'on' : 'off' \}\}/)
+  assert.match(comms, /v-if="detailsVisible" class="technical-log"/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })
 
@@ -146,4 +146,12 @@ test('server ticks, not a client clock, drive paced activity progress', () => {
   thread.progressTicks = 2
   assert.equal(serverTickProgressPercent(thread), 67)
   assert.equal(serverTickProgressPercent({ totalSeconds: 180 }), null)
+})
+
+test('server-authored Handler reactions render as normal diary sentences', () => {
+  const text = 'The Handler sent a Calm Signal. The Raider pauses and becomes more willing to leave.'
+  assert.equal(
+    diaryPresentation({ kind: 'HandlerSupportAction', text }).main,
+    text,
+  )
 })

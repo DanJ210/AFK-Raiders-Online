@@ -2,7 +2,51 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-07
+Last updated: 2026-12-08
+
+### UX-1 - Follow the Raider redesign (2026-12-08)
+
+- **Status:** Implemented locally and stopped for designer review;
+  presentation-layer only. No commit, push or deployment was performed.
+- **Bounded scope:** one visible diary for the committed raid, Hub and Handler
+  action streams; seeded uneven diary release cadence; event-sequence
+  compression and repetition guards; pinned Raider condition/Signal/pack/credits;
+  current-activity strip; Handler/Diary/Raider/Gear/Records tabs; responsive
+  screenshots; 24-hour presentation measurements and a review report.
+- **Prerequisites verified:** P1-P3 pacing is implemented but default-off;
+  `DiaryEventRouting` owns diary/thread/details classification; the private
+  visible journal already upserts by stable source ID in the in-memory store.
+  S6-5 durable private-event outbox/cursor/reconnect remains blocked by the
+  one-active-world decision, so this slice cannot make the journal durable
+  across server restarts.
+- **Frozen:** all gameplay rules, timers, RNG streams, rewards, ownership,
+  extraction/KO/pocket semantics, trader-only Temptrest, once-per-raid weapon
+  wear, no PvP/theft, the rules version
+  `desperanza-bal-4-arm3-econ3b-v1`, and parity SHA
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Open questions for designer review:** whether the five requested tab names
+  are final; whether "Level / progress" remains an unavailable placeholder
+  until progression is implemented; exact compression wording and whether
+  "rare" presentation uses item value as a temporary proxy pending catalog
+  rarity on journal events.
+- **Verification (2026-12-08):** one-Raider/24h seed-101 measurement changed
+  7,800 visible rows to 695, averaging 28.9/hour (20-36 per hour); priority
+  share 37.6%, repetition in the prior 30 was 0%, and matched committed event,
+  Hub and gameplay outputs were identical. Focused UX/frozen-outcome selection
+  passed **25/25**; web **71/71** plus production build; SQL integration/crash
+  **54/54**; final `git diff --check` passed.
+- **Full-suite caveat:** the final Release server run passed **738/741**. The
+  only failures are the three pre-existing OIDC Microsoft issuer cases returning
+  `400 BadRequest` instead of redirect; no UX-1 test failed. The published
+  parity SHA `7048...98` was also not reproducible in this Linux environment:
+  clean `HEAD` and the UX-1 tree both generated the same byte-identical parity
+  matrix/report hash `fe9c...cb` on .NET 10, while the 12 existing per-seed
+  frozen gameplay outcome fixtures passed. No gameplay fixture was changed to
+  hide either discrepancy.
+- **Next action:** designer reviews [UX-1-report.md](UX-1-report.md), the
+  [responsive captures](screenshots/ux1/), the tab/level/rare-compression
+  questions and the parity-hash environment discrepancy. Independently select
+  the S6-5 multi-world/durable-journal model before claiming durable reconnect.
 
 ### OPS-2 - Production gameplay for the operator account only (2026-12-07)
 

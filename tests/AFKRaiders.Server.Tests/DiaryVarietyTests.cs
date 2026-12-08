@@ -297,7 +297,7 @@ public sealed class DiaryVarietyTests
         }
         else if (node is JsonObject obj)
         {
-            foreach (var key in new[] { "Text", "Flavor", "NarrativeSource", "EnrichmentStatus",
+            foreach (var key in new[] { "Text", "TechnicalJournal", "Flavor", "NarrativeSource", "EnrichmentStatus",
                 "EnrichmentReason", "AccessToken", "DevelopmentAccessToken", "GeneratedAt",
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);

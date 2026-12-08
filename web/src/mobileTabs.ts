@@ -1,11 +1,11 @@
 import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref } from 'vue'
 
 export const mobileTabs = [
-  { id: 'hub', label: 'Hub', icon: '⌂' },
+  { id: 'handler', label: 'Handler', icon: '⚡' },
+  { id: 'diary', label: 'Diary', icon: '●' },
   { id: 'raider', label: 'Raider', icon: '◆' },
-  { id: 'comms', label: 'Comms', icon: '●' },
-  { id: 'signal', label: 'Signal', icon: '⚡' },
-  { id: 'stash', label: 'Stash', icon: '▤' },
+  { id: 'gear', label: 'Gear', icon: '▤' },
+  { id: 'records', label: 'Records', icon: '▥' },
 ] as const
 
 export type MobileTabId = typeof mobileTabs[number]['id']
@@ -14,14 +14,14 @@ export function isMobileTab(value: unknown): value is MobileTabId {
   return typeof value === 'string' && mobileTabs.some(tab => tab.id === value)
 }
 
-export function useMobileTabs(initialTab: MobileTabId = 'comms') {
+export function useMobileTabs(initialTab: MobileTabId = 'diary') {
   const activeTab = ref<MobileTabId>(initialTab)
   const mobileQuery = typeof window === 'undefined'
     ? null
     : window.matchMedia('(max-width: 640px)')
   const isMobileViewport = ref(mobileQuery?.matches ?? false)
   const activeTabDefinition = computed(
-    () => mobileTabs.find(tab => tab.id === activeTab.value) ?? mobileTabs[2],
+    () => mobileTabs.find(tab => tab.id === activeTab.value) ?? mobileTabs[1],
   )
 
   const updateMobileViewport = (event: MediaQueryListEvent) => {

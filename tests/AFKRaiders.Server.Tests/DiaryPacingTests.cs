@@ -45,11 +45,12 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
-    public void BurstCapAllowsAtMostThreePacedReactionsPerNinetySeconds()
+    public void BurstCapAllowsAtMostThreeOrdinaryReactionsPerNinetySeconds()
     {
         var run = Run(RaiderPrimaryTrait.Brawler, 101, false, true, 8);
         var releases = run.Telemetry.Releases
-            .Where(release => !release.SourceEventId.StartsWith("quiet-cap:", StringComparison.Ordinal))
+            .Where(release => !release.Priority &&
+                !release.SourceEventId.StartsWith("quiet-cap:", StringComparison.Ordinal))
             .OrderBy(release => release.VisibleAt)
             .ToArray();
         Assert.NotEmpty(releases);
@@ -101,10 +102,11 @@ public sealed class DiaryPacingTests
         Assert.False(after.IsHome);
         Assert.Null(after.CurrentThread);
         Assert.NotNull(after.Raid?.CurrentThread);
-        Assert.Contains(after.FullJournal!,
+        Assert.DoesNotContain(after.FullJournal!,
+            entry => entry.Kind == "HubActivityInterrupted");
+        Assert.Contains(after.TechnicalJournal!,
             entry => entry.Kind == "HubActivityInterrupted" &&
-                     entry.Text == initial.CurrentThread.InterruptedLine &&
-                     entry.FactsText!.Contains("No gameplay effects.", StringComparison.Ordinal));
+                     entry.Text == initial.CurrentThread.InterruptedLine);
     }
 
     [Fact]
@@ -120,18 +122,22 @@ public sealed class DiaryPacingTests
             coordinator.AdvanceRaids();
         }
 
-        var oneJournal = coordinator.GetHandlerProjection(one.AccessToken).FullJournal!;
-        var twoJournal = coordinator.GetHandlerProjection(two.AccessToken).FullJournal!;
+        var oneProjection = coordinator.GetHandlerProjection(one.AccessToken);
+        var twoProjection = coordinator.GetHandlerProjection(two.AccessToken);
+        var oneJournal = oneProjection.FullJournal!;
+        var twoJournal = twoProjection.FullJournal!;
         var telemetry = coordinator.GetDiaryPacingTelemetry(one.AccessToken);
         Assert.Contains(telemetry.ThreadLogs, log => log.Kind == "Travel");
         Assert.DoesNotContain(oneJournal, entry => entry.Kind is "Travel" or "RobotRound" or "Search");
-        var onePrivate = oneJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
-        var twoPrivate = twoJournal.Where(entry => entry.Kind == "ItemAllocated").ToArray();
+        var onePrivate = oneProjection.TechnicalJournal!
+            .Where(entry => entry.Kind == "ItemAllocated").ToArray();
+        var twoPrivate = twoProjection.TechnicalJournal!
+            .Where(entry => entry.Kind == "ItemAllocated").ToArray();
         Assert.NotEmpty(onePrivate.Concat(twoPrivate));
         Assert.All(onePrivate, entry => Assert.DoesNotContain(
-            twoJournal, other => other.SourceEventId == entry.SourceEventId));
+            twoProjection.TechnicalJournal!, other => other.SourceEventId == entry.SourceEventId));
         Assert.All(twoPrivate, entry => Assert.DoesNotContain(
-            oneJournal, other => other.SourceEventId == entry.SourceEventId));
+            oneProjection.TechnicalJournal!, other => other.SourceEventId == entry.SourceEventId));
 
         var commonSources = oneJournal
             .Select(entry => entry.SourceEventId)
@@ -152,8 +158,11 @@ public sealed class DiaryPacingTests
     [Fact]
     public void TierRouterKeepsMaterialFactsInDiaryAndRoutineFactsInThreadOnly()
     {
-        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("ItemAllocated", "Recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ItemAllocated", "Recovered rare item.") with { ItemValue = 150 },
+            true, true, true));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("RobotRound", "Round resolved."), true, true, true));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
@@ -179,7 +188,7 @@ public sealed class DiaryPacingTests
         var events = new[]
         {
             Event("ConsumableUsed", "Healed 8 HP."),
-            Event("ItemAllocated", "Recovered a rare item."),
+            Event("ItemAllocated", "Recovered a rare item.") with { ItemValue = 150 },
             Event("FoundWeapon", "Found a weapon.")
         }.Select(evt => evt with { At = at }).ToArray();
 
@@ -192,6 +201,73 @@ public sealed class DiaryPacingTests
             Assert.True(DiaryEventRouting.IsSpecialDiaryEvent(evt.Kind));
         });
         Assert.Equal(3, events.Count(evt => evt.At == at));
+    }
+
+    [Fact]
+    public void VisibleRaidJournalUsesReleasedSlotsInsteadOfCommittedFactRows()
+    {
+        var run = Run(RaiderPrimaryTrait.Cautious, 202, true, true, 4);
+        var releases = run.Telemetry.Releases.ToDictionary(release => release.SourceEventId);
+        var raidEntries = run.Projection.FullJournal!
+            .Where(entry => entry.SourceEventId.StartsWith("raid:", StringComparison.Ordinal))
+            .ToArray();
+        Assert.NotEmpty(raidEntries);
+        foreach (var entry in raidEntries)
+        {
+            var release = Assert.Contains(entry.SourceEventId, releases);
+            Assert.Equal(release.VisibleAt, entry.At);
+        }
+    }
+
+    [Fact]
+    public void PacedJournalEntriesUseAtMostTwoSentencesAndRetainRawFacts()
+    {
+        var run = Run(RaiderPrimaryTrait.Hoarder, 303, true, true, 8);
+        var journal = run.Projection.FullJournal!;
+        Assert.NotEmpty(journal);
+        foreach (var entry in journal)
+        {
+            var sentenceEndings = Regex.Matches(entry.Text, @"[.!?](?=\s|$)");
+            Assert.True(sentenceEndings.Count <= 2,
+                $"{entry.Kind} contained more than two visible sentences: {entry.Text}");
+        }
+        Assert.Contains(journal,
+            entry => entry.FactsText is not null && entry.FactsText != entry.Text);
+    }
+
+    [Fact]
+    public void PresentationSchedulerSuppressesRepeatedAsidesAndBackToBackFamilies()
+    {
+        var options = new DiaryPacingOptions(
+            OrdinaryReleaseThreshold: 1.0,
+            OrdinaryMinimumGapSeconds: 0,
+            QuietGapMinimumSeconds: 60,
+            QuietGapMaximumSeconds: 60);
+        var pacing = new DiaryPacingState("repetition-test", options);
+        var first = Event("ItemAllocated", "Recovered an ordinary widget.\nRaider: Could be useful.");
+        var second = first with
+        {
+            Sequence = 2,
+            At = Start.AddSeconds(1),
+            Text = "Recovered the same ordinary widget.\nRaider: Could be useful."
+        };
+        var third = first with
+        {
+            Sequence = 3,
+            At = Start.AddSeconds(2),
+            Kind = "SearchCompleted",
+            Text = "Recovered another ordinary widget.\nRaider: The bag remains a bag."
+        };
+
+        pacing.Observe(first, "raid-one", 1);
+        pacing.Observe(second, "raid-one", 1);
+        pacing.Observe(third, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(3), 1);
+
+        Assert.Single(pacing.Telemetry().Releases);
+        Assert.True(pacing.IsReleased($"raid:raid-one:{first.Sequence}"));
+        Assert.False(pacing.IsReleased($"raid:raid-one:{second.Sequence}"));
+        Assert.False(pacing.IsReleased($"raid:raid-one:{third.Sequence}"));
     }
 
     [Fact]
@@ -325,7 +401,7 @@ public sealed class DiaryPacingTests
         {
             foreach (var key in new[]
             {
-                "FullJournal", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
+                "FullJournal", "TechnicalJournal", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
                 "EnrichmentStatus", "EnrichmentReason", "Comms"
             })
                 obj.Remove(key);

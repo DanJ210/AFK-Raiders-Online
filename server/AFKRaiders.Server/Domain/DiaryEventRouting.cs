@@ -11,16 +11,11 @@ internal static class DiaryEventRouting
 {
     private static readonly HashSet<string> RaidDiary = new(StringComparer.Ordinal)
     {
-        "ItemAllocated",
         "RobotCombatStarted",
         "RobotDefeated",
         "RobotEscaped",
-        "RobotDefeatCargoResolved",
         "EncounterResolved",
-        "ConditionImpact",
-        "ShieldAbsorbed",
         "ConsumableUsed",
-        "UnmitigatedDamage",
         "Downed",
         "KnockedOut",
         "HiddenPocketSalvaged",
@@ -51,8 +46,6 @@ internal static class DiaryEventRouting
         "ShieldLost",
         "StashOverflow",
         "FoundWeapon",
-        "HubActivityInterrupted",
-        "HubVisitStarted",
         "HandlerSupportAction",
         "HiddenPocketDesignated"
     };
@@ -98,6 +91,12 @@ internal static class DiaryEventRouting
         bool isNewLocation,
         bool searchHasLoot)
     {
+        if (evt.Kind == "ItemAllocated")
+        {
+            var rareOrFunnyCargo = (evt.ItemValue ?? 0) >= 150;
+            var robotCargo = evt.ThreadId?.StartsWith("robot:", StringComparison.Ordinal) == true;
+            return rareOrFunnyCargo || robotCargo ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+        }
         if (evt.Kind == "PersonalityChanged")
             return meaningfulPersonality ? DiaryEventTier.Diary : DiaryEventTier.Thread;
         if (evt.Kind == "Arrived")
