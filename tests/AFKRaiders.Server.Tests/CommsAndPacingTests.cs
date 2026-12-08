@@ -118,6 +118,10 @@ public sealed class CommsAndPacingTests
         Assert.Equal("Generated", updated.NarrativeSource);
         Assert.Equal("Ready", updated.EnrichmentStatus);
         Assert.Equal(aside, updated.Flavor);
+        var technical = Assert.Single(after.TechnicalJournal!, e => e.SourceEventId == source);
+        Assert.Equal("Generated", technical.NarrativeSource);
+        Assert.Equal("Ready", technical.EnrichmentStatus);
+        Assert.Equal(aside, technical.Flavor);
         Assert.Contains(after.Raid!.CurrentThread!.Logs, l => l.Contains(aside));
         Assert.DoesNotContain(coordinator.GetHandlerProjection(two.AccessToken).FullJournal!, e => e.SourceEventId == source);
         var revision = after.Raid.Revision;

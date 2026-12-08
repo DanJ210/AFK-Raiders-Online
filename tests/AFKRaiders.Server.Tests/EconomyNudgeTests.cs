@@ -74,6 +74,11 @@ public sealed class EconomyNudgeTests
         Assert.Contains(journal, entry => entry.FactsText?.Contains(
             "reserve shifted 20 percentage points", StringComparison.Ordinal) == true);
         var journalLines = journal.ToList();
+        var accepted = Assert.Single(journalLines, entry =>
+            entry.SourceEventId.EndsWith(":pending", StringComparison.Ordinal));
+        var applied = Assert.Single(journalLines, entry =>
+            entry.SourceEventId.EndsWith(":applied", StringComparison.Ordinal));
+        Assert.NotEqual(accepted.Text, applied.Text);
         Assert.True(journalLines.FindIndex(entry =>
                 entry.SourceEventId.EndsWith(":pending", StringComparison.Ordinal))
             < journalLines.FindIndex(entry =>

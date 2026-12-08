@@ -601,8 +601,16 @@
       "text": "The Handler nudged Spend. The Raider marks the reserve for one less cautious trade."
     },
     {
+      "id": "diary.handler-spend-applied",
+      "text": "The Spend nudge landed at the next economy stop. The Raider loosened the reserve by twenty points."
+    },
+    {
       "id": "diary.handler-save",
       "text": "The Handler nudged Save. The Raider keeps one hand on the reserve for the next decision."
+    },
+    {
+      "id": "diary.handler-save-applied",
+      "text": "The Save nudge landed at the next economy stop. The Raider tightened the reserve by twenty points."
     },
     {
       "id": "diary.handler-economy-expired",

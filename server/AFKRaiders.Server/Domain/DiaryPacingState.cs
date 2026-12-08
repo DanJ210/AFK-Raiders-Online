@@ -30,6 +30,7 @@ internal sealed partial class DiaryPacingState(
     private readonly string seedIdentity = seedIdentity;
     private readonly HashSet<string> seenSourceIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> releasedSourceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> factsOnlyReleaseIds = new(StringComparer.Ordinal);
     private readonly List<PendingReaction> pending = [];
     private readonly List<DateTimeOffset> burstReleases = [];
     private readonly List<DiaryPacingRelease> releases = [];
@@ -134,6 +135,7 @@ internal sealed partial class DiaryPacingState(
     }
 
     internal bool IsReleased(string sourceId) => releasedSourceIds.Contains(sourceId);
+    internal bool IncludesAside(string sourceId) => !factsOnlyReleaseIds.Contains(sourceId);
     internal DateTimeOffset? VisibleAt(string sourceId) =>
         releases.LastOrDefault(release => release.SourceEventId == sourceId)?.VisibleAt;
 
@@ -214,6 +216,7 @@ internal sealed partial class DiaryPacingState(
     object ITransactionalAggregate.SnapshotState() => new DiaryPacingSnapshot(
         seenSourceIds.ToArray(),
         releasedSourceIds.ToArray(),
+        factsOnlyReleaseIds.ToArray(),
         pending.ToArray(),
         burstReleases.ToArray(),
         releases.ToArray(),
@@ -239,6 +242,8 @@ internal sealed partial class DiaryPacingState(
         foreach (var sourceId in state.SeenSourceIds) seenSourceIds.Add(sourceId);
         releasedSourceIds.Clear();
         foreach (var sourceId in state.ReleasedSourceIds) releasedSourceIds.Add(sourceId);
+        factsOnlyReleaseIds.Clear();
+        foreach (var sourceId in state.FactsOnlyReleaseIds) factsOnlyReleaseIds.Add(sourceId);
         pending.Clear();
         pending.AddRange(state.Pending);
         burstReleases.Clear();
@@ -301,7 +306,10 @@ internal sealed partial class DiaryPacingState(
     {
         if (!pending.Contains(reaction))
             return false;
-        if (releasedAsides.TakeLast(30).Contains(reaction.Aside, StringComparer.Ordinal))
+        var repeatedAside = releasedAsides
+            .TakeLast(30)
+            .Contains(reaction.Aside, StringComparer.Ordinal);
+        if (!reaction.Priority && repeatedAside)
         {
             pending.Remove(reaction);
             return false;
@@ -316,8 +324,14 @@ internal sealed partial class DiaryPacingState(
 
         pending.Remove(reaction);
         releasedSourceIds.Add(reaction.SourceId);
+        if (repeatedAside)
+            factsOnlyReleaseIds.Add(reaction.SourceId);
         Pressure = Math.Max(0, Pressure - ReleaseCost);
-        RecordVisible(at, reaction.SourceId, reaction.Aside, family);
+        RecordVisible(
+            at,
+            reaction.SourceId,
+            repeatedAside ? string.Empty : reaction.Aside,
+            repeatedAside ? null : family);
         releases.Add(new DiaryPacingRelease(
             reaction.SourceId,
             reaction.Kind,
@@ -334,9 +348,12 @@ internal sealed partial class DiaryPacingState(
     private void RecordVisible(DateTimeOffset at, string? sourceId, string aside, string? family = null)
     {
         lastVisibleAt = at;
-        releasedAsides.Add(aside);
-        if (releasedAsides.Count > 100)
-            releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
+        if (aside.Length > 0)
+        {
+            releasedAsides.Add(aside);
+            if (releasedAsides.Count > 100)
+                releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
+        }
         if (family is not null)
         {
             releasedFamilies.Add(family);
@@ -425,6 +442,7 @@ internal sealed partial class DiaryPacingState(
     private sealed record DiaryPacingSnapshot(
         IReadOnlyList<string> SeenSourceIds,
         IReadOnlyList<string> ReleasedSourceIds,
+        IReadOnlyList<string> FactsOnlyReleaseIds,
         IReadOnlyList<PendingReaction> Pending,
         IReadOnlyList<DateTimeOffset> BurstReleases,
         IReadOnlyList<DiaryPacingRelease> Releases,

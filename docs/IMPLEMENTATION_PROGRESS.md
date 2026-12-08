@@ -29,8 +29,8 @@ Last updated: 2026-12-08
   "rare" presentation uses item value as a temporary proxy pending catalog
   rarity on journal events.
 - **Verification (2026-12-08):** one-Raider/24h seed-101 measurement changed
-  7,800 visible rows to 695, averaging 28.9/hour (20-36 per hour); priority
-  share 37.6%, repetition in the prior 30 was 0%, and matched committed event,
+  7,800 visible rows to 903, averaging 37.6/hour (24-49 per hour); priority
+  share 37.1%, repetition in the prior 30 was 0%, and matched committed event,
   Hub and gameplay outputs were identical. Focused UX/frozen-outcome selection
   passed **25/25**; web **71/71** plus production build; SQL integration/crash
   **54/54**; final `git diff --check` passed.

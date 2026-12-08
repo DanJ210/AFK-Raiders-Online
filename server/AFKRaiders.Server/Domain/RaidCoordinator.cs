@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Content;
 
@@ -265,6 +264,15 @@ public sealed class RaidCoordinator
 
     private void RecoverDurableState()
     {
+        if (pacingEnabled)
+        {
+            foreach (var handler in handlers.All().Where(handler => handler.DiaryPacing is null))
+            {
+                handler.DiaryPacing = new DiaryPacingState(
+                    $"diary-pacing-v2:{handler.PlayerId}:{handler.TraitSeed}:narration-epoch-1",
+                    diaryPacingOptions);
+            }
+        }
         var recoveredRaids = new HashSet<string>(StringComparer.Ordinal);
         var unreadableCheckpoints = new HashSet<string>(StringComparer.Ordinal);
         if (stateStore is IDurableWorldCheckpointStore checkpoints)
@@ -1634,15 +1642,20 @@ public sealed class RaidCoordinator
         handler.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
             pending.CommandId, pending.ActionType, outcome, at));
         handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "HandlerSupportAction", message));
-        var diaryText = outcome == "expired: no decision before raid"
-            ? NarrationContent.Default.Format("diary.handler-economy-expired")
-            : pending.ActionType switch
+        var diaryText = outcome switch
+        {
+            "expired: no decision before raid" =>
+                NarrationContent.Default.Format("diary.handler-economy-expired"),
+            "applied" => pending.ActionType switch
             {
-                "Spend" => NarrationContent.Default.Format("diary.handler-spend"),
-                "Save" => NarrationContent.Default.Format("diary.handler-save"),
+                "Spend" => NarrationContent.Default.Format("diary.handler-spend-applied"),
+                "Save" => NarrationContent.Default.Format("diary.handler-save-applied"),
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(pending), pending.ActionType, "Unknown economy nudge action.")
-            };
+            },
+            _ => throw new ArgumentOutOfRangeException(
+                nameof(outcome), outcome, "Unknown economy nudge outcome.")
+        };
         AddJournalEntry(handler, raidId, at, "HandlerSupportAction", "Support", diaryText,
             $"hub:economy-nudge:{pending.CommandId}:{outcome}", factsText: message);
     }
@@ -2826,12 +2839,17 @@ public sealed class RaidCoordinator
             ShieldRules.Project(handler.Shield),
             currentThread,
             handler.PendingEconomyNudge?.ActionType,
-            ProjectTechnicalJournal(handler));
+            ProjectTechnicalJournal(handler, raidProjection));
     }
 
     private static IReadOnlyList<HandlerJournalEntryView> ProjectTechnicalJournal(
-        HandlerState handler)
+        HandlerState handler,
+        RaidProjection? raidProjection)
     {
+        var currentEvents = raidProjection?.Events.ToDictionary(
+            evt => $"raid:{raidProjection.RaidId}:{evt.Sequence}",
+            evt => evt,
+            StringComparer.Ordinal) ?? new Dictionary<string, RaidEventView>(StringComparer.Ordinal);
         var entries = handler.CommittedRaidEvents.Values
             .Select(committed => new HandlerJournalEntryView(
                 committed.Event.Sequence,
@@ -2856,10 +2874,18 @@ public sealed class RaidCoordinator
                 committed.Event.Reason,
                 committed.Event.ThreadId,
                 committed.Event.FactsText,
-                committed.Event.Flavor,
-                committed.Event.NarrativeSource,
-                committed.Event.EnrichmentStatus,
-                committed.Event.EnrichmentReason))
+                currentEvents.GetValueOrDefault(
+                    $"raid:{committed.RaidId}:{committed.Event.Sequence}")?.Flavor ??
+                    committed.Event.Flavor,
+                currentEvents.GetValueOrDefault(
+                    $"raid:{committed.RaidId}:{committed.Event.Sequence}")?.NarrativeSource ??
+                    committed.Event.NarrativeSource,
+                currentEvents.GetValueOrDefault(
+                    $"raid:{committed.RaidId}:{committed.Event.Sequence}")?.EnrichmentStatus ??
+                    committed.Event.EnrichmentStatus,
+                currentEvents.GetValueOrDefault(
+                    $"raid:{committed.RaidId}:{committed.Event.Sequence}")?.EnrichmentReason ??
+                    committed.Event.EnrichmentReason))
             .Concat(handler.Events.Select(evt => new HandlerJournalEntryView(
                 evt.Sequence,
                 $"handler:{handler.PlayerId}:{evt.Sequence}",
@@ -3468,7 +3494,9 @@ public sealed class RaidCoordinator
                 visibleAt,
                 evt.Kind,
                 evt.Channel,
-                released ? evt.Text : factsOnly,
+                released && (pacing is null || pacing.IncludesAside(sourceId))
+                    ? evt.Text
+                    : factsOnly,
                 sourceId,
                 evt.Location,
                 evt.Activity,
@@ -3485,7 +3513,9 @@ public sealed class RaidCoordinator
                 evt.Reason,
                 evt.ThreadId,
                 evt.FactsText,
-                released ? evt.Flavor : null,
+                released && (pacing is null || pacing.IncludesAside(sourceId))
+                    ? evt.Flavor
+                    : null,
                 evt.NarrativeSource,
                 evt.EnrichmentStatus,
                 evt.EnrichmentReason
@@ -3552,8 +3582,10 @@ public sealed class RaidCoordinator
                 return;
         }
         var visibleText = pacingEnabled
-            ? CompactDiaryText(text)
+            ? CompactDiaryText(kind, text)
             : text;
+        if (pacingEnabled && raidId is not null && ContextualRaidKinds.Contains(kind))
+            visibleText = AppendRaidContext(visibleText, raidId, sourceEventId);
         var entry = new HandlerJournalEntryView(
             privateEvents.Cursor(handler.PlayerId).LastSequence + 1,
             sourceEventId,
@@ -3592,9 +3624,11 @@ public sealed class RaidCoordinator
                 ? text["Raider: ".Length..]
                 : text;
 
-    private static string CompactDiaryText(string text)
+    internal static string CompactDiaryText(string kind, string text)
     {
         if (!DiaryPacingState.TrySplitAside(text, out var facts, out var aside))
+            return FirstSentences(facts, 2);
+        if (kind is "SearchCompleted" or "EncounterResolved")
             return FirstSentences(facts, 2);
         var factSentence = FirstSentences(facts, 1);
         var asideSentence = FirstSentences(aside, 1);
@@ -3604,14 +3638,90 @@ public sealed class RaidCoordinator
     private static string FirstSentences(string text, int count)
     {
         var trimmed = text.Trim();
-        var matches = Regex.Matches(trimmed, @"[^.!?]+[.!?](?:[”""])?");
-        if (matches.Count <= count)
+        var boundaries = SentenceEndIndexes(trimmed);
+        if (boundaries.Count <= count)
             return trimmed;
-        return string.Join(" ", matches.Take(count).Select(match => match.Value.Trim())) switch
+        return trimmed[..boundaries[count - 1]].Trim();
+    }
+
+    private static IReadOnlyList<int> SentenceEndIndexes(string text)
+    {
+        var boundaries = new List<int>();
+        for (var index = 0; index < text.Length; index++)
         {
-            var compact when compact.Length > 0 => compact,
-            _ => trimmed
-        };
+            var character = text[index];
+            if (character is '!' or '?')
+            {
+                boundaries.Add(index + 1);
+                continue;
+            }
+            if (character != '.')
+                continue;
+            if (index > 0 && index + 1 < text.Length &&
+                char.IsDigit(text[index - 1]) && char.IsDigit(text[index + 1]))
+                continue;
+            if (IsInitialismPeriod(text, index))
+                continue;
+            boundaries.Add(index + 1);
+        }
+        return boundaries;
+    }
+
+    private static readonly HashSet<string> ContextualRaidKinds = new(StringComparer.Ordinal)
+    {
+        "PersonalityChanged",
+        "SearchCompleted",
+        "EncounterResolved",
+        "RobotDefeated",
+        "RobotEscaped",
+        "Downed",
+        "KnockedOut",
+        "ExtractionStarted",
+        "Extracted",
+        "DeadlineExpired"
+    };
+
+    private static string AppendRaidContext(string text, string raidId, string sourceEventId)
+    {
+        var sequence = sourceEventId[(sourceEventId.LastIndexOf(':') + 1)..];
+        var context = $" (raid {ShortRaidId(raidId)}, event {sequence})";
+        var newline = text.IndexOf('\n');
+        if (newline >= 0)
+        {
+            var facts = text[..newline].TrimEnd();
+            var aside = text[newline..];
+            if (facts.EndsWith('.') || facts.EndsWith('!') || facts.EndsWith('?'))
+                return facts[..^1] + context + facts[^1] + aside;
+            return facts + context + "." + aside;
+        }
+        var trimmed = text.TrimEnd();
+        if (trimmed.EndsWith('.') || trimmed.EndsWith('!') || trimmed.EndsWith('?'))
+            return trimmed[..^1] + context + trimmed[^1];
+        return trimmed + context + ".";
+    }
+
+    private static bool IsInitialismPeriod(string text, int periodIndex)
+    {
+        var letterIndex = periodIndex - 1;
+        if (letterIndex < 0 || !char.IsUpper(text[letterIndex]))
+            return false;
+        if (periodIndex + 1 < text.Length &&
+            char.IsUpper(text[periodIndex + 1]) &&
+            periodIndex + 2 < text.Length &&
+            text[periodIndex + 2] == '.')
+            return true;
+        if (letterIndex > 0 && text[letterIndex - 1] == '.')
+        {
+            var initialIndex = letterIndex - 2;
+            if (initialIndex >= 0 && char.IsUpper(text[initialIndex]))
+                return true;
+        }
+        var remaining = periodIndex + 1 < text.Length ? text[(periodIndex + 1)..] : string.Empty;
+        return remaining.StartsWith(" means ", StringComparison.Ordinal) &&
+               letterIndex >= 3 &&
+               text[(letterIndex - 3)..(letterIndex + 1)]
+                   .Split('.', StringSplitOptions.RemoveEmptyEntries)
+                   .All(token => token.Length == 1);
     }
 
     private static string ShortRaidId(string raidId) =>

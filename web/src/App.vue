@@ -279,7 +279,10 @@ const stashCount = computed(() => handlerProjection.value?.stashCount ?? 0)
 const stashCapacity = computed(() => handlerProjection.value?.stashCapacity ?? 120)
 const stashValue = computed(() => handlerProjection.value?.stashValue ?? 0)
 const stashCapacityPercent = computed(() => Math.min(100, Math.round((stashCount.value / stashCapacity.value) * 100)))
-const backpackFillPercent = computed(() => Math.min(100, Math.round((loot.value.length / 6) * 100)))
+const backpackCount = computed(() => handlerProjection.value?.isHome
+  ? 0
+  : projection.value?.myInventory.length ?? 0)
+const backpackFillPercent = computed(() => Math.min(100, Math.round((backpackCount.value / 6) * 100)))
 
 // G5 Survival & Handler Support state
 const supportActionPending = ref(false)
@@ -1173,7 +1176,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="pinned-stat">
           <span class="label">BACKPACK</span>
-          <strong>{{ loot.length }} / 6</strong>
+          <strong>{{ backpackCount }} / 6</strong>
           <span class="pinned-meter"><i :style="{ width: `${backpackFillPercent}%` }"></i></span>
         </div>
         <div class="pinned-stat">
@@ -1585,6 +1588,9 @@ onBeforeUnmount(() => {
           <p v-if="handlerProjection?.pendingEconomyNudge" class="support-feedback">
             {{ handlerProjection.pendingEconomyNudge }} nudge pending for the next Hub economy decision.
           </p>
+          <p v-if="supportActionFeedback" class="support-feedback" :class="{ error: supportActionError }" role="status">
+            {{ supportActionFeedback }}
+          </p>
           <div class="handler-quick-actions">
             <button class="secondary" disabled>Calm · 1 Signal</button>
             <button class="secondary" disabled>Pressure · 1 Signal</button>
@@ -1609,6 +1615,23 @@ onBeforeUnmount(() => {
           <p class="eyebrow">DESPERANZA / AUTONOMOUS DUTY</p>
           <h2>Your Raider is in the field</h2>
           <p class="panel-note">Hub residency controls return after settlement. Pausing duty affects the next admission only; this raid continues independently.</p>
+        </section>
+      </MobileTabPanel>
+
+      <MobileTabPanel v-if="isRaidActive" tab="records" :active-tab="activeTab">
+        <section class="panel records-while-raiding">
+          <p class="eyebrow">RECORDS / AVAILABLE DURING THE RAID</p>
+          <h2>Last raid and lifetime stats</h2>
+          <div v-if="handlerProjection?.lastReturnSummary" class="privacy-note">
+            <strong>{{ handlerProjection.lastReturnSummary.outcome }}</strong>
+            <span>
+              {{ handlerProjection.lastReturnSummary.securedLootCount }} items /
+              {{ handlerProjection.lastReturnSummary.totalValue }} value /
+              raid {{ handlerProjection.lastReturnSummary.raidId.slice(0, 8) }}
+            </span>
+          </div>
+          <p v-else class="empty">No previous raid result is available yet.</p>
+          <RaiderStatsPanel :stats="handlerProjection?.stats" />
         </section>
       </MobileTabPanel>
 

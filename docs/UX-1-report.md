@@ -54,36 +54,36 @@ the same committed event stream and hub commits.
 
 | Metric | Pacing off | Pacing on |
 |---|---:|---:|
-| Visible journal entries | 7,800 | 695 |
-| Raid / Hub entries | 6,850 / 950 | 484 / 211 |
-| Mean visible entries/hour | 325.0 | 29.0 |
-| Minimum / maximum hourly entries | 271 / 371 | 20 / 36 |
-| Priority entry share | 4.3% | 37.6% |
+| Visible journal entries | 7,800 | 903 |
+| Raid / Hub entries | 6,850 / 950 | 692 / 211 |
+| Mean visible entries/hour | 325.0 | 37.6 |
+| Minimum / maximum hourly entries | 271 / 371 | 24 / 49 |
+| Priority entry share | 4.3% | 37.1% |
 | Identical visible template in previous 30 | 4.5% | 0.0% |
-| Median / p90 gap | 4s / 42s | 90s / 300s |
-| Longest observed journal silence | 90s | 540s |
+| Median / p90 gap | 4s / 42s | 43s / 300s |
+| Longest observed journal silence | 90s | 600s |
 
-The pacing-on seeded scheduler used 589 paced releases, including 113 quiet-cap
+The pacing-on seeded scheduler used 803 paced releases, including 100 quiet-cap
 entries. The 24 hourly counts were:
 
-`29, 27, 29, 24, 31, 30, 26, 30, 32, 22, 24, 27, 29, 23, 20, 32, 31, 36, 32, 28, 34, 35, 32, 31`.
+`31, 40, 35, 37, 34, 33, 34, 34, 49, 36, 40, 33, 41, 24, 32, 49, 34, 46, 44, 36, 42, 44, 36, 38`.
 
 Gap histogram (between visible entries, including start/end boundary gaps):
 
 | Gap | Count | Share |
 |---|---:|---:|
-| 0-1 minute | 277 | 39.8% |
-| 1-2 minutes | 103 | 14.8% |
-| 2-4 minutes | 133 | 19.1% |
-| 4-5 minutes | 35 | 5.0% |
-| 5+ minutes | 148 | 21.3% |
+| 0-1 minute | 466 | 51.5% |
+| 1-2 minutes | 157 | 17.4% |
+| 2-4 minutes | 106 | 11.7% |
+| 4-5 minutes | 44 | 4.9% |
+| 5+ minutes | 131 | 14.5% |
 
-The mean and every observed hourly count fit the requested 20-40 entries/hour
-target. The short gaps are priority bursts; p90 is five minutes. The 5+ minute
-tail and nine-minute maximum are a review limitation rather than a gameplay
-failure: quiet-cap eligibility still requires a non-repetitive factual/approved
-thread line, so it intentionally refuses filler once the local candidate set has
-been used recently.
+The mean fits the requested 20-40 entries/hour target, although priority bursts
+push several hours to 41-49 entries. The short gaps are those bursts; p90 is
+five minutes. The 5+ minute tail and ten-minute maximum are a review limitation
+rather than a gameplay failure: quiet-cap eligibility still requires a
+non-repetitive factual/approved thread line, so it intentionally refuses filler
+once the local candidate set has been used recently.
 
 ## Frozen-outcome and durability evidence
 
@@ -135,3 +135,7 @@ After merging the S6-5 durable private-journal and UI-1 truthfulness work:
 - Focused merged pacing, storage-transaction and private-journal reconnect
   suite: 19/19 passed.
 - Conflict-resolution files passed `git diff --check`.
+- PR-review regression selection: 29/29 backend tests and 21/21 focused web
+  tests passed; the production Vue build passed.
+- The remeasurement above includes review fixes that retain repeated priority
+  facts while suppressing only their duplicate optional asides.

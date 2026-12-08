@@ -228,6 +228,8 @@ th { color: var(--muted); }
 .unified-diary li { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 12px; padding: 16px 0; }
 .unified-diary time { color: var(--muted); font: 11px Consolas, monospace; white-space: nowrap; }
 .unified-diary .comms-text { margin: 0; color: #eef0fa; font-size: 15px; line-height: 1.65; }
+.diary-entry-body { min-width: 0; }
+.diary-generated-aside { margin: 8px 0 0; color: #b9d9ff; font-size: 13px; line-height: 1.55; }
 .technical-log { margin-top: 20px; padding-top: 18px; border-top: 2px solid #394064; }
 .technical-log-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
 .technical-log-heading span { color: var(--muted); font-size: 11px; }
@@ -541,7 +543,11 @@ th { color: var(--muted); }
   .raid-head .account-id-inline { display: none; }
   .handler-actions { width: 100%; }
   .handler-actions .duty-toggle { flex: 1; }
-  .raid-head .handler-actions .secondary:not(.duty-toggle) { display: none; }
+  .raid-head .handler-actions .secondary {
+    flex: 1 1 calc(50% - 8px);
+    min-height: 44px;
+  }
+  .raid-head .handler-actions .duty-toggle { flex-basis: 100%; }
   .live-badge { margin-left: 0; }
 
   .session-bar {

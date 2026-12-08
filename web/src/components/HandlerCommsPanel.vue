@@ -129,7 +129,12 @@ function localTime(at: string) {
       <ol class="unified-diary">
         <li v-for="event in visibleEntries" :key="event.sourceEventId">
           <time :datetime="event.at">{{ localTime(event.at) }}</time>
-          <DiaryEntryText :event="event" />
+          <div class="diary-entry-body">
+            <DiaryEntryText :event="event" />
+            <p v-if="detailsVisible && event.flavor" class="diary-generated-aside">
+              Accepted narrator output: {{ event.flavor }}
+            </p>
+          </div>
         </li>
       </ol>
       <p v-if="!visibleEntries.length" class="empty">The diary is quiet. The Raider is not obligated to fill silence.</p>

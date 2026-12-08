@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using System.Reflection;
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Content;
 using AFKRaiders.Server.Domain;
@@ -227,12 +228,84 @@ public sealed class DiaryPacingTests
         Assert.NotEmpty(journal);
         foreach (var entry in journal)
         {
-            var sentenceEndings = Regex.Matches(entry.Text, @"[.!?](?=\s|$)");
+            var withoutInitialisms = Regex.Replace(
+                entry.Text, @"\b(?:[A-Z]\.){2,}", string.Empty);
+            var sentenceEndings = Regex.Matches(withoutInitialisms, @"[!?]|[.](?=\s|$)");
             Assert.True(sentenceEndings.Count <= 2,
                 $"{entry.Kind} contained more than two visible sentences: {entry.Text}");
         }
         Assert.Contains(journal,
             entry => entry.FactsText is not null && entry.FactsText != entry.Text);
+    }
+
+    [Fact]
+    public void CompactDiaryPreservesAbbreviationsAndOutcomeAwards()
+    {
+        var aside = RaidCoordinator.CompactDiaryText(
+            "RobotDefeated",
+            "Roomba Prime is disabled. Cargo resolved.\n" +
+            "Raider: A.R.C. means Aggressively Roaming Chassis. The paperwork survives.");
+        Assert.Equal(
+            "Roomba Prime is disabled.\n" +
+            "Raider: A.R.C. means Aggressively Roaming Chassis.",
+            aside);
+
+        var outcome = RaidCoordinator.CompactDiaryText(
+            "SearchCompleted",
+            "Search completed at Market. Mira recovered a Mug. " +
+            "The shared opportunity is resolved.\n" +
+            "Raider: It may be morale infrastructure.");
+        Assert.Equal(
+            "Search completed at Market. Mira recovered a Mug.",
+            outcome);
+    }
+
+    [Fact]
+    public void PriorityOutcomesRemainVisibleWhenTheirOptionalAsidesRepeat()
+    {
+        var pacing = new DiaryPacingState("priority-repeat", new DiaryPacingOptions(
+            OrdinaryReleaseThreshold: 1,
+            OrdinaryMinimumGapSeconds: 0));
+        var first = Event("ItemAllocated", "Recovered a rare part.\nRaider: The future is salvage.")
+            with { ItemValue = 150 };
+        var second = first with
+        {
+            Sequence = 2,
+            At = Start.AddSeconds(1),
+            Text = "Recovered another rare part.\nRaider: The future is salvage."
+        };
+
+        pacing.Observe(first, "priority-raid", 1);
+        pacing.Observe(second, "priority-raid", 1);
+
+        Assert.True(pacing.IsReleased("raid:priority-raid:1"));
+        Assert.True(pacing.IsReleased("raid:priority-raid:2"));
+        Assert.True(pacing.IncludesAside("raid:priority-raid:1"));
+        Assert.False(pacing.IncludesAside("raid:priority-raid:2"));
+    }
+
+    [Fact]
+    public void RestoredRaidersReceiveFreshPacingStateWhenPacingIsEnabled()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 202, true, store);
+        var enrolled = coordinator.EnrollHandler("raider-one", "restore-pacing");
+        ClearPacingState(store);
+
+        var restarted = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 202, true, store);
+        restarted.ReadyUp(enrolled.AccessToken, new("ready"));
+        for (var seconds = 0; seconds <= 30 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            restarted.AdvanceRaids();
+        }
+
+        var projection = restarted.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotEmpty(projection.FullJournal!);
+        Assert.NotEmpty(restarted.GetDiaryPacingTelemetry(enrolled.AccessToken).Releases);
     }
 
     [Fact]
@@ -328,7 +401,8 @@ public sealed class DiaryPacingTests
         FixedClock clock,
         RaiderPrimaryTrait trait,
         int seed,
-        bool pacingEnabled)
+        bool pacingEnabled,
+        IGameStateStore? stateStore = null)
     {
         var nextSeed = 0;
         var nextId = 0;
@@ -343,7 +417,21 @@ public sealed class DiaryPacingTests
             () => $"pacing-{seed}-{nextId++:D4}",
             BalanceExperimentArm.Arm3Baseline,
             new DiaryAsideSelector(false),
-            pacingEnabled);
+            pacingEnabled,
+            stateStore: stateStore);
+    }
+
+    private static void ClearPacingState(InMemoryGameStateStore store)
+    {
+        var field = typeof(InMemoryGameStateStore).GetField(
+            "raiderStores", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var stores = (System.Collections.IDictionary)field.GetValue(store)!;
+        foreach (System.Collections.DictionaryEntry entry in stores)
+        {
+            var persistent = (IPersistentStateStore)entry.Value!;
+            foreach (var state in persistent.PersistentEntries().Select(pair => pair.Value))
+                state.GetType().GetProperty("DiaryPacing")!.SetValue(state, null);
+        }
     }
 
     private static string Normalize(HandlerProjection projection)

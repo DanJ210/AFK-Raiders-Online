@@ -177,6 +177,8 @@ test('the diary keeps technical records behind one default-off Details toggle', 
   assert.match(comms, /<DiaryEntryText :event="event"\s*\/>/)
   assert.match(comms, /Details \{\{ detailsVisible \? 'on' : 'off' \}\}/)
   assert.match(comms, /v-if="detailsVisible" class="technical-log"/)
+  assert.match(comms, /detailsVisible && event\.flavor/)
+  assert.match(comms, /Accepted narrator output/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })
 

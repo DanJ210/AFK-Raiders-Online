@@ -37,6 +37,9 @@ test('App groups Handler, Diary, Raider, Gear and Records through reusable panel
   assert.match(app, /<MobileTabPanel tab="records"/)
   assert.match(app, /<HandlerCommsPanel/)
   assert.match(app, /<MobileTabNav/)
+  assert.match(app, /v-if="isRaidActive" tab="records"/)
+  assert.match(app, /supportActionFeedback.*role="status"/s)
+  assert.match(app, /const backpackCount = computed[\s\S]*isHome[\s\S]*myInventory\.length/)
   assert.doesNotMatch(app, /RECENT HUB COMMS/)
 })
 
@@ -51,6 +54,7 @@ test('mobile navigation emphasizes Comms and hides inactive panels only on narro
   assert.match(css, /\.mobile-tab-panel\s*\{\s*display:\s*none/)
   assert.match(css, /\.mobile-tab-panel\.is-mobile-active\s*\{\s*display:\s*block/)
   assert.match(css, /\.mobile-tab-button\.is-diary[\s\S]*min-height:\s*62px/)
+  assert.doesNotMatch(css, /handler-actions \.secondary:not\(\.duty-toggle\)[\s\S]*display:\s*none/)
 })
 
 test('Comms owns filters, unread state and scroll recovery in a reusable component', () => {
