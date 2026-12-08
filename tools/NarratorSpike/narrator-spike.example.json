@@ -1,0 +1,72 @@
+{
+  "foundryEndpoint": "https://YOUR-RESOURCE-NAME.openai.azure.com",
+  "tokenResource": "https://ai.azure.com",
+  "phi35ModelPath": "C:\\Users\\YOUR-NAME\\Models\\Phi-3.5-mini-onnx",
+  "outputDirectory": "tools\\NarratorSpike\\output",
+  "shuffleSeed": 20261208,
+  "defaultTimeoutSeconds": 30,
+  "expectedAverageInputTokens": 1800,
+  "expectedAverageOutputTokens": 70,
+  "models": [
+    {
+      "id": "gpt-4.1-nano",
+      "deployment": "narrator-gpt-4-1-nano",
+      "tier": "normal",
+      "inputUsdPerMillion": 0.10,
+      "outputUsdPerMillion": 0.40,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 8,
+      "reasoning": false
+    },
+    {
+      "id": "gpt-4.1-mini",
+      "deployment": "narrator-gpt-4-1-mini",
+      "tier": "mini",
+      "inputUsdPerMillion": 0.40,
+      "outputUsdPerMillion": 1.60,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 8,
+      "reasoning": false
+    },
+    {
+      "id": "gpt-4.1",
+      "deployment": "narrator-gpt-4-1",
+      "tier": "quality",
+      "inputUsdPerMillion": 2.00,
+      "outputUsdPerMillion": 8.00,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 30,
+      "reasoning": false
+    },
+    {
+      "id": "gpt-5.4-nano",
+      "deployment": "narrator-gpt-5-4-nano",
+      "tier": "current-normal",
+      "inputUsdPerMillion": 0.20,
+      "outputUsdPerMillion": 1.25,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 15,
+      "reasoning": true
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "deployment": "narrator-gpt-5-4-mini",
+      "tier": "current-mini",
+      "inputUsdPerMillion": 0.75,
+      "outputUsdPerMillion": 4.50,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 15,
+      "reasoning": true
+    },
+    {
+      "id": "gpt-5.4",
+      "deployment": "narrator-gpt-5-4",
+      "tier": "current-quality",
+      "inputUsdPerMillion": 2.50,
+      "outputUsdPerMillion": 15.00,
+      "maxOutputTokens": 320,
+      "timeoutSeconds": 30,
+      "reasoning": true
+    }
+  ]
+}

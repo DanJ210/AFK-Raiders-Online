@@ -301,6 +301,40 @@ public sealed class OidcIdentityTests
         AssertIdentityOnlySession(revokedSession, accountId, "AllowList");
     }
 
+    [Fact]
+    public async Task PrivateJournalReadIsStrictlyBoundToTheAuthenticatedAccount()
+    {
+        await using var factory = new OidcFactory(
+            environment: "Production",
+            gameplayMode: "AllowList");
+        using var firstClient = factory.CreateClient(ClientOptions());
+        using var secondClient = factory.CreateClient(ClientOptions());
+        var firstAccountId = await CompleteSignIn(factory, firstClient, "Microsoft");
+        var secondAccountId = await CompleteSignIn(factory, secondClient, "Google");
+        factory.Services.GetRequiredService<IConfiguration>()["Gameplay:AllowedAccountIds"] =
+            $"{firstAccountId},{secondAccountId}";
+        var coordinator = factory.Services.GetRequiredService<RaidCoordinator>();
+        var firstToken = coordinator.GetIdentityAccessToken(firstAccountId!, 0);
+        var privateText = "FIRST_ACCOUNT_PRIVATE_ONLY";
+        coordinator.AppraiseItem(firstToken, privateText);
+
+        var first = await firstClient.GetFromJsonAsync<JsonElement>(
+            "/api/dev/handler/comms?sinceSequence=0&limit=200");
+        var second = await secondClient.GetFromJsonAsync<JsonElement>(
+            "/api/dev/handler/comms?sinceSequence=0&limit=200");
+
+        Assert.Contains(first.GetProperty("entries").EnumerateArray()
+            .Select(entry => entry.GetProperty("text").GetString() ?? string.Empty),
+            text => text.Contains(privateText, StringComparison.Ordinal));
+        Assert.DoesNotContain(second.GetProperty("entries").EnumerateArray()
+            .Select(entry => entry.GetProperty("text").GetString() ?? string.Empty),
+            text => text.Contains(privateText, StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            second.GetProperty("entries").EnumerateArray(),
+            entry => entry.GetProperty("text").GetString()?
+                .Contains(firstAccountId!, StringComparison.Ordinal) == true);
+    }
+
     private static void AssertIdentityOnlySession(JsonElement session, string? accountId, string mode)
     {
         Assert.Equal("authenticated", session.GetProperty("state").GetString());

@@ -24,11 +24,13 @@ live-Raider cap (default 200). S6-4 is approved, migrated and deployed with an
 append-only SQL domain ledger, database-enforced exactly-once settlement,
 authoritative active-world checkpoints and deterministic restart completion.
 Its SQL index and coordinator currently allow only one active raid world for
-the whole server, so the 200-Raider cap is not a concurrency claim; S6-5 is
-stopped pending a multi-world design. OPS-2 adds a server-enforced Production
-gate: `Off` (default), `AllowList` and `Everyone`. A single Raider can start
-and complete a world without waiting for a second. Production gameplay stays
-disabled until the designer separately configures the gate. Admission cadence, capacity and home interval are
+the whole server, so the 200-Raider cap is not a concurrency claim; S6-4b must
+land before Production expands beyond a few testers. OPS-2 adds a server-enforced Production
+gate: `Off` (application default), `AllowList` and `Everyone`. The live service is
+currently `AllowList`, and the designer's account has completed solo gameplay.
+A single Raider can start
+and complete a world without waiting for a second. Access wider than the
+approved designer AllowList remains disabled. Admission cadence, capacity and home interval are
 experiment settings, not public matchmaking policy or validated balance.
 Denied accounts receive identity-only sessions and do not autonomously prepare or
 enter new raids; already-committed raids continue to settlement.
@@ -89,7 +91,17 @@ The Handler console shows home/hanging-out, queued, paused, and in-raid status t
 
 The unified Diary renders its newest visible entry at the top. If the Handler scrolls into older entries, a new arrival is announced without moving the viewport; the jump control returns to the newest entry.
 
-Large section panels can be collapsed with their triangle controls and expanded again as needed. Panels start open; a reserved header gap keeps content clear of the control. The same active-tab model is used at every width, with a fixed bottom bar at mobile widths and a sticky top tab bar on desktop.
+S6-5 stores private journal rows in Azure SQL in the same transaction as the
+state they describe. Each account has a monotonic cursor; the Vue client pages
+missed entries after reconnect and receives an explicit snapshot reset when a
+cursor is older than the 30-day retention window. SignalR sends invalidations,
+not private journal payloads. Pre-S6-5 process-local history is not backfilled.
+
+Large section panels can be collapsed with their triangle controls and expanded
+again as needed. Panels start open; a reserved header gap keeps content clear
+of the control. The same active-tab model is used at every width, with a fixed
+bottom bar at mobile widths and a sticky top tab bar on desktop. Collapse state
+lasts only while that panel remains mounted.
 
 Diary pacing and the unified raid/Hub presentation are controlled by
 `DiaryVariety:PacingEnabled`, default `true`. Its release threshold and jitter
@@ -99,8 +111,8 @@ Details. Priority outcomes bypass ordinary gaps, while routine fight, travel
 and loot sequences are compressed and exact visible template text is
 deduplicated across the last 30 entries. The setting is presentation-only: it
 does not advance simulation, consume gameplay RNG, select outcomes or add
-Handler-controlled gameplay. Durable cross-restart journal/outbox/cursor
-delivery remains the blocked S6-5 dependency.
+Handler-controlled gameplay. The released visible entries use the S6-5 durable
+private journal/cursor path so reconnect pages the same feed.
 
 Backpack item descriptions keep readable space at narrow panel widths; compact Pocket/Appraise actions wrap beneath the description when needed rather than squeezing it. Layout rule regression tests run with `node --test web\tests\backpackLayout.test.mjs`.
 
@@ -118,10 +130,12 @@ Equipped and owned weapon cards display the damage range and multiplier from the
 
 ## Run locally
 
-**Microsoft S6-2 is complete after live designer verification.** S6-3 and S6-4
+**Microsoft S6-2 is complete after live designer verification.** S6-3, S6-4 and OPS-2
 are approved, migrated and deployed on Azure SQL S1; the live Microsoft
-account survived a Container App restart. S6-5 is stopped pending a
-multi-world design. The current implementation requires HTTPS. Without a named SQL
+account survived a Container App restart. Production `AllowList` gameplay was
+verified by the designer. S6-5 journal/cursor/reconnect is locally verified and
+stopped for designer review; the S6-4b multi-world design remains a
+prerequisite for wider access. The current implementation requires HTTPS. Without a named SQL
 connection it uses the in-memory Development store; with
 `Persistence:ConnectionStringName` set it uses EF Core/Azure SQL for accounts,
 durable sessions, home/Raider state, inventory, balances, request receipts, the
@@ -188,6 +202,21 @@ in explicitly enabled `LiveTesting`, but unavailable in Production. Do not
 expose either in-memory environment without the approved private-ingress gate.
 
 The model path is local configuration, not a bundled model. Set it in the same terminal that launches the backend (or use `AI:ModelPath` configuration). Without an available model the game remains authored-only. Check `http://localhost:5029/api/dev/status`: `ai.available` must be `true` for live asides. Missing configuration/directory now logs an explicit startup warning; initialization failures log their exception. A blank `AI:ModelPath` no longer masks `AFK_AI_MODEL_PATH`. Changing the launching terminal's environment does not reconfigure an already-running backend; restart it when ready. In-memory Development state is lost; SQL-configured durable state survives.
+
+## Offline narrator spike
+
+`NARRATOR-SPIKE` is a standalone blind evaluation tool, not a game-server or
+runtime integration. It uses synthetic N01-N20 fact packets, local catalog/lore
+files, six explicitly configured Foundry deployments, local Phi-3.5 and
+authored templates. It never reads live Production data and does not change
+rules, fingerprints or gameplay. See the
+[setup guide](docs/NARRATOR-SPIKE-setup.md) for exact Foundry portal, Entra
+keyless access and scoring steps.
+
+```powershell
+dotnet run --project tools\NarratorSpike\NarratorSpike.csproj -c Release -- --self-test
+dotnet run --project tools\NarratorSpike\NarratorSpike.csproj -c Release -- --config tools\NarratorSpike\narrator-spike.example.json --estimate
+```
 
 ## Combined artifact and private Azure live-test hosting
 

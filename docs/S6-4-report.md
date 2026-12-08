@@ -4,7 +4,9 @@
 `fe6980e`; GitHub Actions run
 [47765537971](https://github.com/DanJ210/AFK-Raiders-Online/actions/runs/47765537971)
 applied the protected EF migration and deployed the exact tested image. Both
-jobs and every step succeeded. Production gameplay remains OFF.
+jobs and every step succeeded. Production gameplay is live only under the separately approved OPS-2
+`AllowList`; the operator has verified solo gameplay. The S6-4 release itself
+made no change to the access mode.
 
 ## Approved dependency and live verification
 
@@ -127,9 +129,10 @@ Raiders because eligibility is ordered by slot, not first-time queue age.
 Consequently, 200 divided by two and multiplied by the 22-minute deadline is
 not a valid maximum wait estimate.
 
-S6-5 is stopped at this gate. The private journal work is independent in
-principle, but continuing it without resolving world concurrency would avoid,
-rather than address, the approved alpha load requirement.
+S6-4b owns this gate. S6-5 proceeds only for the private journal/cursor
+contract; it must not claim concurrency relief or enable wider access. The
+multi-world implementation must land before the approved alpha load
+requirement is considered complete.
 
 ### Multi-world design options
 
@@ -240,8 +243,8 @@ if DTU consumption consumes the latency margin or causes throttling. No
 
 S6-4 is approved, migrated and deployed. Evidence supports its correctness and
 restart policy, but the one-active-world topology blocks a claim that the
-200-Raider live cap provides useful raid concurrency. Production gameplay and
-the one-replica topology remain unchanged.
+200-Raider live cap provides useful raid concurrency. The one-replica topology remains unchanged. Production access is separately
+governed by OPS-2 and is currently restricted to the designer's account.
 
 Designer review must now decide:
 

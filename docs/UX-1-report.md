@@ -17,10 +17,9 @@ unchanged.
    "rare loot," or must journal events carry the authoritative catalog rarity?
 4. Confirm the compressed in-world Handler-action wording and the use of the
    short trailing raid ID on repeated raid-start/end/settlement diary lines.
-5. Durable cross-restart journal storage, cursor and ordered reconnect remain
-   blocked on the S6-5 multi-world/journal decision. UX-1 stores the same visible
-   entries that it replays within the current process, not a new durable S6-5
-   journal.
+5. UX-1 now reuses the S6-5 durable private journal/cursor flow that landed
+   on main. The UX-1 merge must continue to page the released visible entries,
+   not the raw technical projection, after reconnect.
 
 ## Implemented scope
 
@@ -96,11 +95,9 @@ been used recently.
 - Rules version remained
   `desperanza-bal-4-arm3-econ3b-v1`; no gameplay, RNG, settlement, ownership or
   economy rule changed.
-- Existing private journal source-ID upsert is still the replay boundary.
-  `TechnicalJournal` is a filtered owner-private projection of committed raw
-  events, not a second writable store.
-- SQL durable private outbox/cursor/reconnect is explicitly not implemented;
-  S6-5 remains the dependency.
+- Existing S6-5 private journal source-ID upsert and monotonic cursor are the
+  replay boundary. `TechnicalJournal` is a filtered owner-private projection
+  of committed raw events, not a second writable store.
 
 ## Responsive evidence
 
@@ -129,3 +126,12 @@ captured separately at 390 px; every new desktop tab is captured at 1440 px.
   The published `7048D6...434BCB98` was not reproducible in this Linux
   environment. No gameplay or fixture was changed to make the hashes converge.
 - `git diff --check` passed.
+
+### Merge validation (latest main)
+
+After merging the S6-5 durable private-journal and UI-1 truthfulness work:
+
+- Web suite: 77/77 and Vue/TypeScript production build passed.
+- Focused merged pacing, storage-transaction and private-journal reconnect
+  suite: 19/19 passed.
+- Conflict-resolution files passed `git diff --check`.

@@ -6,19 +6,18 @@ Last updated: 2026-12-08
 
 ### UX-1 - Follow the Raider redesign (2026-12-08)
 
-- **Status:** Implemented locally and stopped for designer review;
-  presentation-layer only. No commit, push or deployment was performed.
+- **Status:** Implemented on PR #18 and stopped for designer review;
+  presentation-layer only. The merge with latest main integrates the S6-5
+  durable private journal/cursor path.
 - **Bounded scope:** one visible diary for the committed raid, Hub and Handler
   action streams; seeded uneven diary release cadence; event-sequence
   compression and repetition guards; pinned Raider condition/Signal/pack/credits;
   current-activity strip; Handler/Diary/Raider/Gear/Records tabs; responsive
   screenshots; 24-hour presentation measurements and a review report.
-- **Prerequisites verified:** P1-P3 pacing is implemented but default-off;
+- **Prerequisites verified:** P1-P3 pacing is implemented;
   `DiaryEventRouting` owns diary/thread/details classification; the private
-  visible journal already upserts by stable source ID in the in-memory store.
-  S6-5 durable private-event outbox/cursor/reconnect remains blocked by the
-  one-active-world decision, so this slice cannot make the journal durable
-  across server restarts.
+  visible journal now upserts by stable source ID through S6-5's durable event
+  store and cursor replay.
 - **Frozen:** all gameplay rules, timers, RNG streams, rewards, ownership,
   extraction/KO/pocket semantics, trader-only Temptrest, once-per-raid weapon
   wear, no PvP/theft, the rules version
@@ -45,8 +44,96 @@ Last updated: 2026-12-08
   hide either discrepancy.
 - **Next action:** designer reviews [UX-1-report.md](UX-1-report.md), the
   [responsive captures](screenshots/ux1/), the tab/level/rare-compression
-  questions and the parity-hash environment discrepancy. Independently select
-  the S6-5 multi-world/durable-journal model before claiming durable reconnect.
+  questions and the parity-hash environment discrepancy.
+
+### NARRATOR-SPIKE - blind offline model sample (2026-12-08)
+
+- **Status:** Locally verified and stopped uncommitted for the designer's
+  deployment/run/scoring; docs and standalone evaluation tool only.
+- **Decision authority:** Designer approved the AI-2 answers as
+  [Designer rulings 2026-12-08](AI-2-narrator-design.md#6-designer-rulings-2026-12-08).
+- **Bounded scope:** exact Foundry portal/keyless setup, six hosted candidates,
+  local Phi-3.5 and template controls, Appendix A packets, a 20-entry single-
+  Raider sequence, deterministic validators, blinded Markdown review and a
+  separately sealed key/metrics file.
+- **Prerequisites:** no deployed Foundry models exist in this repository task;
+  the designer deploys and runs after the artifacts are complete. The tool
+  must use sanitized offline packets and never contact game endpoints.
+- **Unresolved decisions:** none for this spike. Provider availability, quota
+  and live production privacy remain explicit deployment-time checks.
+- **Implemented:** [NARRATOR-SPIKE-setup.md](NARRATOR-SPIKE-setup.md) records
+  exact Foundry portal deployment, Global Standard, Entra `Cognitive Services
+  User`, keyless token, local Phi-3.5 and cents-level run steps.
+  [NarratorSpike](../tools/NarratorSpike) reads the versioned online catalogs,
+  builds N01-N20 plus N20's four trait variants and S01-S20, calls only
+  explicitly configured deployments, validates facts/`A.R.C.`/proper nouns/
+  safety/length and writes blinded Markdown/CSV plus a sealed key with metrics.
+- **Verification (2026-12-08):** Release build passed with 0 warnings/errors;
+  the self-test verified 23 blind cases, 20 consecutive cases, prompt guide
+  loading, all template validators and blinded output generation. No hosted
+  call was made. The no-cache planning estimate was **$0.5531**.
+- **Limitations / next action:** designer deploys the six named candidates,
+  supplies a local Phi directory, runs the tool, scores the blind files and
+  opens the sealed key only after scoring. No production integration is
+  authorized.
+
+### AI-2b - AI Narrator design (2026-12-07)
+
+- **Status:** Designer-approved offline design baseline (2026-12-08); the
+  separate NARRATOR-SPIKE artifacts are locally verified.
+- **Decision authority:** AI narration is a core pillar. A hosted model
+  smarter than the measured Phi-3.5 baseline should write P4-authorized
+  prose; templates are immediate automatic fallback, not the product target.
+- **Bounded scope:** narrator architecture, fact packets, owner-private memory,
+  callbacks/running bits, anti-repetition, safety/factual validation, hosted
+  model evaluation, P4-scale costs and the `NARRATOR-3` through `NARRATOR-6`
+  delivery plan.
+  No code, config, infrastructure, secrets, gameplay authority, rules,
+  fingerprints or balance harness changes are authorized.
+- **Dependencies:** P4 must define and measure the final visible Tier 1/aside
+  population; S6-5 supplies the owner-private durable journal/cursor boundary.
+- **Implemented:** [AI-2-narrator-design.md](AI-2-narrator-design.md) now
+  defines fact packets, trait/mood voice, short/long-term S6 SQL memory,
+  callback and anti-repetition lifecycles, factual/privacy/safety validation,
+  asynchronous fallback, hosted normal/quality model evaluation, the P4
+  400-800 unit and 1/20/200/1,000 Raider cost tables, the `NARRATOR-3` through
+  `NARRATOR-6`
+  delivery plan, measurements and the 20-packet blind appendix. The
+  [AI-2 options document](AI-2-enrichment-options.md) preserves its existing
+  architecture/cost sources but now points recommendation decisions to the
+  narrator design.
+- **Verification (2026-12-07):** all local Markdown links in both AI-2
+  documents resolve; editor diagnostics and `git diff --check` passed.
+  No model calls, prose benchmark, deployment, code, config, infrastructure,
+  secret, rules, fingerprint or balance-harness change occurred.
+- **Next action:** designer deploys/runs/scores the isolated NARRATOR-SPIKE.
+  Do not begin NARRATOR-3 before review and the P4/S6-5 dependencies.
+
+### UI-1 - Truthful Production enrichment and connection status (2026-12-07)
+
+- **Status:** Locally verified; stopped uncommitted for designer review.
+- **Bounded scope:** Production must not label unavailable optional AI enrichment
+  as the game being offline. Development may retain detailed enrichment
+  diagnostics. The existing live-connection indicator remains a separate state,
+  with `Reconnecting…` during SignalR recovery and `Offline` only after the live
+  connection fails or closes.
+- **Prerequisites:** OPS-2 is deployed; the Production enrichment service is
+  optional, and no server gameplay, rules, parity, persistence or endpoint
+  behavior is in scope.
+- **Implemented:** Production suppresses the optional-enrichment header badge;
+  Development keeps a responsive, sanitized diagnostic label. Live state maps
+  SignalR transport to `Connecting…`, `Reconnecting…`, `Connected live`,
+  `Polling` and `Offline`; at-home authentication now reports polling rather
+  than an artificial offline state. Event-detail enrichment explanations no
+  longer describe model unavailability as the game being offline.
+- **Verification (2026-12-07):** full web suite **66 passed / 9 expected skips /
+  0 failed**; Vue production build and `git diff --check` passed. Isolated
+  rendered checks at 1280px and 390px had no horizontal overflow with the long
+  Development diagnostic, and the Production render showed no enrichment badge
+  while its separate connection badge could show `Offline`.
+- **Limitations / next action:** no Production deployment, commit or push was
+  performed. Designer reviews the uncommitted client-only slice, including the
+  existing S6-5 handoff that remains pending.
 
 ### OPS-2 - Production gameplay for the operator account only (2026-12-07)
 
@@ -59,9 +146,11 @@ Last updated: 2026-12-08
   identity/gate tests, 29 frontend tests and the Vue build passed. Three
   additional Microsoft issuer cases failed during sign-in before the changed
   session assertions. CodeQL timed out; browser and live deployment verification
-  remain pending.
-- **Status:** Implemented and locally verified; stopped for designer review.
-  No commit, push, deployment or live configuration change was performed.
+  were locally recorded before the approved live rollout; designer solo play is
+  now verified live.
+- **Status:** Approved, merged, migrated, deployed and live. The Container App
+  runs `Gameplay__Mode=AllowList`; the designer's account completed solo
+  gameplay successfully. The application default remains `Off`.
 - **Bounded scope:** Production gameplay modes `Off`, `AllowList` and `Everyone`;
   internal-account allowlisting; signed-in self-service account-ID visibility;
   server-side enforcement on every gameplay endpoint/projection and the
@@ -87,10 +176,10 @@ Last updated: 2026-12-08
   mode/list are config/env only.
 - **Restart safety:** a Container App revision restart uses S6-4 checkpoint
   recovery to finish valid committed in-flight worlds through the server-time
-  boundary, then settle/close them. Production still defaults to Off.
-- **Next action:** designer reviews [OPS-2-report.md](OPS-2-report.md), then
-  separately approves applying the Container App env values. Do not commit,
-  push, deploy or enable live gameplay from this handoff.
+  boundary, then settle/close them. Production's unconfigured default is still
+  `Off`; live configuration is the approved AllowList.
+- **Next action:** retain the AllowList and implement S6-4b before widening
+  gameplay beyond a few testers. See [OPS-2-report.md](OPS-2-report.md).
 
 ### S6-4 - Durable ledger, settlement and raid checkpoints (2026-12-07)
 
@@ -105,9 +194,9 @@ Last updated: 2026-12-08
   completed its first material tick in **79.79 ms**, worst material tick in
   **353.50 ms**, with **0 full-table reloads** and a **3.40 ms** no-op median.
   This evidence preceded the approved merge, migration and deployment below.
-- **Status:** Designer-approved, merged, migrated and deployed. Production
-  gameplay remains OFF. S6-5 is stopped at the newly documented
-  one-global-active-world gate.
+- **Status:** Designer-approved, merged, migrated and deployed. OPS-2 now
+  separately exposes it only to the live designer account. S6-4b remains the
+  documented one-global-active-world gate for wider access.
 - **Live release evidence (2026-12-07):** PR #14 merged as `fe6980e`.
   Deployment workflow run
   [47765537971](https://github.com/DanJ210/AFK-Raiders-Online/actions/runs/47765537971)
@@ -121,8 +210,9 @@ Last updated: 2026-12-08
   only 6 unique Raiders, observed one concurrent world, and left 194 waiting.
   Observed waits for admitted Raiders were 30 seconds minimum, 17 minutes
   median and 3 hours 39 minutes 30 seconds p95/maximum, repeated exactly in a
-  second Release run. The designer must select a multi-world
-  schema/lock/fairness model before S6-5.
+  second Release run. Follow-up measurements at 3, 10 and 200 Raiders and the
+  recommended bounded-shard design are in
+  [S6-4b-concurrency-options.md](S6-4b-concurrency-options.md).
 - **S1 load-test gate:** the safe, synthetic-namespace operator plan is in
   [S6-4-live-S1-load-test.md](S6-4-live-S1-load-test.md). It was not run. The
   existing SQL `LoadProbe` mode is destructive and must never target the live
@@ -159,31 +249,57 @@ Last updated: 2026-12-08
   DTU telemetry; one replica/two-Raiders-per-world remain frozen. The S6-4
   deployment has one active world per server and queue starvation risk, now
   blocking S6-5. Private event cursor/outbox, naming, Signal split, payments
-  and Google stay out of scope. Production gameplay remains OFF.
+  and Google stay out of scope. Live access remains designer-only AllowList.
 - **Exact next action:** designer selects a multi-world topology and queue
-  fairness policy from [S6-4-report.md](S6-4-report.md), then separately
-  authorizes the isolated live-S1 tool and resumes S6-5. Do not run the live
-  load procedure, migrate, deploy or enable gameplay from this handoff.
+  fairness policy from [S6-4b-concurrency-options.md](S6-4b-concurrency-options.md).
+  S6-5 proceeds as a separate approved slice; S6-4b must land before wider
+  access or a meaningful 200/500 live load run.
 
-### S6-5 - Private event journal/cursor and reconnect (blocked 2026-12-07)
+### S6-5 - Private event journal/cursor and reconnect (verified 2026-12-07)
 
-- **Status:** Blocked before implementation for designer review of the S6-4
-  one-active-world topology. No journal schema, server/client reconnect code,
-  migration or deployment was changed.
-- **Implemented follow-up:** the S6-4 deployment status and load-test/operator
-  plan are corrected; the 200-Raider queue probe is repeatable from the
-  load-probe tool; the global index/coordinator limit and four multi-world
-  design options are documented in [S6-4-report.md](S6-4-report.md).
+- **Status:** Implemented and locally verified; PR-review remediation is **Verified**. This slice implements the D7/D8
+  private outbox/cursor/reconnect behavior and keeps S6-4b multi-world changes,
+  Gameplay mode, rules and balance out of scope.
+- **Active review scope (2026-12-08):** resolve the active PR's eleven unresolved
+  comments covering durable journal deduplication/paging/retention, atomic Hub
+  activity persistence, per-consumer cursor buffering, workflow input safety
+  and the S6-4b live-load isolation gate. No migration, deployment, gameplay,
+  rules-version or balance change is authorized.
+- **Review prerequisites:** the existing S6-5 local implementation, S6-3/S6-4
+  SQL contracts and the frozen S6-4b prerequisite remain authoritative.
+- **Unresolved decisions:** none for this remediation. The existing production
+  `AllowList` mode means the protected live-S1 workload must refuse to run
+  until a separately approved isolation prerequisite is satisfied.
+- **Review verification (2026-12-08):** affected server contracts **15/15**;
+  full SQL integration/crash suite **65/65**; web **67 passed / 9 expected
+  skips**; Vue production build, isolated live-S1 tool build, editor diagnostics
+  and `git diff --check` passed. The monolithic server baseline was not awaited
+  to completion because its unrelated parity cohorts include multi-minute cases
+  on this machine; the changed contracts and full SQL/server-edge coverage were
+  run directly.
+- **Review outcome:** reset snapshots replay bounded retained pages; per-tab
+  cursors stay paired with their applied buffer; committed sources do not
+  redeliver; SQL counts/paging avoid full payload reads and pre-limit
+  supersession; Home events and retention copies persist atomically; retained
+  account reprovisioning clears prior journal state; workflow input and SQL
+  transaction/live-isolation prerequisites are enforced.
+- **Next action:** resolve the eleven addressed review threads, then resume the
+  separate designer review/commit decision. No migration or deployment occurred.
+- **Implemented follow-up:** release/live facts are corrected; 3/10/200
+  in-memory and SQL queue waits are measured; the bounded-shard recommendation
+  is documented; the safe live-S1 workflow/tool exists but was not run.
 - **Volume estimate:** diary pacing is frozen off, whose measured full-journal
   volume is 7,786-7,937 rows/Raider/day, or 233,580-238,110 rows over 30 days.
   At 200 Raiders this is 46.72-47.62 million retained rows before indexes.
-  Exact S1 bytes, retention
-  I/O and monthly storage effect remain blocked until the private-journal row
-  shape and compression/column limits are designed and measured.
-- **Verification:** queue-probe build passed and the four-hour 200-Raider run
-  completed. The requested S6-5 full suite, web suite, SQL crash suite, EF
-  migration, parity and `git diff --check` remain pending because S6-5 did not
-  start. See [S6-5-report.md](S6-5-report.md).
+  S6-5 compresses each journal payload and will report reserved SQL bytes from a
+  fixed-seed 24-hour run once measurement completes.
+- **Verification:** Release server **741/741** in three consecutive runs;
+  SQL integration/crash **59/59**; web **63 passed/9 skipped**; Vue build,
+  EF pending-model check, isolated tool build and `git diff --check` passed.
+  The exact frozen parity SHA remains
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+  No commit, push, migration or deployment is authorized.
+  See [S6-5-report.md](S6-5-report.md).
 
 ### S6-3 - Azure SQL foundation, durable accounts/Raider state and live cap (2026-12-05)
 
@@ -385,8 +501,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **OPS-2 locally verified (2026-12-07):** server 733/733, SQL integration 54/54, web 47 passed/9 skipped, Vue build, Off/AllowList/Everyone enforcement, solo admission and frozen parity SHA passed. S6-4 remains the last deployed/migrated release; Production gameplay remains OFF until separate env approval. |
-| Active implementation | **None - OPS-2 PR review remediation is ready for review (2026-12-07).** Verification limitations are recorded above. Production remains Off by default and S6-5 remains blocked on the multi-world decision. No deployment or live configuration change is authorized. |
+| Last verified step | **NARRATOR-SPIKE completed locally (2026-12-08):** the designer rulings, exact Foundry/Entra setup, six-model offline tool, Phi/template controls, 23 blind cases, 20-entry sequence, deterministic validators and blinded review/sealed metrics outputs are implemented. Release build passed with 0 warnings/errors, self-test passed and the no-cache estimate was $0.5531. No hosted call, secret, game-server/rules/fingerprint change, deployment, commit or push occurred. |
+| Active implementation | **None - S6-5 PR-review remediation is verified and stopped (2026-12-08).** NARRATOR-SPIKE is complete and stopped for the designer's independent deployment/run/scoring. No migration, deployment, gameplay/rules/balance decision or S6-4b scope changed. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -404,10 +520,10 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Decision authority (2026-11-06) | Designer decision: remove the categorical rule that AI cannot decide outcomes, direct systems, or act as agents; future AI participation, including AI-controlled Handlers or Raiders, is allowed subject to approved designs. Remove the offline/zero-cost/no-API-key constraint; cloud-hosted models and paid APIs are allowed. This is permission, not implementation approval. This supersedes the earlier “no AI outcome authority,” “deterministic utility policy,” and “AI voices but never decides” constraints, which remain in the dated ledger history only. Everything else in the frozen list remains unchanged, including trader-only Temptrest, once-per-raid weapon wear, ownership/allocation, once-only settlement, no PvP/theft, no saved opponents as live participants, extraction/KO/pocket semantics, and no Handler economy controls. |
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
-| Current phase | Microsoft S6-2 complete; S6-3 and S6-4 are approved and deployed on Azure SQL S1. OPS-2 is locally verified and stopped for review: Production defaults to `Off`, with server-enforced `AllowList` and `Everyone` modes available through environment/config only. S6-5 remains blocked on the S6-4 one-active-world concurrency redesign. |
-| Next proposed step | Designer reviews [OPS-2-report.md](OPS-2-report.md), obtains the operator's authenticated **My account** ID and separately approves Container App `Gameplay__Mode=AllowList` plus `Gameplay__AllowedAccountIds=<account ID>`. Later, multi-world design approval can resume S6-5 independently. |
+| Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
+| Next proposed step | Complete the separate S6-5 review remediation. In parallel, the designer may deploy and run the isolated NARRATOR-SPIKE, score the blind artifacts, and unseal metrics. Runtime NARRATOR-3 remains separately gated by P4 and S6-5; S6-4b must land before any 200/500 claim or wider gameplay access. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review OPS-2 and, only after separate approval, apply the Container App env values. Do not commit, push, deploy or enable Production gameplay from this handoff. New revisions are safe through S6-4 recovery; the 200 cap, one replica and two-Raider maximum remain frozen. |
+| Next action | Resume the separately active S6-5 review work. For NARRATOR-SPIKE, stop after handoff: the designer follows [NARRATOR-SPIKE-setup.md](NARRATOR-SPIKE-setup.md), deploys/runs/scores and keeps `NARRATOR-3` disabled. Do not commit, push, provision, migrate, call live game data or change the live Gameplay mode from this narrator handoff. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

@@ -11,6 +11,7 @@
     <InternalsVisibleTo Include="AFKRaiders.Server.Tests" />
     <InternalsVisibleTo Include="AFKRaiders.SqlServer.IntegrationTests" />
     <InternalsVisibleTo Include="AFKRaiders.LoadProbe" />
+    <InternalsVisibleTo Include="AFKRaiders.LiveS1LoadProbe" />
     <InternalsVisibleTo Include="DiaryVarietyReadOnlyAnalysis" />
     <Content Remove="Content\*-catalog.json" />
     <EmbeddedResource Include="Content\*-catalog.json" />

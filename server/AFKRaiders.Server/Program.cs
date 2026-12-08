@@ -138,6 +138,7 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     canParticipateAutonomously: gameplayRuntime.CanAccess,
     diaryPacingOptions: diaryPacingOptions));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
+builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();
 if (gameplayRuntime.IsGameplayEnabled)
 {
@@ -209,6 +210,7 @@ app.MapGet("/health", () => Results.Ok(new
     service = "AFK Raiders Online",
     environment = app.Environment.EnvironmentName,
     rulesVersion = RaidSimulation.RulesVersion,
+    privateJournalSchema = "s6-5-v1",
     statePersistence = sqlPersistenceEnabled ? "SqlServer" : "InMemory",
     liveRaiderCap = builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
     gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled,
@@ -292,11 +294,14 @@ if (gameplayRuntime.IsGameplayEnabled)
     }).RequireAuthorization(
         IdentityConfiguration.AccountPolicy,
         InMemoryGameplayRuntimePolicy.GameplayPolicy);
-    app.MapGet("/api/dev/handler/comms", (HttpRequest request, RaidCoordinator raids, int? sinceSequence, int? limit) =>
+    app.MapGet("/api/dev/handler/comms", (HttpRequest request, RaidCoordinator raids, long? sinceSequence, int? limit) =>
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(request, raids, token => raids.GetHandlerComms(token, sinceSequence ?? 0, limit ?? 50)));
+            return Results.Ok(ExecuteForIdentity(
+                request,
+                raids,
+                token => raids.GetHandlerComms(token, sinceSequence, limit ?? 200)));
         }
         catch (RaidAccessException)
         {

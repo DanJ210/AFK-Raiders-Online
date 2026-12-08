@@ -32,8 +32,9 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [S6-3-report.md](S6-3-report.md) | Designer-approved S6-3 Azure SQL S1 deployment, active-raid void policy, live restart persistence, SQL/container evidence and frozen/production limits. | Verified and deployed |
 | [S6-4-report.md](S6-4-report.md) | Approved durable ledger/checkpoint release, live migration/deploy evidence, and the one-global-active-world review gate. | Approved; merged, migrated and deployed |
 | [S6-4-live-S1-load-test.md](S6-4-live-S1-load-test.md) | Gated operator procedure for a synthetic-namespace Azure S1 gameplay load test. Not executed. | Plan only; blocked by multi-world design review |
-| [S6-5-report.md](S6-5-report.md) | Private journal/cursor/reconnect scope stop report, S6-4 follow-up evidence and journal-volume planning estimate. | Blocked before implementation |
-| [OPS-2-report.md](OPS-2-report.md) | Production gameplay gate (`Off`/`AllowList`/`Everyone`), operator account-ID discovery, server enforcement, solo-play behavior and Container App steps. | Locally implemented; review required |
+| [S6-4b-concurrency-options.md](S6-4b-concurrency-options.md) | 3/10/200 queue measurements, multi-world schema/lock/fairness options and the recommended shard design. | Design measured; implementation deferred |
+| [S6-5-report.md](S6-5-report.md) | Private journal/cursor/reconnect implementation and verification report. | Locally verified; designer review |
+| [OPS-2-report.md](OPS-2-report.md) | Production gameplay gate (`Off`/`AllowList`/`Everyone`), operator account-ID discovery, server enforcement, solo-play behavior and Container App steps. | Approved, deployed; designer AllowList gameplay verified live |
 
 ### docs/balance/
 
@@ -126,7 +127,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Microsoft S6-2 is complete; S6-3 and S6-4 are approved, migrated and deployed on Azure SQL S1. S6-5 is stopped because S6-4 currently permits only one active raid world for the whole server. OPS-2 adds a review-gated Production allowlist: set `Gameplay__Mode=AllowList` and copy the signed-in user's **My account** value into `Gameplay__AllowedAccountIds`; new revisions recover committed raids through the S6-4 boundary. Production remains OFF until those env vars are separately approved and applied.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review; no migration or deployment occurred.
 
 ## Starter message for a new chat
 
