@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { mergeJournal, serverTickProgressPercent } from './journal'
+import {
+  loadJournalCursor,
+  mergeJournal,
+  saveJournalCursor,
+  serverTickProgressPercent,
+} from './journal'
 import { clearLiveWarning, liveClosedMessage, stopOwnedConnection } from './liveConnection'
 import { rarityAttributes, rarityName } from './rarity'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
@@ -167,6 +172,16 @@ type HandlerProjection = {
   shield?: OwnedShieldView | null
   currentThread?: ActivityThreadView | null
   pendingEconomyNudge?: string | null
+  journalCursor?: { raiderId: string; lastSequence: number; retentionFloorSequence: number } | null
+}
+type PagedCommsResponse = {
+  entries: HandlerJournalEntryView[]
+  totalCount: number
+  nextSequence: number
+  hasMore: boolean
+  cursor?: HandlerProjection['journalCursor']
+  snapshotReset?: string | null
+  snapshot?: HandlerProjection | null
 }
 type OwnedShieldView = {
   tier: string; catalogId: string | null; name: string | null; color: string | null
@@ -232,6 +247,7 @@ let liveGeneration = 0
 let gameplayEpoch = 0
 let sessionRefreshSequence = 0
 let sessionMetadataStale = false
+let journalSyncInFlight = false
 let refreshTimer: ReturnType<typeof setInterval> | undefined
 let displayTimer: ReturnType<typeof setInterval> | undefined
 
@@ -556,7 +572,45 @@ async function request<T>(path: string, access: HandlerAccess | null, init: Requ
   return value
 }
 
-function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
+async function syncPrivateJournal(access: HandlerAccess) {
+  if (journalSyncInFlight || !gameplayEnabled.value
+    || !session.value || session.value.sessionKey !== access.sessionKey
+    || !accountId.value) return
+  journalSyncInFlight = true
+  try {
+    let cursor = loadJournalCursor(localStorage, accountId.value)
+    while (session.value?.sessionKey === access.sessionKey && gameplayEnabled.value) {
+      const query = cursor === null ? '' : `?sinceSequence=${encodeURIComponent(cursor)}&limit=200`
+      const page = await request<PagedCommsResponse>(
+        `/api/dev/handler/comms${query}`, access)
+      if (page.snapshotReset) {
+        if (page.snapshot) acceptProjection(page.snapshot, access, false)
+        journalEntries.value = page.snapshot?.fullJournal
+          ? mergeJournal([], page.snapshot.fullJournal)
+          : []
+        cursor = page.cursor?.lastSequence ?? page.nextSequence
+      } else {
+        journalEntries.value = mergeJournal(journalEntries.value, page.entries)
+        cursor = page.nextSequence
+      }
+      saveJournalCursor(localStorage, accountId.value, cursor)
+      if (!page.hasMore || page.snapshotReset) break
+    }
+  } catch (cause) {
+    if (session.value?.sessionKey === access.sessionKey)
+      error.value = cause instanceof Error
+        ? `Private journal sync failed: ${cause.message}`
+        : 'Private journal sync failed.'
+  } finally {
+    journalSyncInFlight = false
+  }
+}
+
+function acceptProjection(
+  value: HandlerProjection,
+  access: HandlerAccess,
+  syncJournal = true,
+) {
   if (!gameplayAccessEnabled.value || !session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
     && value.raid.raidId === projection.value.raidId && value.raid.revision < projection.value.revision)) return
   if (value.raid) assertCurrentProjection(value.raid)
@@ -590,6 +644,8 @@ function acceptProjection(value: HandlerProjection, access: HandlerAccess) {
     ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     journalEntries.value = fallbackEvents
   }
+  if (syncJournal && typeof syncPrivateJournal === 'function')
+    void syncPrivateJournal(access)
 }
 
 async function applySessionState(state: AuthSession, access: HandlerAccess, sequence: number) {
@@ -738,7 +794,7 @@ async function connectLive() {
   connection = live
   liveRaidId = raidId
   transport.value = 'Connecting'
-  live.on('RaidChanged', () => {
+  live.on('SnapshotChanged', () => {
     if (connection === live && session.value?.sessionKey === access.sessionKey) void refreshProjection()
   })
   live.onreconnecting(() => {

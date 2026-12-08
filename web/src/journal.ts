@@ -52,6 +52,30 @@ export function mergeJournal<T extends { sourceEventId: string; sequence: number
   return [...entries.values()].sort((a, b) => a.sequence - b.sequence)
 }
 
+export function journalCursorKey(accountId: string): string {
+  return `afk-raiders-journal-cursor:${accountId}`
+}
+
+export function loadJournalCursor(
+  storage: Pick<Storage, 'getItem'>,
+  accountId: string,
+): number | null {
+  const value = storage.getItem(journalCursorKey(accountId))
+  if (value === null) return null
+  const cursor = Number(value)
+  return Number.isSafeInteger(cursor) && cursor >= 0 ? cursor : null
+}
+
+export function saveJournalCursor(
+  storage: Pick<Storage, 'setItem'>,
+  accountId: string,
+  cursor: number,
+): void {
+  if (!Number.isSafeInteger(cursor) || cursor < 0)
+    throw new Error('Invalid private journal cursor.')
+  storage.setItem(journalCursorKey(accountId), String(cursor))
+}
+
 export type DiaryTextEvent = { kind: string; text: string; factsText?: string | null; reason?: string | null }
 
 export type ActivityThreadProgress = {

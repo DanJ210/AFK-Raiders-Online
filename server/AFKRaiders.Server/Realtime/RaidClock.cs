@@ -12,7 +12,8 @@ public sealed class RaidClock(RaidCoordinator raids, IHubContext<RaidHub> hub, T
         {
             foreach (var revision in raids.AdvanceRaids())
             {
-                await hub.Clients.Group(revision.RaidId).SendAsync("RaidChanged", revision.Revision, stoppingToken);
+                await hub.Clients.Group(revision.RaidId)
+                    .SendAsync("SnapshotChanged", cancellationToken: stoppingToken);
             }
         }
     }

@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using System.Security.Cryptography;
 using System.Security.Claims;
@@ -30,6 +32,106 @@ public sealed class SqlServerGameStateStoreContractTests : GameStateStoreContrac
 [Collection("SQL Server integration")]
 public sealed class SqlServerCrashRestartTests
 {
+    [Fact]
+    public void S6_5MigrationPreservesPopulatedS6_4AccountAndInFlightRaid()
+    {
+        var options = SqlServerTestDatabase.CreateEmptyOptions();
+        using (var database = new AfkDbContext(options))
+        {
+            var migrator = database.Database.GetService<IMigrator>();
+            migrator.Migrate("20261207022007_S6_4DurableLedgerAndCheckpoints");
+            database.Database.ExecuteSqlRaw("""
+                INSERT INTO [Accounts]
+                    ([AccountId], [Slot], [AccessTokenHash], [RaiderId], [SessionGeneration])
+                VALUES
+                    ('account:designer', 'designer', 'designertokenhash', 'designer-raider', 7);
+                INSERT INTO [WorldCheckpoints]
+                    ([RaidId], [InviteHash], [StateType], [Seed], [StartedAtUtc],
+                     [RulesVersion], [BalanceExperimentArm], [UseTableBackedLoot],
+                     [FastPacing], [RiskReward], [Danger], [StateJson], [Revision], [IsActive])
+                VALUES
+                    ('raid-in-flight', NULL, 'AFKRaiders.Server.Domain.RaidState', 104729,
+                     '2026-12-07T12:00:00+00:00', 'desperanza-bal-4-arm3-econ3b-v1',
+                     2, 1, 0, 1, 'High', '{{}}', 12, 1);
+                INSERT INTO [ActiveRaidRecoveries]
+                    ([RaiderId], [RaidId], [RecoveryToken], [StartedAtUtc], [DutyEnabled])
+                VALUES
+                    ('designer-raider', 'raid-in-flight', 'designer-recovery',
+                     '2026-12-07T12:00:00+00:00', 1);
+                """);
+            migrator.Migrate();
+        }
+
+        using var migrated = new AfkDbContext(options);
+        Assert.Equal("account:designer", Assert.Single(migrated.Accounts).AccountId);
+        Assert.Equal("raid-in-flight", Assert.Single(migrated.WorldCheckpoints).RaidId);
+        Assert.Equal("designer-raider", Assert.Single(migrated.ActiveRaidRecoveries).RaiderId);
+        var cursor = Assert.Single(migrated.PrivateEventCursors);
+        Assert.Equal("account:designer", cursor.AccountId);
+        Assert.Equal(0, cursor.LastSequence);
+        Assert.Equal("s6-5-v1", migrated.StoreMetadata.Single().SchemaVersion);
+    }
+
+    [Fact]
+    public void SyntheticNamespaceStoreDoesNotLoadOrCountRealAccounts()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var real = DeterministicCoordinator(clock, new SqlGameStateStore(factory));
+        real.CreateIdentityAccount("real-provider", "real-subject");
+
+        var syntheticStore = new SqlGameStateStore(
+            factory, isolationNamespace: "s1load-local");
+        var synthetic = new RaidCoordinator(
+            clock, null, null, null, false,
+            () => 42, 42, () => "s1load-local-raider-one",
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: syntheticStore,
+            liveRaiderCapacity: 1);
+        synthetic.CreateIdentityAccount(
+            "synthetic-provider", "synthetic-subject", "raider-900001");
+
+        Assert.Single(syntheticStore.Accounts.All());
+        Assert.StartsWith(
+            "s1load-local-",
+            Assert.Single(syntheticStore.Accounts.All()).RaiderId);
+        Assert.True(synthetic.IdentityCapacityFull());
+        using var database = factory.CreateDbContext();
+        Assert.Equal(2, database.Accounts.Count());
+        Assert.Equal(1, database.Accounts.Count(row =>
+            row.RaiderId.StartsWith("s1load-local-")));
+        Assert.Single(new SqlGameStateStore(factory).Accounts.All());
+    }
+
+    [Fact]
+    public void FinalAccountDeletionCascadesPrivateJournalOnlyAfterRecoveryGrace()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var coordinator = new RaidCoordinator(
+            clock, null, null, null, false, null, null, null,
+            BalanceExperimentArm.Arm3Baseline,
+            stateStore: new SqlGameStateStore(factory));
+        var account = coordinator.CreateIdentityAccount("delete-provider", "delete-subject");
+        var token = coordinator.GetIdentityAccessToken(
+            account.AccountId, account.SessionGeneration);
+        coordinator.AppraiseItem(token, "private-deletion-check");
+        coordinator.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
+
+        using (var softDeleted = factory.CreateDbContext())
+        {
+            Assert.NotEmpty(softDeleted.PrivateEventOutbox);
+            Assert.Single(softDeleted.PrivateEventCursors);
+        }
+
+        clock.Now += TimeSpan.FromDays(30);
+        coordinator.CleanupDeletedIdentityAccounts();
+        using var final = factory.CreateDbContext();
+        Assert.Empty(final.PrivateEventOutbox);
+        Assert.Empty(final.PrivateEventCursors);
+        Assert.Empty(final.Accounts);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -112,6 +214,15 @@ public sealed class SqlServerCrashRestartTests
         fault.Arm();
         clock.Now += TimeSpan.FromSeconds(30);
         Assert.Throws<SimulatedSqlCrashException>(() => first.AdvanceRaids());
+        var committedAtCrash = crashPhase == SqlCommitPhase.AfterCommit;
+        using (var atCrash = factory.CreateDbContext())
+        {
+            Assert.Equal(committedAtCrash, atCrash.WorldCheckpoints.Any());
+            Assert.Equal(
+                committedAtCrash,
+                atCrash.PrivateEventOutbox.Any(row =>
+                    row.SourceEventId.StartsWith("hub:admit:")));
+        }
         if (crashPhase == SqlCommitPhase.AfterCommit)
             Assert.False(first.GetHandlerProjection(enrolled.AccessToken).IsHome);
 
@@ -180,7 +291,8 @@ public sealed class SqlServerCrashRestartTests
             projection.SupplyStock!.OrderBy(item => item.CatalogId));
         Assert.Equal(beforeAdmission.StagedSupplies!.OrderBy(item => item.CatalogId),
             projection.StagedSupplies!.OrderBy(item => item.CatalogId));
-        Assert.Contains(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
+        Assert.Contains(restarted.GetHandlerComms(
+                enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries,
             entry => entry.Kind == "RestartRaidCheckpointFallback");
         using var check = factory.CreateDbContext();
         Assert.Empty(check.ActiveRaidRecoveries);
@@ -266,7 +378,8 @@ public sealed class SqlServerCrashRestartTests
             SqlCommitPhase.BeforeSave);
         var (coordinator, clock, enrolled) = AdmitDeterministicRaider(factory, fault);
         var before = JsonSerializer.Serialize(
-            coordinator.GetHandlerComms(enrolled.AccessToken).Entries);
+            coordinator.GetHandlerComms(
+                enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries);
         fault.Arm();
         clock.Now += TimeSpan.FromSeconds(30);
 
@@ -275,7 +388,8 @@ public sealed class SqlServerCrashRestartTests
         Assert.Equal(
             before,
             JsonSerializer.Serialize(
-                coordinator.GetHandlerComms(enrolled.AccessToken).Entries));
+                coordinator.GetHandlerComms(
+                    enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries));
     }
 
     [Fact]
@@ -567,7 +681,8 @@ public sealed class SqlServerCrashRestartTests
         Assert.Equal(beforeAdmission.StagedSupplies!.OrderBy(item => item.CatalogId),
             afterRestart.StagedSupplies!.OrderBy(item => item.CatalogId));
         Assert.Single(new SqlGameStateStore(factory).PendingRaidRecoveries);
-        Assert.DoesNotContain(restarted.GetHandlerComms(enrolled.AccessToken).Entries,
+        Assert.DoesNotContain(restarted.GetHandlerComms(
+                enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries,
             entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
     }
 
@@ -618,8 +733,9 @@ public sealed class SqlServerCrashRestartTests
         restarted.AdvanceRaids();
 
         var projection = restarted.GetHandlerProjection(enrolled.AccessToken);
-        Assert.Single(projection.FullJournal!,
-            entry => entry.Kind == "PreparationReady");
+        Assert.Single(restarted.GetHandlerComms(
+                enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries,
+            entry => entry.SourceEventId == "hub:preparation:2:ready");
     }
 
     private static ServiceCollection ProtectionServices(
@@ -761,9 +877,11 @@ public sealed class SqlServerCrashRestartTests
         Assert.False(restarted.GetHandlerProjection(one.AccessToken).IsHome);
         Assert.False(restarted.GetHandlerProjection(two.AccessToken).IsHome);
         Assert.Equal(2, new SqlGameStateStore(factory).PendingRaidRecoveries.Count);
-        Assert.DoesNotContain(restarted.GetHandlerComms(one.AccessToken).Entries,
+        Assert.DoesNotContain(restarted.GetHandlerComms(
+                one.AccessToken, sinceSequence: 0, limit: 200).Entries,
             entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
-        Assert.DoesNotContain(restarted.GetHandlerComms(two.AccessToken).Entries,
+        Assert.DoesNotContain(restarted.GetHandlerComms(
+                two.AccessToken, sinceSequence: 0, limit: 200).Entries,
             entry => entry.Kind is "RestartRaidVoided" or "RestartRaidCheckpointFallback");
     }
 
@@ -819,15 +937,26 @@ internal sealed class SqlServerTestDatabase
     {
         lock (Gate)
         {
-            var options = new DbContextOptionsBuilder<AfkDbContext>()
-                .UseSqlServer(ConnectionString, sql => sql.UseCompatibilityLevel(160))
-                .Options;
+            var options = CreateEmptyOptions();
             using (var database = new AfkDbContext(options))
             {
                 database.Database.EnsureDeleted();
                 database.Database.Migrate();
             }
             return new TestDbContextFactory(options);
+        }
+    }
+
+    public static DbContextOptions<AfkDbContext> CreateEmptyOptions()
+    {
+        lock (Gate)
+        {
+            var options = new DbContextOptionsBuilder<AfkDbContext>()
+                .UseSqlServer(ConnectionString, sql => sql.UseCompatibilityLevel(160))
+                .Options;
+            using var database = new AfkDbContext(options);
+            database.Database.EnsureDeleted();
+            return options;
         }
     }
 

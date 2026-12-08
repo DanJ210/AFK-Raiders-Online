@@ -19,6 +19,8 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
     public DbSet<DomainTransactionEntity> DomainTransactions => Set<DomainTransactionEntity>();
     public DbSet<DomainLedgerEntryEntity> DomainLedgerEntries => Set<DomainLedgerEntryEntity>();
     public DbSet<RaidSettlementReceiptEntity> RaidSettlementReceipts => Set<RaidSettlementReceiptEntity>();
+    public DbSet<PrivateEventCursorEntity> PrivateEventCursors => Set<PrivateEventCursorEntity>();
+    public DbSet<PrivateEventOutboxEntity> PrivateEventOutbox => Set<PrivateEventOutboxEntity>();
     public DbSet<StoreMetadataEntity> StoreMetadata => Set<StoreMetadataEntity>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -91,6 +93,7 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.Property(e => e.KeyType).HasMaxLength(512);
             entity.Property(e => e.KeyJson).HasMaxLength(512);
             entity.Property(e => e.KeyHash).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.IsolationNamespace).HasMaxLength(128);
             entity.Property(e => e.StateJson).HasColumnType("nvarchar(max)").IsRequired();
             entity.HasIndex(e => e.KeyHash).IsUnique();
             entity.Property(e => e.RowVersion).IsRowVersion();
@@ -175,6 +178,34 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.HasIndex(e => new { e.RaidId, e.RaiderId }).IsUnique();
             entity.Property(e => e.RowVersion).IsRowVersion();
         });
+        modelBuilder.Entity<PrivateEventCursorEntity>(entity =>
+        {
+            entity.HasKey(e => e.AccountId);
+            entity.Property(e => e.AccountId).HasMaxLength(128);
+            entity.Property(e => e.RaiderId).HasMaxLength(128).IsRequired();
+            entity.HasIndex(e => e.RaiderId).IsUnique();
+            entity.Property(e => e.RowVersion).IsRowVersion();
+            entity.HasOne<AccountStateEntity>()
+                .WithMany()
+                .HasForeignKey(e => e.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PrivateEventOutboxEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).ValueGeneratedOnAdd();
+            entity.Property(e => e.AccountId).HasMaxLength(128).IsRequired();
+            entity.Property(e => e.SourceEventId).HasMaxLength(512).IsRequired();
+            entity.Property(e => e.Payload).HasColumnType("varbinary(max)").IsRequired();
+            entity.HasIndex(e => new { e.AccountId, e.Sequence }).IsUnique();
+            entity.HasIndex(e => new { e.AccountId, e.SourceEventId }).IsUnique();
+            entity.HasIndex(e => e.ExpiresAtUtc);
+            entity.Property(e => e.RowVersion).IsRowVersion();
+            entity.HasOne<AccountStateEntity>()
+                .WithMany()
+                .HasForeignKey(e => e.AccountId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<StoreMetadataEntity>(entity =>
         {
             entity.HasKey(e => e.Id);
@@ -183,7 +214,7 @@ public sealed class AfkDbContext(DbContextOptions<AfkDbContext> options)
             entity.HasData(new StoreMetadataEntity
             {
                 Id = 1,
-                SchemaVersion = "s6-4-v1"
+                SchemaVersion = "s6-5-v1"
             });
         });
     }
@@ -253,6 +284,7 @@ public sealed class SharedStockStateEntity
     public string KeyType { get; set; } = string.Empty;
     public string KeyJson { get; set; } = string.Empty;
     public string KeyHash { get; set; } = string.Empty;
+    public string? IsolationNamespace { get; set; }
     public string StateJson { get; set; } = string.Empty;
     public byte[] RowVersion { get; set; } = [];
 }
@@ -334,6 +366,28 @@ public sealed class RaidSettlementReceiptEntity
     public string RaidId { get; set; } = string.Empty;
     public string RaiderId { get; set; } = string.Empty;
     public DateTimeOffset SettledAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class PrivateEventCursorEntity
+{
+    public string AccountId { get; set; } = string.Empty;
+    public string RaiderId { get; set; } = string.Empty;
+    public long LastSequence { get; set; }
+    public long RetentionFloorSequence { get; set; }
+    public DateTimeOffset? LastPrunedAtUtc { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+}
+
+public sealed class PrivateEventOutboxEntity
+{
+    public long Id { get; set; }
+    public string AccountId { get; set; } = string.Empty;
+    public long Sequence { get; set; }
+    public string SourceEventId { get; set; } = string.Empty;
+    public DateTimeOffset OccurredAtUtc { get; set; }
+    public DateTimeOffset ExpiresAtUtc { get; set; }
+    public byte[] Payload { get; set; } = [];
     public byte[] RowVersion { get; set; } = [];
 }
 

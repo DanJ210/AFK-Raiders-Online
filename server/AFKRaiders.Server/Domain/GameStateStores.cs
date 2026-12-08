@@ -79,12 +79,14 @@ internal interface IRequestReceiptStore
 
 internal interface IPrivateEventStore
 {
+    bool IncludeFullJournalInProjection { get; }
     int Count(string raiderId);
     PrivateJournalCursor Cursor(string raiderId);
     IReadOnlyList<HandlerJournalEntryView> Read(string raiderId);
-    PagedCommsResponse Page(string raiderId, int sinceSequence, int limit);
+    PagedCommsResponse Page(string raiderId, long? sinceSequence, int limit);
     bool Upsert(string raiderId, HandlerJournalEntryView entry);
     void Remove(string raiderId);
+    int Prune(DateTimeOffset cutoffUtc);
 }
 
 internal interface IGameStateStore
@@ -340,9 +342,10 @@ internal sealed record DomainLedgerEntry(
     string? ItemInstanceId = null,
     string? Detail = null);
 
-internal sealed record PrivateJournalCursor(
+public sealed record PrivateJournalCursor(
     string RaiderId,
-    int LastSequence);
+    long LastSequence,
+    long RetentionFloorSequence = 0);
 
 internal sealed class InMemoryGameStateStore : IGameStateStore
 {
@@ -370,6 +373,7 @@ internal sealed class InMemoryGameStateStore : IGameStateStore
     internal InMemoryBalanceStore BalanceStorage => balances;
     internal InMemoryRequestReceiptStore ReceiptStorage => receipts;
     internal InMemoryLedgerStore LedgerStorage => ledger;
+    internal InMemoryPrivateEventStore PrivateEventStorage => events;
     internal IPersistentStateStore RaiderStorage<TState>() =>
         (IPersistentStateStore)Raiders<TState>();
     internal IPersistentStateStore RaiderStorage(Type stateType) =>
@@ -1035,25 +1039,42 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
     private readonly Dictionary<string, List<HandlerJournalEntryView>> events =
         new(StringComparer.Ordinal);
     private readonly Dictionary<(string RaiderId, string SourceId), int> indexes = [];
+    private readonly Dictionary<string, long> lastSequences = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> retentionFloors = new(StringComparer.Ordinal);
 
+    public bool IncludeFullJournalInProjection => true;
     public int Count(string raiderId) =>
         events.TryGetValue(raiderId, out var stream) ? stream.Count : 0;
 
     public PrivateJournalCursor Cursor(string raiderId) =>
-        new(raiderId, Count(raiderId));
+        new(raiderId, lastSequences.GetValueOrDefault(raiderId),
+            retentionFloors.GetValueOrDefault(raiderId));
 
     public IReadOnlyList<HandlerJournalEntryView> Read(string raiderId) =>
-        events.TryGetValue(raiderId, out var stream) ? stream.ToArray() : [];
+        events.TryGetValue(raiderId, out var stream)
+            ? stream.OrderBy(entry => entry.Sequence).ToArray()
+            : [];
 
-    public PagedCommsResponse Page(string raiderId, int sinceSequence, int limit)
+    public PagedCommsResponse Page(string raiderId, long? sinceSequence, int limit)
     {
+        var cursor = Cursor(raiderId);
+        if (sinceSequence is null)
+            return PagedCommsResponse.CreateSnapshotReset(
+                raiderId, cursor, "initial_snapshot");
+        if (sinceSequence.Value < cursor.RetentionFloorSequence
+            || sinceSequence.Value > cursor.LastSequence)
+            return PagedCommsResponse.CreateSnapshotReset(
+                raiderId, cursor,
+                sinceSequence.Value > cursor.LastSequence
+                    ? "cursor_ahead_of_stream"
+                    : "cursor_expired");
         var stream = events.GetValueOrDefault(raiderId) ?? [];
         var entries = stream
-            .Where(entry => entry.Sequence > sinceSequence)
+            .Where(entry => entry.Sequence > sinceSequence.Value)
             .OrderBy(entry => entry.Sequence)
             .Take(Math.Clamp(limit, 1, 200))
             .ToArray();
-        var next = entries.Length == 0 ? sinceSequence : entries.Max(entry => entry.Sequence);
+        var next = entries.Length == 0 ? sinceSequence.Value : entries.Max(entry => entry.Sequence);
         return new PagedCommsResponse(
             entries,
             stream.Count,
@@ -1078,8 +1099,11 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
                 && previous.EnrichmentStatus == entry.EnrichmentStatus
                 && previous.EnrichmentReason == entry.EnrichmentReason)
                 return false;
+            var sequence = Math.Max(entry.Sequence, lastSequences.GetValueOrDefault(raiderId) + 1);
+            lastSequences[raiderId] = sequence;
             stream[index] = previous with
             {
+                Sequence = sequence,
                 Text = entry.Text,
                 FactsText = entry.FactsText,
                 Flavor = entry.Flavor,
@@ -1089,6 +1113,9 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
             };
             return true;
         }
+        var nextSequence = Math.Max(entry.Sequence, lastSequences.GetValueOrDefault(raiderId) + 1);
+        entry = entry with { Sequence = nextSequence };
+        lastSequences[raiderId] = nextSequence;
         indexes.Add((raiderId, entry.SourceEventId), stream.Count);
         stream.Add(entry);
         return true;
@@ -1099,6 +1126,35 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         events.Remove(raiderId);
         foreach (var key in indexes.Keys.Where(key => key.RaiderId == raiderId).ToArray())
             indexes.Remove(key);
+        lastSequences.Remove(raiderId);
+        retentionFloors.Remove(raiderId);
+    }
+
+    public int Prune(DateTimeOffset cutoffUtc)
+    {
+        var removed = 0;
+        foreach (var (raiderId, stream) in events.ToArray())
+        {
+            var expired = stream.Where(entry => entry.At < cutoffUtc).ToArray();
+            if (expired.Length == 0) continue;
+            retentionFloors[raiderId] = Math.Max(
+                retentionFloors.GetValueOrDefault(raiderId),
+                expired.Max(entry => entry.Sequence));
+            foreach (var entry in expired)
+            {
+                stream.Remove(entry);
+                indexes.Remove((raiderId, entry.SourceEventId));
+                removed++;
+            }
+            Reindex(raiderId, stream);
+        }
+        return removed;
+    }
+
+    private void Reindex(string raiderId, IReadOnlyList<HandlerJournalEntryView> stream)
+    {
+        for (var index = 0; index < stream.Count; index++)
+            indexes[(raiderId, stream[index].SourceEventId)] = index;
     }
 
     public InMemoryEventCheckpoint Snapshot() =>
@@ -1107,7 +1163,9 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
                 entry => entry.Key,
                 entry => (IReadOnlyList<HandlerJournalEntryView>)entry.Value.ToArray(),
                 StringComparer.Ordinal),
-            new Dictionary<(string RaiderId, string SourceId), int>(indexes));
+            new Dictionary<(string RaiderId, string SourceId), int>(indexes),
+            new Dictionary<string, long>(lastSequences, StringComparer.Ordinal),
+            new Dictionary<string, long>(retentionFloors, StringComparer.Ordinal));
 
     public void Restore(
         InMemoryEventCheckpoint checkpoint)
@@ -1119,9 +1177,34 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         }
         indexes.Clear();
         foreach (var index in checkpoint.Indexes) indexes.Add(index.Key, index.Value);
+        lastSequences.Clear();
+        foreach (var sequence in checkpoint.LastSequences)
+            lastSequences.Add(sequence.Key, sequence.Value);
+        retentionFloors.Clear();
+        foreach (var floor in checkpoint.RetentionFloors)
+            retentionFloors.Add(floor.Key, floor.Value);
+    }
+
+    internal void InitializeCursor(
+        string raiderId,
+        long lastSequence,
+        long retentionFloorSequence)
+    {
+        lastSequences[raiderId] = Math.Max(
+            lastSequences.GetValueOrDefault(raiderId), lastSequence);
+        retentionFloors[raiderId] = Math.Max(
+            retentionFloors.GetValueOrDefault(raiderId), retentionFloorSequence);
+    }
+
+    internal void ClearAll()
+    {
+        events.Clear();
+        indexes.Clear();
     }
 }
 
 internal sealed record InMemoryEventCheckpoint(
     IReadOnlyDictionary<string, IReadOnlyList<HandlerJournalEntryView>> Streams,
-    IReadOnlyDictionary<(string RaiderId, string SourceId), int> Indexes);
+    IReadOnlyDictionary<(string RaiderId, string SourceId), int> Indexes,
+    IReadOnlyDictionary<string, long> LastSequences,
+    IReadOnlyDictionary<string, long> RetentionFloors);

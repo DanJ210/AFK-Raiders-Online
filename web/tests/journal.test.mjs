@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent } from '../src/journal.ts'
+import { diaryPresentation, enrichmentExplanation, journalCategories, loadJournalCursor, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, saveJournalCursor, serverTickProgressPercent } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -90,6 +90,29 @@ test('failure reason updates survive source-id merging without changing facts', 
   const before = { sourceEventId: 'event:1', sequence: 1, text: 'facts', enrichmentStatus: 'Pending' }
   const after = { ...before, enrichmentStatus: 'Fallback', enrichmentReason: 'InferenceDeadlineExceeded' }
   assert.deepEqual(mergeJournal([before], [after]), [after])
+})
+
+test('private journal cursors persist per account and reject corrupt values', () => {
+  const values = new Map()
+  const storage = {
+    getItem(key) { return values.get(key) ?? null },
+    setItem(key, value) { values.set(key, value) },
+  }
+  assert.equal(loadJournalCursor(storage, 'account:one'), null)
+  saveJournalCursor(storage, 'account:one', 42)
+  saveJournalCursor(storage, 'account:two', 7)
+  assert.equal(loadJournalCursor(storage, 'account:one'), 42)
+  assert.equal(loadJournalCursor(storage, 'account:two'), 7)
+  values.set('afk-raiders-journal-cursor:account:one', '-1')
+  assert.equal(loadJournalCursor(storage, 'account:one'), null)
+})
+
+test('SignalR carries only a snapshot invalidation and reconnect uses durable journal reads', () => {
+  const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  assert.match(app, /live\.on\('SnapshotChanged'/)
+  assert.doesNotMatch(app, /live\.on\('RaidChanged'/)
+  assert.match(app, /\/api\/dev\/handler\/comms/)
+  assert.match(app, /page\.snapshotReset/)
 })
 
 test('personality deltas leave the sentence but every committed number stays in the detail record', () => {

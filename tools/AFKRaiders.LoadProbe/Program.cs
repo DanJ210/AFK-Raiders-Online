@@ -26,6 +26,13 @@ var queueWindowHours = int.TryParse(
     : 1;
 if (queueWindowHours < 1)
     throw new ArgumentException("--queue-hours must be at least 1.");
+var journalHours = int.TryParse(
+    args.FirstOrDefault(arg =>
+        arg.StartsWith("--journal-hours=", StringComparison.OrdinalIgnoreCase))
+        ?.Split('=', 2).Last(),
+    out var parsedJournalHours)
+    ? parsedJournalHours
+    : 0;
 var runs = new List<ProbeResult>();
 
 foreach (var count in counts)
@@ -33,6 +40,7 @@ foreach (var count in counts)
     var clock = new FixedClock(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
     CommandCounter? counter = null;
     IGameStateStore store;
+    ProbeFactory? sqlFactory = null;
     if (provider == "SqlServer")
     {
         if (!string.Equals(
@@ -55,7 +63,8 @@ foreach (var count in counts)
             await database.Database.EnsureDeletedAsync();
             await database.Database.MigrateAsync();
         }
-        store = new SqlGameStateStore(new ProbeFactory(options));
+        sqlFactory = new ProbeFactory(options);
+        store = new SqlGameStateStore(sqlFactory);
     }
     else store = new InMemoryGameStateStore();
 
@@ -126,6 +135,16 @@ foreach (var count in counts)
     fullTableReloads.Sort();
     noOpDurations.Sort();
     noOpCommandCounts.Sort();
+    if (journalHours > 0)
+    {
+        var remainingJournalTicks =
+            (int)(TimeSpan.FromHours(journalHours).TotalSeconds / 30) - 5;
+        for (var tick = 0; tick < remainingJournalTicks; tick++)
+        {
+            clock.Now += TimeSpan.FromSeconds(30);
+            coordinator.AdvanceRaids();
+        }
+    }
     QueueWaitResult? queueWait = null;
     if (measureQueueWait)
     {
@@ -157,6 +176,21 @@ foreach (var count in counts)
             firstAdmissions.Count < enrolled.Length,
             queueWindowHours);
     }
+    JournalMeasurement? journalMeasurement = null;
+    if (journalHours > 0 && sqlFactory is not null)
+    {
+        using var database = sqlFactory.CreateDbContext();
+        var rows = await database.PrivateEventOutbox.CountAsync();
+        var payloadBytes = await database.PrivateEventOutbox
+            .SumAsync(row => row.Payload.Length);
+        var reservedBytes = await database.Database.SqlQueryRaw<long>(
+                "SELECT CAST(SUM(reserved_page_count) AS bigint) * 8192 AS [Value] " +
+                "FROM sys.dm_db_partition_stats " +
+                "WHERE object_id = OBJECT_ID(N'PrivateEventOutbox')")
+            .SingleAsync();
+        journalMeasurement = new JournalMeasurement(
+            journalHours, rows, payloadBytes, reservedBytes);
+    }
     runs.Add(new ProbeResult(
         provider, count, durations[durations.Count / 2],
         commandCounts[commandCounts.Count / 2],
@@ -173,7 +207,8 @@ foreach (var count in counts)
         commandCounts.Max(),
         rowCounts.Max(),
         fullTableReloads.Max(),
-        queueWait));
+        queueWait,
+        journalMeasurement));
 }
 
 Console.WriteLine(JsonSerializer.Serialize(runs, new JsonSerializerOptions
@@ -331,7 +366,14 @@ file sealed record ProbeResult(
     long MaxSqlCommands,
     long MaxRowsAffected,
     long MaxFullTableReloads,
-    QueueWaitResult? QueueWait);
+    QueueWaitResult? QueueWait,
+    JournalMeasurement? Journal);
+
+file sealed record JournalMeasurement(
+    int Hours,
+    int Rows,
+    long PayloadBytes,
+    long ReservedBytes);
 
 file sealed record QueueWaitResult(
     int RaidersAdmitted,
