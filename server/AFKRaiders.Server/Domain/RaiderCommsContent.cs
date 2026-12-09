@@ -33,13 +33,14 @@ public static class RaiderCommsContent
         // Reuse approved lines only; these subsets make no new outcome/actor claims.
         var reuse = kind switch
         {
-            "Arrived" => Subset("voice.travel", 6, 7, 10, 12),
-            "Departure" or "DutyAdmission" => Subset("voice.travel", 6, 7, 8, 9, 10, 11, 12),
-            "PackingStarted" or "PackingCompleted" => Subset("voice.allocation", 0, 1, 2, 3, 4, 5),
-            "ExtractionDecision" => Subset("voice.exit", 2, 4, 9),
+            "Arrived" => NarrationContent.Default.Pool("voice.arrival"),
+            "Departure" or "DutyAdmission" => NarrationContent.Default.Pool("voice.admission"),
+            "ReturnedHome" => NarrationContent.Default.Pool("voice.returned-home"),
+            "PackingStarted" or "PackingCompleted" => NarrationContent.Default.Pool("voice.packing"),
+            "ExtractionDecision" => NarrationContent.Default.Pool("voice.exit-decision"),
             "SharedExtractionCalled" or "ExtractionVehicleArrived" or "ExtractionJoined" =>
-                Subset("voice.exit", 2, 3, 4, 7, 8, 9, 12),
-            "RobotDefeated" or "RobotEscaped" => Subset("voice.robot", 3, 5, 10),
+                NarrationContent.Default.Pool("voice.shared-exit"),
+            "RobotDefeated" or "RobotEscaped" => NarrationContent.Default.Pool("voice.robot-aftermath"),
             _ => null
         };
         if (reuse is not null) return reuse;
@@ -89,13 +90,35 @@ public static class RaiderCommsContent
         return lines;
     }
 
-    private static IReadOnlyList<string> Subset(string pool, params int[] indices) =>
-        indices.Select(index => NarrationContent.Default.Pool(pool)[index]).ToArray();
-
     public static string Line(string kind, string? activity, long sequence, string? primaryTrait = null, bool rotate = false)
     {
         var lines = EligibleLines(kind, activity, primaryTrait);
         return lines[rotate ? (int)((ulong)sequence % (ulong)lines.Count) : PickIndex(sequence, lines.Count)];
+    }
+
+    public static string HandlerLine(string action, long sequence) => action switch
+    {
+        "Calm" => PoolLine("voice.handler-calm", sequence),
+        "Pressure" => PoolLine("voice.handler-pressure", sequence),
+        "ReadyUp" => PoolLine("voice.handler-ready-up", sequence),
+        "CallExtract" => PoolLine("voice.handler-call-extract", sequence),
+        "DepartExtraction" => PoolLine("voice.handler-depart", sequence),
+        "Spend" => PoolLine("voice.handler-spend", sequence),
+        "Save" => PoolLine("voice.handler-save", sequence),
+        _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown Handler action.")
+    };
+
+    public static string SettlementLine(string outcome, long sequence) => outcome switch
+    {
+        "Extracted" => PoolLine("settlement.extracted", sequence),
+        "KnockedOut" => PoolLine("settlement.knocked-out", sequence),
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unknown settlement outcome.")
+    };
+
+    private static string PoolLine(string poolId, long sequence)
+    {
+        var lines = NarrationContent.Default.Pool(poolId);
+        return lines[PickIndex(sequence, lines.Count)];
     }
 
     public static string StyleHint(string activity, long sequence = 0)

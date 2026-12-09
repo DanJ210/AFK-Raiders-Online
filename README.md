@@ -41,6 +41,16 @@ See the [multiplayer rebuild brief](docs/MULTIPLAYER_REBUILD_BRIEF.md) for the p
 
 ## Implementation handoff
 
+**VOICE-1 (2026-12-09, pending designer review):** diary writing now follows the
+first-person contract in [docs/VOICE_GUIDE.md](docs/VOICE_GUIDE.md). The versioned
+catalog is `desperanza-narration-voice1-v1`, with 4-variant Handler reactions,
+12-variant settlement pools, expanded high-frequency event voice, template
+guardrail tests and UX-2 first-person/no-prefix/inline-summary reconciliation.
+Template selection remains presentation-only; gameplay, rules version and the
+frozen outcome parity hash are unchanged. See
+[docs/VOICE-1-report.md](docs/VOICE-1-report.md) for the before/after audit,
+variant/frequency report and verification evidence.
+
 **DIARY VARIETY slice 1 (2026-11-12):** Parts A/B change presentation and authored
 line selection only. The continuous diary moves personality deltas, extraction
 odds/greed, travel ETA and activity durations into expandable **Event details**;
@@ -48,7 +58,7 @@ the original full record is retained. AreaDiary's recurring no-effect/co-presenc
 suffixes are hidden only in the main sentence. Damage/shield/combat receipts stay
 visible. Event-fit subsets reuse approved lines, and per-Raider narration-only
 least-recently-used selection persists across raids and Hub stays without gameplay
-RNG or timing changes. Narration content is `desperanza-narration-v8`, adding
+RNG or timing changes. Narration content is `desperanza-narration-voice1-v1`, adding
 authored in-world Handler-action diary reactions without enabling new AI
 generation; gameplay
 remains `desperanza-bal-4-arm3-econ3b-v1`. No new lines or live-AI features were loaded.

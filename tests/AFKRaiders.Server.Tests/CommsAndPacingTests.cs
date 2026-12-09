@@ -308,7 +308,7 @@ public sealed class CommsAndPacingTests
         var completions = Enumerable.Range(1, 90)
             .Select(i => RaiderCommsContent.Line("AreaActivityCompleted", activity, i * 6)).Distinct().ToArray();
         Assert.Equal(6, starts.Length);
-        Assert.Equal(4, completions.Length);
+        Assert.Equal(6, completions.Length);
         Assert.All(starts.Concat(completions), line =>
         {
             Assert.StartsWith("I", line);

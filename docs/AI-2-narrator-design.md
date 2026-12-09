@@ -15,6 +15,10 @@ reuses that document's current-implementation evidence, privacy baseline,
 latency evidence, request-volume math, pricing sources and Phi-3.5
 measurements. It does not replace them with a second cost study.
 
+The shared authored/AI writing contract is [VOICE_GUIDE.md](VOICE_GUIDE.md).
+VOICE-1 templates and future narrator output must use the same first-person
+Raider voice, factual boundary, glossary and banned-system-word rules.
+
 ## Executive recommendation
 
 Build one asynchronous narrator pipeline around a strictly factual input

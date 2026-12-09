@@ -45,7 +45,7 @@ public sealed class EconomyNudgeTests
         Assert.Contains(projection.FullJournal!, entry =>
             entry.SourceEventId == "hub:economy-nudge:different-request:rejected"
             && entry.FactsText == "rejected: nudge already pending"
-            && entry.Text.Contains("did not pass Signal validation", StringComparison.Ordinal));
+            && entry.Text.Contains("did not clear Signal", StringComparison.Ordinal));
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "rejected: nudge already pending");
     }

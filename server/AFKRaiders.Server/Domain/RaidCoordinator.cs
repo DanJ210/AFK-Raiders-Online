@@ -775,7 +775,7 @@ public sealed class RaidCoordinator
                 var message = $"{DisplayName(state.Slot)} readies up in Desperanza for {ReadyUpSignalCost} Signal. Queued for the next eligible admission; Hatch Authority has misplaced the waiting form.";
                 state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerReadyUp", message));
                 AddJournalEntry(state, null, now, "HandlerReadyUp", "Hub",
-                    NarrationContent.Default.Format("diary.handler-ready-up"),
+                    RaiderCommsContent.HandlerLine("ReadyUp", state.Events.Count),
                     $"hub:ready-up:{request.CommandId}", location: "Desperanza", factsText: message);
                 var projection = ProjectHandler(state, now);
                 requestReceipts.Store(
@@ -1487,8 +1487,10 @@ public sealed class RaidCoordinator
                     ) with { OnResult = result => ApplyAarResult(handler, raidIdForCallback, result) });
                     var msg = $"{DisplayName(handler.Slot)} returns to Desperanza with {handler.LastExtractedLoot.Count} secured items.";
                     handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "ReturnedHome", msg));
+                    var facts = $"{msg} Raid {ShortRaidId(world.Simulation.RaidId)} closed for this Raider.";
                     AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "ReturnedHome", "Hub",
-                        $"{msg} Raid {ShortRaidId(world.Simulation.RaidId)} closed for this Raider.",
+                        $"{facts}\nRaider: {RaiderCommsContent.Line(
+                            "ReturnedHome", null, handler.Events.Count, handler.PrimaryTrait.ToString())}",
                         $"hub:returned:{world.Simulation.RaidId}:{handler.Slot}");
                 }
 
@@ -1648,8 +1650,8 @@ public sealed class RaidCoordinator
                 NarrationContent.Default.Format("diary.handler-economy-expired"),
             "applied" => pending.ActionType switch
             {
-                "Spend" => NarrationContent.Default.Format("diary.handler-spend-applied"),
-                "Save" => NarrationContent.Default.Format("diary.handler-save-applied"),
+                "Spend" or "Save" => RaiderCommsContent.HandlerLine(
+                    pending.ActionType, handler.Events.Count),
                 _ => throw new ArgumentOutOfRangeException(
                     nameof(pending), pending.ActionType, "Unknown economy nudge action.")
             },
@@ -3210,9 +3212,8 @@ public sealed class RaidCoordinator
                     state.PlayerId, "support-action", request.CommandId, accepted);
                 state.Events.Add(new HandlerEventView(
                     state.Events.Count + 1, now, "HandlerSupportAction", message));
-                var diaryText = request.ActionType == "Spend"
-                    ? NarrationContent.Default.Format("diary.handler-spend")
-                    : NarrationContent.Default.Format("diary.handler-save");
+                var diaryText = RaiderCommsContent.HandlerLine(
+                    request.ActionType, state.Events.Count);
                 AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support", diaryText,
                     $"hub:economy-nudge:{request.CommandId}:pending", factsText: message);
                 return accepted;
@@ -3285,15 +3286,8 @@ public sealed class RaidCoordinator
             requestReceipts.Store(
                 state.PlayerId, "support-action", request.CommandId, response);
             state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerSupportAction", msg));
-            var actionDiaryText = request.ActionType switch
-            {
-                "CallExtract" => NarrationContent.Default.Format("diary.handler-call-extract"),
-                "DepartExtraction" => NarrationContent.Default.Format("diary.handler-depart"),
-                "Calm" => NarrationContent.Default.Format("diary.handler-calm"),
-                "Pressure" => NarrationContent.Default.Format("diary.handler-pressure"),
-                _ => throw new ArgumentOutOfRangeException(
-                    nameof(request), request.ActionType, "Unknown Handler action.")
-            };
+            var actionDiaryText = RaiderCommsContent.HandlerLine(
+                request.ActionType, state.Events.Count);
             AddJournalEntry(state, world.Simulation.RaidId, now, "HandlerSupportAction",
                 "Support", actionDiaryText, $"hub:support:{request.CommandId}", factsText: msg);
 

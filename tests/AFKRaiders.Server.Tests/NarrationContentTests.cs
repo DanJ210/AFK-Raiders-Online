@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Content;
 using AFKRaiders.Server.Domain;
@@ -8,6 +9,11 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class NarrationContentTests
 {
+    private static readonly Regex BannedSystemWord = new(
+        @"\b(?:event|tick|roll|status|loot table|success)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    private static readonly Regex RawArc = new(@"\bARC\b", RegexOptions.CultureInvariant);
+
     [Theory]
     [InlineData("{")]
     [InlineData("null")]
@@ -145,6 +151,82 @@ public sealed class NarrationContentTests
     }
 
     [Fact]
+    public void PlayerFacingTemplatesRenderWithoutDiaryVoiceViolations()
+    {
+        var document = Bundled();
+        var rendered = new List<(string Text, bool Voice)>();
+        foreach (var pool in document["pools"]!.AsArray())
+        {
+            var id = pool!["id"]!.GetValue<string>();
+            if (id.StartsWith("style.", StringComparison.Ordinal)
+                || id.StartsWith("tasks.", StringComparison.Ordinal))
+                continue;
+            foreach (var lineNode in pool["lines"]!.AsArray())
+            {
+                var line = lineNode!.GetValue<string>();
+                if (id == "survival.robot-progress")
+                    line = RenderRobotProgress(line);
+                rendered.Add((line, true));
+            }
+        }
+        foreach (var template in document["templates"]!.AsArray())
+        {
+            var id = template!["id"]!.GetValue<string>();
+            if (id.StartsWith("simulation.", StringComparison.Ordinal))
+                continue;
+            rendered.Add((RenderTemplate(id, template["text"]!.GetValue<string>()),
+                !id.StartsWith("hub.economy-", StringComparison.Ordinal)));
+        }
+        foreach (var line in AsidePoolContent.Default.ApprovedLines)
+            rendered.Add((RenderAside(line), true));
+
+        foreach (var (entry, _) in rendered)
+        {
+            Assert.DoesNotContain('{', entry);
+            Assert.DoesNotContain('}', entry);
+            Assert.DoesNotMatch(BannedSystemWord, entry);
+            Assert.DoesNotMatch(RawArc, entry);
+            Assert.InRange(WordCount(entry), 1, 25);
+        }
+        Assert.Equal(rendered.Count, rendered.Select(entry => entry.Text)
+            .Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void VoiceOnePoolsProvideNudgeAndSettlementVariety()
+    {
+        var content = NarrationContent.Default;
+        foreach (var pool in new[]
+        {
+            "voice.handler-calm", "voice.handler-pressure", "voice.handler-ready-up",
+            "voice.handler-call-extract", "voice.handler-depart",
+            "voice.handler-spend", "voice.handler-save"
+        })
+            Assert.InRange(content.Pool(pool).Count, 3, 5);
+
+        Assert.Equal(12, content.Pool("settlement.extracted").Count);
+        Assert.Equal(12, content.Pool("settlement.knocked-out").Count);
+        foreach (var pool in new[]
+        {
+            "voice.travel", "voice.search", "voice.allocation", "voice.robot",
+            "voice.exit", "voice.diary-general", "voice.arrival",
+            "voice.admission", "voice.returned-home", "voice.packing",
+            "voice.shared-exit",
+            "voice.robot-aftermath", "voice.hoarder", "voice.brawler",
+            "voice.gadgeteer", "hub.activities", "voice.consumable"
+        })
+            Assert.True(content.Pool(pool).Count >= 12, $"{pool} must cover a common kind all day.");
+        foreach (var pool in new[]
+        {
+            "voice.complete-surveying", "voice.complete-checking",
+            "voice.complete-rummaging", "voice.exit-decision",
+            "hub.errand-recover",
+            "hub.errand-rest-canteen", "hub.errand-rest-outpost"
+        })
+            Assert.True(content.Pool(pool).Count >= 6, $"{pool} needs ordinary kind variety.");
+    }
+
+    [Fact]
     public void EnrichmentCandidatesAreEditableButDefaultSchedulingRemainsUnchanged()
     {
         var document = Bundled();
@@ -169,8 +251,8 @@ public sealed class NarrationContentTests
     public void WeaponLiquidationLineReportsTransactionAndUsesCatalogComedy()
     {
         Assert.Equal(
-            "Vernerider (3/10 durability) was liquidated from owned overflow at 25% of catalog value 100 for 25 coins. " +
-            "Owned stock: 4; balance: 125. The inventory cap calls that a promotion to liquid asset.",
+            "I liquidated excess Vernerider (3/10 Condition) at 25% of 100 cr Value for 25 cr. " +
+            "Owned stock: 4; balance: 125 cr.",
             NarrationContent.Default.Format(
                 "hub.economy-weapon-liquidated",
                 "Vernerider",
@@ -193,7 +275,7 @@ public sealed class NarrationContentTests
             new AmbientCommsContext("Desperanza", "reviewing my paperwork"));
         Assert.Contains("tube route maps", hubPrompt);
         Assert.Contains("tube route maps", OnnxGenAiNarrativeGenerator.BuildAmbientPrompt("Desperanza", "Checking"));
-        Assert.Equal("desperanza-narration-v8", NarrationContent.Default.ContentVersion);
+        Assert.Equal("desperanza-narration-voice1-v1", NarrationContent.Default.ContentVersion);
         Assert.Null(OnnxGenAiNarrativeGenerator.ValidateAmbient("I recovered legendary loot from a robot."));
         Assert.NotNull(OnnxGenAiNarrativeGenerator.ValidateAmbient("I consider paperwork a defective compass."));
     }
@@ -209,4 +291,56 @@ public sealed class NarrationContentTests
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
         return NarrationContent.Read(stream);
     }
+
+    private static string RenderTemplate(string id, string template)
+    {
+        var argumentCount = NarrationContracts.TemplateArguments[id];
+        var arguments = Enumerable.Range(0, argumentCount)
+            .Select(index => (object)"Sample")
+            .ToArray();
+        foreach (Match placeholder in Regex.Matches(
+            template, @"\{(?<index>[0-9]+)(?::(?<format>[^}]+))?\}"))
+        {
+            var index = int.Parse(placeholder.Groups["index"].Value);
+            arguments[index] = placeholder.Groups["format"].Value switch
+            {
+                "HH:mm:ss" => DateTimeOffset.Parse("2026-12-09T12:34:56Z"),
+                "P0" => 0.42,
+                "F2" => 0.42,
+                _ => arguments[index]
+            };
+        }
+        return NarrationContent.Default.Format(id, arguments);
+    }
+
+    private static string RenderRobotProgress(string template) =>
+        template
+            .Replace("{weapon_name}", "Tea Kettle", StringComparison.Ordinal)
+            .Replace("{raider_damage}", "5", StringComparison.Ordinal)
+            .Replace("{robot_name}", "Roomba Prime", StringComparison.Ordinal)
+            .Replace("{robot_hp}", "15", StringComparison.Ordinal)
+            .Replace("{robot_max_hp}", "22", StringComparison.Ordinal)
+            .Replace("{robot_damage_summary}", "The unit answered with 3 damage.",
+                StringComparison.Ordinal);
+
+    private static string RenderAside(AsideLine line)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["location"] = "Service Depot",
+            ["item"] = "Overcharged Energy Core",
+            ["source"] = "Apology Weather",
+            ["condition"] = "Apology Weather",
+            ["robot"] = "Roomba Prime",
+            ["activity"] = "surveying the route",
+            ["opportunity"] = "a humming crate",
+            ["greedDirection"] = "up",
+            ["moodDirection"] = "down"
+        };
+        return Regex.Replace(line.Text, @"\{([A-Za-z]+)\}",
+            match => values[match.Groups[1].Value]);
+    }
+
+    private static int WordCount(string text) =>
+        Regex.Matches(text, @"\b[\p{L}\p{N}]+(?:'[\p{L}]+)?\b").Count;
 }

@@ -137,8 +137,8 @@ public sealed class AsidePoolContentTests
         using var stream = CatalogContent.OpenBundled("narration-catalog.json");
         var production = JsonNode.Parse(stream)!.AsObject();
         Assert.False(production.ContainsKey("asidePools"));
-        Assert.Equal(206, AsidePoolContent.Default.ApprovedLines.Count);
-        Assert.Equal(141, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
+        Assert.Equal(224, AsidePoolContent.Default.ApprovedLines.Count);
+        Assert.Equal(159, AsidePoolContent.Default.ApprovedLines.Count(line => line.SelectionReady));
         Assert.Empty(AsidePoolContent.Default.OpportunityNames);
         Assert.Empty(AsidePoolContent.Empty.ApprovedLines);
         Assert.Empty(AsidePoolContent.Empty.OpportunityNames);

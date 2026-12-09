@@ -136,7 +136,7 @@ test('personality deltas leave the sentence but every committed number stays in 
   const text = 'Staying deeper: Greed 9 -> 10; Mood -1 -> 2; resilience 3.\nRaider: My concerns remain provisional.'
   const event = { kind: 'PersonalityChanged', text }
   assert.deepEqual(diaryPresentation(event), {
-    main: 'Staying deeper.\nRaider: My concerns remain provisional.', record: text, changed: true,
+    main: 'Staying deeper.\nMy concerns remain provisional.', record: text, changed: true,
   })
   assert.equal(event.text, text)
   assert.equal(diaryPresentation({ kind: 'PersonalityChanged', text: 'Future format: 123' }).main, 'Future format: 123')
@@ -145,10 +145,13 @@ test('personality deltas leave the sentence but every committed number stays in 
 test('area diary hides only exact recurring boilerplate and retains actual co-presence in details', () => {
   const text = 'Raider One checking straps at Market. Raider Two is also actually present here. No loot, damage or new actor created.\nRaider: My socks object.'
   const result = diaryPresentation({ kind: 'AreaDiary', text })
-  assert.equal(result.main, 'Raider One checking straps at Market.\nRaider: My socks object.')
+  assert.equal(result.main, 'Raider One checking straps at Market.\nMy socks object.')
   assert.equal(result.record, text)
   const otherKind = { kind: 'Unknown', text }
-  assert.equal(diaryPresentation(otherKind).main, text)
+  assert.equal(
+    diaryPresentation(otherKind).main,
+    'Raider One checking straps at Market. Raider Two is also actually present here. No loot, damage or new actor created.\nMy socks object.',
+  )
   assert.equal(diaryPresentation({ kind: 'AreaDiary', text: 'Lost 4 HP. No loot recovered.' }).main, 'Lost 4 HP. No loot recovered.')
 })
 
@@ -191,9 +194,16 @@ test('server ticks, not a client clock, drive paced activity progress', () => {
 })
 
 test('server-authored Handler reactions render as normal diary sentences', () => {
-  const text = 'The Handler sent a Calm Signal. The Raider pauses and becomes more willing to leave.'
+  const text = 'The Handler sent calm. I inspect the nearest exit and call it restraint.'
   assert.equal(
     diaryPresentation({ kind: 'HandlerSupportAction', text }).main,
     text,
   )
+})
+
+test('the diary never renders authored category or speaker prefixes', () => {
+  const text = 'Facts remain behind Details.\nRaider: I found the crate.'
+  const result = diaryPresentation({ kind: 'ItemAllocated', text })
+  assert.equal(result.main, 'Facts remain behind Details.\nI found the crate.')
+  assert.doesNotMatch(result.main, /(?:^|\n)(?:Raider|Handler|Found|Danger|Extracted):/m)
 })

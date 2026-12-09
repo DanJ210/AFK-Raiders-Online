@@ -18,6 +18,12 @@ Design target: the UX-1 five-tab shell after its merge on `main`.
 | Which trend window should Records use? | **Last 10 settled raids, compared with the previous 10.** | It is short enough to matter and long enough to smooth one lucky raid. |
 | How should time be shown? | **Relative for recent events (`4 min ago`), clock time only for an actual diary timestamp.** | Actionable times should be glanceable without timezone or server-time explanation. |
 | Does UX-2 authorize new gameplay decisions? | **No.** Help, labels and summaries only describe existing committed behavior. | Prevents presentation prose from quietly adding a rule. |
+| What person should Diary prose use? | **Designer decision: first person from the Raider.** The earlier `The Raider…` examples are placeholders. | VOICE-1 owns the shared template and future narrator voice. |
+| Do Diary category labels appear as text prefixes? | **Designer decision: no.** `Handler:`, `Found:`, `Danger:` and outcome prefixes are forbidden. | Category is carried by semantic icon, weight and accent bar. |
+| Where does the end-of-raid card appear? | **Designer decision: inline at the settled point in the newest-first Diary, never pinned above it.** | The card remains tied to the event it summarizes. |
+| What is the player's Condition maximum? | **Designer decision: use the real `40` maximum.** | The server's Raider maximum is 40, not 100. |
+| Which glossary governs templates? | **Designer decision: use section 4.1.** In particular, `Credits (cr)`, `Condition`, `Backpack`, `Stash`, `Knocked out`, `Extraction` and `A.R.C. unit`. | One name per concept keeps UI, templates and the future narrator consistent. |
+| Are settlement funny lines part of VOICE-1? | **Designer decision: yes.** Keep at least 12 factual first-person variants for Extraction and 12 for Knocked out. | The lines populate the approved `funnyLineId` presentation gap without adding rules. |
 
 ## 1. Current information audit
 
@@ -48,7 +54,7 @@ Design target: the UX-1 five-tab shell after its merge on `main`.
 
 | Field / current shape | Current problem | Verdict | Proposed player form |
 |---|---|---|---|
-| `myHealth / myMaxHealth` | Raw ratio lacks a qualitative state and is easy to miss. | **KEEP / REWORD** | `Condition 68/100` + colored bar + `Wobbly`. |
+| `myHealth / myMaxHealth` | Raw ratio lacks a qualitative state and is easy to miss. | **KEEP / REWORD** | `Condition 28/40` + colored bar + `Wobbly`. |
 | `signalCurrent / signalMax` | Clear as budget, but regeneration only appears elsewhere. | **KEEP** | `Signal 6/9` + `1 per hour`. |
 | Backpack item count, often derived from previous haul | Must be current raid only; `/ 6` capacity is currently an assumed presentation cap. | **KEEP / VERIFY** | `Backpack 3/6 items` after a real capacity contract exists; otherwise `3 items / 420 cr`. |
 | Credits / spendable coins | “Coins,” “credits,” “scrap” and “value” are inconsistent. | **REWORD / MERGE** | `Credits 1,240 cr`; use credits for liquid currency only. |
@@ -183,7 +189,7 @@ removed.
 
 | Order | Label | Value format | Example | Why |
 |---:|---|---|---|---|
-| 1 | Condition | `number / max` + state word + bar | `68/100 · Wobbly` | Primary consequence and survival state. |
+| 1 | Condition | `number / max` + state word + bar | `28/40 · Wobbly` | Primary consequence and survival state. |
 | 2 | Signal | `current / cap` + `regen` on expand/help | `6/9 · +1 in 42 min` | Spendable Handler budget. |
 | 3 | Backpack | `items / capacity` + compact value | `3/6 · 420 cr at risk` | The current raid's stakes, never the previous haul. |
 | 4 | Credits | integer with separators | `1,240 cr` | Liquid spending power without exposing balance internals. |
@@ -204,7 +210,7 @@ Rules:
 
 | Phase | Wording pattern | Progress bar meaning |
 |---|---|---|
-| Desperanza errands | `The Raider is [activity] at [place].` | Elapsed current Desperanza errand / expected errand duration. |
+| Desperanza errands | `I am [activity] at [place].` | Elapsed current Desperanza errand / expected errand duration. |
 | Ready / waiting | `Packed, stamped, and waiting for the next departure.` | Readiness wait until next eligible admission; label it `Admission in…`, not “pulse.” |
 | Pod / entry tunnel | `Riding the Tube Routes toward [destination].` | Pod trip elapsed. |
 | Travel | `Heading from [location] to [destination].` | Current travel elapsed. |
@@ -250,7 +256,8 @@ Ordered elements:
 2. **Sync/reconnect notice** only when needed — `Catching up…`, `Diary refreshed
    from the latest snapshot`, or `Diary could not sync — Retry`.
 3. **Priority legend** hidden behind `What do the marks mean?`
-4. **Newest-first entries** — timestamp, optional one-line category/icon, text.
+4. **Newest-first entries** — timestamp, semantic icon and text; no textual
+   category prefix.
 5. **End-of-raid summary card** — inserted at the settled result, not as a
    normal chat line.
 
@@ -258,13 +265,13 @@ Entry hierarchy:
 
 | Type | Mark | Visual treatment | Example |
 |---|---|---|---|
-| Routine | none / small dot | Neutral text. | `The Raider checked footing at Market. Nothing volunteered to help.` |
-| Loot | `◆` amber | Name and value in stronger weight. | `Found: Half-Full Battery — 35 cr.` |
-| Rare loot | `★` yellow + rare border | One-line special find. | `Rare find: an Overcharged Energy Core, somehow still overconfident.` |
-| Handler | `↗` blue | Left accent. | `The Handler called extraction. The Raider began leaving.` |
-| Danger | `!` coral | No flashing animation. | `An A.R.C. unit joined the argument.` |
-| Extraction | `→` teal | Strong outcome line. | `Extracted. The bag won this round.` |
-| KO | `×` red | Heavier label and one-line cause. | `Knocked out by Apology Weather. The chassis made it home.` |
+| Routine | none / small dot | Neutral text. | `I checked my footing at Market. Nothing volunteered to help.` |
+| Loot | `◆` amber | Name and value in stronger weight. | `I found a Half-Full Battery. The Pawn Desk can argue with the value.` |
+| Rare loot | `★` yellow + rare border | One-line special find. | `I recovered an Overcharged Energy Core. It is already taking credit.` |
+| Handler | `↗` blue | Left accent. | `The Handler called Extraction. I started leaving before the Backpack formed a committee.` |
+| Danger | `!` coral | No flashing animation. | `An A.R.C. unit joined the argument without booking a meeting.` |
+| Extraction | `→` teal | Strong outcome line. | `I extracted. The Backpack won this round.` |
+| KO | `×` red | Heavier label and one-line cause. | `Apology Weather Knocked me out. Medbay recovered the rest.` |
 | Settlement | `▣` violet | Compact card. | `Raid complete · +740 cr · 3 items secured · Tea Kettle -1 condition.` |
 
 Priority moments are differentiated by **semantic icon + weight + restrained
@@ -278,7 +285,7 @@ End-of-raid card fields:
 | Loot highlight | `Energy Core + a surprisingly useful Left Boot` | 1-2 items only. |
 | Credits | `+740 cr` / `-0 cr` / `0 cr` | Net settlement delta, not backpack value. |
 | Wear | `Tea Kettle -1 durability` / `Courtesy Bubble lost` | Only committed settlement changes. |
-| Funny line | `The paperwork arrived before the Raider did.` | One joke; it must not invent events. |
+| Funny line | `I extracted before the paperwork finished objecting.` | One joke; it must not invent events. |
 | Details link | `See full raid result` | Opens Records, not technical event IDs. |
 
 ### 3.5 Raider tab
@@ -293,7 +300,7 @@ End-of-raid card fields:
 | 6 | Goal progress | `Current raid · 62% of the extraction plan` or `Desperanza errands · 2/4 stops` | A server-defined presentation phase, not RNG prediction. |
 | 7 | Lifetime headline | `27 raids · 19 extracted · 8 knocked out · 12.4k cr earned` | Core career answer. |
 | 8 | Recent trend | `Extraction, last 10 raids: 70% ↑ 12 pts` | Requires durable settled-raid history. |
-| 9 | Shield/condition note | `Condition 68/100 · Reasonable Bubble holding` | Quick current state before the world detail. |
+| 9 | Shield/condition note | `Condition 28/40 · Reasonable Bubble holding` | Quick current state before the world detail. |
 | 10 | Nearby Raiders/world | `2 Raiders · Roomba Prime at Service Depot` | Real, same-world participants only. |
 
 Stat labels use plain language:
@@ -404,7 +411,7 @@ Suggested personal bests now:
 - Percentages: whole values in normal UI: `68%`; use no decimal unless the
   user needs a narrow comparison.
 - Deltas: `↑ 12 pts`, `↓ 8 pts`, `→ no change`.
-- Condition: `68/100` plus bar and word.
+- Condition: `28/40` plus bar and word.
 - Relative time:
   - under 60 seconds: `under a minute`;
   - 1-59 minutes: `4 min`;
@@ -431,12 +438,12 @@ Suggested personal bests now:
 | `RAIDER STATUS: In Raid` | `In the field` |
 | `CAPACITY / PULSE: 200 live / 2 per world / 30s` | Remove from player UI. If needed, `Departure line is busy.` |
 | `Home interval complete; ready for another eligible admission in Desperanza.` | `Packed, stamped, and ready for another raid.` |
-| `Greed 39 -> 40; Mood 10 -> 10; resilience 5.` | `The Raider became a little more interested in one more find.` |
+| `Greed 39 -> 40; Mood 10 -> 10; resilience 5.` | `I became a little more interested in one more find.` |
 | `Extraction chance 42%.` | `Leaving is possible, but the backpack remains persuasive.` Do not show the probability. |
-| `CORE HEALTH (HP) 40 / 40` | `Condition 40/100 · Fine, allegedly` |
+| `CORE HEALTH (HP) 40 / 40` | `Condition 40/40 · Fine, allegedly` |
 | `No gameplay effects.` in Hub flavor | Remove; if needed: `A harmless Detour.` |
-| `ItemAllocated: Shattered Collector Plate, value 35` | `Found: Shattered Collector Plate — 35 cr. The Pawn Desk already has opinions.` |
-| `HandlerSupportAction applied: reserve shifted 20 percentage points.` | `Save took hold at the next economy stop; the Raider guarded the wallet.` |
+| `ItemAllocated: Shattered Collector Plate, value 35` | `I secured the Shattered Collector Plate. The Pawn Desk already has opinions.` |
+| `HandlerSupportAction applied: reserve shifted 20 percentage points.` | `Save took hold at the next economy stop. I guarded the wallet.` |
 | `IN-MEMORY SESSION (DURABILITY PLANNED FOR S6)` | Remove from Gear. A plain account-status screen may say `Some historical records are not yet retained.` |
 | `Raw technical event log` | `Debug only — not part of the player Diary.` |
 
