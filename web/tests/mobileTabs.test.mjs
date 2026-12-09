@@ -9,32 +9,38 @@ import {
   useMobileTabs,
 } from '../src/mobileTabs.ts'
 
-test('mobile tabs keep Comms in the center and default to it', () => {
-  assert.deepEqual(mobileTabs.map(tab => tab.id), ['hub', 'raider', 'comms', 'signal', 'stash'])
-  assert.equal(mobileTabs[2].id, 'comms')
-  assert.equal(useMobileTabs().activeTab.value, 'comms')
+test('mobile tabs expose the five UX-1 destinations and default to Diary', () => {
+  assert.deepEqual(
+    mobileTabs.map(tab => tab.id),
+    ['handler', 'diary', 'raider', 'gear', 'records'],
+  )
+  assert.equal(mobileTabs[1].id, 'diary')
+  assert.equal(useMobileTabs().activeTab.value, 'diary')
 })
 
 test('mobile tab selection accepts only known destinations', () => {
   const tabs = useMobileTabs()
-  assert.equal(tabs.selectTab('signal'), true)
-  assert.equal(tabs.activeTab.value, 'signal')
-  assert.equal(isMobileTab('stash'), true)
+  assert.equal(tabs.selectTab('handler'), true)
+  assert.equal(tabs.activeTab.value, 'handler')
+  assert.equal(isMobileTab('gear'), true)
   assert.equal(isMobileTab('inventory'), false)
   assert.equal(tabs.selectTab('inventory'), false)
-  assert.equal(tabs.activeTab.value, 'signal')
+  assert.equal(tabs.activeTab.value, 'handler')
 })
 
-test('App groups Comms, Raider, Signal, Hub and Stash through reusable panels', () => {
+test('App groups Handler, Diary, Raider, Gear and Records through reusable panels', () => {
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
-  assert.match(app, /<MobileTabPanel tab="hub"/)
+  assert.match(app, /<MobileTabPanel tab="handler"/)
+  assert.match(app, /<MobileTabPanel tab="diary"/)
   assert.match(app, /<MobileTabPanel tab="raider"/)
-  assert.match(app, /<MobileTabPanel tab="comms"/)
-  assert.match(app, /<MobileTabPanel tab="signal"/)
-  assert.match(app, /<MobileTabPanel tab="stash"/)
+  assert.match(app, /<MobileTabPanel tab="gear"/)
+  assert.match(app, /<MobileTabPanel tab="records"/)
   assert.match(app, /<HandlerCommsPanel/)
   assert.match(app, /<MobileTabNav/)
-  assert.doesNotMatch(app, /CONTINUOUS HANDLER COMMS FEED/)
+  assert.match(app, /v-if="isRaidActive" tab="records"/)
+  assert.match(app, /supportActionFeedback.*role="status"/s)
+  assert.match(app, /const backpackCount = computed[\s\S]*isHome[\s\S]*myInventory\.length/)
+  assert.doesNotMatch(app, /RECENT HUB COMMS/)
 })
 
 test('mobile navigation emphasizes Comms and hides inactive panels only on narrow screens', () => {
@@ -42,12 +48,13 @@ test('mobile navigation emphasizes Comms and hides inactive panels only on narro
   const nav = readFileSync(new URL('../src/components/MobileTabNav.vue', import.meta.url), 'utf8')
   const panel = readFileSync(new URL('../src/components/MobileTabPanel.vue', import.meta.url), 'utf8')
 
-  assert.match(nav, /'is-comms': tab\.id === 'comms'/)
+  assert.match(nav, /'is-diary': tab\.id === 'diary'/)
   assert.match(panel, /'is-mobile-active': activeTab === tab/)
   assert.match(css, /@media \(max-width: 640px\)/)
   assert.match(css, /\.mobile-tab-panel\s*\{\s*display:\s*none/)
   assert.match(css, /\.mobile-tab-panel\.is-mobile-active\s*\{\s*display:\s*block/)
-  assert.match(css, /\.mobile-tab-button\.is-comms[\s\S]*min-height:\s*62px/)
+  assert.match(css, /\.mobile-tab-button\.is-diary[\s\S]*min-height:\s*62px/)
+  assert.doesNotMatch(css, /handler-actions \.secondary:not\(\.duty-toggle\)[\s\S]*display:\s*none/)
 })
 
 test('Comms owns filters, unread state and scroll recovery in a reusable component', () => {
@@ -59,7 +66,7 @@ test('Comms owns filters, unread state and scroll recovery in a reusable compone
   assert.match(component, /function onScroll/)
   assert.match(component, /function scrollToTop/)
   assert.match(component, /newestJournalEntries\(props\.entries/)
-  assert.match(component, /New transmission received/)
+  assert.match(component, /New diary entry/)
 })
 
 test('hidden Comms arrivals stay unread until the visible panel reaches newest', () => {

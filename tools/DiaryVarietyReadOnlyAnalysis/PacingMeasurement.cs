@@ -12,11 +12,15 @@ internal static class PacingMeasurement
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-11-30T00:00:00Z");
     private const int Hours = 24;
 
-    internal static void Write()
+    internal static void Write(bool singleRaider = false)
     {
         var results = new List<PacingPair>();
-        foreach (var trait in Enum.GetValues<RaiderPrimaryTrait>())
-        foreach (var seed in new[] { 101, 202, 303 })
+        IReadOnlyList<RaiderPrimaryTrait> traits = singleRaider
+            ? [RaiderPrimaryTrait.Cautious]
+            : Enum.GetValues<RaiderPrimaryTrait>();
+        int[] seeds = singleRaider ? [101] : [101, 202, 303];
+        foreach (var trait in traits)
+        foreach (var seed in seeds)
         {
             Console.Error.WriteLine($"Measuring {trait} seed {seed}...");
             var off = Run(trait, seed, pacingEnabled: false, captureExcerpt: seed == 101);
@@ -51,7 +55,7 @@ internal static class PacingMeasurement
         {
             Start,
             Hours,
-            Seeds = new[] { 101, 202, 303 },
+            Seeds = seeds,
             MeaningfulPersonalityThreshold =
                 "Greed crosses a 10-point band or Mood changes the committed resilience tier floor(max(0, Mood) / 2).",
             TraitSummaries = traitSummaries,
@@ -178,6 +182,7 @@ internal static class PacingMeasurement
         var journal = final.FullJournal!;
         var gaps = JournalGaps(journal, Start, Start.AddHours(Hours));
         var visibleAsides = journal.Select(entry => Aside(entry.Text)).Where(text => text is not null).Cast<string>().ToArray();
+        var visibleTemplates = journal.Select(entry => Aside(entry.Text) ?? entry.Text).ToArray();
         var telemetry = coordinator.GetDiaryPacingTelemetry(enrolled.AccessToken);
         if (activeSince is { } finalActiveSince)
             activeIntervals.Add(new ActiveInterval(finalActiveSince, clock.Now));
@@ -222,7 +227,13 @@ internal static class PacingMeasurement
                 group => group.Key,
                 group => group.Count(),
                 StringComparer.Ordinal)]),
-            nullThreadSpans.ToArray());
+            nullThreadSpans.ToArray(),
+            HourlyCounts(journal),
+            GapHistogram(gaps),
+            journal.Count == 0
+                ? 0
+                : journal.Count(IsPriorityEntry) / (double)journal.Count * 100,
+            RepeatRate(visibleTemplates, 30));
     }
 
     private static object Summarize(IReadOnlyList<PacingRun> runs) => new
@@ -269,6 +280,14 @@ internal static class PacingMeasurement
             })
             .OrderByDescending(item => item.TotalSeconds)
             .ToArray(),
+        VisibleEntriesPerHourMean = runs.Average(run => run.HourlyCounts.Average()),
+        VisibleEntriesPerHourMin = runs.Min(run => run.HourlyCounts.Min()),
+        VisibleEntriesPerHourMax = runs.Max(run => run.HourlyCounts.Max()),
+        GapHistogram = runs.SelectMany(run => run.GapHistogram)
+            .GroupBy(bucket => bucket.Key, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Average(bucket => bucket.Value)),
+        PriorityEntrySharePercent = runs.Average(run => run.PriorityEntrySharePercent),
+        RepetitionPrevious30Percent = runs.Average(run => run.RepetitionPrevious30Percent),
         RewardValue = runs.Select(run => run.RewardValue).ToArray(),
         KnockedOut = runs.Select(run => run.KnockedOut).ToArray(),
         Extractions = runs.Select(run => run.Extracted).ToArray()
@@ -364,6 +383,45 @@ internal static class PacingMeasurement
                 .Contains(line, StringComparer.Ordinal))
             .Count(repeat => repeat) / (double)lines.Length * 100;
 
+    private static int[] HourlyCounts(IReadOnlyList<HandlerJournalEntryView> journal) =>
+        Enumerable.Range(0, Hours)
+            .Select(hour => journal.Count(entry =>
+                entry.At >= Start.AddHours(hour) && entry.At < Start.AddHours(hour + 1)))
+            .ToArray();
+
+    private static IReadOnlyDictionary<string, double> GapHistogram(IReadOnlyList<double> gaps)
+    {
+        var counts = new Dictionary<string, double>(StringComparer.Ordinal)
+        {
+            ["0-1 min"] = 0,
+            ["1-2 min"] = 0,
+            ["2-4 min"] = 0,
+            ["4-5 min"] = 0,
+            ["5+ min"] = 0
+        };
+        foreach (var gap in gaps)
+        {
+            var bucket = gap switch
+            {
+                < 60 => "0-1 min",
+                < 120 => "1-2 min",
+                < 240 => "2-4 min",
+                < 300 => "4-5 min",
+                _ => "5+ min"
+            };
+            counts[bucket]++;
+        }
+        return counts;
+    }
+
+    private static bool IsPriorityEntry(HandlerJournalEntryView entry) =>
+        entry.Kind is "KnockedOut" or "Extracted" or "DeadlineExpired" or
+            "ExtractionStarted" or "FoundWeapon" or "HiddenPocketSalvaged" or
+            "RaidAdmission" or "ReturnedHome" or "HandlerSupportAction" or
+            "HandlerReadyUp" or "DutyEnabled" or "DutyPaused" or "Downed" or
+            "EncounterResolved" or "RobotDefeated" or "RobotEscaped" ||
+        entry.Kind == "ItemAllocated" && entry.ItemValue >= 150;
+
     private static IReadOnlyDictionary<string, int> TopLines(string[] lines) =>
         lines.GroupBy(line => line, StringComparer.Ordinal)
             .ToDictionary(
@@ -401,7 +459,7 @@ internal static class PacingMeasurement
         {
             foreach (var key in new[]
             {
-                "FullJournal", "CurrentThread", "RecentThreads", "Comms", "Flavor",
+                "FullJournal", "TechnicalJournal", "CurrentThread", "RecentThreads", "Comms", "Flavor",
                 "NarrativeSource", "EnrichmentStatus", "EnrichmentReason", "GeneratedAt",
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal"
             })
@@ -461,7 +519,11 @@ internal static class PacingMeasurement
         IReadOnlyList<object> Excerpt,
         IReadOnlyDictionary<string, double> JournalKinds,
         IReadOnlyDictionary<string, double> ReleaseKinds,
-        IReadOnlyList<NullThreadSpan> NullThreadSpans);
+        IReadOnlyList<NullThreadSpan> NullThreadSpans,
+        int[] HourlyCounts,
+        IReadOnlyDictionary<string, double> GapHistogram,
+        double PriorityEntrySharePercent,
+        double RepetitionPrevious30Percent);
 
     private sealed record ActiveInterval(DateTimeOffset Start, DateTimeOffset End);
     private sealed record NullThreadSpan(

@@ -101,6 +101,7 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
   } else if (event.kind === 'AreaActivityStarted') {
     main = facts.replace(/ \(\d+s\)/, '')
   }
+  main = main.replace(/(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*/g, '$1')
   main += aside
   return { main, record: event.text, changed: main !== event.text }
 }

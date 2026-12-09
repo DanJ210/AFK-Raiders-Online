@@ -27,13 +27,18 @@ if (args is ["--pacing"])
     PacingMeasurement.Write();
     return;
 }
+if (args is ["--ux1-pacing"])
+{
+    PacingMeasurement.Write(singleRaider: true);
+    return;
+}
 if (args is ["--compare", var before, var after])
 {
     DiaryAuditReport.Write(before, after);
     return;
 }
 if (args.Length > 0 && args is not ["--diagnostic"])
-    throw new ArgumentException("Usage: no arguments, --diagnostic, --slots, --d3-selection, --e1-selection, --pacing, or --compare <before.json> <after.json>.");
+    throw new ArgumentException("Usage: no arguments, --diagnostic, --slots, --d3-selection, --e1-selection, --pacing, --ux1-pacing, or --compare <before.json> <after.json>.");
 
 // Isolated simulations only. Output is diagnostics, never a save or gameplay input.
 int[] seeds = [101, 202, 303];

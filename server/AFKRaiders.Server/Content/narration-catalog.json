@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-narration-v7",
+  "contentVersion": "desperanza-narration-v8",
   "pools": [
     {
       "id": "survival.downed",
@@ -575,6 +575,50 @@
     {
       "id": "narrator.acknowledged-handler-transmission",
       "text": "{0} acknowledged Handler transmission."
+    },
+    {
+      "id": "diary.handler-calm",
+      "text": "The Handler sent a Calm Signal. The Raider pauses and becomes more willing to leave."
+    },
+    {
+      "id": "diary.handler-pressure",
+      "text": "The Handler sent a Pressure Signal. The Raider remembers the backpack and leans back toward risk."
+    },
+    {
+      "id": "diary.handler-call-extract",
+      "text": "The Handler called extraction. The Raider acknowledges the ride request and keeps the clock in view."
+    },
+    {
+      "id": "diary.handler-depart",
+      "text": "The Handler confirmed departure. The Raider boards instead of conducting another opinion poll."
+    },
+    {
+      "id": "diary.handler-ready-up",
+      "text": "The Handler sent Ready Up. The Raider begins leaving Desperanza with no further ceremony."
+    },
+    {
+      "id": "diary.handler-spend",
+      "text": "The Handler nudged Spend. The Raider marks the reserve for one less cautious trade."
+    },
+    {
+      "id": "diary.handler-spend-applied",
+      "text": "The Spend nudge landed at the next economy stop. The Raider loosened the reserve by twenty points."
+    },
+    {
+      "id": "diary.handler-save",
+      "text": "The Handler nudged Save. The Raider keeps one hand on the reserve for the next decision."
+    },
+    {
+      "id": "diary.handler-save-applied",
+      "text": "The Save nudge landed at the next economy stop. The Raider tightened the reserve by twenty points."
+    },
+    {
+      "id": "diary.handler-economy-expired",
+      "text": "The economy nudge expired before a decision. The Signal was returned, and the Raider carried on."
+    },
+    {
+      "id": "diary.handler-economy-rejected",
+      "text": "The {0} nudge did not pass Signal validation. The Raider carried on under the existing plan."
     },
     {
       "id": "narrator.autonomous-duty-is-enabled-the",

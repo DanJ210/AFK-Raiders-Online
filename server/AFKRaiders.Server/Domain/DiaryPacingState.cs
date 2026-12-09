@@ -4,30 +4,40 @@ using System.Text.RegularExpressions;
 
 namespace AFKRaiders.Server.Domain;
 
-internal sealed partial class DiaryPacingState(string seedIdentity) : ITransactionalAggregate
+internal sealed record DiaryPacingOptions(
+    double OrdinaryReleaseThreshold = 3.00,
+    int OrdinaryMinimumGapSeconds = 120,
+    int QuietGapMinimumSeconds = 60,
+    int QuietGapMaximumSeconds = 300,
+    int HardSilenceCapSeconds = 300,
+    int BigFollowUpMinimumSeconds = 8,
+    int BigFollowUpMaximumSeconds = 15,
+    int BurstWindowSeconds = 90,
+    int MaximumBurstEntries = 2)
 {
-    internal const double OrdinaryReleaseThreshold = 3.00;
-    internal const double BigMomentThreshold = 3.00;
-    internal const double PressureCap = 6.00;
-    internal static readonly TimeSpan OrdinaryMinimumGap = TimeSpan.FromSeconds(60);
-    internal static readonly TimeSpan HardSilenceCap = TimeSpan.FromSeconds(120);
-    private static readonly TimeSpan MinimumQuietGap = TimeSpan.FromSeconds(60);
-    private static readonly TimeSpan MaximumQuietGap = TimeSpan.FromSeconds(180);
-    private static readonly TimeSpan BigFollowUpMinimum = TimeSpan.FromSeconds(8);
-    private static readonly TimeSpan BigFollowUpMaximum = TimeSpan.FromSeconds(15);
-    private static readonly TimeSpan BurstWindow = TimeSpan.FromSeconds(90);
-    private const int MaximumBurstEntries = 2;
+    internal static DiaryPacingOptions Default { get; } = new();
+}
+
+internal sealed partial class DiaryPacingState(
+    string seedIdentity,
+    DiaryPacingOptions? options = null) : ITransactionalAggregate
+{
+    private const double BigMomentThreshold = 3.00;
+    private const double PressureCap = 6.00;
     private const double ReleaseCost = 1.50;
 
+    private readonly DiaryPacingOptions options = options ?? DiaryPacingOptions.Default;
     private readonly string seedIdentity = seedIdentity;
     private readonly HashSet<string> seenSourceIds = new(StringComparer.Ordinal);
     private readonly HashSet<string> releasedSourceIds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> factsOnlyReleaseIds = new(StringComparer.Ordinal);
     private readonly List<PendingReaction> pending = [];
     private readonly List<DateTimeOffset> burstReleases = [];
     private readonly List<DiaryPacingRelease> releases = [];
     private readonly HashSet<string> threadLogSourceIds = new(StringComparer.Ordinal);
     private readonly List<DiaryPacingThreadLog> threadLogs = [];
     private readonly List<string> releasedAsides = [];
+    private readonly List<string> releasedFamilies = [];
     private DateTimeOffset? firstCommittedEventAt;
     private DateTimeOffset? lastVisibleAt;
     private DateTimeOffset? lastThreadLogAt;
@@ -48,8 +58,9 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
 
         firstCommittedEventAt ??= evt.At;
         Pressure = Math.Min(PressureCap, Pressure + Weight(evt.Kind));
-        if (TrySplitAside(evt.Text, out var facts, out var aside) == false)
-            return;
+        var hasAside = TrySplitAside(evt.Text, out var facts, out var aside);
+        if (!hasAside)
+            aside = facts;
 
         var reaction = new PendingReaction(
             sourceId,
@@ -60,11 +71,20 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
             evt.ThreadId,
             facts,
             aside,
-            Weight(evt.Kind) >= 1.80);
+            Weight(evt.Kind) >= 1.80,
+            IsPriority(evt));
         pending.Add(reaction);
         nextSoftReleaseAt ??= baseline(evt.At) + QuietGap(worldSeed, $"soft:{evt.Sequence}:{evt.Kind}");
+        if (reaction.Priority)
+        {
+            var family = TemplateFamily(reaction.Kind);
+            pending.RemoveAll(earlier =>
+                !ReferenceEquals(earlier, reaction) &&
+                TemplateFamily(earlier.Kind) == family &&
+                string.Equals(earlier.ThreadId, reaction.ThreadId, StringComparison.Ordinal));
+        }
 
-        if (reaction.BigEvent && Pressure >= BigMomentThreshold &&
+        if ((reaction.Priority || reaction.BigEvent && Pressure >= BigMomentThreshold) &&
             Release(reaction, evt.At, worldSeed, isBig: true))
         {
             remainingBigFollowUps = 2;
@@ -96,17 +116,18 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
             }
         }
 
-        if (Pressure >= OrdinaryReleaseThreshold &&
-            (lastVisibleAt is null || at - lastVisibleAt >= OrdinaryMinimumGap))
+        if (Pressure >= options.OrdinaryReleaseThreshold &&
+            (lastVisibleAt is null ||
+             at - lastVisibleAt >= TimeSpan.FromSeconds(options.OrdinaryMinimumGapSeconds)))
         {
-            var reaction = pending.FirstOrDefault();
+            var reaction = NextEligiblePending();
             if (reaction is not null && Release(reaction, at, worldSeed, isBig: false))
                 return;
         }
 
         if (nextSoftReleaseAt is { } softAt && softAt <= at)
         {
-            var reaction = pending.FirstOrDefault();
+            var reaction = NextEligiblePending();
             if (reaction is not null)
                 Release(reaction, at, worldSeed, isBig: false);
             nextSoftReleaseAt = at + QuietGap(worldSeed, $"soft-after:{at.ToUnixTimeSeconds()}");
@@ -114,6 +135,9 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
     }
 
     internal bool IsReleased(string sourceId) => releasedSourceIds.Contains(sourceId);
+    internal bool IncludesAside(string sourceId) => !factsOnlyReleaseIds.Contains(sourceId);
+    internal DateTimeOffset? VisibleAt(string sourceId) =>
+        releases.LastOrDefault(release => release.SourceEventId == sourceId)?.VisibleAt;
 
     internal void Touch(DateTimeOffset at) => firstCommittedEventAt ??= at;
     internal void TouchThreadLog(string sourceId, string kind, DateTimeOffset at)
@@ -132,7 +156,8 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
     {
         if (currentThread is null ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
-            at - LatestVisibleOrLog()!.Value < HardSilenceCap)
+            at - (lastVisibleAt ?? firstCommittedEventAt)!.Value <
+                TimeSpan.FromSeconds(options.HardSilenceCapSeconds))
         {
             return null;
         }
@@ -141,7 +166,10 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
             .Select(log =>
                 log.StartsWith("Raider: ", StringComparison.Ordinal)
                     ? log["Raider: ".Length..]
-                    : TrySplitAside(log, out _, out var aside) ? aside : null)
+                    : TrySplitAside(log, out _, out var aside)
+                        ? aside
+                        : log.Replace("[DRAFT] ", string.Empty, StringComparison.Ordinal)
+                            .Replace("[PRESENTATION] ", string.Empty, StringComparison.Ordinal))
             .Where(aside => aside is not null)
             .Select(aside => aside!)
             .Distinct(StringComparer.Ordinal)
@@ -157,6 +185,10 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
                 .Distinct(StringComparer.Ordinal)
                 .ToArray();
         }
+        if (eligible.Length == 0)
+            return null;
+        var recent = releasedAsides.TakeLast(30).ToHashSet(StringComparer.Ordinal);
+        eligible = eligible.Where(aside => !recent.Contains(aside)).ToArray();
         if (eligible.Length == 0)
             return null;
 
@@ -184,12 +216,14 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
     object ITransactionalAggregate.SnapshotState() => new DiaryPacingSnapshot(
         seenSourceIds.ToArray(),
         releasedSourceIds.ToArray(),
+        factsOnlyReleaseIds.ToArray(),
         pending.ToArray(),
         burstReleases.ToArray(),
         releases.ToArray(),
         threadLogSourceIds.ToArray(),
         threadLogs.ToArray(),
         releasedAsides.ToArray(),
+        releasedFamilies.ToArray(),
         firstCommittedEventAt,
         lastVisibleAt,
         lastThreadLogAt,
@@ -208,6 +242,8 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
         foreach (var sourceId in state.SeenSourceIds) seenSourceIds.Add(sourceId);
         releasedSourceIds.Clear();
         foreach (var sourceId in state.ReleasedSourceIds) releasedSourceIds.Add(sourceId);
+        factsOnlyReleaseIds.Clear();
+        foreach (var sourceId in state.FactsOnlyReleaseIds) factsOnlyReleaseIds.Add(sourceId);
         pending.Clear();
         pending.AddRange(state.Pending);
         burstReleases.Clear();
@@ -220,6 +256,8 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
         threadLogs.AddRange(state.ThreadLogs);
         releasedAsides.Clear();
         releasedAsides.AddRange(state.ReleasedAsides);
+        releasedFamilies.Clear();
+        releasedFamilies.AddRange(state.ReleasedFamilies ?? []);
         firstCommittedEventAt = state.FirstCommittedEventAt;
         lastVisibleAt = state.LastVisibleAt;
         lastThreadLogAt = state.LastThreadLogAt;
@@ -268,53 +306,76 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
     {
         if (!pending.Contains(reaction))
             return false;
-        burstReleases.RemoveAll(releasedAt => releasedAt < at - BurstWindow);
-        if (burstReleases.Count >= MaximumBurstEntries)
+        var repeatedAside = releasedAsides
+            .TakeLast(30)
+            .Contains(reaction.Aside, StringComparer.Ordinal);
+        if (!reaction.Priority && repeatedAside)
+        {
+            pending.Remove(reaction);
+            return false;
+        }
+        var family = TemplateFamily(reaction.Kind);
+        if (!reaction.Priority && releasedFamilies.LastOrDefault() == family)
+            return false;
+        burstReleases.RemoveAll(releasedAt =>
+            releasedAt < at - TimeSpan.FromSeconds(options.BurstWindowSeconds));
+        if (!reaction.Priority && burstReleases.Count >= options.MaximumBurstEntries)
             return false;
 
         pending.Remove(reaction);
         releasedSourceIds.Add(reaction.SourceId);
+        if (repeatedAside)
+            factsOnlyReleaseIds.Add(reaction.SourceId);
         Pressure = Math.Max(0, Pressure - ReleaseCost);
-        RecordVisible(at, reaction.SourceId, reaction.Aside);
+        RecordVisible(
+            at,
+            reaction.SourceId,
+            repeatedAside ? string.Empty : reaction.Aside,
+            repeatedAside ? null : family);
         releases.Add(new DiaryPacingRelease(
             reaction.SourceId,
             reaction.Kind,
             reaction.EventAt,
             at,
-            isBig));
-        burstReleases.Add(at);
+            isBig,
+            reaction.Priority));
+        if (!reaction.Priority)
+            burstReleases.Add(at);
         nextSoftReleaseAt = at + QuietGap(worldSeed, $"soft:{reaction.SourceId}:{releasedSourceIds.Count}");
         return true;
     }
 
-    private void RecordVisible(DateTimeOffset at, string? sourceId, string aside)
+    private void RecordVisible(DateTimeOffset at, string? sourceId, string aside, string? family = null)
     {
         lastVisibleAt = at;
-        releasedAsides.Add(aside);
-        if (releasedAsides.Count > 100)
-            releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
+        if (aside.Length > 0)
+        {
+            releasedAsides.Add(aside);
+            if (releasedAsides.Count > 100)
+                releasedAsides.RemoveRange(0, releasedAsides.Count - 100);
+        }
+        if (family is not null)
+        {
+            releasedFamilies.Add(family);
+            if (releasedFamilies.Count > 100)
+                releasedFamilies.RemoveRange(0, releasedFamilies.Count - 100);
+        }
         if (sourceId is null)
-            releases.Add(new DiaryPacingRelease($"quiet-cap:{quietCapSequence}", "QuietCap", at, at, false));
+            releases.Add(new DiaryPacingRelease(
+                $"quiet-cap:{quietCapSequence}", "QuietCap", at, at, false, false));
     }
 
     private DateTimeOffset baseline(DateTimeOffset at) => lastVisibleAt ?? at;
 
-    private DateTimeOffset? LatestVisibleOrLog()
-    {
-        if (lastVisibleAt is not { } visible)
-            return lastThreadLogAt ?? firstCommittedEventAt;
-        if (lastThreadLogAt is not { } threadLog)
-            return visible;
-        return visible > threadLog ? visible : threadLog;
-    }
-
     private TimeSpan QuietGap(int worldSeed, string discriminator) =>
-        TimeSpan.FromSeconds(MinimumQuietGap.TotalSeconds +
-            Roll(worldSeed, discriminator) % (uint)(MaximumQuietGap.TotalSeconds - MinimumQuietGap.TotalSeconds + 1));
+        TimeSpan.FromSeconds(options.QuietGapMinimumSeconds +
+            Roll(worldSeed, discriminator) %
+            (uint)(options.QuietGapMaximumSeconds - options.QuietGapMinimumSeconds + 1));
 
     private TimeSpan BigFollowUpGap(int worldSeed, int sequence) =>
-        TimeSpan.FromSeconds(BigFollowUpMinimum.TotalSeconds +
-            Roll(worldSeed, $"big-follow-up:{sequence}") % (uint)(BigFollowUpMaximum.TotalSeconds - BigFollowUpMinimum.TotalSeconds + 1));
+        TimeSpan.FromSeconds(options.BigFollowUpMinimumSeconds +
+            Roll(worldSeed, $"big-follow-up:{sequence}") %
+            (uint)(options.BigFollowUpMaximumSeconds - options.BigFollowUpMinimumSeconds + 1));
 
     private uint Roll(int worldSeed, string discriminator) =>
         StableHash($"{seedIdentity}:{worldSeed}:{discriminator}");
@@ -339,6 +400,29 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
         _ => 0.35
     };
 
+    private static bool IsPriority(RaidEventView evt) =>
+        evt.Kind is "Downed" or "KnockedOut" or "HiddenPocketSalvaged" or
+            "ExtractionStarted" or "Extracted" or "DeadlineExpired" or
+            "EncounterResolved" or "RobotDefeated" or "RobotEscaped" or
+            "FoundWeapon" or "PersonalityChanged" ||
+        evt.Kind == "ItemAllocated" && evt.ItemValue >= 150;
+
+    private PendingReaction? NextEligiblePending()
+    {
+        var lastFamily = releasedFamilies.LastOrDefault();
+        return pending.FirstOrDefault(reaction =>
+            reaction.Priority || TemplateFamily(reaction.Kind) != lastFamily);
+    }
+
+    private static string TemplateFamily(string kind) => kind switch
+    {
+        "RobotCombatStarted" or "RobotDefeated" or "RobotEscaped" => "combat",
+        "ExtractionStarted" or "Extracted" or "DeadlineExpired" => "extraction",
+        "ItemAllocated" or "SearchCompleted" or "FoundWeapon" => "loot",
+        "Downed" or "KnockedOut" or "UnmitigatedDamage" or "ConditionImpact" => "damage",
+        _ => kind
+    };
+
     [GeneratedRegex(@"Greed (?<oldGreed>-?\d+) -> (?<newGreed>-?\d+); Mood (?<oldMood>-?\d+) -> (?<newMood>-?\d+)",
         RegexOptions.CultureInvariant)]
     private static partial Regex PersonalityValues();
@@ -352,17 +436,20 @@ internal sealed partial class DiaryPacingState(string seedIdentity) : ITransacti
         string? ThreadId,
         string Facts,
         string Aside,
-        bool BigEvent);
+        bool BigEvent,
+        bool Priority);
 
     private sealed record DiaryPacingSnapshot(
         IReadOnlyList<string> SeenSourceIds,
         IReadOnlyList<string> ReleasedSourceIds,
+        IReadOnlyList<string> FactsOnlyReleaseIds,
         IReadOnlyList<PendingReaction> Pending,
         IReadOnlyList<DateTimeOffset> BurstReleases,
         IReadOnlyList<DiaryPacingRelease> Releases,
         IReadOnlyList<string> ThreadLogSourceIds,
         IReadOnlyList<DiaryPacingThreadLog> ThreadLogs,
         IReadOnlyList<string> ReleasedAsides,
+        IReadOnlyList<string>? ReleasedFamilies,
         DateTimeOffset? FirstCommittedEventAt,
         DateTimeOffset? LastVisibleAt,
         DateTimeOffset? LastThreadLogAt,
@@ -380,7 +467,8 @@ internal sealed record DiaryPacingRelease(
     string Kind,
     DateTimeOffset EventAt,
     DateTimeOffset VisibleAt,
-    bool Burst);
+    bool Burst,
+    bool Priority);
 
 internal sealed record DiaryPacingTelemetry(
     double Pressure,
