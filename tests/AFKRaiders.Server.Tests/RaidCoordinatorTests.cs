@@ -224,7 +224,7 @@ public sealed class RaidCoordinatorTests
         Assert.NotNull(nextRaidId);
         Assert.NotEqual(firstRaidId, nextRaidId);
         Assert.Contains(coordinator.GetHandlerProjection(handler.AccessToken).Comms,
-            item => item.Kind == "RaidAdmission" && item.Text.Contains("autonomously joins", StringComparison.Ordinal));
+            item => item.Kind == "RaidAdmission" && item.Text.StartsWith("I join another raid.", StringComparison.Ordinal));
         Assert.Contains(coordinator.GetHandlerProjection(handler.AccessToken).Comms,
             item => item.Kind == "HubReady" && item.At == homeAvailableAt.Value);
     }

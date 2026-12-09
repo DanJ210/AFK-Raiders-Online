@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 using AFKRaiders.Server.AI;
 using AFKRaiders.Server.Content;
 
@@ -1153,7 +1154,7 @@ public sealed class RaidCoordinator
         handler.HubErrandLabel = null;
         handler.PendingErrands.Clear();
         world.Simulation.Advance(at);
-        var msg = $"{DisplayName(handler.Slot)} autonomously joins an ongoing raid from Desperanza.";
+        var msg = "I join another raid. Desperanza stamps me away with suspicious speed.";
         handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "RaidAdmission", msg));
         AddJournalEntry(handler, world.Simulation.RaidId, at, "RaidAdmission", "Hub",
             $"{msg} Raid {ShortRaidId(world.Simulation.RaidId)}.",
@@ -1229,7 +1230,8 @@ public sealed class RaidCoordinator
                             lostWeapon = w;
                             handler.OwnedWeapons.RemoveAt(wIdx);
                             handler.EquippedWeaponInstanceId = null;
-                            var lossMessage = $"Lost equipped weapon {w.Name} on raid defeat.";
+                            var lossMessage =
+                                $"I lost {w.Name} in the raid. The Backpack has opened a vacancy.";
                             handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "WeaponLost", lossMessage));
                             AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "WeaponLost", "Hub",
                                 lossMessage, $"hub:weapon-lost:{world.Simulation.RaidId}:{handler.Slot}");
@@ -1254,7 +1256,7 @@ public sealed class RaidCoordinator
                     var shieldLossMessage = Content.NarrationContent.Default.Format("hub.shield-lost", shieldName);
                     handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "ShieldLost", shieldLossMessage));
                     AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "ShieldLost", "Hub",
-                        $"{shieldLossMessage.TrimEnd('.')} (raid {ShortRaidId(world.Simulation.RaidId)}).",
+                        shieldLossMessage,
                         $"hub:shield-lost:{world.Simulation.RaidId}:{handler.Slot}");
                 }
                 else if (deployedShield.HasShield)
@@ -1485,7 +1487,7 @@ public sealed class RaidCoordinator
                         EventPayload: aarContext,
                         OnGenerated: text => ApplyAarResult(handler, raidIdForCallback, new(text, "ArchivalLog"))
                     ) with { OnResult = result => ApplyAarResult(handler, raidIdForCallback, result) });
-                    var msg = $"{DisplayName(handler.Slot)} returns to Desperanza with {handler.LastExtractedLoot.Count} secured items.";
+                    var msg = "I return to Desperanza. The Stash can reopen negotiations.";
                     handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "ReturnedHome", msg));
                     var facts = $"{msg} Raid {ShortRaidId(world.Simulation.RaidId)} closed for this Raider.";
                     AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "ReturnedHome", "Hub",
@@ -1496,7 +1498,8 @@ public sealed class RaidCoordinator
 
                 if (transfer.AutoSoldItems.Count > 0)
                 {
-                    var overflowMsg = $"Home Stash exceeded {HomeStash.MaxCapacity}-unit capacity. Auto-sold {transfer.AutoSoldItems.Count} lowest-value items for {transfer.OverflowCoinsGained} spendable coins.";
+                    var overflowMsg =
+                        $"I sold the Stash overflow for {transfer.OverflowCoinsGained} cr. The shelves call that breathing room.";
                     handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "StashOverflow", overflowMsg));
                     AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "StashOverflow", "Hub", overflowMsg, $"hub:overflow:{world.Simulation.RaidId}:{handler.Slot}");
                 }
@@ -1508,8 +1511,7 @@ public sealed class RaidCoordinator
                         "hub.economy-found-weapon", weapon.Name);
                     RecordPreparationDecision(handler, extractedAt, "FoundWeapon",
                         $"found-weapon:{weapon.InstanceId}",
-                        $"{text} Instance {weapon.InstanceId[^5..]} from raid " +
-                        $"{ShortRaidId(world.Simulation.RaidId)}.");
+                        text);
                 }
             });
         }
@@ -1528,7 +1530,7 @@ public sealed class RaidCoordinator
             {
                 SyncRaidEventsToHandlerJournal(handler, world.Simulation);
                 handler.CurrentRaidId = null;
-                var msg = "The ongoing raid closes after its last Raider returns to Desperanza.";
+                var msg = "I watch the raid close behind me. Desperanza reopens its paperwork.";
                 handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "RaidWorldClosed", msg));
                 AddJournalEntry(handler, closedRaidId, at, "RaidWorldClosed", "Hub", msg, $"hub:closed:{closedRaidId}:{handler.Slot}");
             }
@@ -1699,9 +1701,9 @@ public sealed class RaidCoordinator
                     ShieldPlanAction.Upgrade => Content.NarrationContent.Default.Format("hub.economy-shield-upgraded",
                         definition.Name, definition.Color, decision.Cost, Domain.ShopCatalog.GetShield(current.Tier).Name, handler.Coins),
                     ShieldPlanAction.EmergencyBuy => Content.NarrationContent.Default.Format("hub.economy-shield-emergency",
-                        definition.Name, decision.Cost, handler.Coins),
+                        definition.Name, decision.Cost),
                     _ => Content.NarrationContent.Default.Format("hub.economy-shield-bought",
-                        definition.Name, definition.Color, decision.Cost, handler.Coins)
+                        definition.Name, definition.Color, decision.Cost)
                 };
                 RecordPreparationDecision(handler, at, "PreparationShieldPurchase", action, text);
                 handler.Stats.RecordEconomy(e => e with
@@ -1794,7 +1796,7 @@ public sealed class RaidCoordinator
         NormalizeAndLiquidateOverflow(
             handler, at, $"fallback:{handler.HomeVisit}:{fallbackId}", usableFallbackId);
         RecordPreparationDecision(handler, at, "PreparationWeaponFallback", "fallback",
-            "Issued a free Tea Kettle at the Hatch Authority loaner desk because no usable owned weapon remained.");
+            "I accept a free Tea Kettle. Hatch Authority calls it an emotional-support appliance.");
     }
 
     private void NormalizeAndLiquidateOverflow(
@@ -1848,13 +1850,7 @@ public sealed class RaidCoordinator
             var text = Content.NarrationContent.Default.Format(
                 "hub.economy-weapon-liquidated",
                 weapon.Name,
-                weapon.CurrentDurability,
-                weapon.MaxDurability,
-                WeaponInventoryCap.SellBackPermille / 10,
-                liquidation.CatalogValue,
-                liquidation.CoinsReceived,
-                handler.OwnedWeapons.Count,
-                handler.Coins);
+                liquidation.CoinsReceived);
             if (!ledger.TryAppend(new DomainLedgerEntry(
                     ledgerEventId,
                     handler.PlayerId,
@@ -1964,7 +1960,7 @@ public sealed class RaidCoordinator
                         CoinsFromSales = e.CoinsFromSales + sale.CoinsGained
                     });
                     RecordPreparationDecision(handler, at, "PreparationSale", action,
-                        $"Sold {sale.SoldItems.Count} Home Stash items at the {desk} for {sale.CoinsGained} coins. Balance: {handler.Coins}.");
+                        $"I sold Stash items at {desk} for {sale.CoinsGained} cr. The desk called the dust collectible.");
                 }));
             }
         }
@@ -1993,7 +1989,7 @@ public sealed class RaidCoordinator
                     CoinsOnRepairs = e.CoinsOnRepairs + weapon.RepairCost
                 });
                 RecordPreparationDecision(handler, at, "PreparationRepair", $"repair:{repairId}",
-                    $"Repaired {repaired.Name} at the Gear Weirdos repair bench for {weapon.RepairCost} coins. Balance: {handler.Coins}.");
+                    $"I repaired {repaired.Name} for {weapon.RepairCost} cr. Gear Weirdos called the old dents folklore.");
             }));
         }
 
@@ -2038,7 +2034,7 @@ public sealed class RaidCoordinator
                     CoinsOnWeapons = e.CoinsOnWeapons + definition.Value
                 });
                 RecordPreparationDecision(handler, at, "PreparationWeaponPurchase", $"weapon:{selectedId}",
-                    $"Bought {purchased.Name} at the Gear Weirdos weapon counter for {definition.Value} coins. Balance: {handler.Coins}.");
+                    $"I bought {purchased.Name} for {definition.Value} cr. The counter called it an investment in louder opinions.");
                 if (!selectedId.Equals(weaponCatalogId, StringComparison.OrdinalIgnoreCase))
                     RecordSubstitutePurchase(handler, at, weaponCatalogId, selectedId, "Gear Weirdos");
             }));
@@ -2061,7 +2057,7 @@ public sealed class RaidCoordinator
                     ?? throw new InvalidOperationException("Preparation has no usable owned weapon after fallback.");
                 handler.EquippedWeaponInstanceId = equipped.InstanceId;
                 RecordPreparationDecision(handler, at, "PreparationWeaponEquipped", $"equip:{equipped.InstanceId}",
-                    $"Equipped {equipped.Name} ({equipped.CurrentDurability}/{equipped.MaxDurability} durability).");
+                    $"I equipped {equipped.Name}. We agreed to blame the wind first.");
             }));
         }
 
@@ -2124,7 +2120,7 @@ public sealed class RaidCoordinator
                     var totalCost = checked(bought.Value * quantity);
                     RecordPreparationDecision(handler, at, "PreparationSupplyPurchase",
                         $"supply:{purchaseIndex}:{catalogId}",
-                        $"Bought {quantity}x {bought.Name} at the {SupplyDesk(bought.Category)} for {totalCost} coins. Balance: {handler.Coins}.");
+                        $"I bought {quantity}x {bought.Name} for {totalCost} cr. The packaging promises to be nearby when things go wrong.");
                 }
                 var purchasedCount = acquired.Values.Sum();
                 if (purchasedCount < purchase.Quantity)
@@ -2170,14 +2166,14 @@ public sealed class RaidCoordinator
                 foreach (var item in actualStaging.StagedSupplies)
                     handler.StagedSupplies[item.CatalogId] = item.Quantity;
                 RecordPreparationDecision(handler, at, "PreparationSuppliesStaged", "stage",
-                    $"Staged {medicalCount} medical supplies and {rechargerCount} rechargers from Raider-owned stock at the Field Depot Counter.");
+                    $"I staged my field supplies. The Backpack has not approved their seating.");
             }));
         }
 
         stops.Add(("Wrapping up errands", at =>
         {
             RecordPreparationDecision(handler, at, "PreparationReady", "ready",
-                $"{DisplayName(handler.Slot)} is ready in Desperanza as a {plan.PrimaryTrait}; {handler.Coins} coins remain.");
+                $"I am ready in Desperanza. My {plan.PrimaryTrait} plan includes exits and plausible blame.");
             handler.PreparationCompletedVisit = handler.HomeVisit;
         }));
 
@@ -2599,8 +2595,8 @@ public sealed class RaidCoordinator
             at,
             expectedEndsAt,
             (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes),
-            $"{DraftHubLine(handler.PrimaryTrait, choice.Key)} No gameplay effects.",
-            $"[DRAFT] Finished {choice.Name.ToLowerInvariant()} at {choice.Place}. No gameplay effects.",
+            DraftHubLine(handler.PrimaryTrait, choice.Key),
+            $"I finish {choice.Name.ToLowerInvariant()} at {choice.Place}. The chair asks no further questions.",
             DraftInterruptionLine(handler.PrimaryTrait));
         thread.Logs.Add(new HubThreadLog(at, thread.Summary));
         handler.HubThread = thread;
@@ -2645,10 +2641,10 @@ public sealed class RaidCoordinator
                 : availableAt)
             : at.AddSeconds(30);
         var summary = settling
-            ? $"[PRESENTATION] Settling in after return; next committed preparation stop: {handler.PendingErrands[0].Label}."
+            ? $"I settle in after the return. {handler.PendingErrands[0].Label} can find me without applause."
             : waiting
-                ? "[PRESENTATION] Waiting for the next server-owned admission pulse. No Handler action can extend this wait."
-                : "[PRESENTATION] Holding in Desperanza while autonomous duty is paused.";
+                ? "I wait at the Desperanza gate. Admission can finish its dramatic pause."
+                : "I wait in Desperanza. Paused duty still has a chair.";
         var thread = new HubActivityThreadState(
             $"hub:{handler.Slot}:{handler.HomeVisit}:{key}:{at.ToUnixTimeSeconds()}",
             title,
@@ -2657,7 +2653,7 @@ public sealed class RaidCoordinator
             expectedEndsAt,
             Math.Max(1, (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes)),
             summary,
-            $"[PRESENTATION] {title} finished in {location}. No gameplay effects.",
+            $"I finish {title.ToLowerInvariant()} in {location}. The paperwork can stop hovering.",
             DraftInterruptionLine(handler.PrimaryTrait));
         thread.Logs.Add(new HubThreadLog(at, summary));
         handler.HubThread = thread;
@@ -2697,34 +2693,34 @@ public sealed class RaidCoordinator
     private static string DraftHubLine(RaiderPrimaryTrait trait, string activity) =>
         (trait, activity) switch
         {
-            (RaiderPrimaryTrait.Brawler, "Pub") => "[DRAFT] The Canteen put a chair in my path; I have accepted its challenge.",
-            (RaiderPrimaryTrait.Cautious, "Pub") => "[DRAFT] Last Call Canteen offers the useful combination of a seat and two exits.",
-            (RaiderPrimaryTrait.Gadgeteer, "Pub") => "[DRAFT] Last Call Canteen has assigned one kettle to three tables; I am monitoring the load.",
-            (RaiderPrimaryTrait.Hoarder, "Pub") => "[DRAFT] Last Call Canteen has already lost a spoon; I am available to negotiate custody.",
-            (RaiderPrimaryTrait.Brawler, "Trader") => "[DRAFT] I am browsing Gear Weirdos; none of the shelves has shown enough confidence.",
-            (RaiderPrimaryTrait.Cautious, "Trader") => "[DRAFT] The Gear Weirdos display is visible; its claims remain under inspection.",
-            (RaiderPrimaryTrait.Gadgeteer, "Trader") => "[DRAFT] Gear Weirdos have arranged the batteries by confidence rather than specification.",
-            (RaiderPrimaryTrait.Hoarder, "Trader") => "[DRAFT] Coupon Barons called it a browse; I consider it a preliminary inventory.",
-            (RaiderPrimaryTrait.Brawler, "Outpost") => "[DRAFT] At my outpost, the bench has been straightened mostly by argument.",
-            (RaiderPrimaryTrait.Cautious, "Outpost") => "[DRAFT] At my outpost, I am counting the exits before the loose panel.",
-            (RaiderPrimaryTrait.Gadgeteer, "Outpost") => "[DRAFT] At my outpost, one cable now serves as three cable labels and a warning.",
-            (RaiderPrimaryTrait.Hoarder, "Outpost") => "[DRAFT] At my outpost, every empty corner is a storage opportunity in denial.",
-            (RaiderPrimaryTrait.Brawler, "Rest") => "[DRAFT] I am resting at Hatch Outpost; the bench is unlikely to start anything.",
-            (RaiderPrimaryTrait.Cautious, "Rest") => "[DRAFT] The Hatch Outpost bench has a clear view of the door and no plan of its own.",
-            (RaiderPrimaryTrait.Gadgeteer, "Rest") => "[DRAFT] Hatch Outpost offers one stable seat and several unstable theories.",
-            (RaiderPrimaryTrait.Hoarder, "Rest") => "[DRAFT] Resting at Hatch Outpost has not improved the value of the things in my bag.",
-            (RaiderPrimaryTrait.Brawler, "GearUpkeep") => "[DRAFT] The weapon took wear, so Gear Weirdos are observing the evidence of confidence.",
-            (RaiderPrimaryTrait.Cautious, "GearUpkeep") => "[DRAFT] The weapon's prior-raid wear is visible; I am checking the committed condition, not inventing a fix.",
-            (RaiderPrimaryTrait.Gadgeteer, "GearUpkeep") => "[DRAFT] The existing durability mark is a useful measurement and a poor diagnosis.",
-            _ => "[DRAFT] Gear upkeep has confirmed that worn equipment remains equipment, which helps my position."
+            (RaiderPrimaryTrait.Brawler, "Pub") => "I accept the Canteen chair's challenge. It has more support than I expected.",
+            (RaiderPrimaryTrait.Cautious, "Pub") => "I take a Canteen seat with two exits in view. The stool counts as planning.",
+            (RaiderPrimaryTrait.Gadgeteer, "Pub") => "I monitor one Canteen kettle serving three tables. The load is mostly gossip.",
+            (RaiderPrimaryTrait.Hoarder, "Pub") => "I investigate the Canteen's missing spoon. Custody talks remain productive.",
+            (RaiderPrimaryTrait.Brawler, "Trader") => "I browse Gear Weirdos. None of the shelves has shown enough confidence.",
+            (RaiderPrimaryTrait.Cautious, "Trader") => "I inspect the Gear Weirdos display. Its claims remain under advisement.",
+            (RaiderPrimaryTrait.Gadgeteer, "Trader") => "I study Gear Weirdos' batteries. They are arranged by confidence, not specification.",
+            (RaiderPrimaryTrait.Hoarder, "Trader") => "I call Coupon Barons a browse. My inventory calls it preliminary custody.",
+            (RaiderPrimaryTrait.Brawler, "Outpost") => "I straighten my outpost bench. It yields mostly to argument.",
+            (RaiderPrimaryTrait.Cautious, "Outpost") => "I count the exits from my outpost. The loose panel has seniority.",
+            (RaiderPrimaryTrait.Gadgeteer, "Outpost") => "I label one outpost cable three ways. It remains unconvinced by me.",
+            (RaiderPrimaryTrait.Hoarder, "Outpost") => "I inspect every empty corner. They all have future-storage potential.",
+            (RaiderPrimaryTrait.Brawler, "Rest") => "I rest at Hatch Outpost. The bench is unlikely to start anything.",
+            (RaiderPrimaryTrait.Cautious, "Rest") => "I take the Hatch Outpost bench. It has a clear view and no plan.",
+            (RaiderPrimaryTrait.Gadgeteer, "Rest") => "I find one stable seat at Hatch Outpost. The theories remain unstable.",
+            (RaiderPrimaryTrait.Hoarder, "Rest") => "I rest at Hatch Outpost. Nothing in my bag becomes less promising.",
+            (RaiderPrimaryTrait.Brawler, "GearUpkeep") => "I inspect the weapon's wear. Gear Weirdos admire the evidence of confidence.",
+            (RaiderPrimaryTrait.Cautious, "GearUpkeep") => "I inspect the weapon's wear. I admire the problem without inventing a fix.",
+            (RaiderPrimaryTrait.Gadgeteer, "GearUpkeep") => "I study the weapon's durability mark. It is useful evidence and a poor diagnosis.",
+            _ => "I finish gear upkeep. Worn equipment remains equipment, which helps my position."
         };
 
     private static string DraftInterruptionLine(RaiderPrimaryTrait trait) => trait switch
     {
-        RaiderPrimaryTrait.Brawler => "[DRAFT] Duty called. The visit has lost its argument.",
-        RaiderPrimaryTrait.Cautious => "[DRAFT] Visit cut short; the exit schedule has the final vote.",
-        RaiderPrimaryTrait.Gadgeteer => "[DRAFT] Visit interrupted before the next useful check; duty owns the clock.",
-        _ => "[DRAFT] Visit interrupted; I leave the place with nothing newly acquired."
+        RaiderPrimaryTrait.Brawler => "Duty calls. I leave while the visit is still forming its argument.",
+        RaiderPrimaryTrait.Cautious => "I cut the visit short. The exit schedule wins the final vote.",
+        RaiderPrimaryTrait.Gadgeteer => "Duty interrupts before my next useful check. The clock has acquired ownership.",
+        _ => "I leave the visit with nothing newly acquired. That feels administratively clean."
     };
 
     private void RecordHomeReadiness(DateTimeOffset at)
@@ -2735,7 +2731,7 @@ public sealed class RaidCoordinator
         {
             var readyAt = handler.HomeAvailableAt!.Value;
             handler.HomeReadinessLogged = true;
-            var message = $"{DisplayName(handler.Slot)}'s home interval is complete; ready for another eligible admission in Desperanza.";
+            var message = "I am ready for the next gate. Desperanza has exhausted the current stamp.";
             handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, readyAt, "HubReady", message));
             AddJournalEntry(handler, null, readyAt, "HubReady", "Hub", message,
                 $"hub:ready:{handler.LastReturnSummary?.RaidId}:{handler.Slot}");
@@ -3576,10 +3572,9 @@ public sealed class RaidCoordinator
                 return;
         }
         var visibleText = pacingEnabled
-            ? CompactDiaryText(kind, text)
+            ? CompactDiaryText(
+                kind, text, location, destination, itemName, reason, sourceEventId)
             : text;
-        if (pacingEnabled && raidId is not null && ContextualRaidKinds.Contains(kind))
-            visibleText = AppendRaidContext(visibleText, raidId, sourceEventId);
         var entry = new HandlerJournalEntryView(
             privateEvents.Cursor(handler.PlayerId).LastSequence + 1,
             sourceEventId,
@@ -3618,15 +3613,254 @@ public sealed class RaidCoordinator
                 ? text["Raider: ".Length..]
                 : text;
 
-    internal static string CompactDiaryText(string kind, string text)
+    internal static string CompactDiaryText(
+        string kind,
+        string text,
+        string? location = null,
+        string? destination = null,
+        string? itemName = null,
+        string? reason = null,
+        string? variantKey = null)
     {
+        if (kind == "QuietCap")
+            return CompactQuietCap(text);
         if (!DiaryPacingState.TrySplitAside(text, out var facts, out var aside))
-            return FirstSentences(facts, 2);
-        if (kind is "SearchCompleted" or "EncounterResolved")
-            return FirstSentences(facts, 2);
-        var factSentence = FirstSentences(facts, 1);
-        var asideSentence = FirstSentences(aside, 1);
+            return VisibleFactLine(
+                kind, text, location, destination, itemName, reason, variantKey);
+        if (kind is "SearchCompleted" or "EncounterResolved" or "RobotDefeated" or "RobotEscaped")
+            return VisibleFactLine(
+                kind, facts, location, destination, itemName, reason, variantKey);
+        var factSentence = VisibleFactLine(
+            kind, facts, location, destination, itemName, reason, variantKey);
+        var asideSentence = CompactAside(aside);
         return $"{factSentence}\nRaider: {asideSentence}";
+    }
+
+    private static string VisibleFactLine(
+        string kind,
+        string facts,
+        string? location,
+        string? destination,
+        string? itemName,
+        string? reason,
+        string? variantKey)
+    {
+        var fact = kind switch
+        {
+            "AreaActivityStarted" =>
+                $"I begin a fresh check at {location ?? "the site"}.",
+            "AreaActivityCompleted" =>
+                $"I finish the check at {location ?? "the site"}.",
+            "AreaDiary" =>
+                $"I keep moving through {location ?? "the site"}.",
+            "PersonalityChanged" =>
+                PersonalityFact(reason, variantKey),
+            "Arrived" =>
+                $"I reach {location ?? "the site"}.",
+            "Travel" =>
+                $"I leave {location ?? "the last stop"} for {destination ?? "somewhere with exits"}.",
+            "Search" or "SearchStarted" =>
+                $"I start a search at {location ?? "the site"}.",
+            "SearchCompleted" or "EncounterResolved" =>
+                SearchFact(facts, location),
+            "ItemAllocated" =>
+                $"I recover {itemName ?? "the cargo"}.",
+            "PackingStarted" or "PackingCompleted" =>
+                "I pack the cargo.",
+            "RecoveryStarted" or "RecoveryCompleted" =>
+                "I catch my breath.",
+            "WorldCondition" =>
+                $"I watch the weather change at {location ?? "the site"}.",
+            "HazardWarning" or "ConditionImpact" =>
+                $"I meet the local trouble at {location ?? "the site"}.",
+            "ConsumableUsed" =>
+                $"I use {itemName ?? "a carried supply"}.",
+            "Resilience" =>
+                "I hold myself together.",
+            "ShieldAbsorbed" =>
+                "I let the shield take the complaint.",
+            "UnmitigatedDamage" =>
+                "I take the hit.",
+            "RobotCombatStarted" or "RobotJoined" or "RobotParticipantJoined" =>
+                "I approach an A.R.C. unit.",
+            "RobotRound" =>
+                "I trade another complaint with the A.R.C. unit.",
+            "RobotDefeated" =>
+                RobotOutcomeFact(RobotName(facts, "the A.R.C. unit"), escaped: false, variantKey),
+            "RobotDefeatCargoResolved" =>
+                "I settle the locker dispute.",
+            "RobotEscaped" =>
+                RobotOutcomeFact(RobotName(facts, "the A.R.C. unit"), escaped: true, variantKey),
+            "ExtractionStarted" =>
+                $"I call the {VehicleName(facts)}.",
+            "ExtractionVehicleArrived" =>
+                "I see the vehicle arrive.",
+            "ExtractionJoined" or "SharedExtractionCalled" =>
+                "I join the shared Extraction plan.",
+            "ExtractionDecision" =>
+                "I weigh the exit against one more crate.",
+            "Extracted" or "ExtractionCompleted" =>
+                StableVariant(variantKey, [
+                    "I extract with the haul.",
+                    "I make the ride with my Backpack.",
+                    "I leave with the secured cargo.",
+                    "I board with the raid's better ending."
+                ]),
+            "Downed" =>
+                "I go down; the floor accepts my face as a proposal.",
+            "KnockedOut" =>
+                "I am Knocked out; the floor has better lobbyists.",
+            "KnockedOutReturn" =>
+                "I return after the knockout; the medbay keeps the receipt.",
+            "HiddenPocketSalvaged" =>
+                $"I hide {itemName ?? "something"} in the secret pocket.",
+            "HiddenPocketEmpty" =>
+                "I check the hidden pocket.",
+            "DutyEnabled" =>
+                "I start autonomous duty. Desperanza hands me a route and no useful supervision.",
+            "DutyPaused" =>
+                "I pause future duty. The current raid still expects a proper exit.",
+            "RaidAdmission" =>
+                RaidAdmissionFact(variantKey),
+            "ReturnedHome" =>
+                StableVariant(variantKey, [
+                    "I return to Desperanza.",
+                    "I make Desperanza again.",
+                    "I come home from the raid.",
+                    "I cross back under Desperanza."
+                ]),
+            "RaidWorldClosed" =>
+                "I watch the raid close behind me. Desperanza reopens its paperwork.",
+            "ShieldLost" or "WeaponLost" or "StashOverflow" =>
+                FirstSentences(facts, 2),
+            _ => null
+        };
+        return fact ?? (kind.StartsWith("Preparation", StringComparison.Ordinal) ||
+            kind is "FoundWeapon" or "WeaponLiquidated"
+                ? FirstSentences(facts, 2)
+                : FirstSentences(facts, 1));
+    }
+
+    private static string RobotName(string facts, string fallback)
+    {
+        var match = Regex.Match(
+            facts,
+            @"\A(.+?) (?:is disabled|escapes|overran all fighters|has no remaining fighters)",
+            RegexOptions.CultureInvariant);
+        return match.Success ? match.Groups[1].Value : fallback;
+    }
+
+    private static string PersonalityFact(string? reason, string? variantKey) =>
+        StableVariant(variantKey, [
+            reason?.StartsWith("Staying deeper", StringComparison.Ordinal) == true
+                ? "I stay deeper; paperwork follows."
+                : "I change my mind; paperwork follows.",
+            "My priorities shift; plans protest.",
+            "I revise caution; research follows.",
+            "I take a step; evidence follows."
+        ]);
+
+    private static string SearchFact(string facts, string? location)
+    {
+        var items = Regex.Matches(facts, @"\brecovered (?<item>[^;.]+)")
+            .Select(match => match.Groups["item"].Value.Trim())
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.Ordinal)
+            .Take(3)
+            .ToArray();
+        if (items.Length == 0)
+            return $"I finish the search at {location ?? "the site"}; the locker keeps its silence.";
+        return items.Length == 1
+            ? $"I finish the search at {location ?? "the site"}; {items[0]} changes pockets."
+            : $"I finish the search at {location ?? "the site"}; {string.Join(" and ", items)} change pockets.";
+    }
+
+    private static string RobotOutcomeFact(string robot, bool escaped, string? variantKey)
+    {
+        if (escaped)
+            return StableVariant(variantKey, [
+                $"{robot} and I disagree about the locker. It leaves before I call that a win.",
+                $"{robot} leaves the argument early. I call the locker disappointed.",
+                $"I trade complaints with {robot}. It escapes before the closing remarks.",
+                $"{robot} exits our locker dispute. I reserve the last word for later."
+            ]);
+        return StableVariant(variantKey, [
+            $"{robot} and I disagree about the locker. I win on a technicality.",
+            $"I finish the argument with {robot}. The locker rules in my favor.",
+            $"{robot} loses our locker dispute. I accept with terrible restraint.",
+            $"I settle the disagreement with {robot}. The chassis files no appeal."
+        ]);
+    }
+
+    private static string RaidAdmissionFact(string? variantKey) =>
+        StableVariant(variantKey, [
+            "I join another raid. Desperanza stamps me away with suspicious speed.",
+            "I take the next pod. Desperanza considers the tube my chaperone.",
+            "I head below again. The departure stamp looks relieved.",
+            "I accept the next raid. The tunnel has already changed the subject.",
+            "I leave Desperanza again. My Backpack recognizes the routine.",
+            "I take my place in the raid line. The gate calls that progress."
+        ]);
+
+    private static string StableVariant(string? key, IReadOnlyList<string> variants)
+    {
+        if (key is null)
+            return variants[0];
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(key));
+        var index = (int)(BitConverter.ToUInt32(hash, 0) % (uint)variants.Count);
+        return variants[index];
+    }
+
+    private static string VehicleName(string facts)
+    {
+        var match = Regex.Match(facts, @"\AA (.+?) is called to the platform",
+            RegexOptions.CultureInvariant);
+        return match.Success ? match.Groups[1].Value : "ride";
+    }
+
+    private static string CompactQuietCap(string text)
+    {
+        var line = text.StartsWith("Raider: ", StringComparison.Ordinal)
+            ? text["Raider: ".Length..]
+            : text;
+        line = line.Replace("[DRAFT] ", string.Empty, StringComparison.Ordinal)
+            .Replace("[PRESENTATION] ", string.Empty, StringComparison.Ordinal)
+            .Replace(" No gameplay effects.", string.Empty, StringComparison.Ordinal)
+            .Trim();
+        if (line.Contains("admission pulse", StringComparison.OrdinalIgnoreCase))
+            return "I wait for admission. The gate is enjoying its dramatic pause.";
+        if (line.Contains("Settling in", StringComparison.OrdinalIgnoreCase))
+            return "I settle back in. The next errand can find me without applause.";
+        if (line.Contains("duty is paused", StringComparison.OrdinalIgnoreCase))
+            return "I wait in Desperanza. Paused duty still has a chair.";
+        if (line.Contains("ready in Desperanza", StringComparison.OrdinalIgnoreCase))
+            return "I am ready in Desperanza. The gate is still finding its stamp.";
+        if (line.StartsWith("Staged ", StringComparison.Ordinal))
+            return "I stage my field supplies. The Backpack has not approved their seating.";
+        if (line.StartsWith("I staged ", StringComparison.Ordinal))
+            return FirstSentences(line, 2);
+        if (line.StartsWith("Sold ", StringComparison.Ordinal))
+            return "I sell a Stash lot. The desk calls the dust collectible.";
+        if (line.StartsWith("Bought ", StringComparison.Ordinal))
+            return "I buy the planned supplies. The receipt calls them preparation.";
+        if (line.StartsWith("Repaired ", StringComparison.Ordinal))
+            return "I repair my weapon. Gear Weirdos calls the old dents folklore.";
+        return CompactAside(line);
+    }
+
+    private static string CompactAside(string text)
+    {
+        var two = FirstSentences(text, 2);
+        var boundaries = SentenceEndIndexes(two);
+        if (boundaries.Count < 2)
+            return two.Trim();
+        var split = boundaries[0];
+        var first = two[..split].TrimEnd().TrimEnd('.', '!', '?').Trim();
+        var second = two[split..].TrimStart();
+        if (second.Length > 0 && char.IsLetter(second[0]) &&
+            !Regex.IsMatch(second, @"\A(?:I\b|Desperanza\b|A\.R\.C\.|Handler\b|Backpack\b|Stash\b|Gear Weirdos\b|Hatch Authority\b|Medbay\b|Permit Choir\b|Nearly Fresh\b|Water Ration Desk\b|Exit Strategy Booth\b)"))
+            second = char.ToLowerInvariant(second[0]) + second[1..];
+        return $"{first}; {second}";
     }
 
     private static string FirstSentences(string text, int count)
@@ -3659,39 +3893,6 @@ public sealed class RaidCoordinator
             boundaries.Add(index + 1);
         }
         return boundaries;
-    }
-
-    private static readonly HashSet<string> ContextualRaidKinds = new(StringComparer.Ordinal)
-    {
-        "PersonalityChanged",
-        "SearchCompleted",
-        "EncounterResolved",
-        "RobotDefeated",
-        "RobotEscaped",
-        "Downed",
-        "KnockedOut",
-        "ExtractionStarted",
-        "Extracted",
-        "DeadlineExpired"
-    };
-
-    private static string AppendRaidContext(string text, string raidId, string sourceEventId)
-    {
-        var sequence = sourceEventId[(sourceEventId.LastIndexOf(':') + 1)..];
-        var context = $" (raid {ShortRaidId(raidId)}, event {sequence})";
-        var newline = text.IndexOf('\n');
-        if (newline >= 0)
-        {
-            var facts = text[..newline].TrimEnd();
-            var aside = text[newline..];
-            if (facts.EndsWith('.') || facts.EndsWith('!') || facts.EndsWith('?'))
-                return facts[..^1] + context + facts[^1] + aside;
-            return facts + context + "." + aside;
-        }
-        var trimmed = text.TrimEnd();
-        if (trimmed.EndsWith('.') || trimmed.EndsWith('!') || trimmed.EndsWith('?'))
-            return trimmed[..^1] + context + trimmed[^1];
-        return trimmed + context + ".";
     }
 
     private static bool IsInitialismPeriod(string text, int periodIndex)

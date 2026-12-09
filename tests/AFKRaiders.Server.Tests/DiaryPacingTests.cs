@@ -92,7 +92,9 @@ public sealed class DiaryPacingTests
         var enrolled = coordinator.EnrollHandler("raider-one", "hub-interruption");
         var initial = enrolled.Projection;
         Assert.NotNull(initial.CurrentThread);
-        Assert.StartsWith("[DRAFT]", initial.CurrentThread!.InterruptedLine);
+        Assert.Equal(
+            "I cut the visit short. The exit schedule wins the final vote.",
+            initial.CurrentThread!.InterruptedLine);
         var availableAt = initial.HomeAvailableAt;
 
         clock.Now = availableAt!.Value.AddSeconds(5);
@@ -246,8 +248,7 @@ public sealed class DiaryPacingTests
             "Roomba Prime is disabled. Cargo resolved.\n" +
             "Raider: A.R.C. means Aggressively Roaming Chassis. The paperwork survives.");
         Assert.Equal(
-            "Roomba Prime is disabled.\n" +
-            "Raider: A.R.C. means Aggressively Roaming Chassis.",
+            "Roomba Prime and I disagree about the locker. I win on a technicality.",
             aside);
 
         var outcome = RaidCoordinator.CompactDiaryText(
@@ -256,8 +257,34 @@ public sealed class DiaryPacingTests
             "The shared opportunity is resolved.\n" +
             "Raider: It may be morale infrastructure.");
         Assert.Equal(
-            "Search completed at Market. Mira recovered a Mug.",
+            "I finish the search at the site; a Mug changes pockets.",
             outcome);
+    }
+
+    [Fact]
+    public void CompactDiaryHidesRoutineStatsAndTechnicalQuietCapText()
+    {
+        var personality = RaidCoordinator.CompactDiaryText(
+            "PersonalityChanged",
+            "Staying deeper: Greed 19 -> 20; Mood 3 -> 3; resilience 1.\n" +
+            "Raider: My Backpack calls this market research.");
+        Assert.DoesNotContain("Greed", personality);
+        Assert.StartsWith("I ", personality);
+
+        var medical = RaidCoordinator.CompactDiaryText(
+            "ConsumableUsed",
+            "Mira autonomously applied Purple Bandage, recovering 13 HP (40/40 HP).\n" +
+            "Raider: The treatment remains optimistic.");
+        Assert.DoesNotContain("HP", medical);
+        Assert.StartsWith("I ", medical);
+
+        var quiet = RaidCoordinator.CompactDiaryText(
+            "QuietCap",
+            "Raider: [PRESENTATION] Waiting for the next server-owned admission pulse. " +
+            "No Handler action can extend this wait.");
+        Assert.Equal(
+            "I wait for admission. The gate is enjoying its dramatic pause.",
+            quiet);
     }
 
     [Fact]

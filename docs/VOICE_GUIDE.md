@@ -35,8 +35,10 @@ must not create damage, items, actors, victories or permissions.
 4. Prefer concrete nouns: name the item, unit, desk, machine or place when it is
    committed.
 5. Put numbers in UI. Use a number in prose only when the number is the joke.
-6. Never use system words: `event`, `tick`, `roll`, `status`, `loot table`, or
-   `success`.
+6. Never use system words: `event`, `tick`, `roll`, `status`, `loot table`,
+   `success`, `HP`, `health x/y`, `ETA`, `round report`, `resolved`,
+   `variable`, `numbers`, `committed`, `scoring rules`, raw `value`, or
+   `Raider is…`.
 7. Keep the delivery deadpan. Avoid exclamation-mark spam, `LOL`, emoji and
    puns with no second layer.
 8. Treat A.R.C. units as rude coworkers or an obstructive bureaucracy, not as
@@ -47,6 +49,11 @@ must not create damage, items, actors, victories or permissions.
     `Extracted:`; icon and accent-bar UI carries category.
 11. Use the UX-2 glossary: Credits (`cr`), Condition, Backpack, Stash, Knocked
     out, Extraction and A.R.C. unit.
+12. Combat is an approach and outcome in character, not a per-round numerical
+    report. Keep the mechanical receipt in Details.
+13. Economy lines use one factual clause plus one joke clause. Do not publish a
+    bare receipt or expose balance, stock, ratios and instance IDs when the UI
+    or Details already carries them.
 
 ## 3. Comedy toolkit
 

@@ -27,6 +27,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [UX-2-information-design.md](UX-2-information-design.md) | Information architecture, wording, screen specifications, help, visual system, data gaps and 390px mockups for the five-tab console. | Design only; review pending |
 | [VOICE_GUIDE.md](VOICE_GUIDE.md) | Testable first-person Raider diary voice, comedy toolkit, running bits, tone boundaries and naming guidance. | VOICE-1; review pending |
 | [VOICE-1-report.md](VOICE-1-report.md) | Voice audit, before/after scores, variant/frequency report, rewritten examples, placeholders and verification evidence. | VOICE-1; review pending |
+| [VOICE-2-report.md](VOICE-2-report.md) | Seed-101 exposure ranking, top-40 rewrite, restored punchlines, random 30-minute visible-diary comparison, fingerprints and parity evidence. | VOICE-2; local implementation, review pending |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
 | [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
@@ -133,7 +134,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review; no migration or deployment occurred.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). VOICE-2 is implemented locally and stopped for designer review with no commit or push. Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review; no migration or deployment occurred.
 
 ## Starter message for a new chat
 

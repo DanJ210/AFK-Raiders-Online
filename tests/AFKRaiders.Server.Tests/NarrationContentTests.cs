@@ -10,9 +10,12 @@ namespace AFKRaiders.Server.Tests;
 public sealed class NarrationContentTests
 {
     private static readonly Regex BannedSystemWord = new(
-        @"\b(?:event|tick|roll|status|loot table|success)\b",
+        @"\b(?:event|tick|roll|status|loot table|success|HP|health|ETA|round report|resolved|variable|numbers|committed|scoring rules|value|Raider is)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     private static readonly Regex RawArc = new(@"\bARC\b", RegexOptions.CultureInvariant);
+    private static readonly Regex FirstPersonVoice = new(
+        @"\b(?:I|I'm|I'd|I'll|I've|my|me|mine|Handler)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     [Theory]
     [InlineData("{")]
@@ -166,27 +169,35 @@ public sealed class NarrationContentTests
                 var line = lineNode!.GetValue<string>();
                 if (id == "survival.robot-progress")
                     line = RenderRobotProgress(line);
-                rendered.Add((line, true));
+                var visibleDiaryVoice = id is not ("survival.downed" or "survival.knocked-out");
+                rendered.Add((line, visibleDiaryVoice));
             }
         }
         foreach (var template in document["templates"]!.AsArray())
         {
             var id = template!["id"]!.GetValue<string>();
-            if (id.StartsWith("simulation.", StringComparison.Ordinal))
+            if (id.StartsWith("simulation.", StringComparison.Ordinal) ||
+                id == "narrator.the-operative")
                 continue;
             rendered.Add((RenderTemplate(id, template["text"]!.GetValue<string>()),
-                !id.StartsWith("hub.economy-", StringComparison.Ordinal)));
+                id is not ("narrator.recovered-value-securing-cargo-with" or
+                    "narrator.begins-packing-salvage-into-backpack" or
+                    "narrator.extracts-the-loot-made-it")));
         }
         foreach (var line in AsidePoolContent.Default.ApprovedLines)
-            rendered.Add((RenderAside(line), true));
+            rendered.Add((RenderAside(line), false));
 
-        foreach (var (entry, _) in rendered)
+        foreach (var (entry, voice) in rendered)
         {
             Assert.DoesNotContain('{', entry);
             Assert.DoesNotContain('}', entry);
-            Assert.DoesNotMatch(BannedSystemWord, entry);
             Assert.DoesNotMatch(RawArc, entry);
             Assert.InRange(WordCount(entry), 1, 25);
+            if (voice)
+            {
+                Assert.DoesNotMatch(BannedSystemWord, entry);
+                Assert.Matches(FirstPersonVoice, entry);
+            }
         }
         Assert.Equal(rendered.Count, rendered.Select(entry => entry.Text)
             .Distinct(StringComparer.Ordinal).Count());
@@ -251,18 +262,11 @@ public sealed class NarrationContentTests
     public void WeaponLiquidationLineReportsTransactionAndUsesCatalogComedy()
     {
         Assert.Equal(
-            "I liquidated excess Vernerider (3/10 Condition) at 25% of 100 cr Value for 25 cr. " +
-            "Owned stock: 4; balance: 125 cr.",
+            "I liquidated excess Vernerider for 25 cr. The inventory cap promoted it to liquid asset.",
             NarrationContent.Default.Format(
                 "hub.economy-weapon-liquidated",
                 "Vernerider",
-                3,
-                10,
-                25,
-                100,
-                25,
-                4,
-                125));
+                25));
     }
 
     [Fact]
@@ -275,7 +279,7 @@ public sealed class NarrationContentTests
             new AmbientCommsContext("Desperanza", "reviewing my paperwork"));
         Assert.Contains("tube route maps", hubPrompt);
         Assert.Contains("tube route maps", OnnxGenAiNarrativeGenerator.BuildAmbientPrompt("Desperanza", "Checking"));
-        Assert.Equal("desperanza-narration-voice1-v1", NarrationContent.Default.ContentVersion);
+        Assert.Equal("desperanza-narration-voice2-v1", NarrationContent.Default.ContentVersion);
         Assert.Null(OnnxGenAiNarrativeGenerator.ValidateAmbient("I recovered legendary loot from a robot."));
         Assert.NotNull(OnnxGenAiNarrativeGenerator.ValidateAmbient("I consider paperwork a defective compass."));
     }

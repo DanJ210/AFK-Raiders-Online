@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-narration-voice1-v1",
+  "contentVersion": "desperanza-narration-voice2-v1",
   "pools": [
     {
       "id": "survival.downed",
@@ -30,9 +30,9 @@
     {
       "id": "survival.robot-progress",
       "lines": [
-        "Round report: {weapon_name} dealt {raider_damage} damage to {robot_name}. Robot HP: {robot_hp}/{robot_max_hp}. {robot_damage_summary}",
-        "Combat note: {robot_name} absorbed {raider_damage} damage and filed a steam-related complaint. Robot HP: {robot_hp}/{robot_max_hp}. {robot_damage_summary}",
-        "Exchange logged: Raider bonked {robot_name} for {raider_damage}. Robot HP: {robot_hp}/{robot_max_hp}. {robot_damage_summary}"
+        "I approach {robot_name} with my best argument and one poor angle.",
+        "I square off with {robot_name}. Its warranty department has not blinked.",
+        "{robot_name} and I meet over the locker. I lead with confidence, not paperwork."
       ]
     },
     {
@@ -116,15 +116,15 @@
         "My ambition exceeds the shelving specification.",
         "I prefer directions without a subscription.",
         "My patience qualifies as antique stock.",
-        "The Before-ish survives best on labels. The labels have very optimistic historians.",
+        "I find the Before-ish surviving on labels. The historians have become very optimistic.",
         "I consider lettuce custody a matter for Hydroponic Arguments.",
-        "The Great Downstairs sounds less like an era and more like a basement committee.",
+        "I hear the Great Downstairs. It sounds less like an era than a basement committee.",
         "Desperanza calls this a home interval. My backpack calls it unpaid leave.",
-        "The Water Ration Desk believes every sip needs a witness.",
-        "Old-world companies promised comfort. The warranty survived with questions.",
-        "The Permit Choir can make silence sound like a required attachment.",
+        "I ask for water. The desk asks which sip will provide a witness.",
+        "I read old-world comfort promises. The warranty survived with questions.",
+        "I hear the Permit Choir turn silence into a required attachment.",
         "I trust the hub's directions as far as I can fold them.",
-        "Civilization is one working stamp away from requesting another stamp."
+        "I wait for civilization to finish its working stamp. It requests another."
       ]
     },
     {
@@ -136,10 +136,10 @@
         "My confidence comes in questionable packaging.",
         "I consider premium panic a billing category.",
         "My dignity is not covered by the warranty.",
-        "Nearly Fresh calls this a snack. The wrapper declined to provide a date.",
-        "The Water Ration Desk says hydration improves paperwork posture.",
+        "I open a Nearly Fresh snack. The wrapper declines to provide a date.",
+        "I hydrate at the Water Ration Desk. My paperwork posture receives no promotion.",
         "I used the supply. It has earned one optimistic line in the manifest.",
-        "The treatment is complete. My confidence requests a smaller billing envelope.",
+        "I complete the treatment. My confidence requests a smaller billing envelope.",
         "I applied the field supply with full respect for its warnings.",
         "I feel more prepared. The packaging remains emotionally unavailable."
       ]
@@ -151,7 +151,7 @@
         "My socks oppose the atmospheric agenda.",
         "I prefer weather without administrative ambition.",
         "My optimism needs a waterproof case.",
-        "Apology Weather sounds less personal when filed in triplicate.",
+        "I file Apology Weather in triplicate. It sounds less personal with paperwork.",
         "I consider a forecast with no forms a suspiciously generous forecast."
       ]
     },
@@ -231,12 +231,12 @@
         "I'm traveling light, if emotional baggage doesn't count.",
         "I'm treating every step as a small investment in dry socks.",
         "Tube Routes taught me that direct is an aspiration, not a measurement.",
-        "The tube map has several arrows and no interest in follow-up questions.",
-        "Every pod has one seat and several opinions about the route.",
-        "The Hatch Authority handles departure forms. Gravity handles the rest.",
+        "I read the tube map's arrows. None has any interest in follow-up questions.",
+        "I find one pod seat and several opinions about the route.",
+        "I trust Hatch Authority with the forms. Gravity handles the rest.",
         "I trust the tube map exactly as far as I can fold it.",
-        "The surface is a short trip if measured in paperwork.",
-        "Arrival is the part the schedule mentions in smaller print."
+        "I measure the trip in paperwork. The surface is close enough to tax me.",
+        "I read the arrival line in smaller print. My boots expected better typography."
       ]
     },
     {
@@ -248,12 +248,12 @@
         "I'm offering the zipper a brief prayer and no bargaining rights.",
         "I consider this locker a patience seminar with hinges.",
         "I'm conducting research. The clipboard would only introduce bias.",
-        "OopsAll Logistics defines delivered as the point at which nobody can find the package.",
-        "Nearly Fresh labels snacks by legal weather, not calendar.",
+        "I read OopsAll Logistics. Delivered means nobody can find the package.",
+        "I read a Nearly Fresh label. Its calendar has been replaced by legal weather.",
         "I search this locker with the confidence of an expired warranty.",
-        "Every drawer is a tiny referendum on my priorities.",
-        "Clipboard Researchers call it a sample. I call it a container with boundaries.",
-        "A suspicious label is still more reliable than my shopping instinct."
+        "I open every drawer and hold a tiny referendum on my priorities.",
+        "I call it a container with boundaries. Clipboard Researchers call that a sample.",
+        "I trust a suspicious label more than my shopping instinct."
       ]
     },
     {
@@ -261,18 +261,18 @@
       "lines": [
         "I call it strategic infrastructure. Don't ask.",
         "I'm putting this on the manifest, not on a pedestal. Yet.",
-        "I consider sentimental value a perfectly legitimate accounting category.",
+        "I consider sentiment a perfectly legitimate accounting category.",
         "I'm keeping my justification brief: could be useful.",
         "I can defend this decision in writing. Please don't request the writing.",
         "I'm treating this as the foundation of a very specific future strategy.",
         "The Pawn Desk says every object has a future. Mine appears to involve paperwork.",
-        "The Pawn Desk values this highly, which is how I know the price is emotional.",
-        "Coupon Barons calculate discounts in a currency called almost enough.",
-        "Bravado Battery promises courage; the cell requests a quieter audience.",
-        "Nearly Fresh advertises shelf life as a matter for arbitration.",
-        "An OopsAll Logistics label proves intent, not delivery.",
-        "ComfortCo guaranteed comfort until further notice. The notice is missing.",
-        "A coupon is a promise with arithmetic attached."
+        "I show it to the Pawn Desk. Their excitement is an emotional price guide.",
+        "I read Coupon Barons' discount. It uses a currency called almost enough.",
+        "I buy Bravado Battery's courage promise. The cell requests a quieter audience.",
+        "I read Nearly Fresh's shelf life. It appears to be scheduled for arbitration.",
+        "I read an OopsAll label. It proves intent, not delivery.",
+        "I read ComfortCo's guarantee. It applies until further notice; the notice is missing.",
+        "I hold a coupon. It is a promise with arithmetic attached."
       ]
     },
     {
@@ -284,12 +284,12 @@
         "I consider confidence a defense strategy with disappointing peer review.",
         "I requested that this become a workplace disagreement.",
         "I am reserving dignity for the maintenance review.",
-        "That A.R.C. unit has no supervisor and behaves accordingly.",
-        "The chassis has the confidence of a machine with lifetime tenure.",
+        "I call it Aggressively Roaming Chassis. A name that loud should have office hours.",
+        "I meet a chassis with the confidence of a machine holding lifetime tenure.",
         "I would appeal to the unit. It appears to be the entire department.",
-        "That warning tone sounds like a disciplinary meeting with wheels.",
-        "We both have maintenance schedules. Only one of us brought tools.",
-        "The A.R.C. unit denied my complaint by moving faster."
+        "I hear a warning tone. It sounds like a disciplinary meeting with wheels.",
+        "I compare my maintenance schedule with the unit's. Only one of us brought tools.",
+        "I file with the A.R.C. unit. It rejects me by moving faster."
       ]
     },
     {
@@ -298,16 +298,23 @@
         "I am ready for Desperanza. My dignity can take the next shuttle.",
         "I consider leaving an investment in future rummaging.",
         "I am making small talk with the Extraction clock. Strictly professional.",
-        "Boarding priority is worth none of my remaining dignity.",
+        "I rate boarding priority below my remaining dignity. The margin is ceremonial.",
         "I keep my panic optional and my paperwork accessible.",
         "I rate this exit strategy above the alternative.",
-        "The Exit Strategy Booth calls every scribble a route. Mine qualifies through confidence.",
-        "The platform is a meeting place for me and a deadline.",
-        "Departure windows are punctual in the way paperwork is punctual.",
+        "I asked why the map costs extra near distance. Exit Strategy Booth charged for the question.",
+        "I meet a deadline on the platform. Neither of us brought chairs.",
+        "I watch the departure window. It is punctual in the way paperwork is punctual.",
         "My Extraction plan is written on a receipt. The return policy is missing.",
         "I will board when ready. My dignity needs separate transport.",
-        "Hatch Authority calls it departure. My knees call it negotiation.",
-        "The Exit Strategy Booth says nearby. My boots have filed an appeal."
+        "I call it departure. My knees call it negotiation; Hatch Authority abstains.",
+        "I hear the Exit Strategy Booth say nearby. My boots file an appeal.",
+        "I keep one boot pointed home and the other pointed toward evidence.",
+        "I leave while the next crate is still only a possibility.",
+        "I choose the ride before the route can add another amendment.",
+        "I make my exit sound voluntary. The clock has alternative testimony.",
+        "I board with a calm face. My knees handle the press release.",
+        "I give the route one last look. It mistakes that for consent.",
+        "I count the doors. Four is paperwork disguised as transport."
       ]
     },
     {
@@ -321,7 +328,7 @@
         "I'm budgeting for regret. It's a renewable resource.",
         "I consider hoarding a form of long-term strategic planning.",
         "I can call that future infrastructure without a straight face.",
-        "The Backpack has room in the category marked possible.",
+        "I find Backpack room in the category marked possible.",
         "I refuse to waste a useful object before its destiny files paperwork.",
         "I keep the option open. Options have been underrepresented in my inventory.",
         "One day this will solve a problem. I have reserved that day."
@@ -331,7 +338,7 @@
       "id": "voice.brawler",
       "lines": [
         "I have elected to make this problem regret its posture.",
-        "The plan is direct. The paperwork can catch up afterward.",
+        "I keep the plan direct. The paperwork can catch up afterward.",
         "I am applying confidence at a range best measured in apologies.",
         "My tactical reserve consists of forward momentum and one bandage.",
         "I heard a problem. It appears to have volunteered for a meeting.",
@@ -340,7 +347,7 @@
         "The obstacle can revise its position after one more glance at me.",
         "I choose the direct route. Subtlety is still packing.",
         "I have enough confidence for both sides of this argument.",
-        "The plan is forward, with apologies available later.",
+        "I go forward with apologies available later. The details can jog.",
         "I am bringing momentum. The details may follow."
       ]
     },
@@ -348,15 +355,15 @@
       "id": "voice.gadgeteer",
       "lines": [
         "I packed the adapter. Now I need to identify what it adapts.",
-        "This battery has been assigned three jobs and a supervisory title.",
+        "I assigned this battery three jobs and a supervisory title. It requested a holiday.",
         "I have a tool for this. The tool is currently evaluating me.",
-        "The equipment is ready. Its instructions remain theoretical.",
+        "I declare the equipment ready. Its instructions remain theoretical.",
         "I am optimizing the plan around the device I brought by mistake.",
-        "Every spare component is essential once the correct component is known.",
+        "I call every spare component essential. This needs one correct component for verification.",
         "I assigned the spare component to a plausible role.",
         "The device has three settings. I respect one of them.",
         "I am ready to diagnose the problem after the machine stops volunteering.",
-        "The adapter fits something. That is sufficient evidence for phase one.",
+        "I prove the adapter fits something. That is enough evidence for phase one.",
         "I can explain the tool's purpose once it chooses a problem.",
         "I brought a spare wire. Its confidence is currently transferable."
       ]
@@ -370,12 +377,30 @@
         "I consider my confidence provisional, like the flooring.",
         "I'm submitting my concerns in the form of continued movement.",
         "I'm maintaining a professional distance from my own judgment.",
-        "Desperanza defines a shortcut as two stamps and a witness.",
-        "Home is where the paperwork recognizes your handwriting.",
-        "The Before-ish sounds like a filing category with excellent publicity.",
+        "I take a Desperanza shortcut: two stamps, one witness, and no improvement.",
+        "I know I am home when the paperwork recognizes my handwriting.",
+        "I hear the Before-ish described like a filing category with excellent publicity.",
         "I maintain a respectful distance from the hydroponic committee.",
-        "All roads lead to a Tube Routes map. The routes remain a separate matter.",
-        "The Pawn Desk can appraise anything except my confidence."
+        "I follow all roads to a Tube Routes map. The routes remain a separate matter.",
+        "I ask the Pawn Desk to appraise my confidence. It suddenly closes for inventory.",
+        "I followed the shortcut. It charged rent in stamps.",
+        "I asked the map for certainty; it offered me a legend.",
+        "I found the safe route. The word safe has requested counsel.",
+        "I keep my optimism in a pocket with no zipper.",
+        "I treat every warning sign as an unpaid consultant.",
+        "I took one prudent step. The floor accepted it as a down payment.",
+        "I call that silence encouraging. My ears call it overstaffed.",
+        "I brought a spare plan. It has no spare pages.",
+        "I listen to the room. It has strong opinions and weak hinges.",
+        "I count exits, then the statements likely to dispute them.",
+        "I let my boots lead. They billed for the route afterward.",
+        "I discovered the difference between cover and furniture. Furniture complained.",
+        "I reserve courage for the next hallway; this one has inventory.",
+        "I trust the compass after it stops making management promises.",
+        "I took the sensible route. The door has appealed.",
+        "I found my caution under the cot, still warm.",
+        "I asked the lock for privacy. It handed me paperwork.",
+        "I survived a quiet minute; the room submitted witnesses."
       ]
     },
     {
@@ -460,13 +485,13 @@
         "I ran a gear check. Everything is technically present; confidence remains borderline.",
         "I spilled synth-coffee on my boots. The boots took it personally.",
         "I sat on a cot. The springs made one noise of professional judgment.",
-        "The mission terminal displayed one error: no.",
+        "I checked the mission terminal. It displayed one error: no.",
         "I took a recovery nap and dreamed about crates. I woke already reaching.",
-        "I gave my locker-room mirror a pep talk. The mirror remained unconvinced.",
+        "I gave the mirror a pep talk. My Rat Rating remained theoretically irrelevant.",
         "I studied the Tube Routes map. The dotted line means administrative confidence.",
         "I watched Hydroponic Arguments debate lettuce custody. The lettuce declined testimony.",
         "I practiced heroic sipping at the Water Ration Desk. No water changed hands.",
-        "Hatch Authority stamped WAITING on my form. Progress remains mostly ink.",
+        "I handed Hatch Authority my waiting form. It stamped WAITING; progress remains mostly ink.",
         "I counted the pod seats. The missing one had the best reviews.",
         "I inspected the departure board. It denied any personal connection to departures."
       ]
@@ -475,7 +500,7 @@
       "id": "hub.errand-recover",
       "lines": [
         "I sat on the Security Stamp Maze bench until my hands stopped shaking.",
-        "I drank a regulation cup. My limbs and morale remain unchanged.",
+        "I drank one regulation cup. Counted limbs. Total unchanged. Morale: cautiously stamped.",
         "I leaned on the tube-pod wall until the floor stopped feeling like a raid.",
         "I took a minute on a ComfortCo cot. It failed politely.",
         "I counted my breaths and my spare straps. Both passed inspection.",
@@ -487,7 +512,7 @@
       "lines": [
         "I settled into Last Call Canteen with synth-coffee and an opinion about crates.",
         "I claimed a Canteen stool. It has seen worse raids and says so.",
-        "Last Call Canteen says the tubes are improving. Nobody makes eye contact.",
+        "I hear the Canteen say the tubes are improving. Nobody makes eye contact.",
         "I rested beside the synth-coffee machine while it rehearsed disappointment.",
         "My Canteen cup is warm enough to be called infrastructure.",
         "I finished resting before the stool requested an assessment."
@@ -519,7 +544,7 @@
         "The Handler says push. My backpack has already volunteered.",
         "Pressure in my ear. The next valuable find suddenly looks professional.",
         "The Handler reminded me there is Backpack space. I heard a challenge.",
-        "That nudge is encouraging greed with a respectable name."
+        "I hear that nudge encourage greed with a respectable name."
       ]
     },
     {
@@ -604,18 +629,18 @@
     {
       "id": "voice.arrival",
       "lines": [
-        "I arrived. The exits may begin presenting their cases.",
-        "I am at the location. The map has been notified.",
-        "I made the arrival without improving the architecture.",
-        "The destination and I now share one complicated relationship.",
-        "I reached the area. My boots accept partial credit.",
-        "I arrived before confidence. It promised to catch up.",
-        "The route ended here. My reservations found a bench.",
-        "I am on site, which sounds more official than I feel.",
-        "The place is real. My approval is still provisional.",
-        "I arrived with the map and one less useful certainty.",
-        "The destination looks occupied by itself. I will proceed politely.",
-        "I reached the agreed area. Nobody checked who agreed."
+        "I arrive. The exits may begin their objections.",
+        "I reach the location. The map insists it helped.",
+        "I arrive without improving the architecture; I can fix that later.",
+        "I reach the destination. We agree to remain disappointed.",
+        "I reach the area. My boots accept partial custody of the arrival.",
+        "I arrive before confidence. It promised to catch up.",
+        "My route ends here. My reservations have already found a bench.",
+        "I am on site, which sounds more official than my trousers feel.",
+        "I approve the place provisionally. The place returns the favor.",
+        "I bring the map. It denies involvement in the route.",
+        "I reach a destination occupied by its own reputation. Rude.",
+        "I arrive at the agreed area. Nobody checked who agreed."
       ]
     },
     {
@@ -638,18 +663,18 @@
     {
       "id": "voice.packing",
       "lines": [
-        "The Backpack is considering its cargo capacity philosophically.",
+        "I pack while the Backpack considers cargo capacity philosophically.",
         "I pack the item while the straps negotiate load limits.",
         "I am making room. The room has requested specifications.",
-        "The Backpack accepts the load with audible reservations.",
+        "I ask the Backpack to accept the load. It answers with audible reservations.",
         "I pack carefully, preserving both cargo and plausible deniability.",
-        "The next item joins the manifest before the zipper reviews it.",
+        "I add the next item before the zipper reviews the manifest.",
         "I adjust the load. My future posture submits a protest.",
-        "Packing turns inventory into a structural debate.",
+        "I turn packing into a structural debate. My posture supplies the opposition.",
         "I place the cargo inside and call that logistics.",
         "The Backpack gets heavier. My explanation gets lighter.",
         "I close the packing stage before the straps open a meeting.",
-        "The load is arranged. Gravity has received no invitation."
+        "I arrange the load. Gravity has received no invitation."
       ]
     },
     {
@@ -659,8 +684,8 @@
         "The exit question has my attention and my least useful confidence.",
         "I weigh leaving against the next crate. The scale is unlicensed.",
         "I give the route out one serious review.",
-        "Extraction is on the table. The table is crowded.",
-        "The next decision belongs to leaving, loot and stubborn math."
+        "I put Extraction on the table. The table is crowded.",
+        "I weigh leaving, loot and stubborn arithmetic. The scale has no license."
       ]
     },
     {
@@ -669,13 +694,13 @@
         "The shared Extraction plan exists. I keep my own boots informed.",
         "A vehicle is part of the plan. My boarding opinion remains personal.",
         "I approach the shared Extraction. The queue has no known author.",
-        "The ride is becoming real. So are the scheduling concerns.",
+        "I watch the ride become real. My scheduling concerns arrive first.",
         "I treat shared Extraction as transportation with witnesses.",
         "The vehicle request is in. I save my applause for boarding.",
         "I join the Extraction process without inventing extra passengers.",
         "The platform is busy. I bring one Backpack and no guarantees.",
         "Shared departure is underway. My dignity travels separately.",
-        "I watch the Extraction plan. It has several committed feet now.",
+        "I watch the Extraction plan. It has several very reluctant feet now.",
         "The vehicle and I are on compatible schedules for once.",
         "I keep moving toward the shared ride. The fine print can jog."
       ]
@@ -683,17 +708,17 @@
     {
       "id": "voice.robot-aftermath",
       "lines": [
-        "The A.R.C. unit is no longer part of my immediate argument.",
+        "I remove the A.R.C. unit from my immediate argument.",
         "I survived the chassis meeting. Minutes will be distributed later.",
-        "The fight is over. My complaint remains open.",
-        "The machine encounter concluded. I retain several unhelpful insights.",
+        "I finish the fight. My complaint remains open.",
+        "I survive the machine encounter with several unhelpful insights.",
         "I leave the aftermath with a more respectful opinion of treads.",
-        "That A.R.C. unit has exited my priority queue.",
-        "The encounter closed before my final speech.",
+        "I remove that A.R.C. unit from my priority queue.",
+        "I watch the encounter close before my final speech.",
         "I step away from the chassis outcome. My tools request leave.",
-        "The unit and I concluded business at different levels of dignity.",
-        "I file the robot aftermath under resolved, mostly.",
-        "The argument with the A.R.C. unit has stopped generating replies.",
+        "I conclude business with the unit at a different level of dignity.",
+        "I file the robot aftermath under finished, mostly.",
+        "I outlast the A.R.C. argument. It has stopped generating replies.",
         "I survived another machine department. The performance review can wait."
       ]
     },
@@ -702,16 +727,24 @@
       "lines": [
         "I am back in Desperanza. The Stash can begin its paperwork.",
         "I returned home with the secured cargo still officially mine.",
-        "Desperanza has me again. The Backpack has reached a conclusion.",
+        "I return to Desperanza. The Backpack has reached a conclusion.",
         "I made it home. The route can stop taking credit now.",
-        "The Stash doors opened. My return has become evidence.",
+        "I return; the Stash doors open. My arrival becomes evidence.",
         "I am back with the haul; dignity may arrive in a second trip.",
-        "Desperanza accepted the return without asking for a happier version.",
+        "I return to Desperanza. It asks no questions about the happier version.",
         "I reached home. The Backpack and I will compare statements later.",
-        "The return is complete. My boots request a smaller audience.",
+        "I complete the return. My boots request a smaller audience.",
         "I have crossed back under Desperanza. The cargo has come with me.",
         "I returned in one recognized body shape and several administrative pieces.",
-        "The raid is behind me. Home has resumed its usual paperwork."
+        "I leave the raid behind. Home resumes its usual paperwork.",
+        "I return with both boots. They have requested separate deposit forms.",
+        "I hand Desperanza the route back. It appears less ambitious than expected.",
+        "I make home with a story the paperwork cannot improve.",
+        "I return before the hauntings. The cot considers that punctual.",
+        "I cross the threshold. Home starts pretending it never doubted me.",
+        "I bring the raid to a stop. Desperanza calls that maintenance.",
+        "I come back carrying less fear and more straps.",
+        "I reach the Stash. It recognizes the smell of fresh excuses."
       ]
     }
   ],
@@ -722,47 +755,47 @@
     },
     {
       "id": "narrator.checks-in-the-handler-is",
-      "text": "{0} checks in. The Handler is optional. The paperwork is not."
+      "text": "I, {0}, check in. The Handler is optional; the paperwork is not."
     },
     {
       "id": "narrator.enters-the-ongoing-raid-from",
-      "text": "{0} enters the ongoing raid from Desperanza. Transit was bumpy; survival expectations remain realistic."
+      "text": "I, {0}, enter another raid from Desperanza. Transit can file its complaint on landing."
     },
     {
       "id": "narrator.departs-from-entry-tunnel-into",
-      "text": "{0} departs from Entry Tunnel into Scrapyard Sector 4. First objective: salvage. Secondary objective: returning with same number of limbs."
+      "text": "I, {0}, leave the Entry Tunnel for Sector 4. Salvage first; matching limbs afterward."
     },
     {
       "id": "narrator.leaves-for-eta-s-navigation",
-      "text": "{0} leaves {1} for {2}. ETA {3}s. Navigation guided by questionable instinct and blind faith."
+      "text": "I, {0}, leave {1} for {2}. {3} seconds is enough for the map to change its story."
     },
     {
       "id": "narrator.arrives-at-area-looks-structurally",
-      "text": "{0} arrives at {1}. Area looks structurally questionable and rich in salvageable regret."
+      "text": "I, {0}, arrive at {1}. The architecture appears unlicensed and salvageable."
     },
     {
       "id": "narrator.searches-staycation-locker-at-market",
-      "text": "{0} searches STAYCATION locker at Market. Locker hums with the faint scent of someone who planned to relax and then didn't."
+      "text": "I, {0}, search the STAYCATION locker. It smells like a holiday canceled by paperwork."
     },
     {
       "id": "narrator.searches-humming-crate-at-salvage",
-      "text": "{0} searches humming crate at Salvage Yard. Crate vibrates with the promise of something valuable or aggressively loud."
+      "text": "I, {0}, search the humming crate. It promises something valuable or aggressively loud."
     },
     {
       "id": "narrator.searches-locker-at-service-depot",
-      "text": "{0} searches locker at Service Depot. Spare parts detected alongside an expired warranty on optimism."
+      "text": "I, {0}, search the Service Depot locker. I find spare parts and an expired optimism warranty."
     },
     {
       "id": "narrator.searches-at-standard-operating-procedure",
-      "text": "{0} searches at {1}. Standard operating procedure: rifle through containers and hope nothing hums."
+      "text": "I, {0}, search at {1}. My procedure is to distrust every quiet container."
     },
     {
       "id": "narrator.crosses-paths-with-another-operative",
-      "text": "{0} crosses paths with another operative at {1}. Eye contact made; neither looks pleased."
+      "text": "I, {0}, cross paths with another Raider at {1}. We make eye contact and file no compliments."
     },
     {
       "id": "narrator.finds-already-emptied-no-consolation",
-      "text": "{0} finds {1} already emptied. No consolation loot has materialized."
+      "text": "I, {0}, find {1} already emptied. Even the consolation dust has moved on."
     },
     {
       "id": "narrator.recovered-value-securing-cargo-with",
@@ -774,35 +807,35 @@
     },
     {
       "id": "narrator.finished-packing-backpack-now-slightly",
-      "text": "{0} finished packing. Backpack now slightly heavier and substantially louder."
+      "text": "I, {0}, finish packing. The Backpack is heavier and has acquired opinions."
     },
     {
       "id": "narrator.catching-breath-and-recovering-from",
-      "text": "{0} catching breath and recovering from the contest. Dignity slowly recharging."
+      "text": "I, {0}, catch my breath after the contest. Dignity is still waiting at the charger."
     },
     {
       "id": "narrator.recovered-composure-ready-to-proceed",
-      "text": "{0} recovered composure. Ready to proceed."
+      "text": "I, {0}, recover my composure. It comes back with one useful reservation."
     },
     {
       "id": "narrator.encounters-roomba-prime-at-it",
-      "text": "{0} encounters Roomba Prime at {1}. It emits a high-pitched warning tone that is somehow worse than silence."
+      "text": "I, {0}, meet Roomba Prime at {1}. Its warning tone is a threat with office acoustics."
     },
     {
       "id": "narrator.joins-combat-against-roomba-prime",
-      "text": "{0} joins combat against Roomba Prime. Strength in numbers, assuming everyone hits the chassis."
+      "text": "I, {0}, join the argument with Roomba Prime. Company presumes agreement on the chassis."
     },
     {
       "id": "narrator.roomba-prime-is-disabled-the",
-      "text": "Roomba Prime is disabled! The Service Depot locker is now accessible. Petty administrative revenge achieved."
+      "text": "Roomba Prime and I disagree about the locker. I win on a technicality."
     },
     {
       "id": "narrator.roomba-prime-escapes-after-rounds",
-      "text": "Roomba Prime escapes after 3 rounds! The Service Depot locker is lost for this raid. Machine pettiness prevails."
+      "text": "Roomba Prime and I disagree about the locker. It leaves before I can call that a win."
     },
     {
       "id": "narrator.calls-extraction-the-shuttle-requests",
-      "text": "{0} calls extraction. The shuttle requests exact change and no emotional baggage."
+      "text": "I, {0}, call Extraction. The shuttle asks for exact change and no emotional baggage."
     },
     {
       "id": "narrator.extracts-the-loot-made-it",
@@ -810,19 +843,19 @@
     },
     {
       "id": "narrator.secret-hidden-pocket-check-x",
-      "text": "Secret Hidden Pocket check: 1x {0} (Val: {1}) salvaged. The dark safe spot delivers."
+      "text": "I rescue {0} in the hidden pocket. The appraiser says {1}; the pocket says mine."
     },
     {
       "id": "narrator.secret-hidden-pocket-check-empty",
-      "text": "Secret Hidden Pocket check: Empty. All unpocketed salvage lost to the ruins."
+      "text": "I check the hidden pocket. It contains air with excellent privacy."
     },
     {
       "id": "narrator.used-field-supplies",
-      "text": "{0} used field supplies."
+      "text": "I, {0}, use a field supply. The instructions survive longer than my confidence."
     },
     {
       "id": "narrator.acknowledged-handler-transmission",
-      "text": "{0} acknowledged Handler transmission."
+      "text": "I, {0}, hear the Handler. I translate the advice into a more interesting mistake."
     },
     {
       "id": "diary.handler-calm",
@@ -870,51 +903,51 @@
     },
     {
       "id": "narrator.autonomous-duty-is-enabled-the",
-      "text": "Autonomous duty is enabled. The Raider will join an eligible raid without a Handler deployment."
+      "text": "I start autonomous duty. Desperanza can begin misplacing me without supervision."
     },
     {
       "id": "narrator.duty-paused-the-raider-will",
-      "text": "Duty paused. The Raider will finish any current raid and skip future admissions."
+      "text": "I pause future duty. The current raid still expects me to leave properly."
     },
     {
       "id": "narrator.returns-to-desperanza-with-secured",
-      "text": "{0} returns to Desperanza with {1} secured items. Paperwork awaiting Handler stamp."
+      "text": "I, {0}, return with {1} secured items. Desperanza can count them twice."
     },
     {
       "id": "narrator.the-ongoing-raid-closes-after",
-      "text": "The ongoing raid closes after its last Raider returns to Desperanza."
+      "text": "I watch the raid close behind me. Desperanza reopens its paperwork."
     },
     {
       "id": "narrator.reports-event-at",
-      "text": "At {2}, I, {0}, recorded {1}. The paperwork found this acceptable."
+      "text": "I, {0}, note {1} at {2}. The paperwork recognizes my handwriting."
     },
     {
       "id": "narrator.recovered",
-      "text": "{0} recovered {1}"
+      "text": "I, {0}, recovered {1}"
     },
     {
       "id": "narrator.no-items-recovered",
-      "text": "No items recovered"
+      "text": "I recovered nothing"
     },
     {
       "id": "narrator.solosearch-only-one-eligible-raider",
-      "text": "SoloSearch: {0}. Only one eligible Raider was present at the shared deadline. No opponent was invented; they recover both items."
+      "text": "I searched alone: {0}. The locker can stop inventing an opponent."
     },
     {
       "id": "narrator.cooperation-both-raiders-cooperate-lower",
-      "text": "Cooperation: {0}. Both Raiders cooperate. Lower backpack value receives the first, higher-value item; the other receives the second."
+      "text": "I shared the search: {0}. Both Backpacks filed different versions."
     },
     {
       "id": "narrator.contest-a-hoarder-contests-the",
-      "text": "I contested the salvage. The committed scoring rules chose the recipient: {0}."
+      "text": "I contested the salvage: {0}. The winner's Backpack is accepting no questions."
     },
     {
       "id": "narrator.search-resolved-at",
-      "text": "Search resolved at {0}."
+      "text": "I finish the search at {0}. The locker returns to procedural silence."
     },
     {
       "id": "narrator.roomba-prime-has-health-it",
-      "text": "Roomba Prime has {0}/70 health. It deals {1} damage to each fighter."
+      "text": "Roomba Prime and I enter another locker negotiation. I prefer it brief."
     },
     {
       "id": "simulation.enters-the-ongoing-raid-from",
@@ -1242,43 +1275,43 @@
     },
     {
       "id": "hub.economy-sold-out",
-      "text": "The {0} was gone at the counter. I left without buying it."
+      "text": "The {0} was gone. I left; the shelf was notified of my disappointment."
     },
     {
       "id": "hub.economy-substitute",
-      "text": "The {0} was gone, so I bought {1} at {2}. The receipt calls that adaptation."
+      "text": "I asked for {0}; I bought {1} at {2}. The receipt calls that a plan."
     },
     {
       "id": "hub.economy-found-weapon",
-      "text": "I recovered {0} from the field. It is now equipped property, not Stash salvage."
+      "text": "I recovered {0}. It is now owned gear; Gear Weirdos can admire it from a distance."
     },
     {
       "id": "hub.economy-shield-bought",
-      "text": "I bought the {0} ({1}) at Gear Weirdos for {2} cr. Balance: {3} cr."
+      "text": "I bought the {0} ({1}) for {2} cr. Gear Weirdos called it future-facing optimism."
     },
     {
       "id": "hub.economy-shield-emergency",
-      "text": "I bought the {0} for {1} cr as an emergency shield. Balance: {2} cr."
+      "text": "I bought the {0} for {1} cr as an emergency shield. My reserve calls this character growth."
     },
     {
       "id": "hub.economy-shield-upgraded",
-      "text": "I upgraded to {0} ({1}) for {2} cr and left {3} behind. Balance: {4} cr."
+      "text": "I upgraded to {0} ({1}) for {2} cr and left {3}; {4} cr remained. Gear Weirdos called it mostly theoretical, emotionally proven."
     },
     {
       "id": "hub.economy-shield-repaired",
-      "text": "I restored {1} Condition to the {0} for {2} cr. Gear Condition: {3}/100; balance: {4} cr."
+      "text": "I paid {2} cr to restore {1} Condition on {0}; it sits at {3}/100. I left {4} cr beside Gear Weirdos' optimism."
     },
     {
       "id": "hub.economy-shield-unaffordable",
-      "text": "A {1} was {0} cr beyond my reserve. I deployed without a shield."
+      "text": "I am {0} cr short for a {1}. I deploy aerodynamic instead."
     },
     {
       "id": "hub.economy-weapon-liquidated",
-      "text": "I liquidated excess {0} ({1}/{2} Condition) at {3}% of {4} cr Value for {5} cr. Owned stock: {6}; balance: {7} cr."
+      "text": "I liquidated excess {0} for {1} cr. The inventory cap promoted it to liquid asset."
     },
     {
       "id": "hub.shield-lost",
-      "text": "I lost the equipped {0} when the raid ended. No replacement appeared."
+      "text": "I lost the equipped {0} when the raid ended. A replacement declined to volunteer."
     }
   ],
   "enrichmentEventKinds": [

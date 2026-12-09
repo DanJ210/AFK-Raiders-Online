@@ -4,6 +4,47 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-09
 
+### VOICE-2 - Exposure-ranked comedy and restored punchlines (2026-12-09)
+
+- **Status:** Implemented locally and stopped for designer review. No commit or
+  push is part of this slice.
+- **Bounded scope:** rank active player-visible templates with the existing
+  24-hour seed-101 measurement, rewrite the 40 highest-exposure templates and
+  all remaining first-person/system-word guardrail failures, restore dropped
+  punchlines in VOICE-1 rewrites, keep economy receipts factual plus funny,
+  retire per-round combat reports, and produce the VOICE-2 comparison/sample
+  report.
+- **Prerequisites verified:** VOICE-1 is the merged authored-text baseline and
+  supplies the voice guide, active catalogs and narration fingerprints. UX-1
+  remains the presentation-only routing/pacing source. The gameplay parity
+  SHA-256 is frozen at
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`;
+  narration fingerprints may change with old/new values recorded in the
+  report.
+- **Frozen:** gameplay, RNG, settlement, ownership, timing, pacing, routing,
+  rules version `desperanza-bal-4-arm3-econ3b-v1` and the gameplay parity hash.
+  Template selection remains on presentation streams only.
+- **Unresolved decisions:** none. A line that cannot be made non-technical
+  without inventing data will be listed in the report rather than guessed.
+- **Verification:** the seed-101 24-hour audit rendered **1,067** entries with
+  **0** first-person, forbidden-term or 25-word violations; previous-30 exact
+  repetition was 3.84%. All 12 frozen 8-hour outcome fixtures passed. The
+  Linux/.NET 11 parity report was `fe9c…fcb` for both an isolated clean `HEAD`
+  worktree and VOICE-2, byte-identical by `cmp`. Focused narration/pacing/content
+  tests passed **71/71**, web passed **78/78** plus the production build and SQL
+  Server 2022 passed **65/65**. The final full server run passed **750/753**;
+  only the three pre-existing Linux Microsoft-issuer OIDC cases failed with
+  `400 BadRequest` instead of redirect. Final narration fingerprints and the
+  old/new tables are in [VOICE-2-report.md](VOICE-2-report.md);
+  `git diff --check` passed.
+- **Limitations:** the published cross-machine gameplay hash
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`
+  is not reproducible on this Linux host, so this slice records the
+  byte-identical same-machine `fe9c…fcb` proof. The default-off production aside
+  pool was not in the active seed-101 selection path.
+- **Next action:** designer reviews the report's exposure table, top 40,
+  30-minute sample and restored punchlines. Do not commit or push in this slice.
+
 ### VOICE-1 - Diary voice guide and template rewrite (2026-12-09)
 
 - **Status:** Implemented locally and stopped for designer review. No commit or
@@ -573,8 +614,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **VOICE-1 completed locally (2026-12-09):** first-person voice guide, player-visible template audit/rewrite, Handler nudge and settlement pools, UX-2 reconciliation, guardrail tests and narration-only fingerprint refresh are implemented. Full server 752/752, web 69 passed plus 9 expected skips, SQL 65/65, 12/12 frozen outcome fixtures and byte-identical gameplay parity passed. Stopped for designer review with no commit or push. |
-| Active implementation | **None - VOICE-1 is locally verified and stopped for designer review (2026-12-09).** The first-person voice guide, template rewrite, UX-2 reconciliation and narration-only fingerprint refresh are complete. Gameplay/outcome parity and all rules remain frozen; no commit, push, migration or deployment. |
+| Last verified step | **VOICE-2 completed locally (2026-12-09):** exposure-ranked main-feed prose, restored VOICE-1 punches, combat approach/outcome lines, factual economy receipts plus jokes, random 30-minute comparison and expanded presentation guardrails. The visible 24h audit had 0 voice/technical/length violations; 12/12 frozen outcomes, 71/71 focused server, 78/78 web plus build, 65/65 SQL and byte-identical same-machine parity passed. Full server was 750/753 with only three known Linux OIDC issuer cases failing. Stopped for designer review; no commit or push. |
+| Active implementation | **None - VOICE-2 is locally verified and stopped for designer review (2026-12-09).** The main feed now follows the exposure-ranked text contract; gameplay, outcomes, RNG, pacing/routing, rules and frozen outcome evidence remain unchanged. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -593,9 +634,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer reviews VOICE-1. After that review, complete the separate S6-5 review remediation. In parallel, the designer may deploy and run the isolated NARRATOR-SPIKE, score the blind artifacts, and unseal metrics. Runtime NARRATOR-3 remains separately gated by P4 and S6-5; S6-4b must land before any 200/500 claim or wider gameplay access. |
+| Next proposed step | Designer reviews VOICE-2. After that review, complete the separate S6-5 review remediation. In parallel, the designer may deploy and run the isolated NARRATOR-SPIKE, score the blind artifacts, and unseal metrics. Runtime NARRATOR-3 remains separately gated by P4 and S6-5; S6-4b must land before any 200/500 claim or wider gameplay access. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review [VOICE-1-report.md](VOICE-1-report.md), the pacing tradeoff and final authored wording. After designer acceptance, resume the separately active S6-5 review work; NARRATOR-SPIKE remains an independent handoff. Do not commit, push, provision, migrate, call live game data or change the live Gameplay mode from this handoff. |
+| Next action | Review [VOICE-2-report.md](VOICE-2-report.md), especially the exposure table, top 40 and 30-minute before/after sample. Do not commit, push, provision, migrate, call live game data or change the live Gameplay mode from this handoff. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
