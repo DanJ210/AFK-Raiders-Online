@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-narration-v8",
+  "contentVersion": "desperanza-narration-voice1-v1",
   "pools": [
     {
       "id": "survival.downed",
@@ -137,7 +137,11 @@
         "I consider premium panic a billing category.",
         "My dignity is not covered by the warranty.",
         "Nearly Fresh calls this a snack. The wrapper declined to provide a date.",
-        "The Water Ration Desk says hydration improves paperwork posture."
+        "The Water Ration Desk says hydration improves paperwork posture.",
+        "I used the supply. It has earned one optimistic line in the manifest.",
+        "The treatment is complete. My confidence requests a smaller billing envelope.",
+        "I applied the field supply with full respect for its warnings.",
+        "I feel more prepared. The packaging remains emotionally unavailable."
       ]
     },
     {
@@ -187,28 +191,34 @@
     {
       "id": "voice.complete-surveying",
       "lines": [
-        "I'm filing the route notes under optimism with supporting evidence.",
-        "I consider this survey adequate. Adequate is a generous department.",
-        "I'm ready to stop reading the signs and start disputing the implications.",
-        "I'm promoting my reservations to a formal travel advisory."
+        "I filed the route notes under optimism with supporting evidence.",
+        "I consider the survey adequate. Adequate is a generous department.",
+        "I can stop reading the signs and start disputing their implications.",
+        "I give my reservations travel-advisory clearance.",
+        "I mapped the route. My confidence has no approved destination.",
+        "I found two exits and one reason to distrust both."
       ]
     },
     {
       "id": "voice.complete-checking",
       "lines": [
-        "I'm concluding the inspection before the zipper requests counsel.",
+        "I concluded the inspection before the zipper requested counsel.",
         "I consider my baggage relationship functional, pending appeal.",
-        "I'm signing off on the straps. My signature carries no warranty.",
-        "I'm ready to proceed with a reasonable amount of unreasonable confidence."
+        "I signed off on the straps. The signature carries no warranty.",
+        "I can proceed with a reasonable amount of unreasonable confidence.",
+        "I passed the buckles. They remain smug about it.",
+        "I checked my footing and straps; I should keep moving."
       ]
     },
     {
       "id": "voice.complete-rummaging",
       "lines": [
-        "I'm calling this a thorough review of empty-space management.",
-        "I consider my curiosity satisfied. My greed has submitted a dissent.",
-        "I'm leaving the empty fittings off the souvenir manifest.",
-        "I'm filing this under useful directions, questionable priorities."
+        "I completed a thorough review of empty-space management.",
+        "I satisfied my curiosity. My greed submitted a dissent.",
+        "I left the empty fittings off the souvenir manifest.",
+        "I found useful directions and several questionable priorities.",
+        "I accepted the shelves' surrendered dust without ceremony.",
+        "I established one rummaging fact: emptiness is heavily defended."
       ]
     },
     {
@@ -268,35 +278,36 @@
     {
       "id": "voice.robot",
       "lines": [
-        "I'm not arguing with a chassis. I'm lodging a very loud complaint.",
-        "I would like to speak to the machine's warranty department.",
-        "I'm entering strategic denial mode. It's a recognized posture.",
+        "I am not arguing with a chassis. I am lodging a very loud complaint.",
+        "I would like to speak to the unit's warranty department.",
+        "I entered strategic denial mode. It is a recognized posture.",
         "I consider confidence a defense strategy with disappointing peer review.",
-        "I'm requesting that this be classified as a workplace disagreement.",
-        "I'm reserving my dignity for the performance review.",
-        "A.R.C. means Aggressively Roaming Chassis. I am hoping the aggression has office hours.",
-        "That A.R.C. chassis has the confidence of a machine with no supervisor.",
-        "I would appeal to the chassis. It appears to be the entire department.",
+        "I requested that this become a workplace disagreement.",
+        "I am reserving dignity for the maintenance review.",
+        "That A.R.C. unit has no supervisor and behaves accordingly.",
+        "The chassis has the confidence of a machine with lifetime tenure.",
+        "I would appeal to the unit. It appears to be the entire department.",
         "That warning tone sounds like a disciplinary meeting with wheels.",
-        "We both have a maintenance schedule. Only one of us brought tools."
+        "We both have maintenance schedules. Only one of us brought tools.",
+        "The A.R.C. unit denied my complaint by moving faster."
       ]
     },
     {
       "id": "voice.exit",
       "lines": [
-        "I'm ready for Desperanza. My dignity can take the next shuttle.",
-        "I consider leaving a tactical investment in future rummaging.",
-        "I'm making small talk with the timer. Strictly professional small talk.",
-        "I consider boarding priority worth precisely none of my remaining dignity.",
-        "I'm keeping my panic optional and my paperwork accessible.",
-        "I'm rating this exit strategy above the alternative.",
-        "The Exit Strategy Booth charges extra for maps that acknowledge distance.",
+        "I am ready for Desperanza. My dignity can take the next shuttle.",
+        "I consider leaving an investment in future rummaging.",
+        "I am making small talk with the Extraction clock. Strictly professional.",
+        "Boarding priority is worth none of my remaining dignity.",
+        "I keep my panic optional and my paperwork accessible.",
+        "I rate this exit strategy above the alternative.",
+        "The Exit Strategy Booth calls every scribble a route. Mine qualifies through confidence.",
         "The platform is a meeting place for me and a deadline.",
         "Departure windows are punctual in the way paperwork is punctual.",
-        "My extraction plan was written on a receipt. The return policy is missing.",
-        "I will board when ready. My dignity will require separate transport.",
-        "The Hatch Authority calls it a departure. My knees call it a negotiation.",
-        "The Exit Strategy Booth uses nearby as a unit of distance."
+        "My Extraction plan is written on a receipt. The return policy is missing.",
+        "I will board when ready. My dignity needs separate transport.",
+        "Hatch Authority calls it departure. My knees call it negotiation.",
+        "The Exit Strategy Booth says nearby. My boots have filed an appeal."
       ]
     },
     {
@@ -308,7 +319,12 @@
         "I'm emotionally invested in the phrase 'could be useful'.",
         "I prefer to call it inventory ambition.",
         "I'm budgeting for regret. It's a renewable resource.",
-        "I consider hoarding a form of long-term strategic planning."
+        "I consider hoarding a form of long-term strategic planning.",
+        "I can call that future infrastructure without a straight face.",
+        "The Backpack has room in the category marked possible.",
+        "I refuse to waste a useful object before its destiny files paperwork.",
+        "I keep the option open. Options have been underrepresented in my inventory.",
+        "One day this will solve a problem. I have reserved that day."
       ]
     },
     {
@@ -319,7 +335,13 @@
         "I am applying confidence at a range best measured in apologies.",
         "My tactical reserve consists of forward momentum and one bandage.",
         "I heard a problem. It appears to have volunteered for a meeting.",
-        "I am keeping my shield charged and my argument louder."
+        "I am keeping my shield charged and my argument louder.",
+        "I met the complication at conversational volume plus confidence.",
+        "The obstacle can revise its position after one more glance at me.",
+        "I choose the direct route. Subtlety is still packing.",
+        "I have enough confidence for both sides of this argument.",
+        "The plan is forward, with apologies available later.",
+        "I am bringing momentum. The details may follow."
       ]
     },
     {
@@ -330,7 +352,13 @@
         "I have a tool for this. The tool is currently evaluating me.",
         "The equipment is ready. Its instructions remain theoretical.",
         "I am optimizing the plan around the device I brought by mistake.",
-        "Every spare component is essential once the correct component is known."
+        "Every spare component is essential once the correct component is known.",
+        "I assigned the spare component to a plausible role.",
+        "The device has three settings. I respect one of them.",
+        "I am ready to diagnose the problem after the machine stops volunteering.",
+        "The adapter fits something. That is sufficient evidence for phase one.",
+        "I can explain the tool's purpose once it chooses a problem.",
+        "I brought a spare wire. Its confidence is currently transferable."
       ]
     },
     {
@@ -429,41 +457,261 @@
     {
       "id": "hub.activities",
       "lines": [
-        "Ran a gear check. Everything is technically present. Confidence: borderline.",
-        "Spilled synth-coffee on my boots. The boots took it personally.",
-        "Sat on a cot. The springs made a noise that sounded like judgment.",
-        "Mission terminal displayed an error message: 'No.'",
-        "Took a recovery nap on a cot in Desperanza. Dreamed about crates. Woke up reaching for one.",
-        "Gave themselves a pep talk in the locker-room mirror. Rat Rating momentarily irrelevant.",
-        "Studied the Tube Routes map. The dotted line appears to represent administrative confidence.",
-        "Watched Hydroponic Arguments debate lettuce custody. The lettuce declined to testify.",
-        "Visited the Water Ration Desk to practice heroic sipping. No water changed ownership.",
-        "Hatch Authority stamped the waiting form WAITING. Progress remains mostly ink."
+        "I ran a gear check. Everything is technically present; confidence remains borderline.",
+        "I spilled synth-coffee on my boots. The boots took it personally.",
+        "I sat on a cot. The springs made one noise of professional judgment.",
+        "The mission terminal displayed one error: no.",
+        "I took a recovery nap and dreamed about crates. I woke already reaching.",
+        "I gave my locker-room mirror a pep talk. The mirror remained unconvinced.",
+        "I studied the Tube Routes map. The dotted line means administrative confidence.",
+        "I watched Hydroponic Arguments debate lettuce custody. The lettuce declined testimony.",
+        "I practiced heroic sipping at the Water Ration Desk. No water changed hands.",
+        "Hatch Authority stamped WAITING on my form. Progress remains mostly ink.",
+        "I counted the pod seats. The missing one had the best reviews.",
+        "I inspected the departure board. It denied any personal connection to departures."
       ]
     },
     {
       "id": "hub.errand-recover",
       "lines": [
-        "Sat on the Security Stamp Maze bench for a minute, breathing until the hands agreed to stop shaking.",
-        "Drank one regulation cup from the Water Ration Desk. Counted limbs. Total unchanged. Morale: cautiously stamped.",
-        "Leaned against the tube-pod wall until the floor stopped behaving like a raid. Paperwork can wait one minute.",
-        "Took a minute on a ComfortCo cot. It failed politely, which felt supportive."
+        "I sat on the Security Stamp Maze bench until my hands stopped shaking.",
+        "I drank a regulation cup. My limbs and morale remain unchanged.",
+        "I leaned on the tube-pod wall until the floor stopped feeling like a raid.",
+        "I took a minute on a ComfortCo cot. It failed politely.",
+        "I counted my breaths and my spare straps. Both passed inspection.",
+        "I let the Water Ration Desk witness my recovery without commentary."
       ]
     },
     {
       "id": "hub.errand-rest-canteen",
       "lines": [
-        "Settled into the Last Call Canteen with synth-coffee and a strong opinion about crates.",
-        "Claimed a stool at the Last Call Canteen. The stool has seen worse raids and says so.",
-        "Last Call Canteen gossip: someone swears the tubes are improving. Nobody makes eye contact."
+        "I settled into Last Call Canteen with synth-coffee and an opinion about crates.",
+        "I claimed a Canteen stool. It has seen worse raids and says so.",
+        "Last Call Canteen says the tubes are improving. Nobody makes eye contact.",
+        "I rested beside the synth-coffee machine while it rehearsed disappointment.",
+        "My Canteen cup is warm enough to be called infrastructure.",
+        "I finished resting before the stool requested an assessment."
       ]
     },
     {
       "id": "hub.errand-rest-outpost",
       "lines": [
-        "Walked up to the Hatch Outpost to watch the tube board and pretend it is a plan.",
-        "Resting at the Hatch Outpost. The Exit Strategy Booth map is upside down; confidence remains upright.",
-        "Parked at the Hatch Outpost bench. Hatch Authority stamps the air occasionally for practice."
+        "I watched the tube board at Hatch Outpost and pretended it was a plan.",
+        "The Exit Strategy Booth map is upside down; my confidence remains upright.",
+        "I parked at Hatch Outpost. Hatch Authority is practicing stamps nearby.",
+        "I let the pod board cycle through departures nobody ordered.",
+        "The outpost bench accepted me without a witness.",
+        "I finished resting at Hatch Outpost. The gate remains administratively ready."
+      ]
+    },
+    {
+      "id": "voice.handler-calm",
+      "lines": [
+        "The Handler says calm. I lower my voice and inspect the nearest exit.",
+        "A calm voice in my ear. I will pretend survival was my idea.",
+        "Calm arrived by Signal. My backpack objected before I could.",
+        "The Handler wants me steady. I have promoted panic to an advisory role."
+      ]
+    },
+    {
+      "id": "voice.handler-pressure",
+      "lines": [
+        "The Handler says push. My backpack has already volunteered.",
+        "Pressure in my ear. The next valuable find suddenly looks professional.",
+        "The Handler reminded me there is Backpack space. I heard a challenge.",
+        "That nudge is encouraging greed with a respectable name."
+      ]
+    },
+    {
+      "id": "voice.handler-ready-up",
+      "lines": [
+        "Ready Up reached me. Desperanza can finish stamping without an audience.",
+        "The Handler cleared the throat of my ear. I start for departure.",
+        "I was enjoying the wait. The Handler has removed that possibility.",
+        "Ready Up means I leave now. My errands have submitted a protest."
+      ]
+    },
+    {
+      "id": "voice.handler-call-extract",
+      "lines": [
+        "The Handler called Extraction. I start leaving before the Backpack forms a committee.",
+        "A vehicle request came in. I reserve my applause until boarding.",
+        "The Handler wants the ride. For once, the route and I agree.",
+        "Call Extract arrived. I look for the platform instead of another crate."
+      ]
+    },
+    {
+      "id": "voice.handler-depart",
+      "lines": [
+        "Departure confirmed. I board before the vehicle develops paperwork.",
+        "The Handler says go. I put both feet in the Extraction shuttle.",
+        "Boarding now. My hesitation was not approved for transit.",
+        "I am leaving with the backpack and without another opinion poll."
+      ]
+    },
+    {
+      "id": "voice.handler-spend",
+      "lines": [
+        "The Handler says spend. I loosen the wallet, not my standards.",
+        "Spend reached me. The reserve has been invited to reconsider.",
+        "The Handler recommends commerce. I hear cautious approval and expensive possibilities.",
+        "I will spend more freely, assuming the Gear Weirdos say something useful."
+      ]
+    },
+    {
+      "id": "voice.handler-save",
+      "lines": [
+        "The Handler says save. The wallet returns to defensive posture.",
+        "Save reached me. My Credits have stopped making eye contact.",
+        "I will keep a stronger reserve. The backpack has requested an appeal.",
+        "The Handler likes savings. I can respect money that stays nearby."
+      ]
+    },
+    {
+      "id": "settlement.extracted",
+      "lines": [
+        "I brought the Backpack home. It now outranks most of my safety reports.",
+        "Extraction complete. The shuttle performed adequately after I fixed the arrival.",
+        "I made it to Desperanza. The haul can begin its paperwork.",
+        "The Backpack survived Extraction. My dignity followed under separate transport.",
+        "I extracted with the goods and a newly promoted exit policy.",
+        "The ride was late, the haul was early, and I am calling that balanced.",
+        "I returned carrying evidence that the plan was almost sensible.",
+        "My cargo reached the Stash. Its stories are immediately exaggerated.",
+        "I got home with the haul and both boots in the same general era.",
+        "Extraction worked. I have added leaving earlier to the list of future ideas.",
+        "Desperanza is counting the cargo. I am counting the doors behind me.",
+        "I came home richer and only administratively exhausted."
+      ]
+    },
+    {
+      "id": "settlement.knocked-out",
+      "lines": [
+        "I was Knocked out. The floor has submitted a surprisingly strong after-action report.",
+        "Medbay returned me. The Backpack and I are discussing accountability.",
+        "I lost the raid, not the lesson, though the lesson is currently upside down.",
+        "Knocked out again; Desperanza has added me to a loyalty program.",
+        "I woke in recovery with no haul and one improved opinion about exits.",
+        "The raid ended on the floor. I will claim a strategic viewing position.",
+        "I was Knocked out, which confirms the warning signs were not decorative.",
+        "Recovery stamped me ALIVE ENOUGH. I accept the limited warranty.",
+        "My return was medically impressive and otherwise underreviewed.",
+        "The medbay found me before dignity did. Search efforts continue separately.",
+        "I survived the knockout. The Backpack declined to attend recovery.",
+        "Back in Desperanza, I have promoted caution from concept to possibility."
+      ]
+    },
+    {
+      "id": "voice.arrival",
+      "lines": [
+        "I arrived. The exits may begin presenting their cases.",
+        "I am at the location. The map has been notified.",
+        "I made the arrival without improving the architecture.",
+        "The destination and I now share one complicated relationship.",
+        "I reached the area. My boots accept partial credit.",
+        "I arrived before confidence. It promised to catch up.",
+        "The route ended here. My reservations found a bench.",
+        "I am on site, which sounds more official than I feel.",
+        "The place is real. My approval is still provisional.",
+        "I arrived with the map and one less useful certainty.",
+        "The destination looks occupied by itself. I will proceed politely.",
+        "I reached the agreed area. Nobody checked who agreed."
+      ]
+    },
+    {
+      "id": "voice.admission",
+      "lines": [
+        "I am leaving Desperanza. The paperwork can follow at a safe distance.",
+        "Departure is approved. My confidence is still under review.",
+        "I join the departure line with one Backpack and several reservations.",
+        "The pod has accepted me. Gravity has accepted the rest.",
+        "I step toward the Entry Tunnel. My boots understand the schedule.",
+        "I am admitted to the next raid. Desperanza releases me on conditions.",
+        "The gate opened. I interpret that as institutional optimism.",
+        "I leave the Hub with a sensible plan and worse timing.",
+        "I have been cleared for departure. The route has not cleared anything.",
+        "I take my place in the departure line. It seems overstaffed.",
+        "The admission stamp is dry. My judgment remains theoretical.",
+        "I begin the raid cycle. My errands are now someone else's problem."
+      ]
+    },
+    {
+      "id": "voice.packing",
+      "lines": [
+        "The Backpack is considering its cargo capacity philosophically.",
+        "I pack the item while the straps negotiate load limits.",
+        "I am making room. The room has requested specifications.",
+        "The Backpack accepts the load with audible reservations.",
+        "I pack carefully, preserving both cargo and plausible deniability.",
+        "The next item joins the manifest before the zipper reviews it.",
+        "I adjust the load. My future posture submits a protest.",
+        "Packing turns inventory into a structural debate.",
+        "I place the cargo inside and call that logistics.",
+        "The Backpack gets heavier. My explanation gets lighter.",
+        "I close the packing stage before the straps open a meeting.",
+        "The load is arranged. Gravity has received no invitation."
+      ]
+    },
+    {
+      "id": "voice.exit-decision",
+      "lines": [
+        "I consider Extraction. The Backpack is preparing its argument.",
+        "The exit question has my attention and my least useful confidence.",
+        "I weigh leaving against the next crate. The scale is unlicensed.",
+        "I give the route out one serious review.",
+        "Extraction is on the table. The table is crowded.",
+        "The next decision belongs to leaving, loot and stubborn math."
+      ]
+    },
+    {
+      "id": "voice.shared-exit",
+      "lines": [
+        "The shared Extraction plan exists. I keep my own boots informed.",
+        "A vehicle is part of the plan. My boarding opinion remains personal.",
+        "I approach the shared Extraction. The queue has no known author.",
+        "The ride is becoming real. So are the scheduling concerns.",
+        "I treat shared Extraction as transportation with witnesses.",
+        "The vehicle request is in. I save my applause for boarding.",
+        "I join the Extraction process without inventing extra passengers.",
+        "The platform is busy. I bring one Backpack and no guarantees.",
+        "Shared departure is underway. My dignity travels separately.",
+        "I watch the Extraction plan. It has several committed feet now.",
+        "The vehicle and I are on compatible schedules for once.",
+        "I keep moving toward the shared ride. The fine print can jog."
+      ]
+    },
+    {
+      "id": "voice.robot-aftermath",
+      "lines": [
+        "The A.R.C. unit is no longer part of my immediate argument.",
+        "I survived the chassis meeting. Minutes will be distributed later.",
+        "The fight is over. My complaint remains open.",
+        "The machine encounter concluded. I retain several unhelpful insights.",
+        "I leave the aftermath with a more respectful opinion of treads.",
+        "That A.R.C. unit has exited my priority queue.",
+        "The encounter closed before my final speech.",
+        "I step away from the chassis outcome. My tools request leave.",
+        "The unit and I concluded business at different levels of dignity.",
+        "I file the robot aftermath under resolved, mostly.",
+        "The argument with the A.R.C. unit has stopped generating replies.",
+        "I survived another machine department. The performance review can wait."
+      ]
+    },
+    {
+      "id": "voice.returned-home",
+      "lines": [
+        "I am back in Desperanza. The Stash can begin its paperwork.",
+        "I returned home with the secured cargo still officially mine.",
+        "Desperanza has me again. The Backpack has reached a conclusion.",
+        "I made it home. The route can stop taking credit now.",
+        "The Stash doors opened. My return has become evidence.",
+        "I am back with the haul; dignity may arrive in a second trip.",
+        "Desperanza accepted the return without asking for a happier version.",
+        "I reached home. The Backpack and I will compare statements later.",
+        "The return is complete. My boots request a smaller audience.",
+        "I have crossed back under Desperanza. The cargo has come with me.",
+        "I returned in one recognized body shape and several administrative pieces.",
+        "The raid is behind me. Home has resumed its usual paperwork."
       ]
     }
   ],
@@ -578,47 +826,47 @@
     },
     {
       "id": "diary.handler-calm",
-      "text": "The Handler sent a Calm Signal. The Raider pauses and becomes more willing to leave."
+      "text": "The Handler sent calm. I inspect the nearest exit and call it restraint."
     },
     {
       "id": "diary.handler-pressure",
-      "text": "The Handler sent a Pressure Signal. The Raider remembers the backpack and leans back toward risk."
+      "text": "The Handler sent pressure. I inspect the Backpack and call that permission."
     },
     {
       "id": "diary.handler-call-extract",
-      "text": "The Handler called extraction. The Raider acknowledges the ride request and keeps the clock in view."
+      "text": "The Handler called Extraction. I start for the platform without another speech."
     },
     {
       "id": "diary.handler-depart",
-      "text": "The Handler confirmed departure. The Raider boards instead of conducting another opinion poll."
+      "text": "The Handler confirmed departure. I board instead of polling the Backpack."
     },
     {
       "id": "diary.handler-ready-up",
-      "text": "The Handler sent Ready Up. The Raider begins leaving Desperanza with no further ceremony."
+      "text": "The Handler sent Ready Up. I start leaving Desperanza immediately."
     },
     {
       "id": "diary.handler-spend",
-      "text": "The Handler nudged Spend. The Raider marks the reserve for one less cautious trade."
+      "text": "The Handler suggested spend. I loosen my wallet's committee."
     },
     {
       "id": "diary.handler-spend-applied",
-      "text": "The Spend nudge landed at the next economy stop. The Raider loosened the reserve by twenty points."
+      "text": "The Handler's Spend advice took hold. I made the next trade less cautious."
     },
     {
       "id": "diary.handler-save",
-      "text": "The Handler nudged Save. The Raider keeps one hand on the reserve for the next decision."
+      "text": "The Handler suggested save. My Credits return to defensive posture."
     },
     {
       "id": "diary.handler-save-applied",
-      "text": "The Save nudge landed at the next economy stop. The Raider tightened the reserve by twenty points."
+      "text": "The Handler's Save advice took hold. I guarded the reserve at the next trade."
     },
     {
       "id": "diary.handler-economy-expired",
-      "text": "The economy nudge expired before a decision. The Signal was returned, and the Raider carried on."
+      "text": "The economy nudge expired before a decision. My Signal came back with no comments."
     },
     {
       "id": "diary.handler-economy-rejected",
-      "text": "The {0} nudge did not pass Signal validation. The Raider carried on under the existing plan."
+      "text": "The {0} nudge did not clear Signal checks. I kept the existing plan."
     },
     {
       "id": "narrator.autonomous-duty-is-enabled-the",
@@ -638,7 +886,7 @@
     },
     {
       "id": "narrator.reports-event-at",
-      "text": "{0} reports event: {1} at {2}."
+      "text": "At {2}, I, {0}, recorded {1}. The paperwork found this acceptable."
     },
     {
       "id": "narrator.recovered",
@@ -658,7 +906,7 @@
     },
     {
       "id": "narrator.contest-a-hoarder-contests-the",
-      "text": "Contest: {0}. A hoarder contests the salvage. Score = greed + aptitude * 3 + initiative - backpack value / 5 (integer division). Highest score wins; exact ties use stable identity order, never request arrival."
+      "text": "I contested the salvage. The committed scoring rules chose the recipient: {0}."
     },
     {
       "id": "narrator.search-resolved-at",
@@ -994,43 +1242,43 @@
     },
     {
       "id": "hub.economy-sold-out",
-      "text": "The {0} was already gone at the counter. The Raider left without buying it; the shelf has been notified."
+      "text": "The {0} was gone at the counter. I left without buying it."
     },
     {
       "id": "hub.economy-substitute",
-      "text": "The {0} was gone, so the Raider bought {1} at the {2} instead. The receipt calls this adaptation."
+      "text": "The {0} was gone, so I bought {1} at {2}. The receipt calls that adaptation."
     },
     {
       "id": "hub.economy-found-weapon",
-      "text": "Recovered {0} from the field. It is now owned equipment, not stash salvage."
+      "text": "I recovered {0} from the field. It is now equipped property, not Stash salvage."
     },
     {
       "id": "hub.economy-shield-bought",
-      "text": "Bought the {0} ({1}) at the Gear Weirdos shield desk for {2} coins. Balance: {3}."
+      "text": "I bought the {0} ({1}) at Gear Weirdos for {2} cr. Balance: {3} cr."
     },
     {
       "id": "hub.economy-shield-emergency",
-      "text": "Bought the {0} as an emergency shield at the Gear Weirdos shield desk for {1} coins, dipping into the reserve rather than deploying bare. Balance: {2}."
+      "text": "I bought the {0} for {1} cr as an emergency shield. Balance: {2} cr."
     },
     {
       "id": "hub.economy-shield-upgraded",
-      "text": "Upgraded to the {0} ({1}) at the Gear Weirdos shield desk for {2} coins and left the old {3} on the counter. The Gear Weirdos called it 'mostly theoretical, emotionally proven.' Balance: {4}."
+      "text": "I upgraded to {0} ({1}) for {2} cr and left {3} behind. Balance: {4} cr."
     },
     {
       "id": "hub.economy-shield-repaired",
-      "text": "Patched {1} points into the {0} at the Gear Weirdos shield desk for {2} coins ({3}/100 integrity). Balance: {4}."
+      "text": "I restored {1} Condition to the {0} for {2} cr. Gear Condition: {3}/100; balance: {4} cr."
     },
     {
       "id": "hub.economy-shield-unaffordable",
-      "text": "A replacement {1} was {0} coins out of reach. The Raider deployed unshielded and called it aerodynamic."
+      "text": "A {1} was {0} cr beyond my reserve. I deployed without a shield."
     },
     {
       "id": "hub.economy-weapon-liquidated",
-      "text": "{0} ({1}/{2} durability) was liquidated from owned overflow at {3}% of catalog value {4} for {5} coins. Owned stock: {6}; balance: {7}. The inventory cap calls that a promotion to liquid asset."
+      "text": "I liquidated excess {0} ({1}/{2} Condition) at {3}% of {4} cr Value for {5} cr. Owned stock: {6}; balance: {7} cr."
     },
     {
       "id": "hub.shield-lost",
-      "text": "Lost the equipped {0} on raid defeat. Admission will not issue another."
+      "text": "I lost the equipped {0} when the raid ended. No replacement appeared."
     }
   ],
   "enrichmentEventKinds": [

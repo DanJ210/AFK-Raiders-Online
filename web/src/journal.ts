@@ -85,7 +85,7 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
   const marker = '\nRaider: '
   const asideIndex = event.text.lastIndexOf(marker)
   const facts = asideIndex < 0 ? event.text : event.text.slice(0, asideIndex)
-  const aside = asideIndex < 0 ? '' : event.text.slice(asideIndex)
+  const aside = asideIndex < 0 ? '' : event.text.slice(asideIndex + marker.length)
   let main = facts
   if (event.kind === 'PersonalityChanged') {
     const delta = facts.match(/^(.+): Greed -?\d+ -> -?\d+; Mood -?\d+ -> -?\d+; resilience -?\d+\.$/)
@@ -102,6 +102,6 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
     main = facts.replace(/ \(\d+s\)/, '')
   }
   main = main.replace(/(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*/g, '$1')
-  main += aside
+  if (aside) main += `\n${aside}`
   return { main, record: event.text, changed: main !== event.text }
 }
