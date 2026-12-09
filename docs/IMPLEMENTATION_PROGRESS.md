@@ -4,6 +4,34 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-08
 
+### UX-2 - Information design for the five-tab Handler console (2026-12-09)
+
+- **Status:** Design complete on `ux-2-information-design`; no application
+  code, gameplay, rules, persistence, API, build or deployment work is
+  authorized. Stopped for designer review.
+- **Bounded scope:** audit every current/received client field; define the
+  player question, ordered content, wording and visual system for Handler,
+  Diary, Raider, Gear and Records; specify help, privacy-safe data gaps and
+  follow-up UX slices; provide 390px static mockups and captured screenshots.
+- **Frozen:** gameplay, rules version, parity SHA, ledger/settlement, identity,
+  ownership, extraction/KO/pocket semantics and autonomous Raider economy. The
+  design may label existing committed facts but must not expose future RNG
+  state, exact roll chances or hidden opponent/simulation values.
+- **Prerequisite verified:** UX-1 is merged on `main` and supplies the five-tab
+  structure, one Diary, pinned stats, `Now` strip and durable cursor replay.
+- **Implementation boundary:** UX-2 is a design document only. Any DTO or
+  content gap is proposed as presentation-only or simulation-state work; no
+  gap is silently implemented in this slice.
+- **Verification:** the five direct-open 390px HTML mockups render without
+  horizontal overflow; all interactive help/navigation examples meet the
+  44px target; palette contrast is at least 6.8:1 on the darkest panel.
+  [UX-2-information-design.md](UX-2-information-design.md) contains the audit,
+  screen specs, glossary, help copy, visual system, data gaps and 2-4 proposed
+  follow-up slices. `git diff --check` remains the required completion check.
+- **Next action:** designer answers the questions at the top of the design
+  document, then separately authorizes the first implementation slice. No
+  commit, push, application edit or deployment is part of this design stop.
+
 ### UX-1 - Follow the Raider redesign (2026-12-08)
 
 - **Status:** Implemented on PR #18 and stopped for designer review;

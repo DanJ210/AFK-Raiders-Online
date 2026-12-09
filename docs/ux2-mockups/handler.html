@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>UX-2 mockup — Handler</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="phone">
+    <header class="brandbar">
+      <div class="brand"><span class="brand-mark">AR</span> AFK RAIDERS</div>
+      <span class="live">Live</span>
+    </header>
+
+    <section class="pinned" aria-label="Raider at a glance">
+      <div class="stat"><span class="stat-label">Condition</span><strong class="stat-value">68 · Wobbly</strong><span class="microbar"><i style="width:68%"></i></span></div>
+      <div class="stat"><span class="stat-label">Signal</span><strong class="stat-value">6/9</strong><span class="microbar"><i style="width:67%;background:var(--action)"></i></span></div>
+      <div class="stat"><span class="stat-label">Backpack</span><strong class="stat-value">3/6</strong><span class="microbar"><i style="width:50%;background:var(--valuable)"></i></span></div>
+      <div class="stat"><span class="stat-label">Credits</span><strong class="stat-value">1,240 cr</strong></div>
+    </section>
+
+    <section class="now" aria-label="Current activity">
+      <p class="eyebrow">Now</p>
+      <p class="now-copy">Sneaking past a very confident Tick at Market.</p>
+      <div class="progress-row"><span class="progress"><i style="width:62%"></i></span><small>Market pass · 2 min</small></div>
+    </section>
+
+    <header class="page-heading">
+      <div><h1>Handler</h1><p>What can you do right now, and why?</p></div>
+      <details class="help"><summary>?</summary><p>Signal is your limited radio budget. It spends only when the server accepts an action.</p></details>
+    </header>
+
+    <section class="content">
+      <article class="card">
+        <p class="eyebrow">Available now</p>
+        <h2>Signal 6/9</h2>
+        <p class="sub">+1 per hour. The Raider keeps moving whether the Handler is here or not.</p>
+      </article>
+
+      <article class="action-card">
+        <h3>Calm</h3><span class="cost">1 Signal</span>
+        <p>Tell the Raider that survival is also a kind of haul.</p>
+        <span class="state">Available · may become more willing to leave.</span>
+      </article>
+
+      <article class="action-card">
+        <h3>Pressure</h3><span class="cost">1 Signal</span>
+        <p>Remind the Raider that the backpack still has unused space.</p>
+        <span class="state">Available · may press for another worthwhile find.</span>
+      </article>
+
+      <article class="action-card">
+        <h3>Call Extract</h3><span class="cost">3 Signal</span>
+        <p>Send a vehicle request and protect the haul already in hand.</p>
+        <span class="state">Available · the Raider will stop and head to the platform.</span>
+      </article>
+
+      <article class="action-card">
+        <h3>Spend</h3><span class="cost">3 Signal</span>
+        <p>Nudge the next economy decision toward useful gear.</p>
+        <span class="state unavailable">Queued only if no other Spend/Save nudge is pending.</span>
+      </article>
+
+      <article class="action-card">
+        <h3>Ready Up</h3><span class="cost">2 Signal</span>
+        <p>Skip the remaining Desperanza errand and rejoin the departure line.</p>
+        <span class="state unavailable">Only available at Desperanza.</span>
+      </article>
+    </section>
+
+    <nav class="nav" aria-label="Mockup navigation">
+      <a class="active" href="handler.html"><span><span class="nav-icon">⚡</span>Handler</span></a>
+      <a href="diary.html"><span><span class="nav-icon">●</span>Diary</span></a>
+      <a href="raider.html"><span><span class="nav-icon">◆</span>Raider</span></a>
+      <a href="gear.html"><span><span class="nav-icon">▤</span>Gear</span></a>
+      <a href="records.html"><span><span class="nav-icon">▥</span>Records</span></a>
+    </nav>
+  </main>
+</body>
+</html>
