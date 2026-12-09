@@ -24,6 +24,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [DIARY_PACING_P1P2_REPORT.md](DIARY_PACING_P1P2_REPORT.md) | P1/P2 implementation, default-off pacing/thread contracts, 24-hour measurement, frozen-outcome identity, mobile check, and designer-review target gaps. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_P1P2_REPORT.md) |
 | [DIARY_PACING_P3_REPORT.md](DIARY_PACING_P3_REPORT.md) | P3 event-tier diagnosis/routing, complete Hub-thread coverage, bounded pacing retune, 24-hour metrics, and remaining volume/repetition review blockers. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/DIARY_PACING_P3_REPORT.md) |
 | [UX-1-report.md](UX-1-report.md) | Follow-the-Raider unified diary, Godville-style pacing, five-tab shell, 24-hour measurements, responsive screenshots and designer-review gates. | Local, uncommitted |
+| [UX-2-information-design.md](UX-2-information-design.md) | Information architecture, wording, screen specifications, help, visual system, data gaps and 390px mockups for the five-tab console. | Design only; review pending |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
 | [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
@@ -88,6 +89,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P1P2_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P3_REPORT.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/UX-2-information-design.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6_DECISION_PACK.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6-1-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-0-baseline.md

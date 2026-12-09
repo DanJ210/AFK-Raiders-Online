@@ -316,7 +316,7 @@ public sealed class OidcIdentityTests
         var coordinator = factory.Services.GetRequiredService<RaidCoordinator>();
         var firstToken = coordinator.GetIdentityAccessToken(firstAccountId!, 0);
         var privateText = "FIRST_ACCOUNT_PRIVATE_ONLY";
-        coordinator.AppraiseItem(firstToken, privateText);
+        coordinator.ExecuteSupportAction(firstToken, new(privateText, "Spend"));
 
         var first = await firstClient.GetFromJsonAsync<JsonElement>(
             "/api/dev/handler/comms?sinceSequence=0&limit=200");
@@ -324,11 +324,11 @@ public sealed class OidcIdentityTests
             "/api/dev/handler/comms?sinceSequence=0&limit=200");
 
         Assert.Contains(first.GetProperty("entries").EnumerateArray()
-            .Select(entry => entry.GetProperty("text").GetString() ?? string.Empty),
-            text => text.Contains(privateText, StringComparison.Ordinal));
+            .Select(entry => entry.GetProperty("sourceEventId").GetString() ?? string.Empty),
+            source => source.Contains(privateText, StringComparison.Ordinal));
         Assert.DoesNotContain(second.GetProperty("entries").EnumerateArray()
-            .Select(entry => entry.GetProperty("text").GetString() ?? string.Empty),
-            text => text.Contains(privateText, StringComparison.Ordinal));
+            .Select(entry => entry.GetProperty("sourceEventId").GetString() ?? string.Empty),
+            source => source.Contains(privateText, StringComparison.Ordinal));
         Assert.DoesNotContain(
             second.GetProperty("entries").EnumerateArray(),
             entry => entry.GetProperty("text").GetString()?
