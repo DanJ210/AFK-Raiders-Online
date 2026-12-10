@@ -225,8 +225,8 @@ After UX-1b:
 | Current fact | Main Diary treatment |
 |---|---|
 | `KnockedOut`, `HiddenPocketSalvaged`, `Extracted`, rare `ItemAllocated` (>=150 cr), `FoundWeapon`, Handler result | Immediate; material fact is not suppressed by an aside-repeat guard. |
-| `Downed`, robot defeat/escape, `SearchCompleted`, `EncounterResolved`, raid admission | Fast; waits for at least 30 seconds after the previous visible row. |
-| Search start, travel, nonreward activity, extraction start, ordinary supply use and normal asides | Normal 90-150-second slots, weighted and repeat-checked. |
+| `Downed`, robot defeat/escape, raid admission | Fast; waits for at least 30 seconds after the previous visible row. |
+| Search start/outcome (`SearchCompleted`, `EncounterResolved`), travel, nonreward activity, extraction start, ordinary supply use and normal asides | Normal 90-150-second slots, weighted and repeat-checked. |
 | Same-thread facts inside 45 seconds | Merged into one visible row while every source fact remains in Details. |
 | `RobotRound`, ordinary `ItemAllocated`, `ConditionImpact`, `HazardWarning`, `PersonalityChanged` below threshold | Thread/detail data, not normally a standalone Diary row. |
 | `Extracted` and `ReturnedHome` at settlement | The player normally sees the compact `ReturnedHome` result, not a separate visible `Extracted` row. |
