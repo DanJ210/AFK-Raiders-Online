@@ -35,6 +35,52 @@ Last updated: 2026-12-10
   hook are active. Start the next product slice from the current authoritative
   Agent handoff checkpoint; this tooling entry does not prescribe UX-3 work.
 
+### UX-3 - Core comprehension (2026-12-10)
+
+- **Status:** Implemented locally and stopped for designer review. No commit,
+  push or deployment occurred.
+- **Bounded scope:** restore committed loot and shared-outcome rows to the
+  visible Diary, then add presentation-only top-bar, Now, in-raid loadout,
+  Handler availability, Diary category/result and help projections to the
+  existing five-tab console. Build the supplied 390 px / desktop visual basics
+  and stop for designer review.
+- **Prerequisites verified:** UX-1b is the active Diary pacing baseline,
+  UX-2 supplies the frozen information design, and VOICE-1/2 supply
+  first-person authored copy plus the 12 Extraction and 12 Knocked-out
+  settlement lines. Existing raid, journal, equipment, Signal, action-receipt
+  and settlement data cover every requested projection.
+- **Frozen:** gameplay, RNG, settlement, Signal costs, ownership, rules version
+  `desperanza-bal-4-arm3-econ3b-v1` and the same-machine parity baseline
+  `fe9c19c439ae95b4ae3bec8568acceea78d01257b2fce3117055b89670f57fcb`.
+  Weapon wear remains once per raid. All new DTOs are read-only projections
+  of committed state; no cooldown or other simulation state is added.
+- **Unresolved decisions:** none under the supplied designer rulings. If a
+  requested surface proves to require unavailable settlement or simulation
+  state, omit it explicitly as a data gap rather than inventing state.
+- **Implemented:** result-bearing searches and shared outcomes now merge into
+  visible Diary rows ahead of starts/filler; the pinned top bar, labeled `Now`
+  strip, in-raid loadout, Handler availability/action receipts, Diary category
+  marks/sync states and inline settlement cards are wired to committed state.
+  Old journal rows derive display categories and the latest result is
+  reattached on reconnect.
+- **Verification (2026-12-10):** seed-101 now measures **651** rows/day,
+  **27.08/hour**, **105 s** median gap, **13.69%** sub-45-second gaps,
+  **345 s** active-raid silence, **6** personality rows/day and zero
+  standalone `Arrived` rows. Filler fell 178 to 59/day with zero repeats in the
+  previous 50 and zero back-to-back filler; search outcomes rose 6 to 58 and
+  encounter outcomes 0 to 49. Full server evidence passed **775/775**; the
+  final presentation-routing recheck passed **46/46**. Web passed **79** with
+  9 expected skips plus production build. Clean `HEAD` and UX-3 parity reports
+  are byte-identical at
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+  Narration fingerprints are unchanged. Browser checks at 360/390 px had no
+  overflow, sub-44 px targets or forbidden player-DOM terms. `git diff --check`
+  passed. SQL validation is blocked because no
+  `AFK_SQL_INTEGRATION_CONNECTION` or local listener is available.
+- **Next action:** designer reviews [UX-3-report.md](UX-3-report.md), including
+  low individual clock hours, the repeat-rate trade-off, state captures and
+  data/SQL gaps.
+
 ### UX-1b - Diary rhythm tuning (2026-12-09)
 
 - **Status:** Implemented on PR #22; review remediation complete on the
@@ -687,8 +733,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **VOICE-2 completed and merged through PR #21 (2026-12-10), including all five review fixes:** exposure-ranked main-feed prose, restored jokes, factual receipts, neutral shared robot outcomes and supply-generic reactions. The visible 24h audit had 0 voice/technical/length violations; frozen outcomes, narration, web, SQL and byte-identical gameplay parity passed. |
-| Active implementation | **None - UX-1b PR #22 review remediation is complete on the restacked top layer.** Seven findings are fixed; server 764/764, web 78/78 plus build, SQL 65/65 and byte-identical same-machine parity passed. No gameplay changes are active. |
+| Last verified step | **UX-3 core comprehension implemented locally and stopped for designer review (2026-12-10).** Loot/outcome Diary routing, pinned bar, Now, in-raid loadout, Handler receipts, Diary categories and inline results are complete. Server 775/775, focused UX-3 46/46, web 79 plus 9 expected skips/build and byte-identical clean-HEAD parity at `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` passed; SQL was environment-blocked. |
+| Active implementation | **None - UX-3 is complete and awaiting designer review.** No commit or push is implied by implementation completion; the next action is the UX-3 review/PR handoff. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -707,9 +753,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer reviews VOICE-2. After that review, complete the separate S6-5 review remediation. In parallel, the designer may deploy and run the isolated NARRATOR-SPIKE, score the blind artifacts, and unseal metrics. Runtime NARRATOR-3 remains separately gated by P4 and S6-5; S6-4b must land before any 200/500 claim or wider gameplay access. |
+| Next proposed step | Designer reviews UX-3 and the Part A rhythm trade-off, then resolves the open UX-3 recommendations before UX-4 content modeling. Separately, VOICE-2/S6-5 review remediation, NARRATOR-SPIKE and S6-4b remain independent queued work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review [PR #22](https://github.com/DanJ210/AFK-Raiders-Online/pull/22) and its resolved review threads. Do not start another stack layer. |
+| Next action | Review [UX-3-report.md](UX-3-report.md), its 390/1440 screenshots, the 27.08/hour/105-second rhythm result, the 10.29% all-row repeat trade-off, and the open questions. SQL validation remains explicitly blocked until a disposable SQL Server is available. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

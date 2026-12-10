@@ -1,47 +1,35 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import ts from 'typescript'
+import { conditionWord, formatPercent } from '../src/ux3.ts'
 
-const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
-const catalog = JSON.parse(readFileSync(new URL('../../server/AFKRaiders.Server/Content/shop-catalog.json', import.meta.url), 'utf8'))
-const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
-const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-const damageFunction = source.statements.find(node =>
-  ts.isFunctionDeclaration(node) && node.name?.text === 'weaponDamage')
-const compiled = ts.transpileModule(damageFunction.getText(source), {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-}).outputText
+const gear = readFileSync(new URL('../src/components/GearTab.vue', import.meta.url), 'utf8')
+const loadout = readFileSync(new URL('../src/components/RaidLoadoutCard.vue', import.meta.url), 'utf8')
 
-function harness(value) {
-  const shopCatalog = { value }
-  const weaponDamage = new Function('shopCatalog', `${compiled}\nreturn weaponDamage;`)(shopCatalog)
-  return { shopCatalog, weaponDamage }
-}
-
-test('every owned weapon resolves its damage range and multiplier from the authoritative catalog', () => {
-  const { weaponDamage } = harness(catalog)
-  for (const weapon of catalog.weapons) {
-    assert.equal(weaponDamage(weapon.id),
-      `${weapon.damageMin}\u2013${weapon.damageMax} (x${weapon.damageMultiplier})`)
-    assert.doesNotMatch(weaponDamage(weapon.id), /undefined|\(x\)/)
-  }
-  assert.match(app, /weaponDamage\(equippedWeapon\.catalogId\)/)
-  assert.match(app, /weaponDamage\(weapon\.catalogId\)/)
-  assert.doesNotMatch(app, /(?:equippedWeapon|wpn)\.(?:damageMin|damageMax|damageMultiplier)/)
+test('condition words cover full, low, depleted, broken and no-shield states', () => {
+  assert.equal(conditionWord(1000), 'Suspiciously sound')
+  assert.equal(conditionWord(740), 'Mostly present')
+  assert.equal(conditionWord(340), 'Audibly concerned')
+  assert.equal(conditionWord(200), 'One bad afternoon away')
+  assert.equal(conditionWord(0), 'Broken, still owned')
+  assert.match(loadout, /No shield — every hit counts\./)
+  assert.match(loadout, /! Shield down/)
+  assert.match(loadout, /No supplies/)
+  assert.match(loadout, /Broken, still owned/)
 })
 
-test('damage follows catalog refreshes instead of retaining stale equipment stats', () => {
-  const h = harness(catalog)
-  h.shopCatalog.value = {
-    weapons: [{ ...catalog.weapons[0], damageMin: 10, damageMax: 12, damageMultiplier: 1.5 }],
-  }
-  assert.equal(h.weaponDamage('tea_kettle'), '10\u201312 (x1.5)')
+test('Gear and the in-raid card share the same committed permille projection', () => {
+  assert.equal(formatPercent(620), 62)
+  assert.match(gear, /loadout\.weaponConditionPermille/)
+  assert.match(gear, /loadout\.shieldConditionPermille/)
+  assert.match(loadout, /shieldConditionPermille/)
+  assert.doesNotMatch(gear, /mitigation|damageMultiplier|damageMin|damageMax/)
 })
 
-test('missing catalogs and unknown weapon IDs display an explicit unavailable message', () => {
-  for (const catalogValue of [null, { weapons: [] }, catalog]) {
-    const { weaponDamage } = harness(catalogValue)
-    assert.equal(weaponDamage('unknown'), 'Unavailable (weapon catalog entry missing)')
-  }
+test('the loadout remembers collapse locally and animates committed deltas only', () => {
+  assert.match(loadout, /afk-raiders:loadout-collapsed/)
+  assert.match(loadout, /localStorage\.setItem/)
+  assert.match(loadout, /setTimeout\([\s\S]*3000/)
+  assert.match(loadout, /−\$\{amount\}/)
+  assert.doesNotMatch(loadout, /setInterval|predict|random/)
 })

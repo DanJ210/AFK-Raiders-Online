@@ -1,0 +1,92 @@
+namespace AFKRaiders.Server.Domain;
+
+public sealed record NowView(
+    string Phase,
+    string Sentence,
+    int ProgressPermille,
+    string ProgressKind,
+    DateTimeOffset? EndsAt = null);
+
+public sealed record LoadoutSupplyView(string Name, int Count);
+
+public sealed record LoadoutView(
+    string? ShieldName,
+    int? ChargePermille,
+    int? ShieldConditionPermille,
+    string WeaponName,
+    int WeaponConditionPermille,
+    IReadOnlyList<LoadoutSupplyView> Supplies);
+
+public sealed record ActionAvailabilityView(
+    string Action,
+    bool Available,
+    string ReasonCode,
+    string ReasonText,
+    int Cost);
+
+public sealed record DiaryDisplayView(string Category, string Emphasis);
+
+public sealed record RaidResultView(
+    string Outcome,
+    int? CreditsDelta,
+    int SecuredCount,
+    IReadOnlyList<string> Highlights,
+    IReadOnlyList<string> Wear,
+    string? FunnyLineId,
+    string? FunnyLine);
+
+internal static class PlayerPresentation
+{
+    internal static string RaidPhase(PlayerView player, ActivityThreadView? thread) =>
+        thread?.Kind switch
+        {
+            "Travel" when player.Location == "Entry Tunnel" => "Pod ride",
+            "Travel" => "Travel",
+            "Search" => "Search",
+            "AreaActivity" => "Area activity",
+            "Packing" => "Packing",
+            "Recovery" => "Recovery",
+            "Extraction" => "Extraction",
+            "Survival" => player.Activity == "Downed" ? "Recovery" : "Settled",
+            _ => player.Activity switch
+            {
+                "Preparing" or "Ready" => "Pod ride",
+                "Traveling" => player.Location == "Entry Tunnel" ? "Pod ride" : "Travel",
+                "Surveying" or "Checking" or "Rummaging" => "Area activity",
+                "CallingExtraction" or "WaitingForVehicle" or
+                    "WaitingToDepart" or "Extracting" => "Extraction",
+                "Downed" => "Recovery",
+                "KnockedOut" or "Extracted" => "Settled",
+                _ => "Raid activity"
+            }
+        };
+
+    internal static DiaryDisplayView DiaryDisplay(string kind, int? itemValue = null) => kind switch
+    {
+        "ReturnedHome" or "KnockedOutReturn" or "RaidWorldClosed" =>
+            new("settlement", "special"),
+        "KnockedOut" or "Downed" => new("knockedout", "strong"),
+        "Extracted" or "ExtractionStarted" or "ExtractionVehicleArrived" or
+            "ExtractionJoined" or "SharedExtractionCalled" =>
+            new("extraction", "strong"),
+        "HandlerSupportAction" or "HandlerReadyUp" or "HiddenPocketDesignated" =>
+            new("handler", "normal"),
+        "ItemAllocated" or "FoundWeapon" or "SearchCompleted" or "EncounterResolved" =>
+            itemValue >= 150 ? new("rare", "special") : new("loot", "strong"),
+        "RobotCombatStarted" or "RobotDefeated" or "RobotEscaped" or "RobotParticipantJoined" or
+            "HazardWarning" or "ConditionImpact" or "UnmitigatedDamage" or
+            "ShieldLost" or "WeaponLost" =>
+            new("danger", "strong"),
+        _ => new("routine", "normal")
+    };
+
+    internal static string ConditionWord(int permille) => permille switch
+    {
+        <= 0 => "Broken, still owned",
+        < 210 => "One bad afternoon away",
+        < 410 => "Audibly concerned",
+        < 610 => "Held together by optimism",
+        < 810 => "Mostly present",
+        _ => "Suspiciously sound"
+    };
+}

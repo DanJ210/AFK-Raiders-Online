@@ -37,8 +37,8 @@ test('App groups Handler, Diary, Raider, Gear and Records through reusable panel
   assert.match(app, /<MobileTabPanel tab="records"/)
   assert.match(app, /<HandlerCommsPanel/)
   assert.match(app, /<MobileTabNav/)
-  assert.match(app, /v-if="isRaidActive" tab="records"/)
-  assert.match(app, /supportActionFeedback.*role="status"/s)
+  assert.match(app, /<RecordsTab/)
+  assert.match(app, /<HandlerActionBoard/)
   assert.match(app, /const backpackCount = computed[\s\S]*isHome[\s\S]*myInventory\.length/)
   assert.doesNotMatch(app, /RECENT HUB COMMS/)
 })
@@ -66,7 +66,7 @@ test('Comms owns filters, unread state and scroll recovery in a reusable compone
   assert.match(component, /function onScroll/)
   assert.match(component, /function scrollToTop/)
   assert.match(component, /newestJournalEntries\(props\.entries/)
-  assert.match(component, /New diary entry/)
+  assert.match(component, /New entry/)
 })
 
 test('hidden Comms arrivals stay unread until the visible panel reaches newest', () => {

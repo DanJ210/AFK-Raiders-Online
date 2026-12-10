@@ -717,6 +717,74 @@ public sealed class RaidCoordinator
     private static int CurrentShieldDurabilityCenti(HandlerState handler) =>
         handler.Shield.HasShield ? handler.Shield.DurabilityCenti : 0;
 
+    internal static RaidResultView ProjectRaidResult(
+        string raidId,
+        string playerId,
+        string outcome,
+        IReadOnlyList<ItemView> securedItems,
+        int creditsDelta,
+        string? cause,
+        OwnedWeapon? lostWeapon,
+        OwnedWeapon? settledWeapon,
+        ShieldLoadout deployedShield,
+        int shieldWearCenti,
+        bool shieldLost)
+    {
+        var highlights = new List<string>(2);
+        if (outcome == "KnockedOut")
+        {
+            if (securedItems.Count > 0)
+                highlights.Add($"{securedItems[0].Name} survived in the hidden pocket.");
+            else
+                highlights.Add("Nothing from the Backpack made it home.");
+            if (!string.IsNullOrWhiteSpace(cause))
+                highlights.Add($"{cause} ended the raid.");
+        }
+        else
+        {
+            var bestItems = securedItems
+                .OrderByDescending(item => item.Value)
+                .ThenBy(item => item.Name, StringComparer.Ordinal)
+                .Take(2)
+                .Select(item => item.Name)
+                .ToArray();
+            highlights.Add(bestItems.Length == 0
+                ? "The Raider made it home with no secured loot."
+                : $"Secured {string.Join(" and ", bestItems)}.");
+            if (securedItems.Count > bestItems.Length)
+                highlights.Add($"{securedItems.Count - bestItems.Length} more items were secured in the raid.");
+        }
+
+        var wear = new List<string>(2);
+        if (lostWeapon is not null)
+            wear.Add($"{lostWeapon.Name} — lost in the raid");
+        else if (settledWeapon is not null)
+            wear.Add($"{settledWeapon.Name} — 1 condition lost");
+        if (deployedShield.HasShield)
+        {
+            var shieldName = Domain.ShopCatalog.GetShield(deployedShield.Tier).Name;
+            if (shieldLost)
+                wear.Add($"{shieldName} — lost in the raid");
+            else if (shieldWearCenti > 0)
+                wear.Add($"{shieldName} — {(shieldWearCenti + 99) / 100} condition lost");
+        }
+
+        var poolId = outcome == "KnockedOut"
+            ? "settlement.knocked-out"
+            : "settlement.extracted";
+        var lines = NarrationContent.Default.Pool(poolId);
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes($"{raidId}:{playerId}:{outcome}"));
+        var index = (int)(BitConverter.ToUInt32(hash, 0) % (uint)lines.Count);
+        return new RaidResultView(
+            outcome,
+            creditsDelta,
+            securedItems.Count,
+            highlights,
+            wear,
+            $"{poolId}:{index + 1:D2}",
+            lines[index]);
+    }
+
     public HandlerProjection SetDuty(string accessToken, bool enabled)
     {
         lock (gate)
@@ -1221,6 +1289,7 @@ public sealed class RaidCoordinator
                     return;
 
                 OwnedWeapon? lostWeapon = null;
+                OwnedWeapon? settledWeapon = null;
                 handler.LastRaidWeaponWore = !isKnockedOut && handler.EquippedWeaponInstanceId is not null;
                 if (handler.EquippedWeaponInstanceId is not null)
                 {
@@ -1241,6 +1310,7 @@ public sealed class RaidCoordinator
                         }
                         else
                         {
+                            settledWeapon = w;
                             handler.OwnedWeapons[wIdx] = w with { CurrentDurability = Math.Max(0, w.CurrentDurability - 1) };
                         }
                     }
@@ -1281,6 +1351,7 @@ public sealed class RaidCoordinator
                 }
 
                 var previousStashValue = handler.Stash.TotalValue;
+                var coinsBeforeSettlement = handler.Coins;
                 var settledItems = FoundWeaponSettlement.Separate(
                     handler.LastExtractedLoot, handler.OwnedWeapons, catalog);
                 handler.OwnedWeapons.AddRange(settledItems.WeaponsToKeep);
@@ -1291,6 +1362,7 @@ public sealed class RaidCoordinator
                     raidId: world.Simulation.RaidId);
                 var transfer = handler.Stash.TransferHaul(settledItems.StashItems);
                 handler.Coins += transfer.OverflowCoinsGained;
+                var settlementCreditsDelta = handler.Coins - coinsBeforeSettlement;
                 var sample = RaidStatsSample.FromProjection(
                     projection, world.Simulation.StartsAt, handler.PlayerId, isKnockedOut,
                     settledItems.WeaponsToKeep.Count, lostWeapon is not null,
@@ -1397,7 +1469,19 @@ public sealed class RaidCoordinator
                         "KnockedOut",
                         cause,
                         projection.MyLostHaulValue,
-                        pocketItem
+                        pocketItem,
+                        ProjectRaidResult(
+                            world.Simulation.RaidId,
+                            handler.PlayerId,
+                            "KnockedOut",
+                            handler.LastExtractedLoot,
+                            settlementCreditsDelta,
+                            cause,
+                            lostWeapon,
+                            settledWeapon,
+                            deployedShield,
+                            shieldWearCenti,
+                            shieldLost)
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -1478,7 +1562,19 @@ public sealed class RaidCoordinator
                         payoff,
                         aarDebrief,
                         topAppraisal,
-                        "Extracted"
+                        "Extracted",
+                        RaidResult: ProjectRaidResult(
+                            world.Simulation.RaidId,
+                            handler.PlayerId,
+                            "Extracted",
+                            handler.LastExtractedLoot,
+                            settlementCreditsDelta,
+                            null,
+                            lostWeapon,
+                            settledWeapon,
+                            deployedShield,
+                            shieldWearCenti,
+                            shieldLost)
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -2861,6 +2957,14 @@ public sealed class RaidCoordinator
             currentThread = ProjectHubActivity(handler, at);
         }
 
+        var nextSignalAt = handler.SignalCurrent < handler.SignalMax
+            ? handler.LastSignalRegenAt + SignalRegenerationInterval
+            : (DateTimeOffset?)null;
+        var nowView = ProjectNow(handler, raidProjection, currentThread, at);
+        var loadoutView = ProjectLoadout(handler, raidProjection, equippedWeapon);
+        var actionAvailability = ProjectActionAvailability(
+            handler, raidProjection, nextSignalAt, at);
+
         return new HandlerProjection(handler.Slot, handler.PlayerId, DisplayName(handler.Slot), handler.DutyEnabled,
             status, handler.HomeAvailableAt, handler.CurrentRaidId, raidProjection,
             handler.LastExtractedLoot, handler.Events.ToArray(), at,
@@ -2881,7 +2985,243 @@ public sealed class RaidCoordinator
             ShieldRules.Project(handler.Shield),
             currentThread,
             handler.PendingEconomyNudge?.ActionType,
-            ProjectTechnicalJournal(handler, raidProjection));
+            ProjectTechnicalJournal(handler, raidProjection),
+            nowView,
+            loadoutView,
+            actionAvailability,
+            nextSignalAt);
+    }
+
+    private static NowView ProjectNow(
+        HandlerState handler,
+        RaidProjection? raid,
+        ActivityThreadView? homeThread,
+        DateTimeOffset at)
+    {
+        if (handler.IsHome)
+        {
+            if (homeThread is null)
+            {
+                return new NowView(
+                    "Admission",
+                    handler.DutyEnabled
+                        ? "Packed, stamped, and waiting for the next departure."
+                        : "The Raider is home while future admissions stay paused.",
+                    0,
+                    "time",
+                    handler.HomeAvailableAt);
+            }
+            return new NowView(
+                "Desperanza errand",
+                FirstSentences(homeThread.Summary, 1),
+                TimeProgress(homeThread.StartedAt, homeThread.EndsAt, at),
+                "time",
+                homeThread.EndsAt);
+        }
+
+        if (raid is null)
+            return new NowView("Desperanza", "Waiting for the next committed activity.", 0, "time");
+
+        var player = raid.Players.Single(candidate => candidate.PlayerId == handler.PlayerId);
+        var thread = raid.CurrentThread;
+        if (thread is { Kind: "RobotCombat" })
+        {
+            var rounds = raid.Robot.RoundsResolved;
+            var limit = raid.Condition is null
+                ? 3
+                : RaidConditions.Profile(raid.Condition.Danger).RobotRounds;
+            return new NowView(
+                $"Fight · round {Math.Min(rounds + 1, limit)} of {limit}",
+                $"Dealing with {raid.Robot.Name} at {raid.Robot.Location}.",
+                Math.Clamp(rounds * 1000 / Math.Max(1, limit), 0, 1000),
+                "rounds");
+        }
+
+        var phase = PlayerPresentation.RaidPhase(player, thread);
+        var sentence = phase switch
+        {
+            "Pod ride" => $"Riding the Tube Routes toward {player.Destination ?? raid.Location}.",
+            "Travel" => $"Heading from {player.Location} to {player.Destination ?? raid.Location}.",
+            "Search" => $"Searching at {player.Location}; the bag is still a bag.",
+            "Area activity" => $"{player.Activity} at {player.Location}.",
+            "Packing" => $"Packing the haul at {player.Location}.",
+            "Recovery" => $"Catching my breath at {player.Location}.",
+            "Extraction" when player.Activity == "WaitingToDepart" =>
+                $"Boarding for Desperanza from {player.Location}.",
+            "Extraction" => $"Waiting for the service elevator at {player.Location}.",
+            "Settled" => player.Activity == "Extracted"
+                ? "Back in Desperanza; the result is in Records."
+                : "Knocked out and back under medbay observation.",
+            _ => $"Moving through {player.Location}."
+        };
+        var endsAt = thread?.EndsAt ?? player.ActivityEndsAt;
+        return new NowView(
+            phase,
+            sentence,
+            thread is null
+                ? 0
+                : TimeProgress(thread.StartedAt, endsAt, at),
+            "time",
+            endsAt);
+    }
+
+    private static LoadoutView? ProjectLoadout(
+        HandlerState handler,
+        RaidProjection? raid,
+        OwnedWeapon? equippedWeapon)
+    {
+        if (handler.IsHome || raid is null || equippedWeapon is null)
+            return null;
+        var shielded = raid.MyShieldTier is not (null or "None");
+        return new LoadoutView(
+            shielded && handler.Shield.HasShield
+                ? Domain.ShopCatalog.GetShield(handler.Shield.Tier).Name
+                : null,
+            shielded && raid.MyShieldMaxCharge > 0
+                ? Math.Clamp(raid.MyShieldCharge * 1000 / raid.MyShieldMaxCharge, 0, 1000)
+                : null,
+            shielded
+                ? Math.Clamp((int)Math.Round(raid.MyShieldDurability * 10), 0, 1000)
+                : null,
+            equippedWeapon.Name,
+            Math.Clamp(
+                equippedWeapon.CurrentDurability * 1000 /
+                    Math.Max(1, equippedWeapon.MaxDurability),
+                0,
+                1000),
+            raid.MyFieldSupplies?
+                .Where(supply => supply.Quantity > 0)
+                .Select(supply => new LoadoutSupplyView(supply.Name, supply.Quantity))
+                .ToArray() ?? []);
+    }
+
+    private IReadOnlyList<ActionAvailabilityView> ProjectActionAvailability(
+        HandlerState handler,
+        RaidProjection? raid,
+        DateTimeOffset? nextSignalAt,
+        DateTimeOffset at)
+    {
+        var inField = !handler.IsHome && handler.CurrentRaidId is not null && raid is not null;
+        var world = inField && raids.Find(handler.CurrentRaidId!) is { } raidState
+            ? raidState.Simulation
+            : null;
+        var pendingFieldAction = inField && world is not null &&
+            world.HasPendingHandlerAction(handler.PlayerId);
+        var signalReason = nextSignalAt is { } next
+            ? $"Not enough Signal — next point in {RelativeWait(next, at)}."
+            : "Not enough Signal.";
+        var actions = new List<ActionAvailabilityView>(7);
+        var canReadyUp = handler.IsHome &&
+            (!handler.DutyEnabled || handler.HomeAvailableAt > at);
+
+        if (!handler.IsHome)
+            actions.Add(new("ReadyUp", false, "field_only_home", "Only available in Desperanza.", ReadyUpSignalCost));
+        else if (!canReadyUp)
+            actions.Add(new("ReadyUp", false, "already_queued", "Already queued for the next admission.", ReadyUpSignalCost));
+        else if (handler.SignalCurrent < ReadyUpSignalCost)
+            actions.Add(new("ReadyUp", false, "insufficient_signal", signalReason, ReadyUpSignalCost));
+        else
+            actions.Add(new("ReadyUp", true, "available", "Available now.", ReadyUpSignalCost));
+
+        foreach (var action in new[] { ("Calm", 1), ("Pressure", 1) })
+        {
+            var reason = FieldActionReason(
+                action.Item1, action.Item2, inField, pendingFieldAction,
+                handler.SignalCurrent, signalReason);
+            actions.Add(new(action.Item1, reason.Code == "available", reason.Code, reason.Text, action.Item2));
+        }
+
+        var canCall = inField && world?.CanCallExtract(handler.PlayerId) == true;
+        if (!inField)
+            actions.Add(new("CallExtract", false, "field_only",
+                "Field actions open when the Raider deploys.", 3));
+        else if (pendingFieldAction)
+            actions.Add(new("CallExtract", false, "pending",
+                "A previous Signal is still resolving.", 3));
+        else if (handler.SignalCurrent < 3)
+            actions.Add(new("CallExtract", false, "insufficient_signal", signalReason, 3));
+        else if (!canCall)
+            actions.Add(new("CallExtract", false, "extraction_in_progress",
+                "Extraction is already requested or the vehicle is here.", 3));
+        else
+            actions.Add(new("CallExtract", true, "available", "Available now.", 3));
+
+        var canBoard = inField && world?.CanDepartExtraction(handler.PlayerId) == true;
+        actions.Add(new(
+            "Board",
+            canBoard && !pendingFieldAction,
+            canBoard && !pendingFieldAction
+                ? "available"
+                : "boarding_unavailable",
+            canBoard && !pendingFieldAction
+                ? "The vehicle is here."
+                : "Boarding opens only after the vehicle arrives.",
+            0));
+
+        foreach (var economy in new[] { "Spend", "Save" })
+        {
+            var code = !handler.IsHome && !inField
+                ? "unavailable"
+                : handler.PendingEconomyNudge is not null
+                    ? "economy_pending"
+                    : handler.SignalCurrent < EconomyNudgeSignalCost
+                        ? "insufficient_signal"
+                        : "available";
+            var reason = code switch
+            {
+                "economy_pending" =>
+                    "A Spend/Save nudge is already waiting for the next economy decision.",
+                "insufficient_signal" => signalReason,
+                "available" => "Available now.",
+                _ => "Unavailable until the Raider is at Desperanza or in a raid."
+            };
+            actions.Add(new(economy, code == "available", code, reason, EconomyNudgeSignalCost));
+        }
+
+        return actions;
+    }
+
+    private static (string Code, string Text) FieldActionReason(
+        string action,
+        int cost,
+        bool inField,
+        bool pending,
+        int signal,
+        string signalReason)
+    {
+        if (!inField)
+            return ("field_only", "Field actions open when the Raider deploys.");
+        if (pending)
+            return ("pending", "A previous Signal is still resolving.");
+        if (signal < cost)
+            return ("insufficient_signal", signalReason);
+        return ("available", $"{action} is available now.");
+    }
+
+    private static int TimeProgress(
+        DateTimeOffset startedAt,
+        DateTimeOffset? endsAt,
+        DateTimeOffset at)
+    {
+        if (endsAt is not { } end || end <= startedAt)
+            return 0;
+        return Math.Clamp(
+            (int)Math.Round((at - startedAt).TotalMilliseconds /
+                (end - startedAt).TotalMilliseconds * 1000),
+            0,
+            1000);
+    }
+
+    private static string RelativeWait(DateTimeOffset endsAt, DateTimeOffset now)
+    {
+        var remaining = endsAt - now;
+        if (remaining <= TimeSpan.Zero)
+            return "under a minute";
+        if (remaining < TimeSpan.FromHours(1))
+            return $"{Math.Max(1, Math.Ceiling(remaining.TotalMinutes)):0} min";
+        if (remaining < TimeSpan.FromHours(24))
+            return $"{Math.Max(1, Math.Ceiling(remaining.TotalHours)):0} hr";
+        return $"{Math.Max(1, Math.Ceiling(remaining.TotalDays)):0} days";
     }
 
     private static IReadOnlyList<HandlerJournalEntryView> ProjectTechnicalJournal(
@@ -3320,7 +3660,8 @@ public sealed class RaidCoordinator
                 ActionType: request.ActionType,
                 Success: true,
                 RemainingSignal: state.SignalCurrent,
-                Message: msg
+                Message: msg,
+                Outcome: "applied"
             );
 
             requestReceipts.Store(
@@ -3490,16 +3831,21 @@ public sealed class RaidCoordinator
                 {
                     var isNewLocation = evt.Kind == "Arrived" &&
                         handler.PacingVisitedLocations.Add($"{simulation.RaidId}:{evt.Location}");
-                    var searchHasLoot = evt.Kind == "SearchCompleted" &&
-                        evt.OpportunityId is not null &&
-                        lootedOpportunities.Contains(evt.OpportunityId);
+                    var outcomeHasResult =
+                        evt.Kind is "SearchCompleted" or "EncounterResolved" &&
+                        (evt.OpportunityId is not null &&
+                            lootedOpportunities.Contains(evt.OpportunityId) ||
+                         Regex.IsMatch(
+                             evt.Text,
+                             @"\brecovered\s+\S",
+                             RegexOptions.CultureInvariant | RegexOptions.IgnoreCase));
                     var meaningfulPersonality = evt.Kind == "PersonalityChanged" &&
                         pacing.ShouldShowPersonalityChange(evt);
                     tier = DiaryEventRouting.Raid(
                         evt,
                         meaningfulPersonality,
                         isNewLocation,
-                        searchHasLoot);
+                        outcomeHasResult);
                     handler.PacingEventTiers[sourceId] = tier;
                 }
                 if (tier == DiaryEventTier.Diary)
@@ -3632,7 +3978,8 @@ public sealed class RaidCoordinator
         string narrativeSource = "CanonFallback",
         string enrichmentStatus = "NotRequested",
         string? enrichmentReason = null,
-        bool presentationRelease = false)
+        bool presentationRelease = false,
+        RaidResultView? raidResult = null)
     {
         if (kind == "RaidAdmission" &&
             pacingEnabled &&
@@ -3696,7 +4043,11 @@ public sealed class RaidCoordinator
             flavor,
             narrativeSource,
             enrichmentStatus,
-            enrichmentReason
+            enrichmentReason,
+            PlayerPresentation.DiaryDisplay(kind, itemValue),
+            raidResult ?? (kind is "ReturnedHome" or "KnockedOutReturn"
+                ? handler.LastReturnSummary?.RaidResult
+                : null)
         );
         privateEvents.Upsert(handler.PlayerId, entry);
     }
@@ -3756,25 +4107,46 @@ public sealed class RaidCoordinator
         RaidEventView primary,
         string primarySourceId)
     {
-        var compactFacts = members
-            .Select(member => CompactDiaryText(
-                member.Kind,
-                member.Text,
-                member.Location,
-                member.Destination,
-                member.ItemName,
-                member.Reason,
-                $"merged:{primarySourceId}:{member.Sequence}"))
-            .Select(text => DiaryPacingState.TrySplitAside(text, out var facts, out _)
-                ? facts
-                : text)
-            .Select(facts => Regex.Replace(
-                facts.Trim().TrimEnd('.', '!', '?'),
-                @"[.!?](?=\s+)",
-                ";",
-                RegexOptions.CultureInvariant))
+        var allocatedItems = members
+            .Where(member => member.Kind == "ItemAllocated" && !string.IsNullOrWhiteSpace(member.ItemName))
+            .OrderByDescending(member => member.ItemValue ?? 0)
+            .ThenBy(member => member.Sequence)
+            .Select(member => member.ItemName!)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+        var compactFacts = allocatedItems.Length > 0
+            ? members
+                .Where(member => member.Kind != "ItemAllocated")
+                .Select(member => CompactDiaryText(
+                    member.Kind,
+                    member.Text,
+                    member.Location,
+                    member.Destination,
+                    member.ItemName,
+                    member.Reason,
+                    $"merged:{primarySourceId}:{member.Sequence}"))
+                .Select(text => DiaryPacingState.TrySplitAside(text, out var facts, out _)
+                    ? facts
+                    : text)
+                .Select(CompactFactFragment)
+                .Append(LootOutcomeFact(members, primary, allocatedItems))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray()
+            : members
+                .Select(member => CompactDiaryText(
+                    member.Kind,
+                    member.Text,
+                    member.Location,
+                    member.Destination,
+                    member.ItemName,
+                    member.Reason,
+                    $"merged:{primarySourceId}:{member.Sequence}"))
+                .Select(text => DiaryPacingState.TrySplitAside(text, out var facts, out _)
+                    ? facts
+                    : text)
+                .Select(CompactFactFragment)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
         var text = string.Join(
             "; ",
             compactFacts
@@ -3947,9 +4319,19 @@ public sealed class RaidCoordinator
         var items = RecoveredItemNames(facts);
         if (items.Length == 0)
             return $"I finish the search at {location ?? "the site"}; the locker keeps its silence.";
-        return items.Length == 1
-            ? $"I finish the search at {location ?? "the site"}; {items[0]} changes pockets."
-            : $"I finish the search at {location ?? "the site"}; {string.Join(" and ", items)} change pockets.";
+        return LootSentence(location, items);
+    }
+
+    private static string CompactFactFragment(string text)
+    {
+        var trimmed = text.Trim();
+        var boundaries = SentenceEndIndexes(trimmed);
+        if (boundaries.Count == 0)
+            return trimmed.TrimEnd('.', '!', '?');
+        var characters = trimmed.ToCharArray();
+        foreach (var boundary in boundaries.Where(boundary => boundary < trimmed.Length))
+            characters[boundary - 1] = ';';
+        return new string(characters).TrimEnd('.', '!', '?');
     }
 
     private static string[] RecoveredItemNames(string facts) =>
@@ -3957,8 +4339,40 @@ public sealed class RaidCoordinator
             .Select(match => match.Groups["item"].Value.Trim())
             .Where(item => !string.IsNullOrWhiteSpace(item))
             .Distinct(StringComparer.Ordinal)
-            .Take(3)
             .ToArray();
+
+    private static string LootOutcomeFact(
+        IReadOnlyList<RaidEventView> members,
+        RaidEventView primary,
+        string[] items)
+    {
+        var location = members
+            .Select(member => member.Location)
+            .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
+            ?? primary.Location;
+        if (members.Any(member =>
+                member.Kind is "RobotDefeated" or "RobotDefeatCargoResolved" or "RobotEscaped" or
+                    "RobotCombatStarted"))
+        {
+            var list = items.Length == 1
+                ? items[0]
+                : $"{string.Join(", ", items[..^1])} and {items[^1]}";
+            return items.Length == 1
+                ? $"I secure {list} from the resolved A.R.C. unit cargo."
+                : $"I secure {list} from the resolved A.R.C. unit cargo.";
+        }
+        return LootSentence(location, items);
+    }
+
+    private static string LootSentence(string? location, string[] items)
+    {
+        var list = items.Length == 1
+            ? items[0]
+            : $"{string.Join(", ", items[..^1])} and {items[^1]}";
+        return items.Length == 1
+            ? $"I finish the search at {location ?? "the site"}; {list} changes pockets."
+            : $"I finish the search at {location ?? "the site"}; {list} change pockets.";
+    }
 
     private static string RobotDefeatFact(string facts, string? variantKey)
     {
@@ -4854,7 +5268,14 @@ public sealed record HandlerProjection(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? PendingEconomyNudge = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<HandlerJournalEntryView>? TechnicalJournal = null);
+    IReadOnlyList<HandlerJournalEntryView>? TechnicalJournal = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    NowView? Now = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    LoadoutView? Loadout = null,
+    IReadOnlyList<ActionAvailabilityView>? ActionAvailability = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DateTimeOffset? NextSignalAt = null);
 internal sealed record EconomyNudgeTelemetry(string CommandId, string ActionType, string Outcome, DateTimeOffset At);
 public sealed record TraderStockView(long CycleIndex, IReadOnlyList<TraderStockItemView> Items);
 public sealed record TraderStockItemView(string CatalogId, string Name, string Category, int? Quantity, int UnitPrice);
@@ -4876,7 +5297,8 @@ public sealed record ReturnSummaryView(
     string Outcome = "Extracted",
     string? CauseOfDefeat = null,
     int LostHaulValue = 0,
-    ItemView? PocketSalvagedItem = null
+    ItemView? PocketSalvagedItem = null,
+    RaidResultView? RaidResult = null
 );
 
 public sealed record HandlerJournalEntryView(
@@ -4905,7 +5327,9 @@ public sealed record HandlerJournalEntryView(
     string? Flavor = null,
     string NarrativeSource = "CanonFallback",
     string EnrichmentStatus = "NotRequested",
-    string? EnrichmentReason = null
+    string? EnrichmentReason = null,
+    DiaryDisplayView? Display = null,
+    RaidResultView? RaidResult = null
 );
 
 public sealed record PagedCommsResponse(

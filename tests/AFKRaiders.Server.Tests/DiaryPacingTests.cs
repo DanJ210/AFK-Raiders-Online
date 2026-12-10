@@ -161,7 +161,7 @@ public sealed class DiaryPacingTests
     [Fact]
     public void TierRouterKeepsMaterialFactsInDiaryAndRoutineFactsInThreadOnly()
     {
-        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
             Event("ItemAllocated", "Recovered item."), true, true, true));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
             Event("ItemAllocated", "Recovered rare item.") with { ItemValue = 150 },
@@ -172,6 +172,10 @@ public sealed class DiaryPacingTests
             Event("SearchCompleted", "No loot."), true, true, false));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
             Event("SearchCompleted", "Recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("EncounterResolved", "Contest: recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("EncounterResolved", "Contest: no cargo remained."), true, true, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("Arrived", "New location."), true, true, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
@@ -182,6 +186,8 @@ public sealed class DiaryPacingTests
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ItemAllocated"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("FoundWeapon"));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("FoundWeapon"));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("KnockedOutReturn"));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Hub("WeaponLost"));
     }
 
     [Fact]
@@ -280,6 +286,44 @@ public sealed class DiaryPacingTests
         Assert.Equal(
             "I get the report: Roomba Prime escaped; the Depot opportunity is lost.",
             escaped);
+
+        var merged = RaidCoordinator.CompactMergedDiaryText(
+            [
+                Event("RobotCombatStarted", "I approach an A.R.C. unit.")
+                    with { ThreadId = "robot:one" },
+                Event("RobotEscaped", "The A.R.C. unit leaves the argument.")
+                    with { Sequence = 2, ThreadId = "robot:one" }
+            ],
+            Event("RobotCombatStarted", "I approach an A.R.C. unit."),
+            "raid:one:1");
+        Assert.Contains("A.R.C. unit", merged.Text);
+        Assert.DoesNotContain("A.R.C; unit", merged.Text);
+
+        var robotCargo = RaidCoordinator.CompactMergedDiaryText(
+            [
+                Event(
+                    "RobotDefeated",
+                    "Roomba Prime is disabled. The Service Depot cargo is accessible.")
+                    with { ThreadId = "robot:one" },
+                Event(
+                    "ItemAllocated",
+                    "Mira recovered Robot Toe.")
+                    with
+                    {
+                        Sequence = 2,
+                        ThreadId = "robot:one",
+                        ItemValue = 60,
+                        ItemName = "Robot Toe"
+                    }
+            ],
+            Event(
+                "RobotDefeated",
+                "Roomba Prime is disabled. The Service Depot cargo is accessible."),
+            "raid:robot:1");
+        Assert.Contains("Roomba Prime is disabled", robotCargo.Text);
+        Assert.Contains("Robot Toe", robotCargo.Text);
+        Assert.DoesNotContain("finish the search", robotCargo.Text);
+        Assert.Contains("resolved A.R.C. unit cargo", robotCargo.Text);
     }
 
     [Fact]
@@ -423,7 +467,7 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
-    public void FastTierWaitsThirtySecondsAndImmediateTierBypassesTheQueue()
+    public void FastTierWaitsFortyFiveSecondsAndImmediateTierBypassesTheQueue()
     {
         var pacing = new DiaryPacingState("priority-tiers");
         pacing.TouchJournal(Start);
@@ -438,8 +482,107 @@ public sealed class DiaryPacingTests
 
         Assert.True(pacing.IsReleased($"raid:raid-one:{immediate.Sequence}"));
         Assert.False(pacing.IsReleased($"raid:raid-one:{fast.Sequence}"));
-        pacing.ProcessDue(Start.AddSeconds(35), 1);
+        pacing.ProcessDue(Start.AddSeconds(50), 1);
         Assert.True(pacing.IsReleased($"raid:raid-one:{fast.Sequence}"));
+    }
+
+    [Fact]
+    public void ResultBearingSearchAndEncounterRowsDoNotStaleOut()
+    {
+        var pacing = new DiaryPacingState(
+            "outcome-rows",
+            new DiaryPacingOptions(
+                OrdinaryMinimumGapSeconds: 0,
+                FastMinimumGapSeconds: 45,
+                HardSilenceCapSeconds: 20));
+        pacing.TouchJournal(Start);
+        var search = Event(
+            "SearchCompleted",
+            "Search complete. Mira recovered a Half-Full Battery.")
+            with
+            {
+                At = Start.AddSeconds(1),
+                ThreadId = "search:one",
+                OpportunityId = "opportunity:one"
+            };
+        var encounter = Event(
+            "EncounterResolved",
+            "Cooperation: Mira recovered a Left Boot.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(2),
+                ThreadId = "search:two",
+                OpportunityId = "opportunity:two"
+            };
+
+        pacing.Observe(search, "raid-one", 1);
+        pacing.Observe(encounter, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(50), 1);
+        pacing.ProcessDue(Start.AddSeconds(100), 1);
+
+        Assert.True(pacing.IsReleased("raid:raid-one:1"));
+        Assert.True(pacing.IsReleased("raid:raid-one:2"));
+        Assert.DoesNotContain(
+            pacing.Telemetry().ThreadLogs,
+            log => log.Kind is "SearchCompleted" or "EncounterResolved");
+    }
+
+    [Fact]
+    public void QuietCapYieldsToQueuedRowsAndNeverCreatesBackToBackFiller()
+    {
+        var pacing = new DiaryPacingState(
+            "filler-guards",
+            new DiaryPacingOptions(
+                OrdinaryMinimumGapSeconds: 0,
+                HardSilenceCapSeconds: 60,
+                HomeSilenceCapSeconds: 60));
+        pacing.TouchJournal(Start);
+        var start = Event("AreaActivityStarted", "I start checking Market.")
+            with { At = Start.AddSeconds(1), ThreadId = "area:one" };
+        pacing.Observe(start, "raid-one", 1);
+        var thread = new ActivityThreadView(
+            "area:one", "AreaActivity", "Checking", "Market", "Active",
+            Start, Start.AddMinutes(5), 300, "I check Market.", []);
+
+        Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(2), thread, 1));
+        pacing.ProcessDue(Start.AddMinutes(2), 1);
+        var filler = pacing.MaybeQuietCap(Start.AddMinutes(4), thread, 1);
+        Assert.NotNull(filler);
+        Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(8), thread, 1));
+    }
+
+    [Fact]
+    public void QuietCapSkipsFillerWhenEveryCandidateWasRecentlyReleased()
+    {
+        var pacing = new DiaryPacingState(
+            "filler-exhausted",
+            new DiaryPacingOptions(
+                HardSilenceCapSeconds: 60,
+                HomeSilenceCapSeconds: 60));
+        pacing.TouchJournal(Start);
+        var thread = new ActivityThreadView(
+            "area:one", "AreaActivity", "Checking", "Market", "Active",
+            Start, Start.AddMinutes(5), 300, "I check Market.", []);
+        var releasedAsides = (List<string>)typeof(DiaryPacingState)
+            .GetField(
+                "releasedAsides",
+                BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(pacing)!;
+        releasedAsides.AddRange(
+        [
+            "I am still checking at Market.",
+            "I remain checking at Market.",
+            "I keep checking at Market.",
+            "I continue checking at Market.",
+            "I hold at Market while I am checking at Market.",
+            "I stay checking at Market.",
+            "I am currently checking at Market.",
+            "I spend another moment checking at Market."
+        ]);
+
+        Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(2), thread, 1));
+        Assert.Equal(0, pacing.Telemetry().QuietCapFires);
     }
 
     [Fact]
@@ -457,12 +600,12 @@ public sealed class DiaryPacingTests
         var journal = coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!;
         Assert.DoesNotContain(journal, entry => entry.Kind == "RaidAdmission");
         var ready = Assert.Single(journal, entry => entry.Kind == "HandlerReadyUp");
-        clock.Now = Start.AddSeconds(55);
+        clock.Now = Start.AddSeconds(70);
         coordinator.AdvanceRaids();
         journal = coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!;
         var admission = Assert.Single(journal, entry => entry.Kind == "RaidAdmission");
         Assert.Equal(
-            TimeSpan.FromSeconds(30),
+            TimeSpan.FromSeconds(45),
             admission.At - ready.At);
         Assert.Contains(
             coordinator.GetHandlerProjection(enrolled.AccessToken).TechnicalJournal!,
@@ -490,7 +633,7 @@ public sealed class DiaryPacingTests
 
         pacing.Observe(outcome, "raid-one", 1);
         pacing.Observe(cargo, "raid-one", 1);
-        pacing.ProcessDue(Start.AddSeconds(35), 1);
+        pacing.ProcessDue(Start.AddSeconds(50), 1);
 
         var outcomeId = "raid:raid-one:1";
         var cargoId = "raid:raid-one:2";
@@ -623,7 +766,7 @@ public sealed class DiaryPacingTests
                 Event("PersonalityChanged", "Mood 0 -> 0. Greed 1 -> 2."),
                 meaningfulPersonality: false,
                 isNewLocation: false,
-                searchHasLoot: false));
+                outcomeHasResult: false));
     }
 
     [Fact]
@@ -766,7 +909,8 @@ public sealed class DiaryPacingTests
             foreach (var key in new[]
             {
                 "GeneratedAt", "AccessToken", "DevelopmentAccessToken", "DebriefSummary",
-                "Highlights", "AarDebrief", "TopItemAppraisal"
+                "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
+                "ActionAvailability", "NextSignalAt", "RaidResult", "Display"
             })
                 obj.Remove(key);
             foreach (var child in obj.ToArray())
@@ -788,7 +932,8 @@ public sealed class DiaryPacingTests
             foreach (var key in new[]
             {
                 "FullJournal", "TechnicalJournal", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
-                "EnrichmentStatus", "EnrichmentReason", "Comms"
+                "EnrichmentStatus", "EnrichmentReason", "Comms", "Now", "Loadout",
+                "ActionAvailability", "NextSignalAt", "RaidResult", "Display"
             })
                 obj.Remove(key);
             foreach (var child in obj.ToArray())

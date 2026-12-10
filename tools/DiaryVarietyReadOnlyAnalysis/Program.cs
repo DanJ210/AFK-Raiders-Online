@@ -188,7 +188,8 @@ static void RemovePresentation(JsonNode node)
     {
         foreach (var key in new[] { "Text", "Flavor", "NarrativeSource", "EnrichmentStatus",
             "EnrichmentReason", "AccessToken", "DevelopmentAccessToken", "GeneratedAt",
-            "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal" }) obj.Remove(key);
+            "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
+            "ActionAvailability", "NextSignalAt", "RaidResult", "Display" }) obj.Remove(key);
         foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
     }
     else if (node is JsonArray array)

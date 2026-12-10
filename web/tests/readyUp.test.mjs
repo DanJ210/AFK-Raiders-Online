@@ -19,6 +19,7 @@ function harness(statuses = [200]) {
   const signalCurrent = { value: 3 }
   const pending = { value: false }
   const error = { value: '' }
+  const actionReceipts = { value: {} }
   const calls = []
   const accepted = []
   const cleared = []
@@ -35,10 +36,10 @@ function harness(statuses = [200]) {
     if (status === 401) return new Response(null, { status })
     return Response.json(status === 200 ? { canReadyUp: false } : { error: 'RaiderNotAtHome' }, { status })
   }
-  const readyUp = new Function('session', 'handlerProjection', 'readyUpPending', 'error',
+  const readyUp = new Function('session', 'handlerProjection', 'readyUpPending', 'error', 'actionReceipts',
     'acceptProjection', 'clearSession', 'fetch', 'signalCurrent',
     `let readyUpIntent = null, gameplayEpoch = 0;\n${compiled}\nreturn readyUp;`)(
-    session, handlerProjection, pending, error,
+    session, handlerProjection, pending, error, actionReceipts,
     (value, access) => accepted.push({ value, access }),
     (...args) => cleared.push(args), fetch, signalCurrent)
   return { readyUp, session, handlerProjection, pending, error, calls, accepted, cleared, signalCurrent }
@@ -102,6 +103,6 @@ test('Ready Up requires the projected Signal cost before sending intent', async 
   h.signalCurrent.value = 2
   await h.readyUp()
   assert.equal(h.calls.length, 1)
-  assert.match(app, /Ready Up \(\$\{handlerProjection\.readyUpSignalCost\} Signal\)/)
-  assert.match(app, /:disabled="readyUpPending \|\| !handlerProjection.canReadyUp \|\| signalCurrent < handlerProjection.readyUpSignalCost"/)
+  assert.match(app, /<HandlerActionBoard/)
+  assert.match(app, /@use-action="useHandlerAction"/)
 })

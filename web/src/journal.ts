@@ -68,7 +68,14 @@ export function mergeJournal<T extends { sourceEventId: string; sequence: number
   return [...entries.values()].sort((a, b) => a.sequence - b.sequence)
 }
 
-export type DiaryTextEvent = { kind: string; text: string; factsText?: string | null; reason?: string | null }
+export type DiaryTextEvent = {
+  kind: string
+  text: string
+  factsText?: string | null
+  reason?: string | null
+  itemName?: string | null
+  location?: string | null
+}
 
 export type ActivityThreadProgress = {
   totalSeconds: number
@@ -106,6 +113,16 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
     main = facts.replace(/ ETA \d+s\./, '')
   } else if (event.kind === 'AreaActivityStarted') {
     main = facts.replace(/ \(\d+s\)/, '')
+  } else if (event.kind === 'ConsumableUsed') {
+    main = `I use ${event.itemName ?? 'a carried supply'}.`
+  } else if (event.kind === 'ShieldAbsorbed') {
+    main = 'I let the shield take the complaint.'
+  } else if (event.kind === 'UnmitigatedDamage') {
+    main = 'I take the hit.'
+  } else if (event.kind === 'RobotRound') {
+    main = 'I trade another complaint with the A.R.C. unit.'
+  } else if (event.kind === 'ConditionImpact' || event.kind === 'HazardWarning') {
+    main = `I watch for trouble at ${event.location ?? 'the site'}.`
   }
   main = main.replace(/(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*/g, '$1')
   if (aside) main += `${main ? '\n' : ''}${aside}`

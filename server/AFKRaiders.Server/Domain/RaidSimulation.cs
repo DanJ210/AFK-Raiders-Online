@@ -426,6 +426,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
     internal bool CanDepartExtraction(string playerId) =>
         raiders.FirstOrDefault(raider => raider.PlayerId == playerId)?.Activity == "WaitingToDepart";
 
+    internal bool HasPendingHandlerAction(string playerId) =>
+        pendingHandlerActions.Any(action => action.PlayerId == playerId);
+
     internal bool CanCallExtract(string playerId) =>
         raiders.FirstOrDefault(raider => raider.PlayerId == playerId) is
             { EmergencyExtract: false, Activity: not ("Extracted" or "KnockedOut" or "Downed" or "CallingExtraction" or "WaitingToDepart" or "Extracting") };
