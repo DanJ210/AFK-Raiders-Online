@@ -9,6 +9,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | File | What it is | Link |
 |---|---|---|
 | [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) | The progress ledger and handoff checkpoint; the source of truth for status, decisions, and open questions. It is very large — read the "Agent handoff checkpoint" table at the top first. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/IMPLEMENTATION_PROGRESS.md) |
+| [COPILOT_WORKFLOW.md](COPILOT_WORKFLOW.md) | Repository-level Copilot CLI skill, read-only reviewer, verification hook, prompt structure and programmatic command patterns. | Workflow customization |
 | [GAME_DESIGN.md](GAME_DESIGN.md) | The original offline game design document; the main-game design baseline (autonomous loop, Comms Log, loot, stash, survival, Handler interactions). | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/GAME_DESIGN.md) |
 | [MULTIPLAYER_REBUILD_BRIEF.md](MULTIPLAYER_REBUILD_BRIEF.md) | The confirmed product direction and milestone brief for the server-authoritative shared-world rebuild. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/MULTIPLAYER_REBUILD_BRIEF.md) |
 | [AI_SYSTEMS_DESIGN.md](AI_SYSTEMS_DESIGN.md) | AI architecture decisions and current implementation: local ONNX narration with authored fallback. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/AI_SYSTEMS_DESIGN.md) |

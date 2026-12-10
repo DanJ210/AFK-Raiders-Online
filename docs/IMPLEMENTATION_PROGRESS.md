@@ -2,7 +2,37 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-09
+Last updated: 2026-12-10
+
+### COPILOT-1 - CLI workflow customizations (2026-12-10)
+
+- **Status:** Verified for the repository-tooling scope on 2026-12-10.
+  This non-game tooling work does not supersede the active UX-3 product slice.
+- **Bounded scope:** add a reusable AFK slice skill, a read-only invariant
+  review agent, a change-sensitive verification script and release hook, plus
+  concise prompt/programmatic workflow guidance.
+- **Prerequisites verified:** the repository currently has project-wide Copilot
+  instructions but no project skills, custom agents or hooks. UX-3's
+  in-progress source and web changes are unrelated and will not be edited.
+- **Frozen:** gameplay, rules, narration, persistence, infrastructure,
+  deployment state and the active UX-3 checkpoint.
+- **Unresolved decisions:** none; tooling is limited to local repository
+  customization and validation guidance.
+- **Implemented files:** `.github/skills/afk-slice/SKILL.md`,
+  `.github/agents/afk-invariant-reviewer.agent.md`,
+  `.github/hooks/release-quality-gates.json`, `tools/copilot/` verifier and
+  focused tests, plus the workflow/index links and project instructions.
+- **Verification:** the focused verifier tests passed **4/4**; hook JSON and
+  customization frontmatter passed; the no-op, `git commit` and `gh pr create`
+  hook paths returned valid default/guard JSON; the fast verifier passed all
+  **6** selected checks, including server/test-project compilation, the web
+  production build, tooling syntax/tests and both whitespace checks.
+- **Limitations:** COPILOT-1 changes no server gameplay or web behavior. The
+  unrelated in-progress UX-3 full server test run remained in the test host
+  beyond ten minutes and was stopped without a test failure result; its
+  application-level completion remains part of UX-3, not this tooling scope.
+- **Next action:** reload skills and restart Copilot CLI so the new agent and
+  hook are active; continue UX-3 from its unchanged checkpoint.
 
 ### UX-1b - Diary rhythm tuning (2026-12-09)
 

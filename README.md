@@ -96,6 +96,7 @@ activity gates fall back, and gameplay/rules/fingerprints are unchanged. See the
 - [BAL-2 proposal](docs/balance/BAL-2-proposal.md): approved experimental robot profiles, replacement defeat rewards, allocation/extraction contract, weapon-inventory deferral, paired-measurement plan and self-contained implementation prompt. The [ledger](docs/IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint) tracks implementation and verification.
 - [BAL-4 tuning proposal](docs/balance/BAL-4-proposal.md) and [BAL-4 experiment arms](docs/balance/BAL-4-arms.md): the measured first arm, the 2026-11-03 designer decisions and bands, and the three measured follow-up arms (High HP 45 restored, 25% overflow sell-back, first-24h High readiness gate) with comparison tables and open accept/hold decisions.
 - [Copilot instructions](.github/copilot-instructions.md): project-wide implementation guardrails and progress-maintenance workflow.
+- [Copilot CLI workflow](docs/COPILOT_WORKFLOW.md): reusable `/afk-slice` skill, read-only invariant reviewer, release hook, prompt template and one-shot CLI examples.
 
 Read these alongside this README before extending the game. The progress ledger distinguishes completed technical work from unimplemented proposals and unvalidated balance.
 

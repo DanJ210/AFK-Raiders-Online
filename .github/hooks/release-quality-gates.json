@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "hooks": {
+    "preToolUse": [
+      {
+        "type": "command",
+        "matcher": "bash|powershell",
+        "bash": "node tools/copilot/verify-change-set.mjs --hook",
+        "powershell": "node .\\tools\\copilot\\verify-change-set.mjs --hook",
+        "cwd": ".",
+        "timeoutSec": 180
+      }
+    ]
+  }
+}
