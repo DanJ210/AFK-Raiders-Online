@@ -83,9 +83,15 @@ export function serverTickProgressPercent(thread: ActivityThreadProgress): numbe
 
 export function diaryPresentation(event: DiaryTextEvent): { main: string; record: string; changed: boolean } {
   const marker = '\nRaider: '
+  const leadingMarker = 'Raider: '
   const asideIndex = event.text.lastIndexOf(marker)
-  const facts = asideIndex < 0 ? event.text : event.text.slice(0, asideIndex)
-  const aside = asideIndex < 0 ? '' : event.text.slice(asideIndex + marker.length)
+  const hasLeadingAside = asideIndex < 0 && event.text.startsWith(leadingMarker)
+  const facts = hasLeadingAside
+    ? ''
+    : asideIndex < 0 ? event.text : event.text.slice(0, asideIndex)
+  const aside = hasLeadingAside
+    ? event.text.slice(leadingMarker.length)
+    : asideIndex < 0 ? '' : event.text.slice(asideIndex + marker.length)
   let main = facts
   if (event.kind === 'PersonalityChanged') {
     const delta = facts.match(/^(.+): Greed -?\d+ -> -?\d+; Mood -?\d+ -> -?\d+; resilience -?\d+\.$/)
@@ -102,6 +108,6 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
     main = facts.replace(/ \(\d+s\)/, '')
   }
   main = main.replace(/(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*/g, '$1')
-  if (aside) main += `\n${aside}`
+  if (aside) main += `${main ? '\n' : ''}${aside}`
   return { main, record: event.text, changed: main !== event.text }
 }

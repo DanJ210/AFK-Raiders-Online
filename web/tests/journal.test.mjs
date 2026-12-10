@@ -207,3 +207,12 @@ test('the diary never renders authored category or speaker prefixes', () => {
   assert.equal(result.main, 'Facts remain behind Details.\nI found the crate.')
   assert.doesNotMatch(result.main, /(?:^|\n)(?:Raider|Handler|Found|Danger|Extracted):/m)
 })
+
+test('aside-only QuietCap payloads strip their leading speaker prefix', () => {
+  const text = 'Raider: I consider the queue a temporary audience.'
+  assert.deepEqual(diaryPresentation({ kind: 'QuietCap', text }), {
+    main: 'I consider the queue a temporary audience.',
+    record: text,
+    changed: true,
+  })
+})

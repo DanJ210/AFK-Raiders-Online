@@ -17,16 +17,16 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
         foreach (var (arm, fingerprint) in fingerprints)
             output.WriteLine($"{arm} ({BalanceExperimentRules.RulesVersion(arm)}): {fingerprint}");
 
-        // Narration fingerprints change only with designer-approved text slices (latest: VOICE-2).
-        Assert.Equal("7472D5449AAE64DB56CC712131AFC627232C38A413C5400A0060A0B8F38DA3F9",
+        // Narration fingerprints change only with designer-approved text slices (latest: VOICE-2 follow-up).
+        Assert.Equal("FA27EE92027EA8CB61780A80B0EE21F20740F4606722D8E939A306AE9B289A47",
             fingerprints[BalanceExperimentArm.Arm3Baseline]);
-        Assert.Equal("2B8D96BA532E05A7B7627EF3D0EC7A5C8DB81609FD805C57CE5DBA0537350362",
+        Assert.Equal("FD27CE8AA434CC9FE0F3E932AC1B76D7492FEB8E58967E1509048170CA39DAC0",
             fingerprints[BalanceExperimentArm.Arm4A]);
-        Assert.Equal("DADACE3DD4A94EBB6DA6328AC6151F7D6F7F2A8F7B0DA1522069B685C8134E72",
+        Assert.Equal("604E8180D310A8CFE871D58364D8F5CB7FF2177C5254AF1917EE58AA320884B5",
             fingerprints[BalanceExperimentArm.Arm4B]);
-        Assert.Equal("4D230740C601DE35DE8D9EE1473C2D9459DA111105D23CBB7DD9A977F1C0569F",
+        Assert.Equal("006CDA5F820E5AFBDA0010E4A198AF17951F5359A22259D6FEFFED7C05228EAC",
             fingerprints[BalanceExperimentArm.Arm5]);
-        Assert.Equal("3989AB1D688BA8159609B60AD8DDBA7C2ABF35698121126770E9D8758DB9C918",
+        Assert.Equal("EE7586B9DCEEC6897F3BD4F0E06857BEE98F3C157E1AF5F66C78495843825B4D",
             fingerprints[BalanceExperimentArm.Arm4BPlusArm5Measurement]);
         Assert.Equal(5, fingerprints.Values.Distinct(StringComparer.Ordinal).Count());
 

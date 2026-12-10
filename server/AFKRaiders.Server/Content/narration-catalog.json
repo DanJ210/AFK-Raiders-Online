@@ -550,10 +550,10 @@
     {
       "id": "voice.handler-ready-up",
       "lines": [
-        "Ready Up reached me. Desperanza can finish stamping without an audience.",
-        "The Handler cleared the throat of my ear. I start for departure.",
-        "I was enjoying the wait. The Handler has removed that possibility.",
-        "Ready Up means I leave now. My errands have submitted a protest."
+        "Ready Up reached me. I join the departure queue and let Desperanza keep stamping.",
+        "The Handler put me back in the departure line. I wait for the next admission.",
+        "The wait remains, but I am queued with better intention and the same paperwork.",
+        "Ready Up means I am queued. My errands have submitted a protest."
       ]
     },
     {
@@ -667,14 +667,14 @@
         "I pack the item while the straps negotiate load limits.",
         "I am making room. The room has requested specifications.",
         "I ask the Backpack to accept the load. It answers with audible reservations.",
-        "I pack carefully, preserving both cargo and plausible deniability.",
-        "I add the next item before the zipper reviews the manifest.",
-        "I adjust the load. My future posture submits a protest.",
+        "I keep cargo and plausible deniability equally close to the manifest.",
+        "I add the next item while the zipper reviews the manifest.",
+        "The load and my future posture are in negotiation.",
         "I turn packing into a structural debate. My posture supplies the opposition.",
         "I place the cargo inside and call that logistics.",
-        "The Backpack gets heavier. My explanation gets lighter.",
-        "I close the packing stage before the straps open a meeting.",
-        "I arrange the load. Gravity has received no invitation."
+        "I watch the Backpack get heavier. My explanation gets lighter.",
+        "I keep the load under review before the straps open a meeting.",
+        "I weigh the load. Gravity has received no invitation."
       ]
     },
     {
@@ -691,18 +691,18 @@
     {
       "id": "voice.shared-exit",
       "lines": [
-        "The shared Extraction plan exists. I keep my own boots informed.",
-        "A vehicle is part of the plan. My boarding opinion remains personal.",
-        "I approach the shared Extraction. The queue has no known author.",
-        "I watch the ride become real. My scheduling concerns arrive first.",
-        "I treat shared Extraction as transportation with witnesses.",
-        "The vehicle request is in. I save my applause for boarding.",
-        "I join the Extraction process without inventing extra passengers.",
-        "The platform is busy. I bring one Backpack and no guarantees.",
-        "Shared departure is underway. My dignity travels separately.",
-        "I watch the Extraction plan. It has several very reluctant feet now.",
-        "The vehicle and I are on compatible schedules for once.",
-        "I keep moving toward the shared ride. The fine print can jog."
+        "I hear the shared Extraction plan exists. It acquired transportation paperwork.",
+        "I hear a vehicle is part of the plan. Boarding remains a separate fact.",
+        "I hear Shared Extraction announced. The queue has no known author.",
+        "I hear the ride is becoming real somewhere in the shared plan.",
+        "I treat shared Extraction as transportation with witnesses and no shared certainty.",
+        "I hear the vehicle request is in. Boarding deserves separate evidence.",
+        "I follow the shared process without inventing any extra passengers.",
+        "I hear the platform is part of the report. My location is not.",
+        "I hear shared departure is underway. Each Raider keeps their own appointment.",
+        "I see known Extraction facts, not shared guesswork, in the plan.",
+        "I hear the vehicle schedule is public. My readiness is separate.",
+        "I read shared-ride fine print for every eligible traveler."
       ]
     },
     {
@@ -710,12 +710,12 @@
       "lines": [
         "I remove the A.R.C. unit from my immediate argument.",
         "I survived the chassis meeting. Minutes will be distributed later.",
-        "I finish the fight. My complaint remains open.",
+        "I hear the fight is over. My complaint remains open.",
         "I survive the machine encounter with several unhelpful insights.",
-        "I leave the aftermath with a more respectful opinion of treads.",
+        "I gain a more respectful opinion of treads from the aftermath.",
         "I remove that A.R.C. unit from my priority queue.",
         "I watch the encounter close before my final speech.",
-        "I step away from the chassis outcome. My tools request leave.",
+        "I consider the chassis outcome final. My tools have no further comment.",
         "I conclude business with the unit at a different level of dignity.",
         "I file the robot aftermath under finished, mostly.",
         "I outlast the A.R.C. argument. It has stopped generating replies.",
@@ -875,7 +875,7 @@
     },
     {
       "id": "diary.handler-ready-up",
-      "text": "The Handler sent Ready Up. I start leaving Desperanza immediately."
+      "text": "The Handler sent Ready Up. I join the departure queue in Desperanza."
     },
     {
       "id": "diary.handler-spend",
