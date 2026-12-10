@@ -41,9 +41,19 @@ See the [multiplayer rebuild brief](docs/MULTIPLAYER_REBUILD_BRIEF.md) for the p
 
 ## Implementation handoff
 
+**VOICE-2 (2026-12-09, pending designer review):** the active Diary now
+prioritizes the lines seen most in the 24-hour seed-101 run. Main-feed facts are
+first-person, short and UI-friendly; combat has no per-round stat report; and
+economy receipts retain one fact plus one joke. VOICE-1 punchlines such as the
+limb count, Gear Weirdos' theoretical shield and the liquid-asset promotion
+are restored. The catalog is `desperanza-narration-voice2-v1`; raw committed
+Details, pacing, routing, gameplay, RNG and rules remain unchanged. See
+[docs/VOICE-2-report.md](docs/VOICE-2-report.md) for the exposure ranking,
+top-40 comparison, 30-minute sample, fingerprints and parity evidence.
+
 **VOICE-1 (2026-12-09, pending designer review):** diary writing now follows the
 first-person contract in [docs/VOICE_GUIDE.md](docs/VOICE_GUIDE.md). The versioned
-catalog is `desperanza-narration-voice1-v1`, with 4-variant Handler reactions,
+catalog previously became `desperanza-narration-voice1-v1`, with 4-variant Handler reactions,
 12-variant settlement pools, expanded high-frequency event voice, template
 guardrail tests and UX-2 first-person/no-prefix/inline-summary reconciliation.
 Template selection remains presentation-only; gameplay, rules version and the
@@ -575,7 +585,7 @@ dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj --filte
 
 [Narration and flavor](server/AFKRaiders.Server/Content/narration-catalog.json) use schema 1. C4 introduced content version `desperanza-narration-v1` with 32 pools and 108 templates; subsequent Hub work added templates. C6 advanced authored content to `desperanza-narration-v2` and added `style.hub`; ECON-1 advanced to `desperanza-narration-v4` and added original Brawler/Gadgeteer voice pools; ECON-2 advanced to `desperanza-narration-v5` with truthful trader-substitution, sold-out, and found-weapon templates. Weapon liquidation advanced to v6. DIARY VARIETY advances to **v7** for narration-only route/selection semantics, with no new lines or templates:
 
-- `pools` contain survival lines, residence tasks, rotating Comms voice lines and short `style.*` object cues for the existing guarded AI prompt. Pool order affects deterministic selection. Keep at least two distinct nonblank, single-line entries per pool; duplicates and control characters are rejected.
+- `pools` contain survival lines, residence tasks, rotating Comms voice lines and short `style.*` object cues for the existing guarded AI prompt. VOICE-1 introduced the first-person baseline; VOICE-2 advanced it to `desperanza-narration-voice2-v1` with exposure-ranked rendering and restored punchlines. Pool order affects deterministic presentation selection. Keep at least two distinct nonblank, single-line entries per pool; duplicates and control characters are rejected.
 - `templates` contain authored narrator messages and simulation presentation, with numbered placeholders such as `{0}`. Keep every declared argument index; do not introduce named tokens, alignment or arbitrary format suffixes. Existing `HH:mm:ss`, `P0` and `F2` formats retain their original argument meaning. The unused `survival.robot-progress` pool alone retains its existing named robot tokens.
 - Required IDs and argument counts live in [NarrationContracts.cs](server/AFKRaiders.Server/Content/NarrationContracts.cs). Wording edits need no C# changes; new keys or argument contracts require reviewed call-site changes. Unknown/duplicate IDs or properties, missing keys/arguments, malformed placeholders, unsupported versions and invalid candidate configuration fail startup explicitly.
 - `style.*` entries must be short lowercase object phrases (40 characters maximum), not instructions. `style.hub` is selected for ambient prompts whose location is Desperanza, including appraisal and post-raid asides. Shape validation is not semantic approval: review cues for tone and suitability before using them in prompts.

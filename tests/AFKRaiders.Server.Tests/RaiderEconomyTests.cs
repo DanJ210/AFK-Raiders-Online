@@ -182,7 +182,19 @@ public sealed class RaiderEconomyTests
         time.Advance(TimeSpan.FromSeconds(120));
         Parallel.For(0, 8, _ => coordinator.AdvanceRaids());
         var prepared = coordinator.GetHandlerProjection(enrolled.AccessToken);
-        Assert.Contains(prepared.LatestPreparationDecisions!, decision => decision.Kind == "PreparationSale");
+        var sale = prepared.LatestPreparationDecisions!
+            .First(decision => decision.Kind == "PreparationSale");
+        Assert.Contains("Sold ", sale.Text, StringComparison.Ordinal);
+        Assert.Contains("Home Stash items", sale.Text, StringComparison.Ordinal);
+        Assert.Contains("Balance:", sale.Text, StringComparison.Ordinal);
+        var saleJournal = prepared.FullJournal!
+            .First(entry => entry.Kind == "PreparationSale");
+        Assert.NotEqual(sale.Text, saleJournal.Text);
+        Assert.Equal(
+            sale.Text,
+            prepared.TechnicalJournal!
+                .First(entry => entry.Kind == "PreparationSale")
+                .Text);
         Assert.All(prepared.LatestPreparationDecisions!, decision =>
             Assert.Contains(prepared.Comms, entry => entry.Kind == decision.Kind && entry.Text == decision.Text));
         var decisionCount = prepared.LatestPreparationDecisions!.Count;
