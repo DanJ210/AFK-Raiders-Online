@@ -245,6 +245,7 @@ function realHarness() {
   const gameplayEnabled = { get value() { return gameplayEndpointsEnabled.value && gameplayAccessEnabled.value } }
   const serverEnvironment = { value: 'UNKNOWN' }, serverPersistence = { value: 'Unknown' }
   const liveRaiderCap = { value: 0 }, transport = { value: 'Disconnected' }, aiStatus = { value: null }
+  const actionReceipts = { value: {} }
   const now = { value: 0 }, calls = [], connections = []
   let state = identity('Off', false), mode = 'Off', handlerStatus = 200
   let csrfResponse = null, handlerResponse = null, startResponse = null
@@ -286,11 +287,13 @@ function realHarness() {
     'gameplayMode', 'gameplayAccessEnabled', 'gameplayEndpointsEnabled', 'gameplayEnabled',
     'authState', 'serverEnvironment', 'serverPersistence', 'liveRaiderCap', 'transport', 'aiStatus',
     'now', 'fetch', 'HubConnectionBuilder', 'expectedRulesVersion', 'stopOwnedConnection',
-    'clearLiveWarning', 'liveClosedMessage',
+    'clearLiveWarning', 'liveClosedMessage', 'actionReceipts', 'supportActionSequence',
+    'pocketActionSequence', 'supportActionPending', 'supportPendingAction',
+    'supportActionFeedback', 'supportActionError', 'pocketActionPending', 'pocketFeedback',
+    'readyUpPending',
     `let sessionRefreshSequence = 0, sessionMetadataStale = false, connection = null,
       liveRaidId = null, liveGeneration = 0, gameplayEpoch = 0, readyUpIntent = null, serverOffset = 0;
      const fetchItemCatalogs = async () => {};
-      const actionReceipts = { value: {} };
       const syncActionReceipts = () => {};
      const mergeJournal = (_, entries) => entries;
      ${realCompiled}
@@ -301,10 +304,13 @@ function realHarness() {
     authState, serverEnvironment, serverPersistence, liveRaiderCap, transport, aiStatus,
     now, fetch, HubConnectionBuilder, rulesVersion, stopOwnedConnection, clearLiveWarning,
     'Live connection closed. Snapshot polling continues; your Raider still runs on the server.',
+    actionReceipts, 0, 0, { value: false }, { value: null },
+    { value: '' }, { value: false }, { value: false }, { value: '' }, { value: false },
   )
   return {
     ...api, session, handlerProjection, projection, journalEntries, error, accountId,
     gameplayMode, gameplayEnabled, gameplayEndpointsEnabled, transport, calls, connections,
+    actionReceipts,
     setState(value) { state = value }, setMode(value) { mode = value },
     setHandlerStatus(value) { handlerStatus = value },
     setCsrfResponse(value) { csrfResponse = value },
@@ -419,4 +425,20 @@ test('revocation stops an in-progress live start and its completion cannot resto
   assert.equal(h.transport.value, 'Disconnected')
   assert.equal(h.gameplayEnabled.value, false)
   assert.equal(h.projection.value, null)
+})
+
+test('gameplay access revocation clears Handler receipts from the released session', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.restoreHandler()
+  h.actionReceipts.value.Calm = {
+    state: 'applied',
+    text: 'Old session receipt',
+    remainingSignal: 2,
+  }
+  h.setState(identity('AllowList', false))
+  h.setMode('AllowList')
+  await h.refreshSession(h.session.value)
+  assert.deepEqual(h.actionReceipts.value, {})
 })

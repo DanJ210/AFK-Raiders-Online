@@ -229,8 +229,7 @@ internal sealed partial class DiaryPacingState(
         var eligible = NowLines(currentThread);
         var recent = releasedAsides.TakeLast(50).ToHashSet(StringComparer.Ordinal);
         var fresh = eligible.Where(aside => !recent.Contains(aside)).ToArray();
-        if (fresh.Length > 0)
-            eligible = fresh;
+        eligible = fresh;
         if (eligible.Length == 0)
             return null;
 

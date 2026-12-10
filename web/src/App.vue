@@ -219,6 +219,12 @@ type HandlerSupportActionResponse = {
   remainingSignal: number
   outcome?: string | null
 }
+type DesignateHiddenPocketResponse = {
+  commandId: string
+  itemInstanceId?: string | null
+  success: boolean
+  message: string
+}
 type AuthSession = {
   state: 'anonymous' | 'age-required' | 'capacity-full' | 'recovery-required' | 'complete-signin' | 'authenticated'
   accountId?: string
@@ -309,6 +315,10 @@ const supportPendingAction = ref<string | null>(null)
 const supportActionFeedback = ref('')
 const supportActionError = ref(false)
 const actionReceipts = ref<Record<string, ActionReceipt>>({})
+const pocketActionPending = ref(false)
+const pocketFeedback = ref('')
+let supportActionSequence = 0
+let pocketActionSequence = 0
 
 const isRaidActive = computed(() => !!projection.value && me.value?.activity !== 'Extracted' && me.value?.activity !== 'KnockedOut')
 const signalCurrent = computed(() => handlerProjection.value?.signalCurrent ?? 3)
@@ -323,6 +333,10 @@ const lifetimeCredits = computed(() => {
     (economy?.coinsFromWeaponLiquidations ?? 0)
 })
 const ownedShield = computed(() => handlerProjection.value?.shield ?? null)
+const myHiddenPocketInstanceId = computed(() =>
+  projection.value?.myHiddenPocketInstanceId
+  ?? handlerProjection.value?.secretHiddenPocketInstanceId
+  ?? null)
 const activeFieldSupplies = computed(() => projection.value?.myFieldSupplies ?? [])
 const activeSupplyNames = computed(() => activeFieldSupplies.value
   .map(item => `${item.name} ${item.quantity}`)
@@ -334,6 +348,7 @@ const nearbyRaiders = computed(() => projection.value?.players
 async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value
   if (!access || supportActionPending.value) return
+  const requestSequence = ++supportActionSequence
   const action = actionType === 'DepartExtraction' ? 'Board' : actionType
   supportActionPending.value = true
   supportPendingAction.value = action
@@ -350,6 +365,9 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
       method: 'POST',
       body: JSON.stringify({ commandId, actionType })
     })
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== access.sessionKey
+      || !gameplayAccessEnabled.value) return
     supportActionFeedback.value = res.message
     supportActionError.value = !res.success
     actionReceipts.value[action] = {
@@ -364,11 +382,15 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
     }
     await refreshProjection()
     setTimeout(() => {
-      if (supportActionFeedback.value === res.message) {
+      if (requestSequence === supportActionSequence
+        && session.value?.sessionKey === access.sessionKey
+        && supportActionFeedback.value === res.message) {
         supportActionFeedback.value = ''
       }
     }, 6000)
   } catch (cause) {
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== access.sessionKey) return
     supportActionError.value = true
     supportActionFeedback.value = cause instanceof Error ? cause.message : 'Support action failed'
     actionReceipts.value[action] = {
@@ -377,8 +399,48 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
       commandId,
     }
   } finally {
-    supportActionPending.value = false
-    supportPendingAction.value = null
+    if (requestSequence === supportActionSequence
+      && session.value?.sessionKey === access.sessionKey) {
+      supportActionPending.value = false
+      supportPendingAction.value = null
+    }
+  }
+}
+
+async function designatePocket(itemInstanceId: string | null) {
+  const access = session.value
+  if (!access || pocketActionPending.value) return
+  const requestSequence = ++pocketActionSequence
+  pocketActionPending.value = true
+  pocketFeedback.value = ''
+  const commandId = `pocket:${crypto.randomUUID()}`
+  try {
+    const res = await request<DesignateHiddenPocketResponse>(
+      '/api/dev/handler/pocket/designate',
+      access,
+      {
+        method: 'POST',
+        body: JSON.stringify({ commandId, itemInstanceId }),
+      },
+    )
+    if (requestSequence !== pocketActionSequence
+      || session.value?.sessionKey !== access.sessionKey
+      || !gameplayAccessEnabled.value) return
+    pocketFeedback.value = itemInstanceId
+      ? `${res.message} The item is protected if the raid ends badly.`
+      : `${res.message} No item is protected.`
+    await refreshProjection()
+  } catch (cause) {
+    if (requestSequence !== pocketActionSequence
+      || session.value?.sessionKey !== access.sessionKey) return
+    pocketFeedback.value = cause instanceof Error
+      ? cause.message
+      : 'Pocket designation failed.'
+  } finally {
+    if (requestSequence === pocketActionSequence
+      && session.value?.sessionKey === access.sessionKey) {
+      pocketActionPending.value = false
+    }
   }
 }
 
@@ -427,8 +489,8 @@ function acceptedActionText(action: string) {
         : action === 'Pressure'
           ? 'Pressure was applied. The next decision may favor another find.'
           : action === 'Spend'
-            ? 'Spend is queued for the next economy decision.'
-            : 'Save is queued for the next economy decision.'
+            ? 'Spend was applied at the next autonomous economy decision.'
+            : 'Save was applied at the next autonomous economy decision.'
 }
 
 function rejectedActionText(message: string) {
@@ -441,6 +503,8 @@ function rejectedActionText(message: string) {
 }
 
 function clearSession(_targetSlot?: string, message?: string) {
+  supportActionSequence++
+  pocketActionSequence++
   sessionRefreshSequence++
   gameplayEpoch++
   liveGeneration++
@@ -453,6 +517,14 @@ function clearSession(_targetSlot?: string, message?: string) {
   journalConsumerKey = null
   journalCursor = null
   readyUpIntent = null
+  actionReceipts.value = {}
+  readyUpPending.value = false
+  supportActionPending.value = false
+  supportPendingAction.value = null
+  supportActionFeedback.value = ''
+  supportActionError.value = false
+  pocketActionPending.value = false
+  pocketFeedback.value = ''
   void stopOwnedConnection(connection, () => {
     connection = null
     liveRaidId = null
@@ -722,9 +794,24 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
   const modeChanged = state.gameplayMode !== undefined && state.gameplayMode !== gameplayMode.value
   const allowed = state.gameplayAccessEnabled === true
   const accessChanged = allowed !== gameplayAccessEnabled.value
+  const previousAccountId = accountId.value
   accountId.value = state.accountId ?? ''
+  if (previousAccountId && previousAccountId !== accountId.value) {
+    supportActionSequence++
+    pocketActionSequence++
+    actionReceipts.value = {}
+    readyUpPending.value = false
+    supportActionPending.value = false
+    supportPendingAction.value = null
+    supportActionFeedback.value = ''
+    supportActionError.value = false
+    pocketActionPending.value = false
+    pocketFeedback.value = ''
+  }
   if (state.gameplayMode) gameplayMode.value = state.gameplayMode
   if (!allowed) {
+    supportActionSequence++
+    pocketActionSequence++
     gameplayEpoch++
     liveGeneration++
     gameplayAccessEnabled.value = false
@@ -734,6 +821,14 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     journalConsumerKey = null
     journalCursor = null
     readyUpIntent = null
+    actionReceipts.value = {}
+    readyUpPending.value = false
+    supportActionPending.value = false
+    supportPendingAction.value = null
+    supportActionFeedback.value = ''
+    supportActionError.value = false
+    pocketActionPending.value = false
+    pocketFeedback.value = ''
     aiStatus.value = null
     void stopOwnedConnection(connection, () => {
       connection = null
@@ -986,6 +1081,8 @@ async function readyUp() {
   const access = session.value
   if (!access || !handlerProjection.value?.canReadyUp || readyUpPending.value
     || signalCurrent.value < handlerProjection.value.readyUpSignalCost) return
+  const originSessionKey = access.sessionKey
+  const requestSequence = ++supportActionSequence
   readyUpPending.value = true
   error.value = ''
   if (readyUpIntent?.sessionKey !== access.sessionKey) {
@@ -1002,6 +1099,9 @@ async function readyUp() {
       method: 'POST',
       body: JSON.stringify({ commandId }),
     })
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== originSessionKey
+      || !gameplayAccessEnabled.value) return
     acceptProjection(value, access)
     actionReceipts.value.ReadyUp = {
       state: 'applied',
@@ -1011,6 +1111,8 @@ async function readyUp() {
     }
     readyUpIntent = null
   } catch (cause) {
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== originSessionKey) return
     if (cause instanceof Error && cause.message.includes('401')) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
     } else {
@@ -1022,7 +1124,10 @@ async function readyUp() {
       commandId,
     }
   } finally {
-    readyUpPending.value = false
+    if (requestSequence === supportActionSequence
+      && session.value?.sessionKey === originSessionKey) {
+      readyUpPending.value = false
+    }
   }
 }
 
@@ -1285,6 +1390,10 @@ onBeforeUnmount(() => {
           :stash-capacity="stashCapacity"
           :stash-value="stashValue"
           :credits="coins"
+          :hidden-pocket-instance-id="myHiddenPocketInstanceId"
+          :pocket-pending="pocketActionPending"
+          :pocket-feedback="pocketFeedback"
+          @designate-pocket="designatePocket"
         />
       </MobileTabPanel>
       <MobileTabPanel tab="records" :active-tab="activeTab">

@@ -1130,6 +1130,23 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .gear-slot > div:first-child > span, .inventory-row p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .gear-condition { display: grid; gap: 6px; width: min(260px, 48%); color: var(--muted); font-size: 12px; text-align: right; }
 .inventory-row p { line-height: 1.4; }
+.pocket-status, .inventory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pocket-status {
+  margin-top: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: #0d1426;
+}
+.pocket-status > div { display: grid; gap: 4px; }
+.pocket-status span, .pocket-feedback { color: var(--muted); font-size: 13px; }
+.inventory-actions { flex-wrap: wrap; }
+.pocket-action { width: auto; flex: 0 0 auto; }
+.pocket-feedback { margin: 10px 0 0 !important; }
 .stash-bar { margin: 12px 0; }
 .muted-card { border-style: dashed; }
 .console-error { width: min(900px, 100%); margin: 12px auto; }
@@ -1156,7 +1173,11 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .handler-action-grid { grid-template-columns: 1fr; }
   .diary-heading { display: grid; }
   .diary-heading-actions { justify-content: flex-start; }
-  .diary-scroll { max-height: none; overflow: visible; padding-right: 0; }
+  .diary-scroll {
+    max-height: 68dvh;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
   .unified-diary li.diary-entry {
     grid-template-columns: 54px minmax(0, 1fr);
     gap: 8px;
@@ -1165,6 +1186,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .diary-entry-line { grid-template-columns: 20px minmax(0, 1fr); gap: 6px; }
   .stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gear-slot, .inventory-row { align-items: start; flex-direction: column; }
+  .pocket-status { align-items: start; flex-direction: column; }
+  .inventory-actions { width: 100%; justify-content: space-between; }
   .gear-condition { width: 100%; text-align: left; }
   .mobile-tab-nav {
     right: 0;

@@ -26,7 +26,12 @@ const props = defineProps<{
   stashCapacity: number
   stashValue: number
   credits: number
+  hiddenPocketInstanceId?: string | null
+  pocketPending?: boolean
+  pocketFeedback?: string
 }>()
+
+const emit = defineEmits<{ designatePocket: [itemInstanceId: string | null] }>()
 
 const homeWeaponPermille = computed(() => props.equippedWeapon
   ? props.equippedWeapon.currentDurability * 1000 /
@@ -38,7 +43,7 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
   <section id="equipped-gear" class="tab-screen gear-screen" aria-labelledby="gear-heading">
     <header class="screen-heading">
       <div>
-        <span class="eyebrow">Raider-owned · read only</span>
+        <span class="eyebrow">Raider-owned · economy read only</span>
         <h2 id="gear-heading">Gear</h2>
         <p>What is carried, protected or waiting at home?</p>
       </div>
@@ -92,10 +97,33 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
     <article v-if="raidActive" class="console-card">
       <span class="eyebrow">Backpack · current raid</span>
       <h3>{{ backpack.length }} {{ backpack.length === 1 ? 'item' : 'items' }}</h3>
+      <div class="pocket-status">
+        <div>
+          <strong>Hidden Pocket</strong>
+          <span v-if="hiddenPocketInstanceId">
+            {{ backpack.find(item => item.instanceId === hiddenPocketInstanceId)?.name ?? 'Protected item' }} is protected.
+          </span>
+          <span v-else>No item is protected.</span>
+        </div>
+        <button v-if="hiddenPocketInstanceId" type="button"
+          class="secondary pocket-action"
+          :disabled="pocketPending"
+          @click="emit('designatePocket', null)">
+          Clear Pocket
+        </button>
+      </div>
       <div v-for="item in backpack" :key="item.instanceId" class="inventory-row">
         <div><strong>{{ item.name }}</strong><p>{{ item.flavor }}</p></div>
-        <span>{{ item.value }} cr</span>
+        <div class="inventory-actions">
+          <span>{{ item.value }} cr</span>
+          <button type="button" class="secondary pocket-action"
+            :disabled="pocketPending || item.instanceId === hiddenPocketInstanceId"
+            @click="emit('designatePocket', item.instanceId)">
+            {{ item.instanceId === hiddenPocketInstanceId ? 'Protected' : 'Pocket' }}
+          </button>
+        </div>
       </div>
+      <p v-if="pocketFeedback" class="pocket-feedback" role="status">{{ pocketFeedback }}</p>
       <p v-if="!backpack.length" class="empty">Nothing yet. The Raider is handling that.</p>
     </article>
 

@@ -298,6 +298,32 @@ public sealed class DiaryPacingTests
             "raid:one:1");
         Assert.Contains("A.R.C. unit", merged.Text);
         Assert.DoesNotContain("A.R.C; unit", merged.Text);
+
+        var robotCargo = RaidCoordinator.CompactMergedDiaryText(
+            [
+                Event(
+                    "RobotDefeated",
+                    "Roomba Prime is disabled. The Service Depot cargo is accessible.")
+                    with { ThreadId = "robot:one" },
+                Event(
+                    "ItemAllocated",
+                    "Mira recovered Robot Toe.")
+                    with
+                    {
+                        Sequence = 2,
+                        ThreadId = "robot:one",
+                        ItemValue = 60,
+                        ItemName = "Robot Toe"
+                    }
+            ],
+            Event(
+                "RobotDefeated",
+                "Roomba Prime is disabled. The Service Depot cargo is accessible."),
+            "raid:robot:1");
+        Assert.Contains("Roomba Prime is disabled", robotCargo.Text);
+        Assert.Contains("Robot Toe", robotCargo.Text);
+        Assert.DoesNotContain("finish the search", robotCargo.Text);
+        Assert.Contains("resolved A.R.C. unit cargo", robotCargo.Text);
     }
 
     [Fact]
@@ -524,6 +550,39 @@ public sealed class DiaryPacingTests
         var filler = pacing.MaybeQuietCap(Start.AddMinutes(4), thread, 1);
         Assert.NotNull(filler);
         Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(8), thread, 1));
+    }
+
+    [Fact]
+    public void QuietCapSkipsFillerWhenEveryCandidateWasRecentlyReleased()
+    {
+        var pacing = new DiaryPacingState(
+            "filler-exhausted",
+            new DiaryPacingOptions(
+                HardSilenceCapSeconds: 60,
+                HomeSilenceCapSeconds: 60));
+        pacing.TouchJournal(Start);
+        var thread = new ActivityThreadView(
+            "area:one", "AreaActivity", "Checking", "Market", "Active",
+            Start, Start.AddMinutes(5), 300, "I check Market.", []);
+        var releasedAsides = (List<string>)typeof(DiaryPacingState)
+            .GetField(
+                "releasedAsides",
+                BindingFlags.Instance | BindingFlags.NonPublic)!
+            .GetValue(pacing)!;
+        releasedAsides.AddRange(
+        [
+            "I am still checking at Market.",
+            "I remain checking at Market.",
+            "I keep checking at Market.",
+            "I continue checking at Market.",
+            "I hold at Market while I am checking at Market.",
+            "I stay checking at Market.",
+            "I am currently checking at Market.",
+            "I spend another moment checking at Market."
+        ]);
+
+        Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(2), thread, 1));
+        Assert.Equal(0, pacing.Telemetry().QuietCapFires);
     }
 
     [Fact]

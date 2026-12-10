@@ -206,6 +206,29 @@ public sealed class PresentationProjectionTests
         Assert.Single(extracted.Highlights);
         Assert.NotNull(extracted.FunnyLineId);
 
+        var convertedAndSold = RaidCoordinator.ProjectRaidResult(
+            "raid-converted",
+            "raider-converted",
+            "Extracted",
+            [
+                new("one", "one", "One", 10, "One"),
+                new("two", "two", "Two", 20, "Two"),
+                new("three", "vernerider", "Vernerider", 140, "Three"),
+                new("four", "four", "Four", 30, "Four")
+            ],
+            35,
+            null,
+            null,
+            null,
+            ShieldLoadout.Unshielded,
+            0,
+            false);
+        Assert.Equal(35, convertedAndSold.CreditsDelta);
+        Assert.Equal(4, convertedAndSold.SecuredCount);
+        Assert.DoesNotContain(
+            convertedAndSold.Highlights,
+            line => line.Contains("Stash", StringComparison.Ordinal));
+
         var knockedOut = RaidCoordinator.ProjectRaidResult(
             "raid-ko",
             "raider-ko",

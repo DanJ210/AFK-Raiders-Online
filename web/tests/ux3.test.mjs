@@ -58,6 +58,8 @@ test('Handler cards cover availability and every accepted receipt state', () => 
   assert.match(app, /actionReceipts\.value\[action\]/)
   assert.match(app, /acceptedActionText/)
   assert.match(app, /rejectedActionText/)
+  assert.match(app, /Spend was applied at the next autonomous economy decision\./)
+  assert.doesNotMatch(app, /Spend is queued for the next economy decision\./)
 })
 
 test('Diary categories have one icon and accent without textual prefixes', () => {
@@ -112,6 +114,7 @@ test('UX-3 mobile and desktop basics cover 360px, targets, focus and reduced mot
   assert.match(css, /outline:\s*2px solid/)
   assert.match(css, /prefers-reduced-motion/)
   assert.match(css, /\.unread-jump\s*\{ animation: none;/)
+  assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.diary-scroll\s*\{\s*max-height:\s*68dvh;[\s\S]*overflow-y:\s*auto;/)
 })
 
 function contrast(left, right) {

@@ -40,10 +40,12 @@ test('Handler economy mutation endpoints and coordinator commands are retired', 
 
 test('Loadout and inventory view renders committed Raider state without mutation controls', () => {
   const gear = readFileSync(new URL('../src/components/GearTab.vue', import.meta.url), 'utf8')
-  assert.match(gear, /Raider-owned · read only/)
+  assert.match(gear, /Raider-owned · economy read only/)
   assert.match(gear, /Equipped now/)
   assert.match(gear, /Owned weapons/)
   assert.match(gear, /Stash at Desperanza/)
-  assert.doesNotMatch(gear, /<button\b|<input\b|@click=/)
+  assert.match(gear, /Hidden Pocket/)
+  assert.match(gear, /@click="emit\('designatePocket'/)
+  assert.doesNotMatch(gear, /Purchase|Buy|Equip|Repair|Sell|<input\b/)
   assert.doesNotMatch(app, /Liquidate|sellQuantity|sellingGroup|executeSell/)
 })

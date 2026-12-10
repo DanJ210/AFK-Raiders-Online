@@ -752,7 +752,7 @@ public sealed class RaidCoordinator
                 ? "The Raider made it home with no secured loot."
                 : $"Secured {string.Join(" and ", bestItems)}.");
             if (securedItems.Count > bestItems.Length)
-                highlights.Add($"{securedItems.Count - bestItems.Length} more items made it to the Stash.");
+                highlights.Add($"{securedItems.Count - bestItems.Length} more items were secured in the raid.");
         }
 
         var wear = new List<string>(2);
@@ -1351,6 +1351,7 @@ public sealed class RaidCoordinator
                 }
 
                 var previousStashValue = handler.Stash.TotalValue;
+                var coinsBeforeSettlement = handler.Coins;
                 var settledItems = FoundWeaponSettlement.Separate(
                     handler.LastExtractedLoot, handler.OwnedWeapons, catalog);
                 handler.OwnedWeapons.AddRange(settledItems.WeaponsToKeep);
@@ -1361,6 +1362,7 @@ public sealed class RaidCoordinator
                     raidId: world.Simulation.RaidId);
                 var transfer = handler.Stash.TransferHaul(settledItems.StashItems);
                 handler.Coins += transfer.OverflowCoinsGained;
+                var settlementCreditsDelta = handler.Coins - coinsBeforeSettlement;
                 var sample = RaidStatsSample.FromProjection(
                     projection, world.Simulation.StartsAt, handler.PlayerId, isKnockedOut,
                     settledItems.WeaponsToKeep.Count, lostWeapon is not null,
@@ -1473,7 +1475,7 @@ public sealed class RaidCoordinator
                             handler.PlayerId,
                             "KnockedOut",
                             handler.LastExtractedLoot,
-                            transfer.OverflowCoinsGained,
+                            settlementCreditsDelta,
                             cause,
                             lostWeapon,
                             settledWeapon,
@@ -1566,7 +1568,7 @@ public sealed class RaidCoordinator
                             handler.PlayerId,
                             "Extracted",
                             handler.LastExtractedLoot,
-                            transfer.OverflowCoinsGained,
+                            settlementCreditsDelta,
                             null,
                             lostWeapon,
                             settledWeapon,
@@ -4113,7 +4115,23 @@ public sealed class RaidCoordinator
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         var compactFacts = allocatedItems.Length > 0
-            ? [LootOutcomeFact(members, primary, allocatedItems)]
+            ? members
+                .Where(member => member.Kind != "ItemAllocated")
+                .Select(member => CompactDiaryText(
+                    member.Kind,
+                    member.Text,
+                    member.Location,
+                    member.Destination,
+                    member.ItemName,
+                    member.Reason,
+                    $"merged:{primarySourceId}:{member.Sequence}"))
+                .Select(text => DiaryPacingState.TrySplitAside(text, out var facts, out _)
+                    ? facts
+                    : text)
+                .Select(CompactFactFragment)
+                .Append(LootOutcomeFact(members, primary, allocatedItems))
+                .Distinct(StringComparer.Ordinal)
+                .ToArray()
             : members
                 .Select(member => CompactDiaryText(
                     member.Kind,
@@ -4332,6 +4350,17 @@ public sealed class RaidCoordinator
             .Select(member => member.Location)
             .FirstOrDefault(value => !string.IsNullOrWhiteSpace(value))
             ?? primary.Location;
+        if (members.Any(member =>
+                member.Kind is "RobotDefeated" or "RobotDefeatCargoResolved" or "RobotEscaped" or
+                    "RobotCombatStarted"))
+        {
+            var list = items.Length == 1
+                ? items[0]
+                : $"{string.Join(", ", items[..^1])} and {items[^1]}";
+            return items.Length == 1
+                ? $"I secure {list} from the resolved A.R.C. unit cargo."
+                : $"I secure {list} from the resolved A.R.C. unit cargo.";
+        }
         return LootSentence(location, items);
     }
 
