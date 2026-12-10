@@ -477,11 +477,11 @@ Restored or strengthened punches include:
 
 | Arm | Old (VOICE-1) | New (VOICE-2) |
 |---|---|---|
-| Arm3Baseline | `FB7C5B58C24E87743E0F8DC47FBF9070C07492D9F97C5ACCDCE98D3DB1D6B229` | `667A2E1E3F6E383858635039A8D00A82BF1D2B129942B5D37F4B9F10D0758429` |
-| Arm4A | `101EAFF7FC3B6C2FC861A261B0A66EC71DF5AA7A8542B047F68CBB5CF917A013` | `366C4E26CB9E0D081CA98C5C7D08A54940FA93C117C9999C22409D8BF281B15D` |
-| Arm4B | `DC55A2784165237719625DA8554ECC7AF067594A9820FA826B46A5012E306045` | `B89BD4A1E25CAE0BF913CB69AF4E0EE6DA342153C562B32647C4DB7157E54B04` |
-| Arm5 | `5E60A9D07EB6271C924CD78C69659B9AB668EAABC646FE86A7E9C34434BDA6CF` | `ECE55C19479D44A624342850A20A23906407F8F1DD9BD4A2388458CC2094D3F2` |
-| Arm4B + Arm5 | `80A598DF96972BAA6CE4D788623FEC9C02409B7898AAD6816440B18024AAB103` | `8C6CDF455198CBDC9DFEB483A4B4CAAAED1653F4810BB49CF24958F1ECF46910` |
+| Arm3Baseline | `FB7C5B58C24E87743E0F8DC47FBF9070C07492D9F97C5ACCDCE98D3DB1D6B229` | `7472D5449AAE64DB56CC712131AFC627232C38A413C5400A0060A0B8F38DA3F9` |
+| Arm4A | `101EAFF7FC3B6C2FC861A261B0A66EC71DF5AA7A8542B047F68CBB5CF917A013` | `2B8D96BA532E05A7B7627EF3D0EC7A5C8DB81609FD805C57CE5DBA0537350362` |
+| Arm4B | `DC55A2784165237719625DA8554ECC7AF067594A9820FA826B46A5012E306045` | `DADACE3DD4A94EBB6DA6328AC6151F7D6F7F2A8F7B0DA1522069B685C8134E72` |
+| Arm5 | `5E60A9D07EB6271C924CD78C69659B9AB668EAABC646FE86A7E9C34434BDA6CF` | `4D230740C601DE35DE8D9EE1473C2D9459DA111105D23CBB7DD9A977F1C0569F` |
+| Arm4B + Arm5 | `80A598DF96972BAA6CE4D788623FEC9C02409B7898AAD6816440B18024AAB103` | `3989AB1D688BA8159609B60AD8DDBA7C2ABF35698121126770E9D8758DB9C918` |
 
 ## Verification
 
@@ -495,8 +495,24 @@ Restored or strengthened punches include:
 - Focused narration/pacing/content tests: **71/71 passed**.
 - Web: **78 passed**, production Vue build passed.
 - SQL Server 2022 integration/crash suite: **65/65 passed**.
-- Full server suite: **750/753 passed; 3 known Linux Microsoft-issuer OIDC cases failed with BadRequest (unchanged from the environment caveat).**
+- Review-remediation focused suite: **86/86 passed**.
+- Full server suite: **752/755 passed; 3 known Linux Microsoft-issuer OIDC cases failed with BadRequest (unchanged from the environment caveat).**
 - `git diff --check`: **passed**.
+
+## PR review remediation
+
+- Consumable reactions now stay supply-generic for bandages, Panic Paddles and
+  shield rechargers; no food, hydration or desk visit is invented.
+- Sale, Stash-overflow and weapon-liquidation `HandlerEventView` /
+  `LatestPreparationDecisions` entries retain full counts, balances, Condition,
+  catalog value and sell-back detail. The short journal line remains separate;
+  Technical Details renders the preserved receipt.
+- Robot escape prose distinguishes timeout/escape, overrun and no-fighter
+  outcomes.
+- Shared robot defeat prose reports the committed shared outcome or cargo
+  custody without claiming an owner-specific victory.
+- Standalone Handler, Ready Up and Hub-ready reactions preserve both authored
+  sentences in the main Diary.
 
 ## Unsupported-data stop list
 

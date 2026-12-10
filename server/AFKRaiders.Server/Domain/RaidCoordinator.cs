@@ -1498,10 +1498,23 @@ public sealed class RaidCoordinator
 
                 if (transfer.AutoSoldItems.Count > 0)
                 {
-                    var overflowMsg =
-                        $"I sold the Stash overflow for {transfer.OverflowCoinsGained} cr. The shelves call that breathing room.";
-                    handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, extractedAt, "StashOverflow", overflowMsg));
-                    AddJournalEntry(handler, world.Simulation.RaidId, extractedAt, "StashOverflow", "Hub", overflowMsg, $"hub:overflow:{world.Simulation.RaidId}:{handler.Slot}");
+                    var overflowFacts =
+                        $"Home Stash exceeded {HomeStash.MaxCapacity}-unit capacity. Auto-sold " +
+                        $"{transfer.AutoSoldItems.Count} lowest-value items for " +
+                        $"{transfer.OverflowCoinsGained} spendable coins.";
+                    var overflowDiary =
+                        $"I sold {transfer.AutoSoldItems.Count} Stash overflow items for " +
+                        $"{transfer.OverflowCoinsGained} cr. The shelves call that breathing room.";
+                    handler.Events.Add(new HandlerEventView(
+                        handler.Events.Count + 1, extractedAt, "StashOverflow", overflowFacts));
+                    AddJournalEntry(
+                        handler,
+                        world.Simulation.RaidId,
+                        extractedAt,
+                        "StashOverflow",
+                        "Hub",
+                        overflowDiary,
+                        $"hub:overflow:{world.Simulation.RaidId}:{handler.Slot}");
                 }
 
                 PrepareForArrival(handler, paced: true);
@@ -1851,6 +1864,12 @@ public sealed class RaidCoordinator
                 "hub.economy-weapon-liquidated",
                 weapon.Name,
                 liquidation.CoinsReceived);
+            var receipt =
+                $"{weapon.Name} ({weapon.CurrentDurability}/{weapon.MaxDurability} Condition) " +
+                $"was liquidated from owned overflow at " +
+                $"{WeaponInventoryCap.SellBackPermille / 10}% of catalog value " +
+                $"{liquidation.CatalogValue} for {liquidation.CoinsReceived} coins. " +
+                $"Owned stock: {handler.OwnedWeapons.Count}; balance: {handler.Coins}.";
             if (!ledger.TryAppend(new DomainLedgerEntry(
                     ledgerEventId,
                     handler.PlayerId,
@@ -1860,8 +1879,10 @@ public sealed class RaidCoordinator
                     at,
                     ItemInstanceId: weapon.InstanceId)))
                 throw new InvalidOperationException($"Weapon liquidation event '{sourceEventId}' is duplicated.");
-            handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, "WeaponLiquidated", text));
-            handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, "WeaponLiquidated", text));
+            handler.Events.Add(new HandlerEventView(
+                handler.Events.Count + 1, at, "WeaponLiquidated", receipt));
+            handler.LatestPreparationDecisions.Add(
+                new PreparationDecisionView(at, "WeaponLiquidated", receipt));
             AddJournalEntry(
                 handler,
                 raidId,
@@ -1959,8 +1980,14 @@ public sealed class RaidCoordinator
                         ItemsSold = e.ItemsSold + sale.SoldItems.Count,
                         CoinsFromSales = e.CoinsFromSales + sale.CoinsGained
                     });
-                    RecordPreparationDecision(handler, at, "PreparationSale", action,
-                        $"I sold Stash items at {desk} for {sale.CoinsGained} cr. The desk called the dust collectible.");
+                    var receipt =
+                        $"Sold {sale.SoldItems.Count} Home Stash items at the {desk} for " +
+                        $"{sale.CoinsGained} coins. Balance: {handler.Coins}.";
+                    var diaryText =
+                        $"I sold {sale.SoldItems.Count} Stash items at {desk} for " +
+                        $"{sale.CoinsGained} cr. The desk called the dust collectible.";
+                    RecordPreparationDecision(
+                        handler, at, "PreparationSale", action, receipt, diaryText);
                 }));
             }
         }
@@ -2346,7 +2373,8 @@ public sealed class RaidCoordinator
         DateTimeOffset at,
         string kind,
         string action,
-        string text)
+        string factsText,
+        string? diaryText = null)
     {
         var sourceEventId = $"hub:preparation:{handler.HomeVisit}:{action}";
         var ledgerTransactionId =
@@ -2359,9 +2387,17 @@ public sealed class RaidCoordinator
                 kind,
                 at)))
             return false;
-        handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, kind, text));
-        handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, kind, text));
-        AddJournalEntry(handler, null, at, kind, "Hub", text, sourceEventId, location: "Desperanza");
+        handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, kind, factsText));
+        handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, kind, factsText));
+        AddJournalEntry(
+            handler,
+            null,
+            at,
+            kind,
+            "Hub",
+            diaryText ?? factsText,
+            sourceEventId,
+            location: "Desperanza");
         return true;
     }
 
@@ -3686,11 +3722,11 @@ public sealed class RaidCoordinator
             "RobotRound" =>
                 "I trade another complaint with the A.R.C. unit.",
             "RobotDefeated" =>
-                RobotOutcomeFact(RobotName(facts, "the A.R.C. unit"), escaped: false, variantKey),
+                RobotDefeatFact(facts, variantKey),
             "RobotDefeatCargoResolved" =>
                 "I settle the locker dispute.",
             "RobotEscaped" =>
-                RobotOutcomeFact(RobotName(facts, "the A.R.C. unit"), escaped: true, variantKey),
+                RobotEscapeFact(facts, variantKey),
             "ExtractionStarted" =>
                 $"I call the {VehicleName(facts)}.",
             "ExtractionVehicleArrived" =>
@@ -3735,7 +3771,9 @@ public sealed class RaidCoordinator
                 FirstSentences(facts, 2),
             _ => null
         };
-        return fact ?? (kind.StartsWith("Preparation", StringComparison.Ordinal) ||
+        return fact ?? (kind is "HandlerSupportAction" or "HandlerReadyUp" or "HubReady"
+            ? FirstSentences(facts, 2)
+            : kind.StartsWith("Preparation", StringComparison.Ordinal) ||
             kind is "FoundWeapon" or "WeaponLiquidated"
                 ? FirstSentences(facts, 2)
                 : FirstSentences(facts, 1));
@@ -3775,20 +3813,42 @@ public sealed class RaidCoordinator
             : $"I finish the search at {location ?? "the site"}; {string.Join(" and ", items)} change pockets.";
     }
 
-    private static string RobotOutcomeFact(string robot, bool escaped, string? variantKey)
+    private static string RobotDefeatFact(string facts, string? variantKey)
     {
-        if (escaped)
+        var robot = RobotName(facts, "the A.R.C. unit");
+        if (facts.Contains(
+            "no standing contributor remains", StringComparison.OrdinalIgnoreCase))
             return StableVariant(variantKey, [
-                $"{robot} and I disagree about the locker. It leaves before I call that a win.",
-                $"{robot} leaves the argument early. I call the locker disappointed.",
-                $"I trade complaints with {robot}. It escapes before the closing remarks.",
-                $"{robot} exits our locker dispute. I reserve the last word for later."
+                $"I get the report: {robot} is disabled; nobody remains to claim its cargo.",
+                $"I hear {robot} is disabled. Its cargo remains unclaimed and awkward."
+            ]);
+        if (facts.Contains("salvage cargo is claimed", StringComparison.OrdinalIgnoreCase))
+            return StableVariant(variantKey, [
+                $"I get the report: {robot} is disabled; its cargo is claimed.",
+                $"I hear {robot} is disabled. The cargo has a new owner."
             ]);
         return StableVariant(variantKey, [
-            $"{robot} and I disagree about the locker. I win on a technicality.",
-            $"I finish the argument with {robot}. The locker rules in my favor.",
-            $"{robot} loses our locker dispute. I accept with terrible restraint.",
-            $"I settle the disagreement with {robot}. The chassis files no appeal."
+            $"I get the report: {robot} is disabled; the Depot locker is accessible.",
+            $"I hear {robot} is disabled. The locker has lost its gatekeeper."
+        ]);
+    }
+
+    private static string RobotEscapeFact(string facts, string? variantKey)
+    {
+        var robot = RobotName(facts, "the A.R.C. unit");
+        if (facts.Contains("overran all fighters", StringComparison.OrdinalIgnoreCase))
+            return StableVariant(variantKey, [
+                $"I get the report: {robot} overran the fighters; the Depot opportunity is lost.",
+                $"I hear {robot} overran the fighters. The locker is closed for this raid."
+            ]);
+        if (facts.Contains("no remaining fighters", StringComparison.OrdinalIgnoreCase))
+            return StableVariant(variantKey, [
+                $"I get the report: {robot} has no fighters left to face; the Depot opportunity is lost.",
+                $"I hear {robot} has no remaining opponent. The locker stays lost for this raid."
+            ]);
+        return StableVariant(variantKey, [
+            $"I get the report: {robot} escaped; the Depot opportunity is lost.",
+            $"I hear {robot} left the fight. The locker stays closed for this raid."
         ]);
     }
 

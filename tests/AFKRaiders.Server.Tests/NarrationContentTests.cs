@@ -270,6 +270,14 @@ public sealed class NarrationContentTests
     }
 
     [Fact]
+    public void ConsumablePoolNeverInventsFoodOrWaterUse()
+    {
+        Assert.DoesNotContain(NarrationContent.Default.Pool("voice.consumable"),
+            line => line.Contains("Nearly Fresh", StringComparison.Ordinal) ||
+                    line.Contains("Water Ration Desk", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void EmbeddedStyleCuesStillFeedTheGuardedAiPrompt()
     {
         var prompt = OnnxGenAiNarrativeGenerator.BuildAmbientPrompt("Market", "Checking");
