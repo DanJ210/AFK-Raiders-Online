@@ -581,6 +581,18 @@ public sealed class OidcIdentityTests
                             options.TokenValidationParameters.IssuerValidator = null;
                             options.TokenValidationParameters.ValidIssuer = fake.Issuer;
                         }
+                        else
+                        {
+                            var validatorConfiguration =
+                                new StaticBaseConfigurationManager(options.Configuration);
+                            options.TokenValidationParameters.IssuerValidator =
+                                global::Microsoft.IdentityModel.Validators.AadIssuerValidator
+                                    .GetAadIssuerValidator(
+                                        options.Authority!,
+                                        options.Backchannel,
+                                        _ => validatorConfiguration)
+                                    .Validate;
+                        }
                         options.Events.OnTicketReceived = context =>
                         {
                             fake.PendingClaims = context.Principal!.Claims.ToArray();
@@ -608,6 +620,16 @@ public sealed class OidcIdentityTests
             builder.ConfigureServices(services =>
                 services.AddSingleton<ILoggerProvider>(Warnings));
         }
+    }
+
+    private sealed class StaticBaseConfigurationManager(
+        OpenIdConnectConfiguration configuration) : BaseConfigurationManager
+    {
+        public override Task<BaseConfiguration> GetBaseConfigurationAsync(
+            CancellationToken cancel) =>
+            Task.FromResult<BaseConfiguration>(configuration);
+
+        public override void RequestRefresh() { }
     }
 
     private sealed class ProviderWarningLogProvider : ILoggerProvider

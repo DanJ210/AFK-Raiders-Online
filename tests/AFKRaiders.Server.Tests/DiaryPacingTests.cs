@@ -46,7 +46,7 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
-    public void BurstCapAllowsAtMostThreeOrdinaryReactionsPerNinetySeconds()
+    public void BurstCapAllowsAtMostOneOrdinaryReactionPerFortyFiveSeconds()
     {
         var run = Run(RaiderPrimaryTrait.Brawler, 101, false, true, 8);
         var releases = run.Telemetry.Releases
@@ -58,14 +58,14 @@ public sealed class DiaryPacingTests
         for (var index = 0; index < releases.Length; index++)
         {
             var count = releases.Skip(index)
-                .TakeWhile(release => release.VisibleAt - releases[index].VisibleAt <= TimeSpan.FromSeconds(90))
+                .TakeWhile(release => release.VisibleAt - releases[index].VisibleAt <= TimeSpan.FromSeconds(45))
                 .Count();
-            Assert.True(count <= 3, $"{count} paced reactions released in one 90-second window.");
+            Assert.True(count <= 1, $"{count} paced reactions released in one 45-second window.");
         }
     }
 
     [Fact]
-    public void QuietCapKeepsHubThreadJournalSilenceAtOrBelowOneHundredTwentySeconds()
+    public void QuietCapKeepsHubThreadJournalSilenceAtOrBelowThreeMinutes()
     {
         var run = Run(RaiderPrimaryTrait.Cautious, 202, false, true, 2);
         var visible = run.Telemetry.Releases
@@ -80,7 +80,7 @@ public sealed class DiaryPacingTests
         for (var index = 1; index < visible.Length; index++)
         {
             var gap = visible[index] - visible[index - 1];
-            Assert.True(gap <= TimeSpan.FromSeconds(120), $"Observed {gap} between quiet-cap-visible entries.");
+            Assert.True(gap <= TimeSpan.FromSeconds(180), $"Observed {gap} between quiet-cap-visible entries.");
         }
     }
 
@@ -130,8 +130,8 @@ public sealed class DiaryPacingTests
         var oneJournal = oneProjection.FullJournal!;
         var twoJournal = twoProjection.FullJournal!;
         var telemetry = coordinator.GetDiaryPacingTelemetry(one.AccessToken);
-        Assert.Contains(telemetry.ThreadLogs, log => log.Kind == "Travel");
-        Assert.DoesNotContain(oneJournal, entry => entry.Kind is "Travel" or "RobotRound" or "Search");
+        Assert.Contains(telemetry.ThreadLogs, log => log.Kind == "RobotRound");
+        Assert.DoesNotContain(oneJournal, entry => entry.Kind == "RobotRound");
         var onePrivate = oneProjection.TechnicalJournal!
             .Where(entry => entry.Kind == "ItemAllocated").ToArray();
         var twoPrivate = twoProjection.TechnicalJournal!
@@ -172,7 +172,7 @@ public sealed class DiaryPacingTests
             Event("SearchCompleted", "No loot."), true, true, false));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
             Event("SearchCompleted", "Recovered item."), true, true, true));
-        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("Arrived", "New location."), true, true, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("Arrived", "Revisited location."), true, false, false));
@@ -355,6 +355,7 @@ public sealed class DiaryPacingTests
 
         pacing.Observe(first, "priority-raid", 1);
         pacing.Observe(second, "priority-raid", 1);
+        pacing.ProcessDue(Start.AddSeconds(1), 1);
 
         Assert.True(pacing.IsReleased("raid:priority-raid:1"));
         Assert.True(pacing.IsReleased("raid:priority-raid:2"));
@@ -413,12 +414,122 @@ public sealed class DiaryPacingTests
         pacing.Observe(first, "raid-one", 1);
         pacing.Observe(second, "raid-one", 1);
         pacing.Observe(third, "raid-one", 1);
-        pacing.ProcessDue(Start.AddSeconds(3), 1);
+        pacing.ProcessDue(Start.AddMinutes(1), 1);
 
         Assert.Single(pacing.Telemetry().Releases);
-        Assert.True(pacing.IsReleased($"raid:raid-one:{first.Sequence}"));
+        Assert.False(pacing.IsReleased($"raid:raid-one:{first.Sequence}"));
         Assert.False(pacing.IsReleased($"raid:raid-one:{second.Sequence}"));
-        Assert.False(pacing.IsReleased($"raid:raid-one:{third.Sequence}"));
+        Assert.True(pacing.IsReleased($"raid:raid-one:{third.Sequence}"));
+    }
+
+    [Fact]
+    public void FastTierWaitsThirtySecondsAndImmediateTierBypassesTheQueue()
+    {
+        var pacing = new DiaryPacingState("priority-tiers");
+        pacing.TouchJournal(Start);
+        var fast = Event("RobotDefeated", "Roomba Prime is disabled.")
+            with { At = Start.AddSeconds(5), ThreadId = "robot:one" };
+        var immediate = Event("KnockedOut", "Mira is Knocked out.")
+            with { Sequence = 2, At = Start.AddSeconds(5), ThreadId = "downed:one" };
+
+        pacing.Observe(fast, "raid-one", 1);
+        pacing.Observe(immediate, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(5), 1);
+
+        Assert.True(pacing.IsReleased($"raid:raid-one:{immediate.Sequence}"));
+        Assert.False(pacing.IsReleased($"raid:raid-one:{fast.Sequence}"));
+        pacing.ProcessDue(Start.AddSeconds(35), 1);
+        Assert.True(pacing.IsReleased($"raid:raid-one:{fast.Sequence}"));
+    }
+
+    [Fact]
+    public void HandlerReadyUpAndImmediateAdmissionShareOneVisibleFact()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "ready-up-admission-merge");
+
+        clock.Now = Start.AddSeconds(25);
+        coordinator.ReadyUp(enrolled.AccessToken, new("ready-up"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var journal = coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!;
+        Assert.DoesNotContain(journal, entry => entry.Kind == "RaidAdmission");
+        var ready = Assert.Single(journal, entry => entry.Kind == "HandlerReadyUp");
+        Assert.Contains("I join the raid before the stamp cools.", ready.Text);
+        Assert.Contains(
+            coordinator.GetHandlerProjection(enrolled.AccessToken).TechnicalJournal!,
+            entry => entry.Kind == "RaidAdmission");
+    }
+
+    [Fact]
+    public void SameThreadBurstRendersOnceAndPreservesEverySourceFact()
+    {
+        var pacing = new DiaryPacingState("merge-window");
+        pacing.TouchJournal(Start);
+        var outcome = Event(
+            "RobotDefeated",
+            "Anxietick is disabled.\nRaider: The locker rules in my favor.")
+            with { At = Start.AddSeconds(5), ThreadId = "robot:one" };
+        var cargo = Event(
+            "ItemAllocated",
+            "Mira recovered Robot Toe.\nRaider: Future infrastructure.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(10),
+                ThreadId = "robot:one"
+            };
+
+        pacing.Observe(outcome, "raid-one", 1);
+        pacing.Observe(cargo, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(35), 1);
+
+        var outcomeId = "raid:raid-one:1";
+        var cargoId = "raid:raid-one:2";
+        Assert.True(pacing.IsReleased(outcomeId));
+        Assert.True(pacing.IsReleased(cargoId));
+        Assert.True(pacing.ShouldRender(outcomeId));
+        Assert.False(pacing.ShouldRender(cargoId));
+        Assert.Equal(new[] { outcomeId, cargoId }, pacing.MergedSources(outcomeId));
+        Assert.Contains("Robot Toe", pacing.VisibleText(outcomeId, string.Empty));
+    }
+
+    [Fact]
+    public void PersonalityDiaryIsThresholdedAndCappedAtSixPerDay()
+    {
+        var pacing = new DiaryPacingState("personality-cap");
+        for (var index = 0; index < 7; index++)
+        {
+            var evt = Event(
+                "PersonalityChanged",
+                $"Staying deeper: Greed {index * 25} -> {(index + 1) * 25}; Mood 0 -> 0; resilience 0.")
+                with { At = Start.AddMinutes(index * 30) };
+            Assert.Equal(index < 6, pacing.ShouldShowPersonalityChange(evt));
+        }
+        Assert.Equal(
+            DiaryEventTier.Thread,
+            DiaryEventRouting.Raid(
+                Event("PersonalityChanged", "Mood 0 -> 0. Greed 1 -> 2."),
+                meaningfulPersonality: false,
+                isNewLocation: false,
+                searchHasLoot: false));
+    }
+
+    [Fact]
+    public void VisibleEntriesContainNoInternalIdentifiers()
+    {
+        var run = Run(RaiderPrimaryTrait.Cautious, 101, false, true, 2);
+        Assert.All(run.Projection.FullJournal!, entry =>
+        {
+            Assert.DoesNotMatch(@"\(raid [^)]+\)", entry.Text);
+            Assert.DoesNotMatch(@"\b(?:Raid|Instance)\s+[A-Za-z0-9_-]+", entry.Text);
+            Assert.DoesNotMatch(@"\bevent \d+\b", entry.Text);
+        });
+        Assert.DoesNotContain(run.Projection.FullJournal!, entry => entry.Kind == "Arrived");
+        Assert.True(run.Projection.FullJournal!.Count(entry =>
+            entry.Kind == "PersonalityChanged") <= 6);
     }
 
     [Fact]

@@ -181,6 +181,8 @@ internal static class PacingMeasurement
         var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
         var journal = final.FullJournal!;
         var gaps = JournalGaps(journal, Start, Start.AddHours(Hours));
+        var (activeRaidLongestSilence, homeLongestSilence) =
+            LongestSilenceByContext(journal, Start);
         var visibleAsides = journal.Select(entry => Aside(entry.Text)).Where(text => text is not null).Cast<string>().ToArray();
         var visibleTemplates = journal.Select(entry => Aside(entry.Text) ?? entry.Text).ToArray();
         var telemetry = coordinator.GetDiaryPacingTelemetry(enrolled.AccessToken);
@@ -233,7 +235,12 @@ internal static class PacingMeasurement
             journal.Count == 0
                 ? 0
                 : journal.Count(IsPriorityEntry) / (double)journal.Count * 100,
-            RepeatRate(visibleTemplates, 30));
+            RepeatRate(visibleTemplates, 30),
+            gaps.Length == 0
+                ? 0
+                : gaps.Count(gap => gap < 45) / (double)gaps.Length * 100,
+            activeRaidLongestSilence,
+            homeLongestSilence);
     }
 
     private static object Summarize(IReadOnlyList<PacingRun> runs) => new
@@ -250,6 +257,7 @@ internal static class PacingMeasurement
         BurstWindows = Mean(runs.Select(run => run.BurstWindows)),
         BurstReactions = Mean(runs.Select(run => run.BurstReactions)),
         PacingReleases = Mean(runs.Select(run => run.PacingReleases)),
+        Sub45SecondGapSharePercent = runs.Average(run => run.Sub45SecondGapSharePercent),
         JournalKinds = AggregateKinds(runs.Select(run => run.JournalKinds)),
         ReleaseKinds = AggregateKinds(runs.Select(run => run.ReleaseKinds)),
         QuietCapFires = Mean(runs.Select(run => run.QuietCapFires)),
@@ -287,6 +295,8 @@ internal static class PacingMeasurement
             .GroupBy(bucket => bucket.Key, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Average(bucket => bucket.Value)),
         PriorityEntrySharePercent = runs.Average(run => run.PriorityEntrySharePercent),
+        ActiveRaidLongestSilence = runs.Max(run => run.ActiveRaidLongestSilence),
+        HomeLongestSilence = runs.Max(run => run.HomeLongestSilence),
         RepetitionPrevious30Percent = runs.Average(run => run.RepetitionPrevious30Percent),
         RewardValue = runs.Select(run => run.RewardValue).ToArray(),
         KnockedOut = runs.Select(run => run.KnockedOut).ToArray(),
@@ -416,11 +426,35 @@ internal static class PacingMeasurement
 
     private static bool IsPriorityEntry(HandlerJournalEntryView entry) =>
         entry.Kind is "KnockedOut" or "Extracted" or "DeadlineExpired" or
-            "ExtractionStarted" or "FoundWeapon" or "HiddenPocketSalvaged" or
-            "RaidAdmission" or "ReturnedHome" or "HandlerSupportAction" or
-            "HandlerReadyUp" or "DutyEnabled" or "DutyPaused" or "Downed" or
-            "EncounterResolved" or "RobotDefeated" or "RobotEscaped" ||
+            "FoundWeapon" or "HiddenPocketSalvaged" or "RaidAdmission" or
+            "ReturnedHome" or "HandlerSupportAction" or "HandlerReadyUp" or
+            "HiddenPocketDesignated" or "DutyEnabled" or "DutyPaused" or "Downed" or
+            "RobotDefeated" or "RobotEscaped" ||
         entry.Kind == "ItemAllocated" && entry.ItemValue >= 150;
+
+    private static (double Raid, double Home) LongestSilenceByContext(
+        IReadOnlyList<HandlerJournalEntryView> journal,
+        DateTimeOffset start)
+    {
+        var previous = start;
+        var atHome = true;
+        var raid = 0d;
+        var home = 0d;
+        foreach (var entry in journal.OrderBy(item => item.At))
+        {
+            var gap = (entry.At - previous).TotalSeconds;
+            if (atHome)
+                home = Math.Max(home, gap);
+            else
+                raid = Math.Max(raid, gap);
+            if (entry.Kind == "RaidAdmission")
+                atHome = false;
+            else if (entry.Kind is "ReturnedHome" or "KnockedOut" or "KnockedOutReturn")
+                atHome = true;
+            previous = entry.At;
+        }
+        return (raid, home);
+    }
 
     private static IReadOnlyDictionary<string, int> TopLines(string[] lines) =>
         lines.GroupBy(line => line, StringComparer.Ordinal)
@@ -523,7 +557,10 @@ internal static class PacingMeasurement
         int[] HourlyCounts,
         IReadOnlyDictionary<string, double> GapHistogram,
         double PriorityEntrySharePercent,
-        double RepetitionPrevious30Percent);
+        double RepetitionPrevious30Percent,
+        double Sub45SecondGapSharePercent,
+        double ActiveRaidLongestSilence,
+        double HomeLongestSilence);
 
     private sealed record ActiveInterval(DateTimeOffset Start, DateTimeOffset End);
     private sealed record NullThreadSpan(

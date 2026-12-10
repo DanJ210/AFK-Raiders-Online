@@ -112,15 +112,18 @@ _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
 var diaryPacingOptions = new DiaryPacingOptions(
-    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 3.00),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 120),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMinimumSeconds", 60),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMaximumSeconds", 300),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:HardSilenceCapSeconds", 300),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 1.00),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 90),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMinimumSeconds", 90),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMaximumSeconds", 150),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:HardSilenceCapSeconds", 240),
     builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMinimumSeconds", 8),
     builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMaximumSeconds", 15),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:BurstWindowSeconds", 90),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:MaximumBurstEntries", 2));
+    builder.Configuration.GetValue("DiaryVariety:Pacing:BurstWindowSeconds", 45),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:MaximumBurstEntries", 1),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:FastMinimumGapSeconds", 30),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:HomeSilenceCapSeconds", 150),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:MergeWindowSeconds", 45));
 builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<IRaidNarrator>(),

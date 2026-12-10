@@ -21,7 +21,6 @@ internal static class DiaryEventRouting
         "HiddenPocketSalvaged",
         "HiddenPocketEmpty",
         "ExtractionStarted",
-        "Extracted",
         "DeadlineExpired",
         "FoundWeapon"
     };
@@ -92,17 +91,21 @@ internal static class DiaryEventRouting
         bool searchHasLoot)
     {
         if (evt.Kind == "ItemAllocated")
-        {
-            var rareOrFunnyCargo = (evt.ItemValue ?? 0) >= 150;
-            var robotCargo = evt.ThreadId?.StartsWith("robot:", StringComparison.Ordinal) == true;
-            return rareOrFunnyCargo || robotCargo ? DiaryEventTier.Diary : DiaryEventTier.Thread;
-        }
+            return (evt.ItemValue ?? 0) >= 150
+                ? DiaryEventTier.Diary
+                : DiaryEventTier.Thread;
         if (evt.Kind == "PersonalityChanged")
             return meaningfulPersonality ? DiaryEventTier.Diary : DiaryEventTier.Thread;
         if (evt.Kind == "Arrived")
-            return isNewLocation ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+            return DiaryEventTier.Thread;
+        if (evt.Kind == "Extracted")
+            return DiaryEventTier.Details;
+        if (evt.Kind == "FoundWeapon")
+            return DiaryEventTier.Diary;
         if (evt.Kind == "SearchCompleted")
             return searchHasLoot ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+        if (evt.Kind is "AreaActivityStarted" or "Travel" or "Search")
+            return DiaryEventTier.Diary;
         if (RaidDiary.Contains(evt.Kind))
             return DiaryEventTier.Diary;
         if (RaidDetails.Contains(evt.Kind))
@@ -112,6 +115,8 @@ internal static class DiaryEventRouting
 
     internal static DiaryEventTier Hub(string kind)
     {
+        if (kind is "WeaponLost" or "ShieldLost" or "KnockedOutReturn")
+            return DiaryEventTier.Thread;
         if (HubDiary.Contains(kind))
             return DiaryEventTier.Diary;
         if (HubDetails.Contains(kind))
