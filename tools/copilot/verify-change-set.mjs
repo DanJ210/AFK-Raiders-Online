@@ -61,21 +61,188 @@ export function extractHookCommand(input) {
   return typeof toolArgs.command === "string" ? toolArgs.command : "";
 }
 
-export function releaseVerificationMode(command) {
-  if (typeof command !== "string") {
-    return null;
+function tokenizeShellCommand(command) {
+  const words = [];
+  let word = "";
+  let quote = null;
+  let escaped = false;
+  let compound = false;
+
+  function finishWord() {
+    if (word.length) {
+      words.push(word);
+      word = "";
+    }
   }
 
-  const normalized = command.replace(/\r?\n/gu, " ");
-  if (/(?:^|[\s;&|])git(?:\s+-\S+(?:\s+\S+)*)*\s+commit(?:\s|$)/iu.test(normalized)) {
-    return "staged";
+  for (let index = 0; index < command.length; index += 1) {
+    const character = command[index];
+
+    if (escaped) {
+      word += character;
+      escaped = false;
+      continue;
+    }
+
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      } else if (character === "\\" && quote === "\"") {
+        escaped = true;
+      } else if (
+        quote === "\"" &&
+        (character === "`" || (character === "$" && command[index + 1] === "("))
+      ) {
+        compound = true;
+        word += character;
+      } else {
+        word += character;
+      }
+      continue;
+    }
+
+    if (character === "'" || character === "\"") {
+      quote = character;
+    } else if (character === "\\") {
+      escaped = true;
+    } else if (
+      character === "`" ||
+      (character === "$" && command[index + 1] === "(") ||
+      (character === "<" && command[index + 1] === "(") ||
+      (character === ">" && command[index + 1] === "(")
+    ) {
+      compound = true;
+      word += character;
+    } else if (character === "\n" || character === "\r") {
+      compound = true;
+      finishWord();
+    } else if (/\s/u.test(character)) {
+      finishWord();
+    } else if (/[;&|]/u.test(character)) {
+      compound = true;
+      finishWord();
+    } else {
+      word += character;
+    }
   }
 
-  if (/\bgh\s+pr\s+create\b/iu.test(normalized)) {
-    return "branch";
+  if (escaped) {
+    word += "\\";
+  }
+  finishWord();
+  return { words, compound };
+}
+
+function commandName(value) {
+  return String(value ?? "").split(/[\\/]/u).pop()?.toLowerCase();
+}
+
+function unsupportedCommitArgument(argument) {
+  const lower = argument.toLowerCase();
+  if (lower === "--") {
+    return "pathspecs";
+  }
+
+  if (
+    lower === "--all" ||
+    lower.startsWith("--all=") ||
+    lower === "--include" ||
+    lower.startsWith("--include=") ||
+    lower === "--only" ||
+    lower.startsWith("--only=") ||
+    lower === "--interactive" ||
+    lower === "--patch" ||
+    lower === "--pathspec-from-file" ||
+    lower.startsWith("--pathspec-from-file=") ||
+    /^-(?=[^-]*a)[^-]+$/u.test(argument) ||
+    /^-[a-z]*[iop][a-z]*$/iu.test(argument)
+  ) {
+    return "worktree or path-inclusive options";
   }
 
   return null;
+}
+
+export function analyzeReleaseCommand(command) {
+  if (typeof command !== "string") {
+    return { mode: null, reason: null };
+  }
+
+  const { words, compound } = tokenizeShellCommand(command);
+  const gitIndex = words.findIndex((word) => commandName(word) === "git" || commandName(word) === "git.exe");
+  const commitIndex = gitIndex < 0
+    ? -1
+    : words.findIndex((word, index) => index > gitIndex && word.toLowerCase() === "commit");
+  const ghIndex = words.findIndex((word) => commandName(word) === "gh" || commandName(word) === "gh.exe");
+  const isPullRequestCreate =
+    ghIndex >= 0 &&
+    words[ghIndex + 1]?.toLowerCase() === "pr" &&
+    words[ghIndex + 2]?.toLowerCase() === "create";
+
+  if (commitIndex < 0 && !isPullRequestCreate) {
+    return { mode: null, reason: null };
+  }
+
+  if (compound) {
+    return {
+      mode: commitIndex >= 0 ? "staged" : "branch",
+      reason: "the hook cannot safely verify a compound shell command; run release steps separately",
+    };
+  }
+
+  if (commitIndex >= 0) {
+    const optionsWithValues = new Set([
+      "-m",
+      "--message",
+      "-F",
+      "--file",
+      "-C",
+      "--reuse-message",
+      "-c",
+      "--reedit-message",
+      "--author",
+      "--date",
+      "-t",
+      "--template",
+      "--cleanup",
+      "--fixup",
+      "--squash",
+      "--trailer",
+    ]);
+    const argumentsAfterCommit = words.slice(commitIndex + 1);
+
+    for (let index = 0; index < argumentsAfterCommit.length; index += 1) {
+      const argument = argumentsAfterCommit[index];
+      const unsupported = unsupportedCommitArgument(argument);
+      if (unsupported) {
+        return {
+          mode: "staged",
+          reason: `git commit uses ${unsupported}; stage the exact files in a separate tool call first`,
+        };
+      }
+
+      if (optionsWithValues.has(argument)) {
+        index += 1;
+        continue;
+      }
+
+      if (!argument.startsWith("-")) {
+        return {
+          mode: "staged",
+          reason: "git commit has a path argument; stage the exact files in a separate tool call first",
+        };
+      }
+    }
+
+    return { mode: "staged", reason: null };
+  }
+
+  return { mode: "branch", reason: null };
+}
+
+export function releaseVerificationMode(command) {
+  const analysis = analyzeReleaseCommand(command);
+  return analysis.reason ? null : analysis.mode;
 }
 
 function mergeUnique(paths) {
@@ -95,7 +262,9 @@ function branchBase() {
 
 export function collectChangedFiles(mode) {
   if (mode === "staged") {
-    return mergeUnique(git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]));
+    return mergeUnique(
+      git(["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=ACMRD"])
+    );
   }
 
   if (mode === "branch") {
@@ -103,19 +272,32 @@ export function collectChangedFiles(mode) {
     if (!base) {
       return mergeUnique([
         ...collectChangedFiles("all"),
-        ...git(["diff", "--name-only", "--diff-filter=ACMR", "HEAD^", "HEAD"]),
+        ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD", "HEAD^", "HEAD"]),
       ]);
     }
 
     return mergeUnique([
-      ...git(["diff", "--name-only", "--diff-filter=ACMR", `${base}...HEAD`]),
+      ...git([
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=ACMRD",
+        `${base}...HEAD`,
+      ]),
       ...collectChangedFiles("all"),
     ]);
   }
 
   return mergeUnique([
-    ...git(["diff", "--name-only", "--diff-filter=ACMR"]),
-    ...git(["diff", "--cached", "--name-only", "--diff-filter=ACMR"]),
+    ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
+    ...git(["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
+    ...git(["ls-files", "--others", "--exclude-standard"]),
+  ]);
+}
+
+function collectUnstagedFiles() {
+  return mergeUnique([
+    ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
     ...git(["ls-files", "--others", "--exclude-standard"]),
   ]);
 }
@@ -163,34 +345,70 @@ function check(label, command, args, options = {}) {
   }
 }
 
-function validateFrontmatter(file) {
-  const content = fs.readFileSync(path.join(repositoryRoot, file), "utf8");
+export function validateCustomizationContent(file, content) {
   const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(content);
-  if (!match) {
-    throw new Error(`${file}: missing YAML frontmatter`);
+  if (file.endsWith(".md")) {
+    if (!match) {
+      throw new Error(`${file}: missing YAML frontmatter`);
+    }
+
+    if (!/^name:\s*\S+/mu.test(match[1])) {
+      throw new Error(`${file}: frontmatter requires name`);
+    }
+
+    if (!/^description:\s*\S+/mu.test(match[1])) {
+      throw new Error(`${file}: frontmatter requires description`);
+    }
+    return;
   }
 
-  if (!/^name:\s*\S+/mu.test(match[1])) {
-    throw new Error(`${file}: frontmatter requires name`);
-  }
-
-  if (!/^description:\s*\S+/mu.test(match[1])) {
-    throw new Error(`${file}: frontmatter requires description`);
+  const parsed = JSON.parse(content);
+  if (parsed.version !== 1 || !parsed.hooks || typeof parsed.hooks !== "object") {
+    throw new Error(`${file}: hook configuration requires version 1 and a hooks object`);
   }
 }
 
-function validateCustomizations(files) {
-  for (const file of files) {
-    if (file.endsWith(".md")) {
-      validateFrontmatter(file);
-      continue;
-    }
+function readCustomizationContent(file, mode) {
+  if (mode === "staged") {
+    const result = run("git", ["show", `:${file}`]);
+    return result.code === 0 ? result.stdout : null;
+  }
 
-    const parsed = JSON.parse(fs.readFileSync(path.join(repositoryRoot, file), "utf8"));
-    if (parsed.version !== 1 || !parsed.hooks || typeof parsed.hooks !== "object") {
-      throw new Error(`${file}: hook configuration requires version 1 and a hooks object`);
+  try {
+    return fs.readFileSync(path.join(repositoryRoot, file), "utf8");
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function validateCustomizations(files, mode) {
+  for (const file of files) {
+    const content = readCustomizationContent(file, mode);
+    if (content !== null) {
+      validateCustomizationContent(file, content);
     }
   }
+}
+
+export function stagedSnapshotHazard(categories, unstagedCategories) {
+  const affected = [];
+  for (const suite of ["server", "web", "tooling"]) {
+    if (categories[suite] && unstagedCategories[suite]) {
+      affected.push(suite);
+    }
+  }
+
+  if (!affected.length) {
+    return null;
+  }
+
+  return (
+    `staged verification would read a different worktree for ${affected.join(", ")} ` +
+    "changes; stage all changes for that suite in a separate tool call or restore them before release"
+  );
 }
 
 function diffChecks(mode) {
@@ -221,8 +439,16 @@ export function verifyChangeSet(mode = "all", options = {}) {
     return { files: [], categories, checks };
   }
 
+  if (mode === "staged") {
+    const hazard = stagedSnapshotHazard(categories, classifyChangedFiles(collectUnstagedFiles()));
+    if (hazard) {
+      checks.push({ label: "staged snapshot isolation", code: 1, detail: hazard });
+      return { files, categories, checks };
+    }
+  }
+
   try {
-    validateCustomizations(categories.customizations);
+    validateCustomizations(categories.customizations, mode);
     if (categories.customizations.length) {
       checks.push({ label: "Copilot customization syntax", code: 0, detail: "" });
     }
@@ -311,14 +537,25 @@ function runHook() {
     return;
   }
 
-  const mode = releaseVerificationMode(extractHookCommand(hookInput));
-  if (!mode) {
+  const analysis = analyzeReleaseCommand(extractHookCommand(hookInput));
+  if (analysis.reason) {
+    process.stdout.write(
+      `${JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          `Release command is not supported by the repository hook because ${analysis.reason}.`,
+      })}\n`
+    );
+    return;
+  }
+
+  if (!analysis.mode) {
     process.stdout.write("{}\n");
     return;
   }
 
   try {
-    const result = verifyChangeSet(mode, { fast: true });
+    const result = verifyChangeSet(analysis.mode, { fast: true });
     const failure = resultFailure(result);
     if (!failure) {
       process.stdout.write("{}\n");
