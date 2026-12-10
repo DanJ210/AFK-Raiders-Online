@@ -39,17 +39,11 @@ test('Handler economy mutation endpoints and coordinator commands are retired', 
 })
 
 test('Loadout and inventory view renders committed Raider state without mutation controls', () => {
-  const panelStart = app.indexOf('<CollapsiblePanel class="panel preparation-panel"')
-  const panelEnd = app.indexOf('</CollapsiblePanel>', panelStart)
-  assert.notEqual(panelStart, -1)
-  assert.notEqual(panelEnd, -1)
-  const panel = app.slice(panelStart, panelEnd)
-
-  assert.match(panel, /RAIDER-OWNED \/ READ ONLY/)
-  assert.match(panel, /SPENDABLE COINS/)
-  assert.match(panel, /OWNED WEAPONS/)
-  assert.match(panel, /RAIDER-OWNED SUPPLIES/)
-  assert.match(panel, /LATEST COMMITTED PREPARATION DECISIONS/)
-  assert.doesNotMatch(panel, /<button\b|<input\b|@click=/)
+  const gear = readFileSync(new URL('../src/components/GearTab.vue', import.meta.url), 'utf8')
+  assert.match(gear, /Raider-owned · read only/)
+  assert.match(gear, /Equipped now/)
+  assert.match(gear, /Owned weapons/)
+  assert.match(gear, /Stash at Desperanza/)
+  assert.doesNotMatch(gear, /<button\b|<input\b|@click=/)
   assert.doesNotMatch(app, /Liquidate|sellQuantity|sellingGroup|executeSell/)
 })

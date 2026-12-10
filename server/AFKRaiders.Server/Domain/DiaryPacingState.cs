@@ -14,7 +14,7 @@ internal sealed record DiaryPacingOptions(
     int BigFollowUpMaximumSeconds = 15,
     int BurstWindowSeconds = 45,
     int MaximumBurstEntries = 1,
-    int FastMinimumGapSeconds = 30,
+    int FastMinimumGapSeconds = 45,
     int HomeSilenceCapSeconds = 150,
     int MergeWindowSeconds = 45)
 {
@@ -214,6 +214,11 @@ internal sealed partial class DiaryPacingState(
     {
         var cap = atHome ? options.HomeSilenceCapSeconds : options.HardSilenceCapSeconds;
         if (currentThread is null ||
+            pending.Count > 0 ||
+            releases.LastOrDefault()?.Kind == "QuietCap" ||
+            releases.Count(release =>
+                release.Kind == "QuietCap" &&
+                release.VisibleAt > at - TimeSpan.FromHours(1)) >= 6 ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
             at - (lastVisibleAt ?? firstCommittedEventAt)!.Value <
                 TimeSpan.FromSeconds(cap))
@@ -222,7 +227,7 @@ internal sealed partial class DiaryPacingState(
         }
 
         var eligible = NowLines(currentThread);
-        var recent = releasedAsides.TakeLast(30).ToHashSet(StringComparer.Ordinal);
+        var recent = releasedAsides.TakeLast(50).ToHashSet(StringComparer.Ordinal);
         var fresh = eligible.Where(aside => !recent.Contains(aside)).ToArray();
         if (fresh.Length > 0)
             eligible = fresh;
@@ -553,7 +558,8 @@ internal sealed partial class DiaryPacingState(
             evt.Kind == "ItemAllocated" && evt.ItemValue >= 150)
             return DiaryPriorityTier.Immediate;
         if (evt.Kind is "Downed" or "RobotDefeated" or
-            "RobotEscaped" or "DutyAdmission")
+            "RobotEscaped" or "DutyAdmission" or
+            "SearchCompleted" or "EncounterResolved")
             return DiaryPriorityTier.Fast;
         return DiaryPriorityTier.Normal;
     }
@@ -579,6 +585,7 @@ internal sealed partial class DiaryPacingState(
         foreach (var stale in pending
             .Where(reaction =>
                 reaction.Tier == DiaryPriorityTier.Normal &&
+                !IsOutcomeReaction(reaction.Kind) &&
                 at - reaction.EventAt >=
                     TimeSpan.FromSeconds(options.HardSilenceCapSeconds))
             .ToArray())
@@ -596,6 +603,9 @@ internal sealed partial class DiaryPacingState(
         "Downed" or "KnockedOut" or "UnmitigatedDamage" or "ConditionImpact" => "damage",
         _ => kind
     };
+
+    private static bool IsOutcomeReaction(string kind) =>
+        kind is "ItemAllocated" or "SearchCompleted" or "EncounterResolved";
 
     [GeneratedRegex(@"Greed (?<oldGreed>-?\d+) -> (?<newGreed>-?\d+); Mood (?<oldMood>-?\d+) -> (?<newMood>-?\d+)",
         RegexOptions.CultureInvariant)]

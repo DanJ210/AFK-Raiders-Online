@@ -1,0 +1,266 @@
+using AFKRaiders.Server.Domain;
+
+namespace AFKRaiders.Server.Tests;
+
+public sealed class PresentationProjectionTests
+{
+    private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-12-10T00:00:00Z");
+
+    [Fact]
+    public void HomeProjectionProvidesNowSignalReasonsAndNoLoadout()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "presentation-home");
+        coordinator.SetSignalForTesting(handler.AccessToken, 1);
+
+        var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+
+        Assert.NotNull(projection.Now);
+        Assert.Equal("Admission", projection.Now.Phase);
+        Assert.DoesNotContain(". ", projection.Now.Sentence);
+        Assert.Equal("time", projection.Now.ProgressKind);
+        Assert.NotNull(projection.NextSignalAt);
+        Assert.Null(projection.Loadout);
+        var availability = projection.ActionAvailability!;
+        Assert.Equal("insufficient_signal", availability
+            .Single(action => action.Action == "ReadyUp").ReasonCode);
+        Assert.All(
+            availability.Where(action =>
+                action.Action is "Calm" or "Pressure" or "CallExtract"),
+            action =>
+            {
+                Assert.False(action.Available);
+                Assert.Equal("field_only", action.ReasonCode);
+            });
+    }
+
+    [Fact]
+    public void InRaidProjectionSurvivesReconnectAndUsesRoundsForFights()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "presentation-raid");
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+        coordinator.ReadyUp(handler.AccessToken, new("ready-presentation"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var deployed = coordinator.GetHandlerProjection(handler.AccessToken);
+        Assert.False(deployed.IsHome);
+        Assert.NotNull(deployed.Loadout);
+        Assert.NotNull(deployed.Now);
+        Assert.Equal("time", deployed.Now.ProgressKind);
+        Assert.True(deployed.Loadout!.WeaponConditionPermille > 0);
+        Assert.NotNull(deployed.Loadout.ShieldName);
+        Assert.Equal(deployed.Loadout, coordinator.GetHandlerProjection(handler.AccessToken).Loadout);
+        Assert.True(deployed.ActionAvailability!
+            .Single(action => action.Action == "Calm").Available);
+
+        var applied = coordinator.ExecuteSupportAction(
+            handler.AccessToken, new("calm-presentation", "Calm"));
+        Assert.Equal("applied", applied.Outcome);
+
+        HandlerProjection? fight = null;
+        for (var elapsed = 30; elapsed <= 20 * 60; elapsed += 5)
+        {
+            clock.Now = Start.AddSeconds(elapsed);
+            coordinator.AdvanceRaids();
+            var candidate = coordinator.GetHandlerProjection(handler.AccessToken);
+            var me = candidate.Raid?.Players.Single(player =>
+                player.PlayerId == candidate.PlayerId);
+            if (me?.Activity == "FightingRobot")
+            {
+                fight = candidate;
+                break;
+            }
+        }
+
+        Assert.NotNull(fight);
+        Assert.StartsWith("Fight · round", fight.Now!.Phase);
+        Assert.Equal("rounds", fight.Now.ProgressKind);
+        Assert.Null(fight.Now.EndsAt);
+    }
+
+    [Fact]
+    public void UnshieldedAndEmptySupplyRaidUsesExplicitCommittedLoadoutState()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "presentation-unshielded");
+        coordinator.SetShieldForTesting(handler.AccessToken, ShieldLoadout.Unshielded);
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+        coordinator.ReadyUp(handler.AccessToken, new("ready-unshielded"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var loadout = coordinator.GetHandlerProjection(handler.AccessToken).Loadout!;
+        Assert.Null(loadout.ShieldName);
+        Assert.Null(loadout.ChargePermille);
+        Assert.Null(loadout.ShieldConditionPermille);
+        Assert.Empty(loadout.Supplies);
+    }
+
+    [Fact]
+    public void SettlementProjectsInlineResultAndAvailabilityFromCommittedState()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "presentation-settlement");
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+        coordinator.ReadyUp(handler.AccessToken, new("ready-settlement"));
+        HandlerProjection? settled = null;
+        for (var elapsed = 30; elapsed <= 60 * 60; elapsed += 5)
+        {
+            clock.Now = Start.AddSeconds(elapsed);
+            coordinator.AdvanceRaids();
+            var candidate = coordinator.GetHandlerProjection(handler.AccessToken);
+            if (candidate.IsHome && candidate.LastReturnSummary is not null)
+            {
+                settled = candidate;
+                break;
+            }
+        }
+
+        Assert.NotNull(settled);
+        var summary = Assert.IsType<ReturnSummaryView>(settled.LastReturnSummary);
+        var result = Assert.IsType<RaidResultView>(summary.RaidResult);
+        Assert.Equal(summary.Outcome, result.Outcome);
+        Assert.True(result.Highlights.Count <= 2);
+        Assert.NotNull(result.FunnyLineId);
+        Assert.NotNull(result.FunnyLine);
+        Assert.Null(settled.Loadout);
+        var settlementEntry = Assert.Single(
+            settled.FullJournal!,
+            entry => entry.Kind is "ReturnedHome" or "KnockedOutReturn");
+        Assert.Equal("settlement", settlementEntry.Display!.Category);
+        Assert.Equal(result, settlementEntry.RaidResult);
+    }
+
+    [Fact]
+    public void PresentationClassificationUsesTheFrozenRareProxyAndConditionWords()
+    {
+        Assert.Equal("rare", PlayerPresentation.DiaryDisplay("ItemAllocated", 150).Category);
+        Assert.Equal("loot", PlayerPresentation.DiaryDisplay("ItemAllocated", 149).Category);
+        Assert.Equal("handler", PlayerPresentation.DiaryDisplay("HandlerReadyUp").Category);
+        Assert.Equal("danger", PlayerPresentation.DiaryDisplay("RobotEscaped").Category);
+        Assert.Equal("extraction", PlayerPresentation.DiaryDisplay("ExtractionStarted").Category);
+        Assert.Equal("knockedout", PlayerPresentation.DiaryDisplay("KnockedOut").Category);
+        Assert.Equal("settlement", PlayerPresentation.DiaryDisplay("ReturnedHome").Category);
+        Assert.Equal("Suspiciously sound", PlayerPresentation.ConditionWord(810));
+        Assert.Equal("Mostly present", PlayerPresentation.ConditionWord(800));
+        Assert.Equal("Held together by optimism", PlayerPresentation.ConditionWord(410));
+        Assert.Equal("Audibly concerned", PlayerPresentation.ConditionWord(210));
+        Assert.Equal("One bad afternoon away", PlayerPresentation.ConditionWord(1));
+        Assert.Equal("Broken, still owned", PlayerPresentation.ConditionWord(0));
+    }
+
+    [Fact]
+    public void HandlerAvailabilityCoversPendingAndRejectedSignalStates()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler("raider-one", "presentation-actions");
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+
+        var pending = coordinator.ExecuteSupportAction(
+            handler.AccessToken, new("pending-spend", "Spend"));
+        Assert.Equal("pending", pending.Outcome);
+        Assert.False(coordinator.GetHandlerProjection(handler.AccessToken).ActionAvailability!
+            .Single(action => action.Action == "Spend").Available);
+        Assert.Equal(
+            "economy_pending",
+            coordinator.GetHandlerProjection(handler.AccessToken).ActionAvailability!
+                .Single(action => action.Action == "Save").ReasonCode);
+
+        coordinator.ReadyUp(handler.AccessToken, new("ready-actions"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+        coordinator.SetSignalForTesting(handler.AccessToken, 0);
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.ExecuteSupportAction(
+                handler.AccessToken, new("rejected-calm", "Calm")));
+        var calm = coordinator.GetHandlerProjection(handler.AccessToken).ActionAvailability!
+            .Single(action => action.Action == "Calm");
+        Assert.False(calm.Available);
+        Assert.Equal("insufficient_signal", calm.ReasonCode);
+    }
+
+    [Fact]
+    public void RaidResultHandlesEmptyLootAndUnavailableWearWithoutInventingFields()
+    {
+        var extracted = RaidCoordinator.ProjectRaidResult(
+            "raid-empty",
+            "raider-empty",
+            "Extracted",
+            [],
+            0,
+            null,
+            null,
+            null,
+            ShieldLoadout.Unshielded,
+            0,
+            false);
+        Assert.Equal(0, extracted.SecuredCount);
+        Assert.Empty(extracted.Wear);
+        Assert.Single(extracted.Highlights);
+        Assert.NotNull(extracted.FunnyLineId);
+
+        var knockedOut = RaidCoordinator.ProjectRaidResult(
+            "raid-ko",
+            "raider-ko",
+            "KnockedOut",
+            [],
+            0,
+            "Apology Weather",
+            null,
+            null,
+            ShieldLoadout.Unshielded,
+            0,
+            false);
+        Assert.Equal("KnockedOut", knockedOut.Outcome);
+        Assert.Equal(2, knockedOut.Highlights.Count);
+        Assert.Empty(knockedOut.Wear);
+    }
+
+    [Fact]
+    public void NowPhaseMappingCoversEveryPlayerPhaseWithoutFalseFightTime()
+    {
+        var phases = new Dictionary<string, string>
+        {
+            ["Preparing"] = "Pod ride",
+            ["Traveling"] = "Travel",
+            ["Surveying"] = "Area activity",
+            ["Searching"] = "Search",
+            ["Packing"] = "Packing",
+            ["Recovering"] = "Recovery",
+            ["WaitingForVehicle"] = "Extraction",
+            ["Downed"] = "Recovery",
+            ["Extracted"] = "Settled",
+            ["KnockedOut"] = "Settled"
+        };
+        foreach (var (activity, expected) in phases)
+        {
+            var player = new PlayerView(
+                "player", "Raider", "Cautious",
+                activity == "Preparing" ? "Entry Tunnel" : "Market",
+                activity, null, null);
+            var threadKind = activity == "Searching" ? "Search"
+                : activity == "Packing" ? "Packing"
+                : activity == "Recovering" ? "Recovery"
+                : null;
+            var thread = threadKind is null
+                ? null
+                : new ActivityThreadView(
+                    "thread", threadKind, "title", "Market", "Active",
+                    Start, Start.AddMinutes(1), 60, "summary", []);
+            Assert.Equal(expected, PlayerPresentation.RaidPhase(player, thread));
+        }
+    }
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = Start;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+}

@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { enrichmentExplanation, newestJournalEntries } from '../journal'
+import { newestJournalEntries } from '../journal'
 import { canClearCommsUnread, shouldMarkCommsUnread } from '../mobileTabs'
+import {
+  diaryMark,
+  diaryDisplayFor,
+  type DiaryDisplayView,
+  type RaidResultView,
+} from '../ux3'
 import DiaryEntryText from './DiaryEntryText.vue'
+import RaidResultCard from './RaidResultCard.vue'
 
 type JournalEntry = {
   sequence: number
@@ -31,6 +38,8 @@ type JournalEntry = {
   opportunityId?: string | null
   reason?: string | null
   threadId?: string | null
+  display?: DiaryDisplayView | null
+  raidResult?: RaidResultView | null
 }
 
 const props = defineProps<{
@@ -38,14 +47,18 @@ const props = defineProps<{
   technicalEntries: JournalEntry[]
   transport: string
   visible: boolean
-  narratorStatus: { generator: string; available: boolean; mode: string } | null
+  development: boolean
+  syncState: 'idle' | 'syncing' | 'error'
 }>()
 
 const emit = defineEmits<{
   unreadChange: [unread: boolean]
+  retry: []
+  openRecords: []
 }>()
 
 const detailsVisible = ref(false)
+const legendVisible = ref(false)
 const container = ref<HTMLElement | null>(null)
 const userHoldingScroll = ref(false)
 const hasUnread = ref(false)
@@ -106,58 +119,87 @@ function localTime(at: string) {
     minute: '2-digit',
   }).format(new Date(at))
 }
+
+function displayFor(event: JournalEntry) {
+  return diaryDisplayFor(event)
+}
 </script>
 
 <template>
-  <section class="panel diary-feed" aria-labelledby="diary-heading">
-    <div class="comms-header">
+  <section class="diary-feed" aria-labelledby="diary-heading">
+    <header class="screen-heading diary-heading">
       <div>
-        <p class="eyebrow">FOLLOW THE RAIDER / ONE CHRONOLOGICAL FEED</p>
+        <span class="eyebrow">Newest first</span>
         <h2 id="diary-heading">Diary</h2>
+        <p>What happened, and what mattered?</p>
       </div>
-      <button
-        type="button"
-        class="details-toggle"
-        :aria-pressed="detailsVisible"
-        @click="detailsVisible = !detailsVisible"
-      >
-        Details {{ detailsVisible ? 'on' : 'off' }}
-      </button>
-    </div>
+      <div class="diary-heading-actions">
+        <button type="button" class="text-button" :aria-expanded="legendVisible"
+          @click="legendVisible = !legendVisible">What do the marks mean?</button>
+        <button v-if="development" type="button" class="text-button"
+          :aria-pressed="detailsVisible" @click="detailsVisible = !detailsVisible">
+          Development diagnostics {{ detailsVisible ? 'on' : 'off' }}
+        </button>
+      </div>
+    </header>
+
+    <aside v-if="syncState === 'syncing'" class="sync-notice" role="status">
+      Catching up…
+    </aside>
+    <aside v-else-if="syncState === 'error'" class="sync-notice is-error" role="alert">
+      <span>Diary could not sync</span>
+      <button type="button" class="text-button" @click="emit('retry')">Retry</button>
+    </aside>
+
+    <aside v-if="legendVisible" class="diary-legend">
+      <span><b>◆</b> Loot</span>
+      <span><b>★</b> Rare</span>
+      <span><b>↗</b> Handler</span>
+      <span><b>!</b> Danger</span>
+      <span><b>→</b> Extraction</span>
+      <span><b>×</b> Knocked out</span>
+      <span><b>▣</b> Settlement</span>
+    </aside>
 
     <div ref="container" class="comms-scroll diary-scroll" @scroll="onScroll">
       <ol class="unified-diary">
-        <li v-for="event in visibleEntries" :key="event.sourceEventId">
+        <li v-for="event in visibleEntries" :key="event.sourceEventId"
+          class="diary-entry"
+          :class="[
+            `diary-${displayFor(event).category}`,
+            `diary-emphasis-${displayFor(event).emphasis}`,
+          ]">
           <time :datetime="event.at">{{ localTime(event.at) }}</time>
           <div class="diary-entry-body">
-            <DiaryEntryText :event="event" />
-            <p v-if="detailsVisible && event.flavor" class="diary-generated-aside">
-              Accepted narrator output: {{ event.flavor }}
-            </p>
+            <div class="diary-entry-line">
+              <span class="diary-mark"
+                :aria-label="diaryMark(displayFor(event)).label">
+                {{ diaryMark(displayFor(event)).icon }}
+              </span>
+              <DiaryEntryText :event="event" />
+            </div>
+            <RaidResultCard v-if="event.raidResult"
+              :result="event.raidResult" compact @open-records="emit('openRecords')" />
+            <p v-if="development && detailsVisible && event.flavor"
+              class="diary-generated-aside">{{ event.flavor }}</p>
           </div>
         </li>
       </ol>
-      <p v-if="!visibleEntries.length" class="empty">The diary is quiet. The Raider is not obligated to fill silence.</p>
+      <p v-if="!visibleEntries.length" class="empty">
+        The diary is quiet. The Raider is not obligated to fill silence.
+      </p>
 
-      <section v-if="detailsVisible" class="technical-log" aria-label="Raw technical event log">
+      <section v-if="development && detailsVisible" class="technical-log"
+        aria-label="Development diagnostics">
         <div class="technical-log-heading">
-          <strong>Raw technical event log</strong>
+          <strong>Development diagnostics</strong>
           <span>{{ technicalEntries.length }} committed records · {{ transport }}</span>
         </div>
-        <p v-if="narratorStatus" class="technical-narrator-status">
-          Narrator: {{ narratorStatus.mode }} · {{ narratorStatus.generator }} ·
-          {{ narratorStatus.available ? 'available' : 'unavailable' }}.
-        </p>
         <ol>
           <li v-for="event in technicalEntries" :key="event.sourceEventId">
             <code>{{ new Date(event.at).toLocaleString() }}</code>
             <strong>{{ event.channel }} / {{ event.kind }}</strong>
             <p>{{ event.text }}</p>
-            <small v-if="event.narrativeSource || event.enrichmentStatus">
-              Narration: {{ event.narrativeSource || 'CanonFallback' }} /
-              {{ event.enrichmentStatus || 'NotRequested' }}.
-              {{ enrichmentExplanation(event.enrichmentStatus, event.enrichmentReason) }}
-            </small>
             <small>Source {{ event.sourceEventId }}</small>
           </li>
         </ol>
@@ -166,7 +208,7 @@ function localTime(at: string) {
 
     <div v-if="hasUnread" class="unread-banner">
       <button class="unread-jump" @click="scrollToTop">
-        ↑ New diary entry (click to jump to latest)
+        New entry — jump to latest
       </button>
     </div>
   </section>

@@ -1,0 +1,176 @@
+export type NowView = {
+  phase: string
+  sentence: string
+  progressPermille: number
+  progressKind: 'time' | 'rounds' | string
+  endsAt?: string | null
+}
+
+export type LoadoutSupplyView = { name: string; count: number }
+
+export type LoadoutView = {
+  shieldName?: string | null
+  chargePermille?: number | null
+  shieldConditionPermille?: number | null
+  weaponName: string
+  weaponConditionPermille: number
+  supplies: LoadoutSupplyView[]
+}
+
+export type ActionAvailabilityView = {
+  action: string
+  available: boolean
+  reasonCode: string
+  reasonText: string
+  cost: number
+}
+
+export type RaidResultView = {
+  outcome: string
+  creditsDelta?: number | null
+  securedCount: number
+  highlights: string[]
+  wear: string[]
+  funnyLineId?: string | null
+  funnyLine?: string | null
+}
+
+export type DiaryDisplayView = {
+  category: 'routine' | 'loot' | 'rare' | 'handler' | 'danger' | 'extraction'
+    | 'knockedout' | 'settlement' | string
+  emphasis: 'normal' | 'strong' | 'special' | string
+}
+
+export type ActionReceiptState = 'accepted' | 'pending' | 'applied' | 'rejected' | 'expired'
+
+export type ActionReceipt = {
+  state: ActionReceiptState
+  text: string
+  remainingSignal?: number
+  commandId?: string
+}
+
+export const actionCopy: Record<string, { name: string; description: string; help: string }> = {
+  ReadyUp: {
+    name: 'Ready Up',
+    description: 'Skip the remaining Desperanza errands and rejoin the departure line.',
+    help: 'Ready Up skips the remaining home wait without bypassing an eligible admission.',
+  },
+  Calm: {
+    name: 'Calm',
+    description: 'Tell the Raider that survival is also a kind of haul.',
+    help: 'Calm spends Signal to nudge toward leaving. It is not a rescue guarantee.',
+  },
+  Pressure: {
+    name: 'Pressure',
+    description: 'Remind the Raider that the Backpack still has unused opinions.',
+    help: 'Pressure spends Signal to nudge toward another worthwhile find. It can make the risk less sensible.',
+  },
+  CallExtract: {
+    name: 'Call Extract',
+    description: 'Send a vehicle request and protect the haul already in hand.',
+    help: 'Calling Extraction spends Signal and requests a vehicle. It does not guarantee a safe arrival.',
+  },
+  Board: {
+    name: 'Board now',
+    description: 'The vehicle is here; make the long goodbye shorter.',
+    help: 'Boarding confirms departure only while the arrived vehicle is accepting Raiders.',
+  },
+  Spend: {
+    name: 'Spend',
+    description: 'Nudge the next autonomous economy decision toward useful gear.',
+    help: 'Spend affects the next economy decision only. It never picks a specific item.',
+  },
+  Save: {
+    name: 'Save',
+    description: 'Ask the Raider to keep the wallet shut a little longer.',
+    help: 'Save affects the next economy decision only. It never buys or rejects a specific item.',
+  },
+}
+
+export function conditionWord(permille: number): string {
+  if (permille <= 0) return 'Broken, still owned'
+  if (permille < 210) return 'One bad afternoon away'
+  if (permille < 410) return 'Audibly concerned'
+  if (permille < 610) return 'Held together by optimism'
+  if (permille < 810) return 'Mostly present'
+  return 'Suspiciously sound'
+}
+
+export function raiderConditionWord(percent: number): string {
+  if (percent <= 0) return 'Knocked out'
+  if (percent < 26) return 'Barely standing'
+  if (percent < 51) return 'Unsteady'
+  if (percent < 76) return 'Wobbly'
+  return 'Fine, allegedly'
+}
+
+export function formatPercent(permille?: number | null): number {
+  return Math.max(0, Math.min(100, Math.round((permille ?? 0) / 10)))
+}
+
+export function formatRelativeWait(
+  deadline: string | null | undefined,
+  clientNow: number,
+  serverOffset = 0,
+): string | null {
+  if (!deadline) return null
+  const seconds = Math.max(0, Math.ceil(
+    (Date.parse(deadline) - clientNow - serverOffset) / 1000,
+  ))
+  if (seconds <= 0) return 'ready now'
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.ceil(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.ceil(minutes / 60)
+  if (hours < 24) return `${hours} hr`
+  return `${Math.ceil(hours / 24)} days`
+}
+
+export function diaryMark(display: DiaryDisplayView | undefined): {
+  icon: string
+  label: string
+} {
+  switch (display?.category) {
+    case 'loot': return { icon: '◆', label: 'Loot' }
+    case 'rare': return { icon: '★', label: 'Rare loot' }
+    case 'handler': return { icon: '↗', label: 'Handler' }
+    case 'danger': return { icon: '!', label: 'Danger' }
+    case 'extraction': return { icon: '→', label: 'Extraction' }
+    case 'knockedout': return { icon: '×', label: 'Knocked out' }
+    case 'settlement': return { icon: '▣', label: 'Settlement' }
+    default: return { icon: '•', label: 'Routine' }
+  }
+}
+
+export function diaryDisplayFor(
+  event: { kind: string; itemValue?: number | null; display?: DiaryDisplayView | null },
+): DiaryDisplayView {
+  if (event.display) return event.display
+  if (['ReturnedHome', 'KnockedOutReturn', 'RaidWorldClosed'].includes(event.kind))
+    return { category: 'settlement', emphasis: 'special' }
+  if (['KnockedOut', 'Downed'].includes(event.kind))
+    return { category: 'knockedout', emphasis: 'strong' }
+  if (['Extracted', 'ExtractionStarted', 'ExtractionVehicleArrived',
+    'ExtractionJoined', 'SharedExtractionCalled'].includes(event.kind))
+    return { category: 'extraction', emphasis: 'strong' }
+  if (['HandlerSupportAction', 'HandlerReadyUp', 'HiddenPocketDesignated'].includes(event.kind))
+    return { category: 'handler', emphasis: 'normal' }
+  if (['ItemAllocated', 'FoundWeapon', 'SearchCompleted', 'EncounterResolved'].includes(event.kind))
+    return (event.itemValue ?? 0) >= 150
+      ? { category: 'rare', emphasis: 'special' }
+      : { category: 'loot', emphasis: 'strong' }
+  if (event.kind.startsWith('Robot') || [
+    'HazardWarning', 'ConditionImpact', 'UnmitigatedDamage',
+    'ShieldLost', 'WeaponLost',
+  ].includes(event.kind))
+    return { category: 'danger', emphasis: 'strong' }
+  return { category: 'routine', emphasis: 'normal' }
+}
+
+export function hasForbiddenPlayerText(text: string): boolean {
+  return /\b(?:HP|ETA|rules?\s*version|revision|server time|greed|mood|resilience|chance)\b/i.test(text)
+    || /\b\d+(?:\.\d+)?%\s*mitigation\b/i.test(text)
+    || /\bmitigation\s*\d+(?:\.\d+)?%/i.test(text)
+    || /\b(?:[a-f0-9]{16,}|raid\s+[a-z0-9_-]{6,}|wpn_|item instance)/i.test(text)
+}

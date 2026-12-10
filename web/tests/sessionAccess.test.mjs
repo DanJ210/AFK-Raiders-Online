@@ -290,6 +290,8 @@ function realHarness() {
     `let sessionRefreshSequence = 0, sessionMetadataStale = false, connection = null,
       liveRaidId = null, liveGeneration = 0, gameplayEpoch = 0, readyUpIntent = null, serverOffset = 0;
      const fetchItemCatalogs = async () => {};
+      const actionReceipts = { value: {} };
+      const syncActionReceipts = () => {};
      const mergeJournal = (_, entries) => entries;
      ${realCompiled}
      return { restoreHandler, refreshProjection, refreshSession, connectLive, request };`,

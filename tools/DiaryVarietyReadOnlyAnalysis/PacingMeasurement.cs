@@ -512,7 +512,8 @@ internal static class PacingMeasurement
             {
                 "FullJournal", "TechnicalJournal", "CurrentThread", "RecentThreads", "Comms", "Flavor",
                 "NarrativeSource", "EnrichmentStatus", "EnrichmentReason", "GeneratedAt",
-                "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal"
+                "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
+                "ActionAvailability", "NextSignalAt", "RaidResult", "Display"
             })
                 obj.Remove(key);
             foreach (var child in obj.ToArray())

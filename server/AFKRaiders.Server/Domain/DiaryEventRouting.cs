@@ -88,12 +88,10 @@ internal static class DiaryEventRouting
         RaidEventView evt,
         bool meaningfulPersonality,
         bool isNewLocation,
-        bool searchHasLoot)
+        bool outcomeHasResult)
     {
         if (evt.Kind == "ItemAllocated")
-            return (evt.ItemValue ?? 0) >= 150
-                ? DiaryEventTier.Diary
-                : DiaryEventTier.Thread;
+            return DiaryEventTier.Diary;
         if (evt.Kind == "PersonalityChanged")
             return meaningfulPersonality ? DiaryEventTier.Diary : DiaryEventTier.Thread;
         if (evt.Kind == "Arrived")
@@ -102,8 +100,8 @@ internal static class DiaryEventRouting
             return DiaryEventTier.Details;
         if (evt.Kind == "FoundWeapon")
             return DiaryEventTier.Diary;
-        if (evt.Kind == "SearchCompleted")
-            return searchHasLoot ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+        if (evt.Kind is "SearchCompleted" or "EncounterResolved")
+            return outcomeHasResult ? DiaryEventTier.Diary : DiaryEventTier.Thread;
         if (evt.Kind is "AreaActivityStarted" or "Travel" or "Search")
             return DiaryEventTier.Diary;
         if (RaidDiary.Contains(evt.Kind))
@@ -115,7 +113,7 @@ internal static class DiaryEventRouting
 
     internal static DiaryEventTier Hub(string kind)
     {
-        if (kind is "WeaponLost" or "ShieldLost" or "KnockedOutReturn")
+        if (kind is "WeaponLost" or "ShieldLost")
             return DiaryEventTier.Thread;
         if (HubDiary.Contains(kind))
             return DiaryEventTier.Diary;

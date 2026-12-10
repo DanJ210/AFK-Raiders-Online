@@ -232,6 +232,11 @@ public sealed class SurvivalMechanicsTests
                 Assert.Contains(equipped.Name, losses[0].Text);
                 Assert.Contains($"Equipped weapon lost: {equipped.Name}", summary.Highlights);
                 Assert.Equal(homeStock, returned.SupplyStock!.ToDictionary(s => s.CatalogId, s => s.Quantity));
+                var settlementEntry = Assert.Single(
+                    returned.FullJournal!,
+                    entry => entry.Kind == "KnockedOutReturn");
+                Assert.Equal(summary.RaidResult, settlementEntry.RaidResult);
+                Assert.Equal("settlement", settlementEntry.Display!.Category);
                 if (pocketId is not null)
                 {
                     pocketSalvages++;

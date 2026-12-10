@@ -106,7 +106,7 @@ test('the unified diary tracks scroll position and unread jumps from the newest-
   assert.match(component, /const nearTop = element\.scrollTop < 40/)
   assert.match(component, /element\.scrollTop = 0/)
   assert.match(component, /@click="scrollToTop"/)
-  assert.match(component, /↑ New diary entry/)
+  assert.match(component, /New entry — jump to latest/)
 })
 
 test('failure reason updates survive source-id merging without changing facts', () => {
@@ -164,9 +164,19 @@ test('exit decisions, travel and activity duration keep their numbers available 
   ]) {
     assert.deepEqual(diaryPresentation({ kind, text }), { main, record: text, changed: true })
   }
-  for (const kind of ['ShieldAbsorbed', 'UnmitigatedDamage', 'RobotRound', 'HandlerAction']) {
+  for (const kind of ['HandlerAction']) {
     const text = 'Shield lost 4 charge, 3 HP got through.'
     assert.deepEqual(diaryPresentation({ kind, text }), { main: text, record: text, changed: false })
+  }
+  for (const [kind, main] of [
+    ['ShieldAbsorbed', 'I let the shield take the complaint.'],
+    ['UnmitigatedDamage', 'I take the hit.'],
+    ['RobotRound', 'I trade another complaint with the A.R.C. unit.'],
+  ]) {
+    assert.equal(
+      diaryPresentation({ kind, text: 'Shield lost 4 charge, 3 HP got through.' }).main,
+      main,
+    )
   }
 })
 
@@ -178,10 +188,10 @@ test('the diary keeps technical records behind one default-off Details toggle', 
   assert.doesNotMatch(component, /<details/)
   assert.match(app, /<HandlerCommsPanel/)
   assert.match(comms, /<DiaryEntryText :event="event"\s*\/>/)
-  assert.match(comms, /Details \{\{ detailsVisible \? 'on' : 'off' \}\}/)
-  assert.match(comms, /v-if="detailsVisible" class="technical-log"/)
-  assert.match(comms, /detailsVisible && event\.flavor/)
-  assert.match(comms, /Accepted narrator output/)
+  assert.match(comms, /Development diagnostics \{\{ detailsVisible \? 'on' : 'off' \}\}/)
+  assert.match(comms, /v-if="development && detailsVisible" class="technical-log"/)
+  assert.match(comms, /development && detailsVisible && event\.flavor/)
+  assert.doesNotMatch(comms, /Accepted narrator output/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })
 

@@ -27,6 +27,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [UX-1-report.md](UX-1-report.md) | Follow-the-Raider unified diary, Godville-style pacing, five-tab shell, 24-hour measurements, responsive screenshots and designer-review gates. | Local, uncommitted |
 | [UX-1b-report.md](UX-1b-report.md) | Seed-101 before/after rhythm targets, priority lanes, burst merging, `Now` silence fill, ID removal and OIDC test-harness investigation. | UX-1b; local implementation, review pending |
 | [UX-2-information-design.md](UX-2-information-design.md) | Information architecture, wording, screen specifications, help, visual system, data gaps and 390px mockups for the five-tab console. | Design only; review pending |
+| [UX-3-report.md](UX-3-report.md) | Core-comprehension implementation, Diary outcome restoration, seed-101 rhythm evidence, DTO mappings, responsive/state captures, test results and review-stop gaps. | Local implementation; designer review |
 | [VOICE_GUIDE.md](VOICE_GUIDE.md) | Testable first-person Raider diary voice, comedy toolkit, running bits, tone boundaries and naming guidance. | VOICE-1; review pending |
 | [VOICE-1-report.md](VOICE-1-report.md) | Voice audit, before/after scores, variant/frequency report, rewritten examples, placeholders and verification evidence. | VOICE-1; review pending |
 | [VOICE-2-report.md](VOICE-2-report.md) | Seed-101 exposure ranking, top-40 rewrite, restored punchlines, random 30-minute visible-diary comparison, fingerprints and parity evidence. | VOICE-2; local implementation, review pending |
@@ -96,6 +97,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P1P2_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/DIARY_PACING_P3_REPORT.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/UX-2-information-design.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/UX-3-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/VOICE_GUIDE.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/VOICE-1-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/SYS-1-systems-review.md
@@ -138,7 +140,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). VOICE-2 is implemented and on its review PR branch; UX-1b is implemented locally and stopped for designer review with no commit or push. Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review; no migration or deployment occurred.
+See the Agent handoff checkpoint at the top of [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). UX-3 core comprehension is implemented locally and stopped for designer review with no commit, push or deployment; see [UX-3-report.md](UX-3-report.md). VOICE-2 is implemented and on its review PR branch; UX-1b is implemented locally and stopped for designer review with no commit or push. Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review; no migration or deployment occurred.
 
 ## Starter message for a new chat
 
