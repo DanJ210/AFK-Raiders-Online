@@ -92,7 +92,9 @@ public sealed class DiaryPacingTests
         var enrolled = coordinator.EnrollHandler("raider-one", "hub-interruption");
         var initial = enrolled.Projection;
         Assert.NotNull(initial.CurrentThread);
-        Assert.StartsWith("[DRAFT]", initial.CurrentThread!.InterruptedLine);
+        Assert.Equal(
+            "I cut the visit short. The exit schedule wins the final vote.",
+            initial.CurrentThread!.InterruptedLine);
         var availableAt = initial.HomeAvailableAt;
 
         clock.Now = availableAt!.Value.AddSeconds(5);
@@ -246,8 +248,7 @@ public sealed class DiaryPacingTests
             "Roomba Prime is disabled. Cargo resolved.\n" +
             "Raider: A.R.C. means Aggressively Roaming Chassis. The paperwork survives.");
         Assert.Equal(
-            "Roomba Prime is disabled.\n" +
-            "Raider: A.R.C. means Aggressively Roaming Chassis.",
+            "I get the report: Roomba Prime is disabled; the Depot locker is accessible.",
             aside);
 
         var outcome = RaidCoordinator.CompactDiaryText(
@@ -256,8 +257,85 @@ public sealed class DiaryPacingTests
             "The shared opportunity is resolved.\n" +
             "Raider: It may be morale infrastructure.");
         Assert.Equal(
-            "Search completed at Market. Mira recovered a Mug.",
+            "I finish the search at the site; a Mug changes pockets.",
             outcome);
+
+        var overrun = RaidCoordinator.CompactDiaryText(
+            "RobotEscaped",
+            "Roomba Prime overran all fighters. The Service Depot opportunity is lost for this raid.");
+        Assert.Equal(
+            "I get the report: Roomba Prime overran the fighters; the Depot opportunity is lost.",
+            overrun);
+
+        var abandoned = RaidCoordinator.CompactDiaryText(
+            "RobotEscaped",
+            "Roomba Prime has no remaining fighters. No reward is awarded.");
+        Assert.Equal(
+            "I get the report: Roomba Prime has no fighters left to face; the Depot opportunity is lost.",
+            abandoned);
+
+        var escaped = RaidCoordinator.CompactDiaryText(
+            "RobotEscaped",
+            "Roomba Prime escapes after 3 rounds. The Service Depot opportunity is lost for this raid.");
+        Assert.Equal(
+            "I get the report: Roomba Prime escaped; the Depot opportunity is lost.",
+            escaped);
+    }
+
+    [Fact]
+    public void CompactDiaryHidesRoutineStatsAndTechnicalQuietCapText()
+    {
+        var personality = RaidCoordinator.CompactDiaryText(
+            "PersonalityChanged",
+            "Staying deeper: Greed 19 -> 20; Mood 3 -> 3; resilience 1.\n" +
+            "Raider: My Backpack calls this market research.");
+        Assert.DoesNotContain("Greed", personality);
+        Assert.StartsWith("I ", personality);
+
+        var medical = RaidCoordinator.CompactDiaryText(
+            "ConsumableUsed",
+            "Mira autonomously applied Purple Bandage, recovering 13 HP (40/40 HP).\n" +
+            "Raider: The treatment remains optimistic.");
+        Assert.DoesNotContain("HP", medical);
+        Assert.StartsWith("I ", medical);
+
+        var quiet = RaidCoordinator.CompactDiaryText(
+            "QuietCap",
+            "Raider: [PRESENTATION] Waiting for the next server-owned admission pulse. " +
+            "No Handler action can extend this wait.");
+        Assert.Equal(
+            "I wait for admission. The gate is enjoying its dramatic pause.",
+            quiet);
+
+        var handler = RaidCoordinator.CompactDiaryText(
+            "HandlerSupportAction",
+            "The Handler says calm. I lower my voice and inspect the nearest exit.");
+        Assert.Equal(
+            "The Handler says calm. I lower my voice and inspect the nearest exit.",
+            handler);
+
+        var readyUp = RaidCoordinator.CompactDiaryText(
+            "HandlerReadyUp",
+            "Ready Up reached me. Desperanza can finish stamping without an audience.");
+        Assert.Equal(
+            "Ready Up reached me. Desperanza can finish stamping without an audience.",
+            readyUp);
+
+        var hubReady = RaidCoordinator.CompactDiaryText(
+            "HubReady",
+            "I am ready for the next gate. Desperanza has exhausted the current stamp.");
+        Assert.Equal(
+            "I am ready for the next gate. Desperanza has exhausted the current stamp.",
+            hubReady);
+    }
+
+    [Fact]
+    public void ConsumableReactionsRemainSupplyGeneric()
+    {
+        var lines = NarrationContent.Default.Pool("voice.consumable");
+        Assert.DoesNotContain(lines, line =>
+            line.Contains("Nearly Fresh", StringComparison.Ordinal) ||
+            line.Contains("Water Ration Desk", StringComparison.Ordinal));
     }
 
     [Fact]

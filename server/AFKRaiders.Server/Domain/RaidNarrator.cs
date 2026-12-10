@@ -238,11 +238,7 @@ public sealed class TemplateRaidNarrator : IRaidNarrator
     }
 
     private static string FormatRobotRound(RaidEvent evt, RaiderProjection? raider)
-    {
-        var remaining = evt.RobotRemainingHealth ?? 0;
-        var taken = evt.RobotDamageTaken ?? 10;
-        return NarrationContent.Default.Format("narrator.roomba-prime-has-health-it", remaining, taken);
-    }
+        => NarrationContent.Default.Format("narrator.roomba-prime-has-health-it");
 
     private readonly ChannelWriter<NarrativeEnrichmentRequest>? writer;
 
