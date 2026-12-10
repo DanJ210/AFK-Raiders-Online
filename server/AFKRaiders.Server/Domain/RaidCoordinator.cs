@@ -120,7 +120,10 @@ public sealed class RaidCoordinator
             options.BigFollowUpMinimumSeconds < 0 ||
             options.BigFollowUpMaximumSeconds < options.BigFollowUpMinimumSeconds ||
             options.BurstWindowSeconds <= 0 ||
-            options.MaximumBurstEntries < 1)
+            options.MaximumBurstEntries < 1 ||
+            options.FastMinimumGapSeconds < 0 ||
+            options.HomeSilenceCapSeconds <= 0 ||
+            options.MergeWindowSeconds < 0)
         {
             throw new InvalidOperationException("DiaryVariety:Pacing contains invalid cadence values.");
         }
@@ -1541,6 +1544,8 @@ public sealed class RaidCoordinator
             foreach (var handler in handlers.All().Where(handler =>
                          handler.CurrentRaidId == closedRaidId))
             {
+                handler.DiaryPacing?.ReleasePendingPriority(
+                    at, world.Simulation.PacingWorldSeed);
                 SyncRaidEventsToHandlerJournal(handler, world.Simulation);
                 handler.CurrentRaidId = null;
                 var msg = "I watch the raid close behind me. Desperanza reopens its paperwork.";
@@ -2494,6 +2499,8 @@ public sealed class RaidCoordinator
         {
             if (handler.DiaryPacing is not { } pacing)
                 continue;
+            pacing.ProcessDue(at, 0);
+            FlushReleasedHubEntries(handler, pacing);
             if (handler.IsHome && handler.CurrentRaidId is { } raidId &&
                 raids.Find(raidId) is { } completedWorld)
             {
@@ -2508,7 +2515,8 @@ public sealed class RaidCoordinator
                 continue;
             pacing.Touch(at);
             pacing.ProcessDue(at, 0);
-            if (pacing.MaybeQuietCap(at, currentThread, 0) is not { } quietCap)
+            if (pacing.MaybeQuietCap(
+                at, currentThread, 0, atHome: true) is not { } quietCap)
                 continue;
             AddJournalEntry(
                 handler,
@@ -3485,9 +3493,11 @@ public sealed class RaidCoordinator
                     var searchHasLoot = evt.Kind == "SearchCompleted" &&
                         evt.OpportunityId is not null &&
                         lootedOpportunities.Contains(evt.OpportunityId);
+                    var meaningfulPersonality = evt.Kind == "PersonalityChanged" &&
+                        pacing.ShouldShowPersonalityChange(evt);
                     tier = DiaryEventRouting.Raid(
                         evt,
-                        DiaryPacingState.IsMeaningfulPersonalityChange(evt),
+                        meaningfulPersonality,
                         isNewLocation,
                         searchHasLoot);
                     handler.PacingEventTiers[sourceId] = tier;
@@ -3509,8 +3519,38 @@ public sealed class RaidCoordinator
             var hasAside = DiaryPacingState.TrySplitAside(evt.Text, out var factsOnly, out _);
             var released = !pacingEnabled || pacing is null || !hasAside ||
                 pacing.IsReleased(sourceId);
-            if (pacingEnabled && pacing is not null && !pacing.IsReleased(sourceId))
+            if (pacingEnabled && pacing is not null &&
+                (!pacing.IsReleased(sourceId) || !pacing.ShouldRender(sourceId)))
                 continue;
+            var visibleEventText = pacingEnabled && pacing is not null
+                ? pacing.VisibleText(sourceId, evt.Text)
+                : evt.Text;
+            var visibleFactsText = evt.FactsText;
+            var presentationPrepared = false;
+            if (pacingEnabled && pacing is not null)
+            {
+                var mergedSourceIds = pacing.MergedSources(sourceId);
+                if (mergedSourceIds.Count > 1)
+                {
+                    var eventsBySource = mergedSourceIds
+                        .Select(mergedId =>
+                            raidProj.Events.FirstOrDefault(candidate =>
+                                $"raid:{simulation.RaidId}:{candidate.Sequence}" == mergedId))
+                        .Where(candidate => candidate is not null)
+                        .Cast<RaidEventView>()
+                        .ToArray();
+                    (visibleEventText, visibleFactsText) =
+                        CompactMergedDiaryText(eventsBySource, evt, sourceId);
+                    presentationPrepared = true;
+                }
+            }
+            var includeAside = pacing is null || pacing.IncludesAside(sourceId);
+            var releaseText = visibleEventText;
+            if (!includeAside)
+                releaseText = presentationPrepared &&
+                    DiaryPacingState.TrySplitAside(visibleEventText, out var compactFacts, out _)
+                        ? compactFacts
+                        : factsOnly;
             var visibleAt = pacingEnabled && pacing is not null
                 ? pacing.VisibleAt(sourceId) ?? evt.At
                 : evt.At;
@@ -3520,9 +3560,7 @@ public sealed class RaidCoordinator
                 visibleAt,
                 evt.Kind,
                 evt.Channel,
-                released && (pacing is null || pacing.IncludesAside(sourceId))
-                    ? evt.Text
-                    : factsOnly,
+                released ? releaseText : factsOnly,
                 sourceId,
                 evt.Location,
                 evt.Activity,
@@ -3538,18 +3576,20 @@ public sealed class RaidCoordinator
                 evt.OpportunityId,
                 evt.Reason,
                 evt.ThreadId,
-                evt.FactsText,
-                released && (pacing is null || pacing.IncludesAside(sourceId))
+                visibleFactsText,
+                released && includeAside
                     ? evt.Flavor
                     : null,
                 evt.NarrativeSource,
                 evt.EnrichmentStatus,
-                evt.EnrichmentReason
+                evt.EnrichmentReason,
+                presentationRelease: presentationPrepared
             );
         }
 
         if (pacingEnabled && pacing is not null &&
-            pacing.MaybeQuietCap(time.GetUtcNow(), raidProj.CurrentThread, simulation.PacingWorldSeed) is { } quietCap)
+            pacing.MaybeQuietCap(
+                time.GetUtcNow(), raidProj.CurrentThread, simulation.PacingWorldSeed) is { } quietCap)
         {
             AddJournalEntry(
                 handler,
@@ -3591,8 +3631,25 @@ public sealed class RaidCoordinator
         string? flavor = null,
         string narrativeSource = "CanonFallback",
         string enrichmentStatus = "NotRequested",
-        string? enrichmentReason = null)
+        string? enrichmentReason = null,
+        bool presentationRelease = false)
     {
+        if (kind == "RaidAdmission" &&
+            pacingEnabled &&
+            handler.DiaryPacing is { } pacing &&
+            !presentationRelease)
+        {
+            pacing.ObserveHub(
+                sourceEventId,
+                at,
+                kind,
+                channel,
+                text,
+                DiaryPriorityTier.Fast);
+            pacing.ProcessDue(at, 0);
+            FlushReleasedHubEntries(handler, pacing);
+            return;
+        }
         if (handler.DiaryPacing is not null &&
             DiaryEventRouting.HubKinds.Contains(kind, StringComparer.Ordinal))
         {
@@ -3608,8 +3665,10 @@ public sealed class RaidCoordinator
                 return;
         }
         var visibleText = pacingEnabled
-            ? CompactDiaryText(
-                kind, text, location, destination, itemName, reason, sourceEventId)
+            ? StripVisibleIdentifiers(presentationRelease
+                ? text
+                : CompactDiaryText(
+                    kind, text, location, destination, itemName, reason, sourceEventId))
             : text;
         var entry = new HandlerJournalEntryView(
             privateEvents.Cursor(handler.PlayerId).LastSequence + 1,
@@ -3642,6 +3701,26 @@ public sealed class RaidCoordinator
         privateEvents.Upsert(handler.PlayerId, entry);
     }
 
+    private void FlushReleasedHubEntries(
+        HandlerState handler,
+        DiaryPacingState pacing)
+    {
+        foreach (var entry in pacing.ReleasedHubEntries)
+        {
+            AddJournalEntry(
+                handler,
+                handler.CurrentRaidId,
+                entry.VisibleAt,
+                entry.Kind,
+                entry.Channel,
+                entry.Text,
+                entry.SourceEventId,
+                factsText: entry.FactsText,
+                presentationRelease: true);
+            pacing.MarkHubEntryMaterialized(entry.SourceEventId);
+        }
+    }
+
     private static string FactsOnly(string text) =>
         DiaryPacingState.TrySplitAside(text, out var facts, out _)
             ? facts
@@ -3670,6 +3749,60 @@ public sealed class RaidCoordinator
             kind, facts, location, destination, itemName, reason, variantKey);
         var asideSentence = CompactAside(aside);
         return $"{factSentence}\nRaider: {asideSentence}";
+    }
+
+    internal static (string Text, string FactsText) CompactMergedDiaryText(
+        IReadOnlyList<RaidEventView> members,
+        RaidEventView primary,
+        string primarySourceId)
+    {
+        var compactFacts = members
+            .Select(member => CompactDiaryText(
+                member.Kind,
+                member.Text,
+                member.Location,
+                member.Destination,
+                member.ItemName,
+                member.Reason,
+                $"merged:{primarySourceId}:{member.Sequence}"))
+            .Select(text => DiaryPacingState.TrySplitAside(text, out var facts, out _)
+                ? facts
+                : text)
+            .Select(facts => Regex.Replace(
+                facts.Trim().TrimEnd('.', '!', '?'),
+                @"[.!?](?=\s+)",
+                ";",
+                RegexOptions.CultureInvariant))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        var text = string.Join(
+            "; ",
+            compactFacts
+                .Select(fact => fact.TrimEnd('.', '!', '?'))
+                .Where(fact => !string.IsNullOrWhiteSpace(fact))) + ".";
+        if (DiaryPacingState.TrySplitAside(primary.Text, out _, out var aside))
+            text += $"\nRaider: {CompactAside(aside)}";
+        var factsText = string.Join(
+            " ",
+            members
+                .Select(member => member.FactsText ?? member.Text)
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Distinct(StringComparer.Ordinal));
+        return (text, factsText);
+    }
+
+    private static string StripVisibleIdentifiers(string text)
+    {
+        var withoutContext = Regex.Replace(
+            text, @"\s+\(raid [^)]+\)", string.Empty, RegexOptions.CultureInvariant);
+        withoutContext = Regex.Replace(
+            withoutContext, @"\s+Raid [A-Za-z0-9_-]+(?: closed for this Raider)?\.?", string.Empty,
+            RegexOptions.CultureInvariant);
+        return Regex.Replace(
+            withoutContext,
+            @"\s+Instance [A-Za-z0-9_-]+(?: from raid [A-Za-z0-9_-]+)?",
+            string.Empty,
+            RegexOptions.CultureInvariant);
     }
 
     private static string VisibleFactLine(
@@ -3781,11 +3914,22 @@ public sealed class RaidCoordinator
 
     private static string RobotName(string facts, string fallback)
     {
-        var match = Regex.Match(
-            facts,
-            @"\A(.+?) (?:is disabled|escapes|overran all fighters|has no remaining fighters)",
-            RegexOptions.CultureInvariant);
-        return match.Success ? match.Groups[1].Value : fallback;
+        foreach (var outcome in new[]
+        {
+            " is disabled", " escapes", " overran all fighters", " has no remaining fighters"
+        })
+        {
+            var outcomeIndex = facts.LastIndexOf(outcome, StringComparison.Ordinal);
+            if (outcomeIndex < 0)
+                continue;
+            var sentenceStart = facts.LastIndexOf(
+                ". ", outcomeIndex, StringComparison.Ordinal);
+            var nameStart = sentenceStart < 0 ? 0 : sentenceStart + 2;
+            var name = facts[nameStart..outcomeIndex].Trim();
+            if (name.Length > 0)
+                return name;
+        }
+        return fallback;
     }
 
     private static string PersonalityFact(string? reason, string? variantKey) =>
@@ -3800,18 +3944,21 @@ public sealed class RaidCoordinator
 
     private static string SearchFact(string facts, string? location)
     {
-        var items = Regex.Matches(facts, @"\brecovered (?<item>[^;.]+)")
-            .Select(match => match.Groups["item"].Value.Trim())
-            .Where(item => !string.IsNullOrWhiteSpace(item))
-            .Distinct(StringComparer.Ordinal)
-            .Take(3)
-            .ToArray();
+        var items = RecoveredItemNames(facts);
         if (items.Length == 0)
             return $"I finish the search at {location ?? "the site"}; the locker keeps its silence.";
         return items.Length == 1
             ? $"I finish the search at {location ?? "the site"}; {items[0]} changes pockets."
             : $"I finish the search at {location ?? "the site"}; {string.Join(" and ", items)} change pockets.";
     }
+
+    private static string[] RecoveredItemNames(string facts) =>
+        Regex.Matches(facts, @"\brecovered (?<item>[^;.]+)")
+            .Select(match => match.Groups["item"].Value.Trim())
+            .Where(item => !string.IsNullOrWhiteSpace(item))
+            .Distinct(StringComparer.Ordinal)
+            .Take(3)
+            .ToArray();
 
     private static string RobotDefeatFact(string facts, string? variantKey)
     {
