@@ -227,6 +227,42 @@ public sealed class NarrationContentTests
     }
 
     [Fact]
+    public void ReusedPoolsDoNotClaimUncommittedPhaseOrRecipientActions()
+    {
+        var content = NarrationContent.Default;
+
+        Assert.All(content.Pool("voice.handler-ready-up"), line =>
+        {
+            Assert.DoesNotContain("I leave now", line, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("start leaving", line, StringComparison.OrdinalIgnoreCase);
+            Assert.Matches(@"\bqueue(?:d)?\b|\bwait\b", line);
+        });
+        Assert.All(content.Pool("voice.packing"), line =>
+        {
+            Assert.DoesNotContain("packing stage before", line, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("load is arranged", line, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("I close", line, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.All(content.Pool("voice.shared-exit"), line =>
+        {
+            Assert.DoesNotMatch(
+                @"\bI (?:approach|join|board|am boarding|am moving|keep moving)\b",
+                line);
+        });
+        Assert.All(content.Pool("voice.robot-aftermath"), line =>
+        {
+            Assert.DoesNotContain("I leave", line, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("I step away", line, StringComparison.OrdinalIgnoreCase);
+        });
+        Assert.DoesNotContain(
+            "equipped", content.Format("hub.economy-found-weapon", "Aspperigo"),
+            StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(
+            "reserve", content.Format("hub.economy-shield-unaffordable", 12, "Courtesy Bubble"),
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void EnrichmentCandidatesAreEditableButDefaultSchedulingRemainsUnchanged()
     {
         var document = Bundled();

@@ -525,10 +525,10 @@
     {
       "id": "voice.handler-ready-up",
       "lines": [
-        "Ready Up reached me. Desperanza can finish stamping without an audience.",
-        "The Handler cleared the throat of my ear. I start for departure.",
-        "I was enjoying the wait. The Handler has removed that possibility.",
-        "Ready Up means I leave now. My errands have submitted a protest."
+        "Ready Up reached me. I join the departure queue and let Desperanza keep stamping.",
+        "The Handler put me back in the departure line. I wait for the next admission.",
+        "The wait remains, but I am queued with better intention and the same paperwork.",
+        "Ready Up means I am queued. My errands have submitted a protest."
       ]
     },
     {
@@ -639,17 +639,17 @@
       "id": "voice.packing",
       "lines": [
         "The Backpack is considering its cargo capacity philosophically.",
-        "I pack the item while the straps negotiate load limits.",
-        "I am making room. The room has requested specifications.",
-        "The Backpack accepts the load with audible reservations.",
-        "I pack carefully, preserving both cargo and plausible deniability.",
-        "The next item joins the manifest before the zipper reviews it.",
-        "I adjust the load. My future posture submits a protest.",
+        "Packing has entered the stage where straps negotiate load limits.",
+        "The available room has requested specifications.",
+        "The Backpack and its load maintain an audible professional disagreement.",
+        "I keep cargo and plausible deniability equally close to the manifest.",
+        "Another item is being considered by the zipper.",
+        "The load and my future posture are in negotiation.",
         "Packing turns inventory into a structural debate.",
-        "I place the cargo inside and call that logistics.",
-        "The Backpack gets heavier. My explanation gets lighter.",
-        "I close the packing stage before the straps open a meeting.",
-        "The load is arranged. Gravity has received no invitation."
+        "Cargo and logistics are currently pretending to understand each other.",
+        "The Backpack remains the authority on weight distribution.",
+        "The straps have opened a meeting before accepting any verdict.",
+        "The load is under review. Gravity has received no invitation."
       ]
     },
     {
@@ -666,18 +666,18 @@
     {
       "id": "voice.shared-exit",
       "lines": [
-        "The shared Extraction plan exists. I keep my own boots informed.",
-        "A vehicle is part of the plan. My boarding opinion remains personal.",
-        "I approach the shared Extraction. The queue has no known author.",
-        "The ride is becoming real. So are the scheduling concerns.",
-        "I treat shared Extraction as transportation with witnesses.",
-        "The vehicle request is in. I save my applause for boarding.",
-        "I join the Extraction process without inventing extra passengers.",
-        "The platform is busy. I bring one Backpack and no guarantees.",
-        "Shared departure is underway. My dignity travels separately.",
-        "I watch the Extraction plan. It has several committed feet now.",
-        "The vehicle and I are on compatible schedules for once.",
-        "I keep moving toward the shared ride. The fine print can jog."
+        "The shared Extraction plan exists. It has acquired transportation paperwork.",
+        "A vehicle is part of the shared plan. Boarding remains a separate fact.",
+        "Shared Extraction has been announced. The queue has no known author.",
+        "The ride is becoming real somewhere in the shared plan.",
+        "Shared Extraction is transportation with witnesses and still no shared certainty.",
+        "The vehicle request is in. Boarding deserves separate evidence.",
+        "The shared process exists without inventing any extra passengers.",
+        "The platform is part of the report. My location is not.",
+        "Shared departure is underway. Each Raider keeps their own appointment.",
+        "The Extraction plan has several committed facts and no shared guesswork.",
+        "The vehicle schedule is public within the raid. Personal readiness is separate.",
+        "The shared ride carries fine print for every eligible traveler."
       ]
     },
     {
@@ -687,10 +687,10 @@
         "I survived the chassis meeting. Minutes will be distributed later.",
         "The fight is over. My complaint remains open.",
         "The machine encounter concluded. I retain several unhelpful insights.",
-        "I leave the aftermath with a more respectful opinion of treads.",
+        "The aftermath gives me a more respectful opinion of treads.",
         "That A.R.C. unit has exited my priority queue.",
         "The encounter closed before my final speech.",
-        "I step away from the chassis outcome. My tools request leave.",
+        "The chassis outcome is final. My tools have no further comment.",
         "The unit and I concluded business at different levels of dignity.",
         "I file the robot aftermath under resolved, mostly.",
         "The argument with the A.R.C. unit has stopped generating replies.",
@@ -842,7 +842,7 @@
     },
     {
       "id": "diary.handler-ready-up",
-      "text": "The Handler sent Ready Up. I start leaving Desperanza immediately."
+      "text": "The Handler sent Ready Up. I join the departure queue in Desperanza."
     },
     {
       "id": "diary.handler-spend",
@@ -1250,7 +1250,7 @@
     },
     {
       "id": "hub.economy-found-weapon",
-      "text": "I recovered {0} from the field. It is now equipped property, not Stash salvage."
+      "text": "I recovered {0} from the field. It is now owned equipment, not Stash salvage."
     },
     {
       "id": "hub.economy-shield-bought",
@@ -1270,7 +1270,7 @@
     },
     {
       "id": "hub.economy-shield-unaffordable",
-      "text": "A {1} was {0} cr beyond my reserve. I deployed without a shield."
+      "text": "A replacement {1} cost {0} cr more than I had. I deployed without a shield."
     },
     {
       "id": "hub.economy-weapon-liquidated",

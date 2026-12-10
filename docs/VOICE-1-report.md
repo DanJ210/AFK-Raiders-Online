@@ -23,11 +23,11 @@
 
 | Arm | Old | New | Reason |
 |---|---|---|---|
-| Arm3Baseline | `43D906B7DC6035420036908C62B9B109ECF21443BA4517269133571C8C10E4EF` | `FB7C5B58C24E87743E0F8DC47FBF9070C07492D9F97C5ACCDCE98D3DB1D6B229` | VOICE-1 authored text rewrite |
-| Arm4A | `7DF539331C26D1DBD89BCB3C499AD7BFC4DB8C0C322641BDE842EAA6F24880CC` | `101EAFF7FC3B6C2FC861A261B0A66EC71DF5AA7A8542B047F68CBB5CF917A013` | VOICE-1 authored text rewrite |
-| Arm4B | `5CC0D89687CD23C9868E213D1E5A84FE680BC31D648CE7C19E18CFE35CE756B9` | `DC55A2784165237719625DA8554ECC7AF067594A9820FA826B46A5012E306045` | VOICE-1 authored text rewrite |
-| Arm5 | `30D651C3F659502A7FBD23177EB75CFA3ED8E761BD934E246E7F7AC0E234B1CE` | `5E60A9D07EB6271C924CD78C69659B9AB668EAABC646FE86A7E9C34434BDA6CF` | VOICE-1 authored text rewrite |
-| Arm4B+Arm5 measurement | `EC80B57B3FF383C240BABF5DB6A1DB101E3BA8B86C47802DC85F3D185EF64163` | `80A598DF96972BAA6CE4D788623FEC9C02409B7898AAD6816440B18024AAB103` | VOICE-1 authored text rewrite |
+| Arm3Baseline | `43D906B7DC6035420036908C62B9B109ECF21443BA4517269133571C8C10E4EF` | `D8F600F2642AE2350BFF7D3A2218B26DA7229B5C1FBCF949384BC82E178E391A` | VOICE-1 authored text rewrite |
+| Arm4A | `7DF539331C26D1DBD89BCB3C499AD7BFC4DB8C0C322641BDE842EAA6F24880CC` | `2A9B65E3E3BD831D981C9F663FEA74AA2808D149C7193B183748EA3B86AEBD8B` | VOICE-1 authored text rewrite |
+| Arm4B | `5CC0D89687CD23C9868E213D1E5A84FE680BC31D648CE7C19E18CFE35CE756B9` | `4E8128CEE9A49348FC46C809A5FC5E6F890953E2632FF1A51B75C9332EEE62F0` | VOICE-1 authored text rewrite |
+| Arm5 | `30D651C3F659502A7FBD23177EB75CFA3ED8E761BD934E246E7F7AC0E234B1CE` | `3D2B7F08EA0DFDB51BD4FBD63312048025A1B7F9FAB8AFCAFD4ACF3F00016BAF` | VOICE-1 authored text rewrite |
+| Arm4B+Arm5 measurement | `EC80B57B3FF383C240BABF5DB6A1DB101E3BA8B86C47802DC85F3D185EF64163` | `0B46023DE87B190C480A4F6E32FBE6286210529D707B3A836FB04BEBD55FCF3E` | VOICE-1 authored text rewrite |
 
 ## Audit method and scope
 
@@ -44,13 +44,13 @@ Mechanical 0-2 scores were used for standalone shape, first-person/comic voice, 
 | 2 | 0 | 0 |
 | 3 | 0 | 0 |
 | 4 | 7 | 0 |
-| 5 | 107 | 109 |
-| 6 | 112 | 101 |
-| 7 | 160 | 289 |
-| 8 | 112 | 185 |
+| 5 | 107 | 118 |
+| 6 | 112 | 107 |
+| 7 | 160 | 281 |
+| 8 | 112 | 178 |
 
 - Mean before: **6.53/8**.
-- Mean after: **6.80/8**.
+- Mean after: **6.76/8**.
 - Entries scoring 4 or less: **7 before, 0 after**.
 
 ## Thirty worst after the pass
@@ -108,7 +108,7 @@ These are the lowest remaining mechanical scores, all at 5/8 or better; most are
 | `hub.activities:08` | 5 | Watched Hydroponic Arguments debate lettuce custody. The lettuce declined to testify. | 7 | I watched Hydroponic Arguments debate lettuce custody. The lettuce declined testimony. |
 | `hub.activities:09` | 6 | Visited the Water Ration Desk to practice heroic sipping. No water changed ownership. | 8 | I practiced heroic sipping at the Water Ration Desk. No water changed hands. |
 | `hub.activities:10` | 6 | Hatch Authority stamped the waiting form WAITING. Progress remains mostly ink. | 8 | Hatch Authority stamped WAITING on my form. Progress remains mostly ink. |
-| `hub.economy-found-weapon` | 6 | Recovered {0} from the field. It is now owned equipment, not stash salvage. | 8 | I recovered {0} from the field. It is now equipped property, not Stash salvage. |
+| `hub.economy-found-weapon` | 6 | Recovered {0} from the field. It is now owned equipment, not stash salvage. | 8 | I recovered {0} from the field. It is now owned equipment, not Stash salvage. |
 | `hub.economy-shield-bought` | 6 | Bought the {0} ({1}) at the Gear Weirdos shield desk for {2} coins. Balance: {3}. | 8 | I bought the {0} ({1}) at Gear Weirdos for {2} cr. Balance: {3} cr. |
 | `hub.economy-shield-emergency` | 6 | Bought the {0} as an emergency shield at the Gear Weirdos shield desk for {1} coins, dipping into the reserve rather than deploying bare. Balance: {2}. | 8 | I bought the {0} for {1} cr as an emergency shield. Balance: {2} cr. |
 | `hub.economy-shield-repaired` | 6 | Patched {1} points into the {0} at the Gear Weirdos shield desk for {2} coins ({3}/100 integrity). Balance: {4}. | 8 | I restored {1} Condition to the {0} for {2} cr. Gear Condition: {3}/100; balance: {4} cr. |
@@ -328,11 +328,20 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.general:09` | `voice.general` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The Before-ish sounds like a filing category with excellent publicity. |
 | `voice.general:11` | `voice.general` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | All roads lead to a Tube Routes map. The routes remain a separate matter. |
 | `voice.handler-pressure:04` | `voice.handler-pressure` | narration pool | 4 | 2 | 0 | 1 | 2 | 5 | yes | That nudge is encouraging greed with a respectable name. |
-| `voice.packing:06` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The next item joins the manifest before the zipper reviews it. |
+| `voice.packing:02` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | Packing has entered the stage where straps negotiate load limits. |
+| `voice.packing:03` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The available room has requested specifications. |
+| `voice.packing:06` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | Another item is being considered by the zipper. |
 | `voice.packing:08` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | Packing turns inventory into a structural debate. |
-| `voice.packing:12` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The load is arranged. Gravity has received no invitation. |
+| `voice.packing:09` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | Cargo and logistics are currently pretending to understand each other. |
+| `voice.packing:11` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The straps have opened a meeting before accepting any verdict. |
+| `voice.packing:12` | `voice.packing` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The load is under review. Gravity has received no invitation. |
 | `voice.robot:10` | `voice.robot` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | That warning tone sounds like a disciplinary meeting with wheels. |
-| `voice.shared-exit:04` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The ride is becoming real. So are the scheduling concerns. |
+| `voice.shared-exit:02` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | A vehicle is part of the shared plan. Boarding remains a separate fact. |
+| `voice.shared-exit:04` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The ride is becoming real somewhere in the shared plan. |
+| `voice.shared-exit:06` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The vehicle request is in. Boarding deserves separate evidence. |
+| `voice.shared-exit:07` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The shared process exists without inventing any extra passengers. |
+| `voice.shared-exit:11` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The vehicle schedule is public within the raid. Personal readiness is separate. |
+| `voice.shared-exit:12` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 1 | 2 | 5 | yes | The shared ride carries fine print for every eligible traveler. |
 | `voice.travel:08` | `voice.travel` | narration pool | 13 | 2 | 0 | 1 | 2 | 5 | yes | The tube map has several arrows and no interest in follow-up questions. |
 | `voice.travel:09` | `voice.travel` | narration pool | 13 | 2 | 0 | 1 | 2 | 5 | yes | Every pod has one seat and several opinions about the route. |
 | `voice.travel:12` | `voice.travel` | narration pool | 13 | 2 | 0 | 1 | 2 | 5 | yes | The surface is a short trip if measured in paperwork. |
@@ -428,7 +437,8 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.handler-save:01` | `voice.handler-save` | narration pool | 4 | 2 | 1 | 1 | 2 | 6 | yes | The Handler says save. The wallet returns to defensive posture. |
 | `voice.hoarder:09` | `voice.hoarder` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Backpack has room in the category marked possible. |
 | `voice.packing:01` | `voice.packing` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Backpack is considering its cargo capacity philosophically. |
-| `voice.packing:04` | `voice.packing` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Backpack accepts the load with audible reservations. |
+| `voice.packing:04` | `voice.packing` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Backpack and its load maintain an audible professional disagreement. |
+| `voice.packing:10` | `voice.packing` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Backpack remains the authority on weight distribution. |
 | `voice.returned-home:07` | `voice.returned-home` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | Desperanza accepted the return without asking for a happier version. |
 | `voice.robot-aftermath:11` | `voice.robot-aftermath` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The argument with the A.R.C. unit has stopped generating replies. |
 | `voice.robot:02` | `voice.robot` | narration pool | 12 | 2 | 2 | 1 | 1 | 6 | yes | I would like to speak to the unit's warranty department. |
@@ -437,6 +447,11 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.robot:09` | `voice.robot` | narration pool | 12 | 2 | 2 | 1 | 1 | 6 | yes | I would appeal to the unit. It appears to be the entire department. |
 | `voice.search:07` | `voice.search` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | OopsAll Logistics defines delivered as the point at which nobody can find the package. |
 | `voice.search:08` | `voice.search` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | Nearly Fresh labels snacks by legal weather, not calendar. |
+| `voice.shared-exit:01` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The shared Extraction plan exists. It has acquired transportation paperwork. |
+| `voice.shared-exit:03` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | Shared Extraction has been announced. The queue has no known author. |
+| `voice.shared-exit:05` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | Shared Extraction is transportation with witnesses and still no shared certainty. |
+| `voice.shared-exit:09` | `voice.shared-exit` | narration pool | 12 | 2 | 1 | 1 | 2 | 6 | yes | Shared departure is underway. Each Raider keeps their own appointment. |
+| `voice.shared-exit:10` | `voice.shared-exit` | narration pool | 12 | 2 | 0 | 2 | 2 | 6 | yes | The Extraction plan has several committed facts and no shared guesswork. |
 | `voice.travel:10` | `voice.travel` | narration pool | 13 | 2 | 0 | 2 | 2 | 6 | yes | The Hatch Authority handles departure forms. Gravity handles the rest. |
 | `AC-B-01` | `AreaActivityCompleted` | aside pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The map is folded. My boots won the argument. |
 | `AD2-B-01` | `AreaDiary` | aside pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | My boots could give that folded map better posture. |
@@ -647,9 +662,9 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.handler-depart:01` | `voice.handler-depart` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Departure confirmed. I board before the vehicle develops paperwork. |
 | `voice.handler-depart:03` | `voice.handler-depart` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Boarding now. My hesitation was not approved for transit. |
 | `voice.handler-pressure:02` | `voice.handler-pressure` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Pressure in my ear. The next valuable find suddenly looks professional. |
-| `voice.handler-ready-up:02` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The Handler cleared the throat of my ear. I start for departure. |
-| `voice.handler-ready-up:03` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | I was enjoying the wait. The Handler has removed that possibility. |
-| `voice.handler-ready-up:04` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Ready Up means I leave now. My errands have submitted a protest. |
+| `voice.handler-ready-up:02` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The Handler put me back in the departure line. I wait for the next admission. |
+| `voice.handler-ready-up:03` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The wait remains, but I am queued with better intention and the same paperwork. |
+| `voice.handler-ready-up:04` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Ready Up means I am queued. My errands have submitted a protest. |
 | `voice.handler-save:02` | `voice.handler-save` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | Save reached me. My Credits have stopped making eye contact. |
 | `voice.handler-save:04` | `voice.handler-save` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The Handler likes savings. I can respect money that stays nearby. |
 | `voice.handler-spend:01` | `voice.handler-spend` | narration pool | 4 | 2 | 2 | 1 | 2 | 7 | yes | The Handler says spend. I loosen the wallet, not my standards. |
@@ -667,12 +682,8 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.hoarder:10` | `voice.hoarder` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I refuse to waste a useful object before its destiny files paperwork. |
 | `voice.hoarder:11` | `voice.hoarder` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I keep the option open. Options have been underrepresented in my inventory. |
 | `voice.hoarder:12` | `voice.hoarder` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | One day this will solve a problem. I have reserved that day. |
-| `voice.packing:02` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I pack the item while the straps negotiate load limits. |
-| `voice.packing:03` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I am making room. The room has requested specifications. |
-| `voice.packing:05` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I pack carefully, preserving both cargo and plausible deniability. |
-| `voice.packing:07` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I adjust the load. My future posture submits a protest. |
-| `voice.packing:09` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I place the cargo inside and call that logistics. |
-| `voice.packing:11` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I close the packing stage before the straps open a meeting. |
+| `voice.packing:05` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I keep cargo and plausible deniability equally close to the manifest. |
+| `voice.packing:07` | `voice.packing` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The load and my future posture are in negotiation. |
 | `voice.returned-home:02` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I returned home with the secured cargo still officially mine. |
 | `voice.returned-home:04` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I made it home. The route can stop taking credit now. |
 | `voice.returned-home:05` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The Stash doors opened. My return has become evidence. |
@@ -682,7 +693,7 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.returned-home:12` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The raid is behind me. Home has resumed its usual paperwork. |
 | `voice.robot-aftermath:03` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The fight is over. My complaint remains open. |
 | `voice.robot-aftermath:04` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The machine encounter concluded. I retain several unhelpful insights. |
-| `voice.robot-aftermath:05` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I leave the aftermath with a more respectful opinion of treads. |
+| `voice.robot-aftermath:05` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The aftermath gives me a more respectful opinion of treads. |
 | `voice.robot-aftermath:07` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The encounter closed before my final speech. |
 | `voice.robot-aftermath:09` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The unit and I concluded business at different levels of dignity. |
 | `voice.robot-aftermath:12` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I survived another machine department. The performance review can wait. |
@@ -699,11 +710,7 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.search:10` | `voice.search` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | Every drawer is a tiny referendum on my priorities. |
 | `voice.search:11` | `voice.search` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | Clipboard Researchers call it a sample. I call it a container with boundaries. |
 | `voice.search:12` | `voice.search` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | A suspicious label is still more reliable than my shopping instinct. |
-| `voice.shared-exit:02` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | A vehicle is part of the plan. My boarding opinion remains personal. |
-| `voice.shared-exit:06` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The vehicle request is in. I save my applause for boarding. |
-| `voice.shared-exit:09` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | Shared departure is underway. My dignity travels separately. |
-| `voice.shared-exit:11` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The vehicle and I are on compatible schedules for once. |
-| `voice.shared-exit:12` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | I keep moving toward the shared ride. The fine print can jog. |
+| `voice.shared-exit:08` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 1 | 2 | 7 | yes | The platform is part of the report. My location is not. |
 | `voice.start-checking:01` | `voice.start-checking` | narration pool | 6 | 2 | 2 | 1 | 2 | 7 | yes | I'm checking my straps. I prefer my baggage attached. |
 | `voice.start-checking:02` | `voice.start-checking` | narration pool | 6 | 2 | 2 | 1 | 2 | 7 | yes | I'm checking the footing. My socks deserve legal representation. |
 | `voice.start-checking:05` | `voice.start-checking` | narration pool | 6 | 2 | 2 | 1 | 2 | 7 | yes | I'm reviewing my equipment's commitment to remaining equipment. |
@@ -830,16 +837,16 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `diary.handler-depart` | `Handler` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The Handler confirmed departure. I board instead of polling the Backpack. |
 | `diary.handler-economy-rejected` | `Handler` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The {0} nudge did not clear Signal checks. I kept the existing plan. |
 | `diary.handler-pressure` | `Handler` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The Handler sent pressure. I inspect the Backpack and call that permission. |
-| `diary.handler-ready-up` | `Handler` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The Handler sent Ready Up. I start leaving Desperanza immediately. |
+| `diary.handler-ready-up` | `Handler` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The Handler sent Ready Up. I join the departure queue in Desperanza. |
 | `hub.activities:05` | `hub.activities` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I took a recovery nap and dreamed about crates. I woke already reaching. |
 | `hub.activities:06` | `hub.activities` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I gave my locker-room mirror a pep talk. The mirror remained unconvinced. |
 | `hub.activities:09` | `hub.activities` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I practiced heroic sipping at the Water Ration Desk. No water changed hands. |
 | `hub.activities:10` | `hub.activities` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | Hatch Authority stamped WAITING on my form. Progress remains mostly ink. |
-| `hub.economy-found-weapon` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I recovered {0} from the field. It is now equipped property, not Stash salvage. |
+| `hub.economy-found-weapon` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I recovered {0} from the field. It is now owned equipment, not Stash salvage. |
 | `hub.economy-shield-bought` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I bought the {0} ({1}) at Gear Weirdos for {2} cr. Balance: {3} cr. |
 | `hub.economy-shield-emergency` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I bought the {0} for {1} cr as an emergency shield. Balance: {2} cr. |
 | `hub.economy-shield-repaired` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I restored {1} Condition to the {0} for {2} cr. Gear Condition: {3}/100; balance: {4} cr. |
-| `hub.economy-shield-unaffordable` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | A {1} was {0} cr beyond my reserve. I deployed without a shield. |
+| `hub.economy-shield-unaffordable` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | A replacement {1} cost {0} cr more than I had. I deployed without a shield. |
 | `hub.economy-shield-upgraded` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | I upgraded to {0} ({1}) for {2} cr and left {3} behind. Balance: {4} cr. |
 | `hub.economy-sold-out` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The {0} was gone at the counter. I left without buying it. |
 | `hub.economy-substitute` | `hub` | narration template | 1 | 2 | 2 | 2 | 2 | 8 | yes | The {0} was gone, so I bought {1} at {2}. The receipt calls that adaptation. |
@@ -887,9 +894,8 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.handler-depart:04` | `voice.handler-depart` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | I am leaving with the backpack and without another opinion poll. |
 | `voice.handler-pressure:01` | `voice.handler-pressure` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | The Handler says push. My backpack has already volunteered. |
 | `voice.handler-pressure:03` | `voice.handler-pressure` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | The Handler reminded me there is Backpack space. I heard a challenge. |
-| `voice.handler-ready-up:01` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | Ready Up reached me. Desperanza can finish stamping without an audience. |
+| `voice.handler-ready-up:01` | `voice.handler-ready-up` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | Ready Up reached me. I join the departure queue and let Desperanza keep stamping. |
 | `voice.handler-save:03` | `voice.handler-save` | narration pool | 4 | 2 | 2 | 2 | 2 | 8 | yes | I will keep a stronger reserve. The backpack has requested an appeal. |
-| `voice.packing:10` | `voice.packing` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The Backpack gets heavier. My explanation gets lighter. |
 | `voice.returned-home:01` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I am back in Desperanza. The Stash can begin its paperwork. |
 | `voice.returned-home:03` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | Desperanza has me again. The Backpack has reached a conclusion. |
 | `voice.returned-home:08` | `voice.returned-home` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I reached home. The Backpack and I will compare statements later. |
@@ -897,18 +903,12 @@ The larger visible count is presentation selection only: unique variants reduce 
 | `voice.robot-aftermath:01` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The A.R.C. unit is no longer part of my immediate argument. |
 | `voice.robot-aftermath:02` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I survived the chassis meeting. Minutes will be distributed later. |
 | `voice.robot-aftermath:06` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | That A.R.C. unit has exited my priority queue. |
-| `voice.robot-aftermath:08` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I step away from the chassis outcome. My tools request leave. |
+| `voice.robot-aftermath:08` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The chassis outcome is final. My tools have no further comment. |
 | `voice.robot-aftermath:10` | `voice.robot-aftermath` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I file the robot aftermath under resolved, mostly. |
 | `voice.robot:01` | `voice.robot` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I am not arguing with a chassis. I am lodging a very loud complaint. |
 | `voice.robot:12` | `voice.robot` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The A.R.C. unit denied my complaint by moving faster. |
 | `voice.search:05` | `voice.search` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I consider this locker a patience seminar with hinges. |
 | `voice.search:09` | `voice.search` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I search this locker with the confidence of an expired warranty. |
-| `voice.shared-exit:01` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The shared Extraction plan exists. I keep my own boots informed. |
-| `voice.shared-exit:03` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I approach the shared Extraction. The queue has no known author. |
-| `voice.shared-exit:05` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I treat shared Extraction as transportation with witnesses. |
-| `voice.shared-exit:07` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I join the Extraction process without inventing extra passengers. |
-| `voice.shared-exit:08` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | The platform is busy. I bring one Backpack and no guarantees. |
-| `voice.shared-exit:10` | `voice.shared-exit` | narration pool | 12 | 2 | 2 | 2 | 2 | 8 | yes | I watch the Extraction plan. It has several committed feet now. |
 | `voice.start-checking:03` | `voice.start-checking` | narration pool | 6 | 2 | 2 | 2 | 2 | 8 | yes | I'm arguing with my backpack zipper like it has legal standing. |
 | `voice.start-checking:04` | `voice.start-checking` | narration pool | 6 | 2 | 2 | 2 | 2 | 8 | yes | I'm inspecting the buckles. Trust is good; industrial stitching is better. |
 | `voice.travel:01` | `voice.travel` | narration pool | 13 | 2 | 2 | 2 | 2 | 8 | yes | I'm calling this cardio. Desperanza can dispute the invoice. |
