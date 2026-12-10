@@ -391,6 +391,10 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
   } catch (cause) {
     if (requestSequence !== supportActionSequence
       || session.value?.sessionKey !== access.sessionKey) return
+    if (cause instanceof Error && 'status' in cause && cause.status === 401) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
+    }
     supportActionError.value = true
     supportActionFeedback.value = cause instanceof Error ? cause.message : 'Support action failed'
     actionReceipts.value[action] = {
@@ -904,6 +908,7 @@ async function refreshProjection() {
     if (session.value?.sessionKey === access.sessionKey) {
       if (cause instanceof Error && cause.message.includes('401')) {
         clearSession(access.slot, 'Your session expired. Please sign in again.')
+        return
       } else {
         error.value = cause instanceof Error ? cause.message : 'Unable to refresh raid'
       }
@@ -1071,6 +1076,7 @@ async function toggleDuty() {
   } catch (cause) {
     if (cause instanceof Error && cause.message.includes('401')) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to update autonomous duty'
     }
@@ -1115,6 +1121,7 @@ async function readyUp() {
       || session.value?.sessionKey !== originSessionKey) return
     if (cause instanceof Error && cause.message.includes('401')) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to ready up'
     }

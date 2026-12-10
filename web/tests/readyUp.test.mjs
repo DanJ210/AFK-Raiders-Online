@@ -43,8 +43,16 @@ function harness(statuses = [200]) {
       \n${compiled}\nreturn readyUp;`)(
     session, handlerProjection, pending, error, actionReceipts,
     (value, access) => accepted.push({ value, access }),
-    (...args) => cleared.push(args), fetch, signalCurrent)
-  return { readyUp, session, handlerProjection, pending, error, calls, accepted, cleared, signalCurrent }
+    (...args) => {
+      cleared.push(args)
+      actionReceipts.value = {}
+      session.value = null
+      pending.value = false
+    }, fetch, signalCurrent)
+  return {
+    readyUp, session, handlerProjection, pending, error, actionReceipts,
+    calls, accepted, cleared, signalCurrent,
+  }
 }
 
 test('Ready Up posts authenticated intent and accepts the authoritative projection', async () => {
@@ -87,6 +95,7 @@ test('Ready Up clears expired sessions and exposes the reason', async () => {
   assert.match(h.cleared[0][1], /expired/)
   assert.equal(h.accepted.length, 0)
   assert.equal(h.pending.value, false)
+  assert.deepEqual(h.actionReceipts.value, {})
 })
 
 test('Ready Up creates fresh intent when switching Handler identity', async () => {

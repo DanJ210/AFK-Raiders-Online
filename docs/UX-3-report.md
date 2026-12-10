@@ -1,7 +1,8 @@
 # UX-3 - Core comprehension
 
-**Status:** implementation and local verification complete; stopped for designer
-review. No commit, push, deployment or gameplay change is part of this slice.
+**Status:** implementation and local verification complete on
+`ux-3-core-comprehension` / PR #27. PR review remediation is recorded below.
+No deployment or gameplay change is part of this slice.
 
 ## Open questions
 
@@ -166,13 +167,13 @@ need a second catalog fetch.
 |---|---|
 | UX-3 server pacing/projection selection | 37/37 passed |
 | Full server suite | 775/775 passed |
-| Web suite | 79 passed, 9 expected skips, 0 failed |
+| Web suite | 80 passed, 9 expected skips, 0 failed after review remediation |
 | Vue production build | Passed |
 | Narration compatibility fingerprints | Passed; all five hashes unchanged |
 | `git diff --check` | Passed |
 | Same-machine parity, clean isolated `HEAD` vs UX-3 | Byte-identical `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` |
 | Published parity | Same `7048...CB98`; passed |
-| SQL Server 2022 suite | Environment-blocked: `AFK_SQL_INTEGRATION_CONNECTION` is unset and ports 1433/14333 have no local server. 12 setup-independent tests ran; 53 DB tests stopped before test code. |
+| SQL Server 2022 suite | PR #27 CI job passed 65/65. Local rerun was environment-blocked because `AFK_SQL_INTEGRATION_CONNECTION` was unset and no local SQL listener was available. |
 
 Narration fingerprint values were unchanged because UX-3 did not edit authored
 text:
@@ -254,6 +255,36 @@ Integrated-browser verification was run at 360, 390 and 1440 CSS widths:
 | Extracted | Knocked out | Nothing secured | Missing optional fields |
 |---|---|---|---|
 | ![Extracted](screenshots/ux3/raid-result-extracted.png) | ![Knocked out](screenshots/ux3/raid-result-knocked-out.png) | ![Nothing secured](screenshots/ux3/raid-result-nothing-secured.png) | ![Missing optional](screenshots/ux3/raid-result-missing-optional.png) |
+
+## PR #27 review remediation
+
+The first Copilot review found ten open threads. All ten are addressed:
+
+1. Handler receipts are cleared at sign-out, account change and gameplay-access
+   revocation; stale async action writes are guarded by request/session sequence.
+2. Exhausted recent filler candidates now produce no filler instead of falling
+   back to a repeated line.
+3. Raid-result copy describes extra items as secured in the raid, not
+   incorrectly transferred to the Stash.
+4. `creditsDelta` uses the full balance change across weapon liquidation and
+   Stash overflow settlement.
+5. Robot-cargo consolidation preserves the robot outcome and uses cargo wording
+   rather than calling the row a search.
+6. The verifier rejects compound/pathspec/`-a` commit forms and requires exact
+   staging (`c85abf4`).
+7. The verifier includes deleted files when selecting application checks and
+   skips deleted customization content reads (`c85abf4`).
+8. Applied Spend/Save receipts use applied copy rather than pending copy.
+9. Existing Hidden Pocket designation/clear controls are restored in Gear.
+10. Mobile Diary remains a bounded scroller so unread and jump-to-newest continue
+    to use the component's scroll state.
+
+Focused remediation evidence:
+
+- Server presentation/pacing/survival selection: 47/47 passed.
+- Web suite: 80 passed, 9 expected skips.
+- Verifier tests: 8/8 passed.
+- Vue production build passed.
 
 ## Stop assessment
 

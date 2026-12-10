@@ -44,6 +44,8 @@ test('Loadout is in-raid-only, collapsible, help-labelled and opens the single G
   assert.match(loadout, /Supplies/)
   assert.match(loadout, /initialCollapsed/)
   assert.match(loadout, /prefers|matchMedia|innerHeight/)
+  assert.match(app, /@designate-pocket="designatePocket"/)
+  assert.match(app, /\/api\/dev\/handler\/pocket\/designate/)
 })
 
 test('Handler cards cover availability and every accepted receipt state', () => {
@@ -60,6 +62,8 @@ test('Handler cards cover availability and every accepted receipt state', () => 
   assert.match(app, /rejectedActionText/)
   assert.match(app, /Spend was applied at the next autonomous economy decision\./)
   assert.doesNotMatch(app, /Spend is queued for the next economy decision\./)
+  assert.match(app, /requestSequence !== supportActionSequence/)
+  assert.match(app, /function clearSession[\s\S]*actionReceipts\.value = \{\}/)
 })
 
 test('Diary categories have one icon and accent without textual prefixes', () => {
