@@ -263,16 +263,18 @@ Shared event counts below deduplicate common world-event sequences across
 participant journals. Owner-private admissions, loot receipts, damage and
 terminal events count once per owner.
 
-| Population | Worlds | Settled Raider raids | Fights/world | Mean fight rounds | Robot defeated / escaped | Raid Knocked out | Shared search worlds | Shared combat worlds | Crossing worlds |
+| Population | Worlds | Settled Raider raids | Fights/world | Mean observed rounds per started fight | Robot defeated / escaped | Raid Knocked out | Shared search worlds | Shared combat worlds | Crossing worlds |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 56 | 55 | 0.964 | 1.96 | 34 / 19 | 6 (10.91%) | 0 | 0 | 0 |
-| 2 | 85 | 91 | 0.941 | 1.86 | 64 / 16 | 5 (5.49%) | 1 (1.18%) | 1 (1.18%) | 3 (3.53%) |
-| 5 | 90 | 176 | 0.911 | 1.95 | 50 / 32 | 28 (15.91%) | 30 (33.33%) | 31 (34.44%) | 81 (90.00%) |
+| 1 | 56 | 55 | 0.964 | 2.59 | 34 / 19 | 6 (10.91%) | 0 | 0 | 0 |
+| 2 | 85 | 91 | 0.941 | 2.66 | 64 / 16 | 5 (5.49%) | 1 (1.18%) | 1 (1.18%) | 3 (3.53%) |
+| 5 | 90 | 176 | 0.911 | 2.56 | 50 / 32 | 28 (15.91%) | 30 (33.33%) | 31 (34.44%) | 81 (90.00%) |
 
-One robot fight is normally 5-20 seconds. The mean observed round counts are
-about 9.3-10 seconds of active fight time. Among resolved fights, defeat /
-escape rates were 64.2% / 35.8% for one Raider, 80.0% / 20.0% for two Raiders
-and 61.0% / 39.0% for five Raiders.
+One robot fight is normally 5-20 seconds. The means above count `RobotRound`
+receipts plus one terminal round per defeat, divided by fights started. The
+one-Raider run includes one unfinished fight; these are not completed-fight
+duration measurements. Among resolved fights, defeat / escape rates were
+64.2% / 35.8% for one Raider, 80.0% / 20.0% for two Raiders and 61.0% / 39.0%
+for five Raiders.
 
 Shared resolution split:
 
