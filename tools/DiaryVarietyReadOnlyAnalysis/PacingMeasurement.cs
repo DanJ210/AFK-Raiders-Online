@@ -181,8 +181,9 @@ internal static class PacingMeasurement
         var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
         var journal = final.FullJournal!;
         var gaps = JournalGaps(journal, Start, Start.AddHours(Hours));
+        var adjacentGaps = AdjacentJournalGaps(journal);
         var (activeRaidLongestSilence, homeLongestSilence) =
-            LongestSilenceByContext(journal, Start);
+            LongestSilenceByContext(journal, Start, Start.AddHours(Hours));
         var visibleAsides = journal.Select(entry => Aside(entry.Text)).Where(text => text is not null).Cast<string>().ToArray();
         var visibleTemplates = journal.Select(entry => Aside(entry.Text) ?? entry.Text).ToArray();
         var telemetry = coordinator.GetDiaryPacingTelemetry(enrolled.AccessToken);
@@ -236,9 +237,10 @@ internal static class PacingMeasurement
                 ? 0
                 : journal.Count(IsPriorityEntry) / (double)journal.Count * 100,
             RepeatRate(visibleTemplates, 30),
-            gaps.Length == 0
+            adjacentGaps.Length == 0
                 ? 0
-                : gaps.Count(gap => gap < 45) / (double)gaps.Length * 100,
+                : adjacentGaps.Count(gap => gap < 45) /
+                    (double)adjacentGaps.Length * 100,
             activeRaidLongestSilence,
             homeLongestSilence);
     }
@@ -355,6 +357,15 @@ internal static class PacingMeasurement
         return result.ToArray();
     }
 
+    private static double[] AdjacentJournalGaps(
+        IReadOnlyList<HandlerJournalEntryView> entries) =>
+        entries
+            .Select(entry => entry.At)
+            .Order()
+            .Zip(entries.Select(entry => entry.At).Order().Skip(1),
+                (left, right) => (right - left).TotalSeconds)
+            .ToArray();
+
     private static int BurstWindows(IReadOnlyList<DiaryPacingRelease> releases)
     {
         var times = releases.Where(release => release.Burst).Select(release => release.VisibleAt).Order().ToArray();
@@ -434,7 +445,8 @@ internal static class PacingMeasurement
 
     private static (double Raid, double Home) LongestSilenceByContext(
         IReadOnlyList<HandlerJournalEntryView> journal,
-        DateTimeOffset start)
+        DateTimeOffset start,
+        DateTimeOffset end)
     {
         var previous = start;
         var atHome = true;
@@ -453,6 +465,11 @@ internal static class PacingMeasurement
                 atHome = true;
             previous = entry.At;
         }
+        var finalGap = (end - previous).TotalSeconds;
+        if (atHome)
+            home = Math.Max(home, finalGap);
+        else
+            raid = Math.Max(raid, finalGap);
         return (raid, home);
     }
 

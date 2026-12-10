@@ -443,7 +443,7 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
-    public void HandlerReadyUpAndImmediateAdmissionShareOneVisibleFact()
+    public void RaidAdmissionUsesFastLaneWithoutBlockingGameplayAdmission()
     {
         var clock = new FixedClock(Start);
         var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true);
@@ -457,7 +457,13 @@ public sealed class DiaryPacingTests
         var journal = coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!;
         Assert.DoesNotContain(journal, entry => entry.Kind == "RaidAdmission");
         var ready = Assert.Single(journal, entry => entry.Kind == "HandlerReadyUp");
-        Assert.Contains("I join the raid before the stamp cools.", ready.Text);
+        clock.Now = Start.AddSeconds(55);
+        coordinator.AdvanceRaids();
+        journal = coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!;
+        var admission = Assert.Single(journal, entry => entry.Kind == "RaidAdmission");
+        Assert.Equal(
+            TimeSpan.FromSeconds(30),
+            admission.At - ready.At);
         Assert.Contains(
             coordinator.GetHandlerProjection(enrolled.AccessToken).TechnicalJournal!,
             entry => entry.Kind == "RaidAdmission");
@@ -494,6 +500,109 @@ public sealed class DiaryPacingTests
         Assert.False(pacing.ShouldRender(cargoId));
         Assert.Equal(new[] { outcomeId, cargoId }, pacing.MergedSources(outcomeId));
         Assert.Contains("Robot Toe", pacing.VisibleText(outcomeId, string.Empty));
+    }
+
+    [Fact]
+    public void ClosingRaidDrainsPendingFastAndImmediateOutcomes()
+    {
+        var pacing = new DiaryPacingState("close-drain");
+        pacing.TouchJournal(Start);
+        var fast = Event("Downed", "I am down.\nRaider: Floor business.")
+            with { At = Start.AddSeconds(5), ThreadId = "downed:one" };
+        var immediate = Event("KnockedOut", "I am Knocked out.\nRaider: Medbay business.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(10),
+                ThreadId = "knockout:one"
+            };
+        pacing.Observe(fast, "raid-one", 1);
+        pacing.Observe(immediate, "raid-one", 1);
+
+        pacing.ReleasePendingPriority(Start.AddSeconds(10), 1);
+
+        Assert.True(pacing.IsReleased("raid:raid-one:1"));
+        Assert.True(pacing.IsReleased("raid:raid-one:2"));
+        Assert.Equal(2, pacing.Telemetry().Releases.Count);
+    }
+
+    [Fact]
+    public void TerminalFactsRemainVisibleWhenTheirWorldCloses()
+    {
+        var run = Run(RaiderPrimaryTrait.Cautious, 101, false, true, 8);
+        var terminalSources = run.Projection.TechnicalJournal!
+            .Where(entry => entry.Kind is "Downed" or "KnockedOut")
+            .Select(entry => entry.SourceEventId)
+            .ToHashSet(StringComparer.Ordinal);
+        var visibleSources = run.Projection.FullJournal!
+            .Select(entry => entry.SourceEventId)
+            .ToHashSet(StringComparer.Ordinal);
+
+        Assert.NotEmpty(terminalSources);
+        Assert.All(terminalSources, source => Assert.Contains(source, visibleSources));
+    }
+
+    [Fact]
+    public void MergedDiaryPreservesEveryMembersCompactFactAndDetails()
+    {
+        var events = new[]
+        {
+            Event(
+                "KnockedOut",
+                "Mira was Knocked out.\nRaider: The floor won this meeting.")
+                with
+                {
+                    Sequence = 1,
+                    Reason = "Apology Weather",
+                    FactsText = "Mira was Knocked out by Apology Weather."
+                },
+            Event(
+                "HiddenPocketSalvaged",
+                "Mira salvaged Left Boot.\nRaider: Storage triumphed.")
+                with
+                {
+                    Sequence = 2,
+                    ItemName = "Left Boot",
+                    FactsText = "Secret Hidden Pocket preserved Left Boot."
+                }
+        };
+
+        var (text, facts) = RaidCoordinator.CompactMergedDiaryText(
+            events,
+            events[0],
+            "raid:raid-one:1");
+
+        Assert.Contains("I am Knocked out", text);
+        Assert.Contains("Left Boot", text);
+        Assert.Contains("Apology", facts);
+        Assert.Contains("Left Boot", facts);
+    }
+
+    [Fact]
+    public void HomeSilenceFillIgnoresActivityEndForPausedRaider()
+    {
+        var pacing = new DiaryPacingState("paused-home-silence");
+        pacing.TouchJournal(Start);
+        var thread = new ActivityThreadView(
+            "hub:paused",
+            "Hub:Holding",
+            "Holding in Desperanza",
+            "Hatch Outpost",
+            "Active",
+            Start,
+            Start.AddSeconds(190),
+            190,
+            "I wait in Desperanza.",
+            [],
+            ExpectedEndsAt: Start.AddSeconds(190));
+
+        var quiet = pacing.MaybeQuietCap(
+            Start.AddSeconds(165),
+            thread,
+            worldSeed: 0,
+            atHome: true);
+
+        Assert.NotNull(quiet);
     }
 
     [Fact]

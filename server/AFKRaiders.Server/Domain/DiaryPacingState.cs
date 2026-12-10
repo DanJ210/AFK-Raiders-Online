@@ -43,6 +43,7 @@ internal sealed partial class DiaryPacingState(
     private readonly HashSet<string> renderedSourceIds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> renderedText = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string[]> mergedSourceIds = new(StringComparer.Ordinal);
+    private readonly List<ReleasedHubEntry> releasedHubEntries = [];
     private readonly List<PendingReaction> pending = [];
     private readonly List<DateTimeOffset> burstReleases = [];
     private readonly List<DiaryPacingRelease> releases = [];
@@ -84,7 +85,8 @@ internal sealed partial class DiaryPacingState(
             facts,
             aside,
             Weight(evt.Kind),
-            Tier(evt));
+            Tier(evt),
+            evt.ParticipantIds.Count > 1);
         if (reaction.Tier == DiaryPriorityTier.Normal &&
             !string.IsNullOrWhiteSpace(reaction.ThreadId))
         {
@@ -102,6 +104,33 @@ internal sealed partial class DiaryPacingState(
         }
         pending.Add(reaction);
         nextSoftReleaseAt ??= baseline(evt.At) + QuietGap(worldSeed, $"soft:{evt.Sequence}:{evt.Kind}");
+    }
+
+    internal void ObserveHub(
+        string sourceId,
+        DateTimeOffset at,
+        string kind,
+        string channel,
+        string text,
+        DiaryPriorityTier tier)
+    {
+        if (!seenSourceIds.Add(sourceId))
+            return;
+        var sequence = releasedHubEntries.Count + pending.Count + releases.Count + 1;
+        firstCommittedEventAt ??= at;
+        TrySplitAside(text, out var facts, out var aside);
+        pending.Add(new PendingReaction(
+            sourceId,
+            sequence,
+            at,
+            kind,
+            channel,
+            $"hub:{kind}",
+            facts,
+            aside,
+            Weight(kind),
+            tier,
+            false));
     }
 
     internal void ProcessDue(DateTimeOffset at, int worldSeed)
@@ -152,6 +181,20 @@ internal sealed partial class DiaryPacingState(
     internal bool IncludesAside(string sourceId) => !factsOnlyReleaseIds.Contains(sourceId);
     internal DateTimeOffset? VisibleAt(string sourceId) =>
         releases.LastOrDefault(release => release.SourceEventId == sourceId)?.VisibleAt;
+    internal IReadOnlyList<ReleasedHubEntry> ReleasedHubEntries =>
+        releasedHubEntries.ToArray();
+    internal void MarkHubEntryMaterialized(string sourceId) =>
+        releasedHubEntries.RemoveAll(entry => entry.SourceEventId == sourceId);
+    internal void ReleasePendingPriority(DateTimeOffset at, int worldSeed)
+    {
+        foreach (var reaction in pending
+            .Where(candidate => candidate.Tier != DiaryPriorityTier.Normal)
+            .OrderBy(candidate => candidate.EventAt)
+            .ThenBy(candidate => candidate.Sequence)
+            .ToArray())
+            if (pending.Contains(reaction))
+                ReleaseGroup(reaction, at, worldSeed);
+    }
 
     internal void Touch(DateTimeOffset at) => firstCommittedEventAt ??= at;
     internal void TouchThreadLog(string sourceId, string kind, DateTimeOffset at)
@@ -172,8 +215,6 @@ internal sealed partial class DiaryPacingState(
         var cap = atHome ? options.HomeSilenceCapSeconds : options.HardSilenceCapSeconds;
         if (currentThread is null ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
-            atHome && currentThread.ExpectedEndsAt is { } expectedEndsAt &&
-                expectedEndsAt - at < TimeSpan.FromSeconds(options.FastMinimumGapSeconds) ||
             at - (lastVisibleAt ?? firstCommittedEventAt)!.Value <
                 TimeSpan.FromSeconds(cap))
         {
@@ -216,6 +257,7 @@ internal sealed partial class DiaryPacingState(
         renderedSourceIds.ToArray(),
         renderedText.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
         mergedSourceIds.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal),
+        releasedHubEntries.ToArray(),
         pending.ToArray(),
         burstReleases.ToArray(),
         releases.ToArray(),
@@ -251,6 +293,8 @@ internal sealed partial class DiaryPacingState(
         mergedSourceIds.Clear();
         if (state.MergedSourceIds is not null)
             foreach (var entry in state.MergedSourceIds) mergedSourceIds.Add(entry.Key, entry.Value);
+        releasedHubEntries.Clear();
+        releasedHubEntries.AddRange(state.ReleasedHubEntries ?? []);
         pending.Clear();
         pending.AddRange(state.Pending);
         burstReleases.Clear();
@@ -389,6 +433,15 @@ internal sealed partial class DiaryPacingState(
             primary.Tier != DiaryPriorityTier.Normal,
             primary.Tier != DiaryPriorityTier.Normal,
             primary.Tier));
+        if (primary.SourceId.StartsWith("hub:", StringComparison.Ordinal))
+            releasedHubEntries.Add(new ReleasedHubEntry(
+                primary.SourceId,
+                primary.Kind,
+                primary.Channel,
+                primary.EventAt,
+                at,
+                combined,
+                ordered[0].Facts));
         if (primary.Tier == DiaryPriorityTier.Normal)
         {
             burstReleases.Add(at);
@@ -406,6 +459,7 @@ internal sealed partial class DiaryPacingState(
         return pending
             .Where(candidate =>
                 candidate.ThreadId == reaction.ThreadId &&
+                candidate.Shared == reaction.Shared &&
                 Math.Abs((candidate.EventAt - reaction.EventAt).TotalSeconds) <=
                     options.MergeWindowSeconds &&
                 candidate.Tier <= reaction.Tier)
@@ -557,7 +611,8 @@ internal sealed partial class DiaryPacingState(
         string Facts,
         string Aside,
         double Weight,
-        DiaryPriorityTier Tier);
+        DiaryPriorityTier Tier,
+        bool Shared);
 
     private sealed record DiaryPacingSnapshot(
         IReadOnlyList<string> SeenSourceIds,
@@ -566,6 +621,7 @@ internal sealed partial class DiaryPacingState(
         IReadOnlyList<string>? RenderedSourceIds,
         IReadOnlyDictionary<string, string>? RenderedText,
         IReadOnlyDictionary<string, string[]>? MergedSourceIds,
+        IReadOnlyList<ReleasedHubEntry>? ReleasedHubEntries,
         IReadOnlyList<PendingReaction> Pending,
         IReadOnlyList<DateTimeOffset> BurstReleases,
         IReadOnlyList<DiaryPacingRelease> Releases,
@@ -612,3 +668,12 @@ internal sealed record QuietCapEntry(
     string Aside,
     string? ThreadId,
     string? Location);
+
+internal sealed record ReleasedHubEntry(
+    string SourceEventId,
+    string Kind,
+    string Channel,
+    DateTimeOffset EventAt,
+    DateTimeOffset VisibleAt,
+    string Text,
+    string FactsText);
