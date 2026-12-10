@@ -29,6 +29,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [VOICE_GUIDE.md](VOICE_GUIDE.md) | Testable first-person Raider diary voice, comedy toolkit, running bits, tone boundaries and naming guidance. | VOICE-1; review pending |
 | [VOICE-1-report.md](VOICE-1-report.md) | Voice audit, before/after scores, variant/frequency report, rewritten examples, placeholders and verification evidence. | VOICE-1; review pending |
 | [VOICE-2-report.md](VOICE-2-report.md) | Seed-101 exposure ranking, top-40 rewrite, restored punchlines, random 30-minute visible-diary comparison, fingerprints and parity evidence. | VOICE-2; local implementation, review pending |
+| [SYS-1-systems-review.md](SYS-1-systems-review.md) | Read-only systems review of current events, shared events, combat, Diary routing, seed-101 1/2/5-Raider measurements, representative tapes, ranked problems and proposed SYS slices. | Design only; review pending |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
 | [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
@@ -96,6 +97,7 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/UX-2-information-design.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/VOICE_GUIDE.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/VOICE-1-report.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/SYS-1-systems-review.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6_DECISION_PACK.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/S6-1-report.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/balance/BAL-0-baseline.md
