@@ -86,9 +86,17 @@ final handoff when the full server suite is in scope. The hook is deliberately
 a guard, not an auto-approval mechanism: a failing check denies the tool call,
 while a passing check leaves the normal Copilot approval policy unchanged.
 
-The hook recognizes shell commands containing `git commit` or `gh pr create`.
-Manual repository operations and specialized non-shell tools are still
-covered by running the verifier yourself.
+The hook recognizes direct `git commit` and `gh pr create` commands. It rejects
+compound shell commands, `git commit -a`/`-am`, and path-specific commits:
+stage the exact files in a separate tool call, then commit the index without
+path arguments. For staged releases, the hook also rejects unstaged or
+untracked changes in a selected validation suite when the worktree would no
+longer match the staged snapshot. Deleted server, web and tooling paths still
+select their suites, while deleted customization files are skipped by the
+syntax parser.
+
+Manual repository operations and specialized non-shell tools are still covered
+by running the verifier yourself.
 
 ## Programmatic one-shot patterns
 

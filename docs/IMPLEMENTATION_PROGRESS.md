@@ -22,7 +22,7 @@ Last updated: 2026-12-10
   `.github/agents/afk-invariant-reviewer.agent.md`,
   `.github/hooks/release-quality-gates.json`, `tools/copilot/` verifier and
   focused tests, plus the workflow/index links and project instructions.
-- **Verification:** the focused verifier tests passed **4/4**; hook JSON and
+- **Verification:** the focused verifier tests passed **8/8**; hook JSON and
   customization frontmatter passed; the no-op, `git commit` and `gh pr create`
   hook paths returned valid default/guard JSON; the fast verifier passed all
   **6** selected checks, including server/test-project compilation, the web
@@ -32,7 +32,8 @@ Last updated: 2026-12-10
   beyond ten minutes and was stopped without a test failure result; its
   application-level completion remains part of UX-3, not this tooling scope.
 - **Next action:** reload skills and restart Copilot CLI so the new agent and
-  hook are active; continue UX-3 from its unchanged checkpoint.
+  hook are active. Start the next product slice from the current authoritative
+  Agent handoff checkpoint; this tooling entry does not prescribe UX-3 work.
 
 ### UX-3 - Core comprehension (2026-12-10)
 
