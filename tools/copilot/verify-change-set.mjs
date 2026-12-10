@@ -1,0 +1,589 @@
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const scriptPath = fileURLToPath(import.meta.url);
+export const repositoryRoot = path.resolve(path.dirname(scriptPath), "..", "..");
+
+function outputLines(value) {
+  return String(value ?? "")
+    .split(/\r?\n/u)
+    .map((line) => line.trimEnd())
+    .filter(Boolean);
+}
+
+function run(command, args, options = {}) {
+  const result = spawnSync(command, args, {
+    cwd: options.cwd ?? repositoryRoot,
+    encoding: "utf8",
+    shell: options.shell ?? false,
+    windowsHide: true,
+    maxBuffer: 20 * 1024 * 1024,
+  });
+
+  if (result.error) {
+    throw result.error;
+  }
+
+  return {
+    code: result.status ?? 1,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
+}
+
+function git(args, options = {}) {
+  const result = run("git", args, options);
+  if (result.code !== 0) {
+    const detail = outputLines(result.stderr).join(" ") || `git ${args.join(" ")} failed`;
+    throw new Error(detail);
+  }
+
+  return outputLines(result.stdout);
+}
+
+function tryGit(args, options = {}) {
+  const result = run("git", args, options);
+  return result.code === 0 ? outputLines(result.stdout) : null;
+}
+
+export function extractHookCommand(input) {
+  if (!input || typeof input !== "object") {
+    return "";
+  }
+
+  const toolArgs = input.toolArgs;
+  if (!toolArgs || typeof toolArgs !== "object") {
+    return "";
+  }
+
+  return typeof toolArgs.command === "string" ? toolArgs.command : "";
+}
+
+function tokenizeShellCommand(command) {
+  const words = [];
+  let word = "";
+  let quote = null;
+  let escaped = false;
+  let compound = false;
+
+  function finishWord() {
+    if (word.length) {
+      words.push(word);
+      word = "";
+    }
+  }
+
+  for (let index = 0; index < command.length; index += 1) {
+    const character = command[index];
+
+    if (escaped) {
+      word += character;
+      escaped = false;
+      continue;
+    }
+
+    if (quote) {
+      if (character === quote) {
+        quote = null;
+      } else if (character === "\\" && quote === "\"") {
+        escaped = true;
+      } else if (
+        quote === "\"" &&
+        (character === "`" || (character === "$" && command[index + 1] === "("))
+      ) {
+        compound = true;
+        word += character;
+      } else {
+        word += character;
+      }
+      continue;
+    }
+
+    if (character === "'" || character === "\"") {
+      quote = character;
+    } else if (character === "\\") {
+      escaped = true;
+    } else if (
+      character === "`" ||
+      (character === "$" && command[index + 1] === "(") ||
+      (character === "<" && command[index + 1] === "(") ||
+      (character === ">" && command[index + 1] === "(")
+    ) {
+      compound = true;
+      word += character;
+    } else if (character === "\n" || character === "\r") {
+      compound = true;
+      finishWord();
+    } else if (/\s/u.test(character)) {
+      finishWord();
+    } else if (/[;&|]/u.test(character)) {
+      compound = true;
+      finishWord();
+    } else {
+      word += character;
+    }
+  }
+
+  if (escaped) {
+    word += "\\";
+  }
+  finishWord();
+  return { words, compound };
+}
+
+function commandName(value) {
+  return String(value ?? "").split(/[\\/]/u).pop()?.toLowerCase();
+}
+
+function unsupportedCommitArgument(argument) {
+  const lower = argument.toLowerCase();
+  if (lower === "--") {
+    return "pathspecs";
+  }
+
+  if (
+    lower === "--all" ||
+    lower.startsWith("--all=") ||
+    lower === "--include" ||
+    lower.startsWith("--include=") ||
+    lower === "--only" ||
+    lower.startsWith("--only=") ||
+    lower === "--interactive" ||
+    lower === "--patch" ||
+    lower === "--pathspec-from-file" ||
+    lower.startsWith("--pathspec-from-file=") ||
+    /^-(?=[^-]*a)[^-]+$/u.test(argument) ||
+    /^-[a-z]*[iop][a-z]*$/iu.test(argument)
+  ) {
+    return "worktree or path-inclusive options";
+  }
+
+  return null;
+}
+
+export function analyzeReleaseCommand(command) {
+  if (typeof command !== "string") {
+    return { mode: null, reason: null };
+  }
+
+  const { words, compound } = tokenizeShellCommand(command);
+  const gitIndex = words.findIndex((word) => commandName(word) === "git" || commandName(word) === "git.exe");
+  const commitIndex = gitIndex < 0
+    ? -1
+    : words.findIndex((word, index) => index > gitIndex && word.toLowerCase() === "commit");
+  const ghIndex = words.findIndex((word) => commandName(word) === "gh" || commandName(word) === "gh.exe");
+  const isPullRequestCreate =
+    ghIndex >= 0 &&
+    words[ghIndex + 1]?.toLowerCase() === "pr" &&
+    words[ghIndex + 2]?.toLowerCase() === "create";
+
+  if (commitIndex < 0 && !isPullRequestCreate) {
+    return { mode: null, reason: null };
+  }
+
+  if (compound) {
+    return {
+      mode: commitIndex >= 0 ? "staged" : "branch",
+      reason: "the hook cannot safely verify a compound shell command; run release steps separately",
+    };
+  }
+
+  if (commitIndex >= 0) {
+    const optionsWithValues = new Set([
+      "-m",
+      "--message",
+      "-F",
+      "--file",
+      "-C",
+      "--reuse-message",
+      "-c",
+      "--reedit-message",
+      "--author",
+      "--date",
+      "-t",
+      "--template",
+      "--cleanup",
+      "--fixup",
+      "--squash",
+      "--trailer",
+    ]);
+    const argumentsAfterCommit = words.slice(commitIndex + 1);
+
+    for (let index = 0; index < argumentsAfterCommit.length; index += 1) {
+      const argument = argumentsAfterCommit[index];
+      const unsupported = unsupportedCommitArgument(argument);
+      if (unsupported) {
+        return {
+          mode: "staged",
+          reason: `git commit uses ${unsupported}; stage the exact files in a separate tool call first`,
+        };
+      }
+
+      if (optionsWithValues.has(argument)) {
+        index += 1;
+        continue;
+      }
+
+      if (!argument.startsWith("-")) {
+        return {
+          mode: "staged",
+          reason: "git commit has a path argument; stage the exact files in a separate tool call first",
+        };
+      }
+    }
+
+    return { mode: "staged", reason: null };
+  }
+
+  return { mode: "branch", reason: null };
+}
+
+export function releaseVerificationMode(command) {
+  const analysis = analyzeReleaseCommand(command);
+  return analysis.reason ? null : analysis.mode;
+}
+
+function mergeUnique(paths) {
+  return [...new Set(paths.filter(Boolean).map((value) => value.replaceAll("\\", "/")))].sort();
+}
+
+function branchBase() {
+  const originMain = tryGit(["rev-parse", "--verify", "origin/main"]);
+  const main = originMain ?? tryGit(["rev-parse", "--verify", "main"]);
+  if (!main?.length) {
+    return null;
+  }
+
+  const mergeBase = tryGit(["merge-base", "HEAD", main[0]]);
+  return mergeBase?.[0] ?? null;
+}
+
+export function collectChangedFiles(mode) {
+  if (mode === "staged") {
+    return mergeUnique(
+      git(["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=ACMRD"])
+    );
+  }
+
+  if (mode === "branch") {
+    const base = branchBase();
+    if (!base) {
+      return mergeUnique([
+        ...collectChangedFiles("all"),
+        ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD", "HEAD^", "HEAD"]),
+      ]);
+    }
+
+    return mergeUnique([
+      ...git([
+        "diff",
+        "--name-only",
+        "--no-renames",
+        "--diff-filter=ACMRD",
+        `${base}...HEAD`,
+      ]),
+      ...collectChangedFiles("all"),
+    ]);
+  }
+
+  return mergeUnique([
+    ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
+    ...git(["diff", "--cached", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
+    ...git(["ls-files", "--others", "--exclude-standard"]),
+  ]);
+}
+
+function collectUnstagedFiles() {
+  return mergeUnique([
+    ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
+    ...git(["ls-files", "--others", "--exclude-standard"]),
+  ]);
+}
+
+export function classifyChangedFiles(files) {
+  const normalized = mergeUnique(files);
+  return {
+    files: normalized,
+    server: normalized.some((file) =>
+      /^(server|tests)\//u.test(file) ||
+      /^(?:[^/]+\.slnx|Directory\.(?:Build|Packages)\.props)$/u.test(file) ||
+      /\.csproj$/u.test(file)
+    ),
+    web: normalized.some((file) => /^web\//u.test(file)),
+    tooling: normalized.some((file) =>
+      /^\.github\/(?:skills|agents|hooks)\//u.test(file) ||
+      /^tools\/copilot\//u.test(file)
+    ),
+    customizations: normalized.filter((file) =>
+      /^\.github\/(?:skills|agents)\/.*\.md$/u.test(file) ||
+      /^\.github\/hooks\/.*\.json$/u.test(file)
+    ),
+  };
+}
+
+function lastDetail(result) {
+  const lines = [...outputLines(result.stdout), ...outputLines(result.stderr)];
+  return lines.slice(-12).join("\n") || "Command failed without diagnostic output.";
+}
+
+function check(label, command, args, options = {}) {
+  try {
+    const result = run(command, args, options);
+    return {
+      label,
+      code: result.code,
+      detail: result.code === 0 ? "" : lastDetail(result),
+    };
+  } catch (error) {
+    return {
+      label,
+      code: 1,
+      detail: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+export function validateCustomizationContent(file, content) {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/u.exec(content);
+  if (file.endsWith(".md")) {
+    if (!match) {
+      throw new Error(`${file}: missing YAML frontmatter`);
+    }
+
+    if (!/^name:\s*\S+/mu.test(match[1])) {
+      throw new Error(`${file}: frontmatter requires name`);
+    }
+
+    if (!/^description:\s*\S+/mu.test(match[1])) {
+      throw new Error(`${file}: frontmatter requires description`);
+    }
+    return;
+  }
+
+  const parsed = JSON.parse(content);
+  if (parsed.version !== 1 || !parsed.hooks || typeof parsed.hooks !== "object") {
+    throw new Error(`${file}: hook configuration requires version 1 and a hooks object`);
+  }
+}
+
+function readCustomizationContent(file, mode) {
+  if (mode === "staged") {
+    const result = run("git", ["show", `:${file}`]);
+    return result.code === 0 ? result.stdout : null;
+  }
+
+  try {
+    return fs.readFileSync(path.join(repositoryRoot, file), "utf8");
+  } catch (error) {
+    if (error && typeof error === "object" && "code" in error && error.code === "ENOENT") {
+      return null;
+    }
+    throw error;
+  }
+}
+
+function validateCustomizations(files, mode) {
+  for (const file of files) {
+    const content = readCustomizationContent(file, mode);
+    if (content !== null) {
+      validateCustomizationContent(file, content);
+    }
+  }
+}
+
+export function stagedSnapshotHazard(categories, unstagedCategories) {
+  const affected = [];
+  for (const suite of ["server", "web", "tooling"]) {
+    if (categories[suite] && unstagedCategories[suite]) {
+      affected.push(suite);
+    }
+  }
+
+  if (!affected.length) {
+    return null;
+  }
+
+  return (
+    `staged verification would read a different worktree for ${affected.join(", ")} ` +
+    "changes; stage all changes for that suite in a separate tool call or restore them before release"
+  );
+}
+
+function diffChecks(mode) {
+  if (mode === "staged") {
+    return [check("staged diff whitespace", "git", ["diff", "--cached", "--check"])];
+  }
+
+  if (mode === "branch") {
+    const base = branchBase();
+    return base
+      ? [check("branch diff whitespace", "git", ["diff", `${base}...HEAD`, "--check"])]
+      : [check("unstaged diff whitespace", "git", ["diff", "--check"])];
+  }
+
+  return [
+    check("unstaged diff whitespace", "git", ["diff", "--check"]),
+    check("staged diff whitespace", "git", ["diff", "--cached", "--check"]),
+  ];
+}
+
+export function verifyChangeSet(mode = "all", options = {}) {
+  const fast = options.fast === true;
+  const files = collectChangedFiles(mode);
+  const categories = classifyChangedFiles(files);
+  const checks = diffChecks(mode);
+
+  if (!categories.files.length) {
+    return { files: [], categories, checks };
+  }
+
+  if (mode === "staged") {
+    const hazard = stagedSnapshotHazard(categories, classifyChangedFiles(collectUnstagedFiles()));
+    if (hazard) {
+      checks.push({ label: "staged snapshot isolation", code: 1, detail: hazard });
+      return { files, categories, checks };
+    }
+  }
+
+  try {
+    validateCustomizations(categories.customizations, mode);
+    if (categories.customizations.length) {
+      checks.push({ label: "Copilot customization syntax", code: 0, detail: "" });
+    }
+  } catch (error) {
+    checks.push({
+      label: "Copilot customization syntax",
+      code: 1,
+      detail: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  if (categories.tooling) {
+    checks.push(
+      check("Copilot verifier tests", "node", [
+        "--test",
+        path.join("tools", "copilot", "verify-change-set.test.mjs"),
+      ])
+    );
+  }
+
+  if (categories.server) {
+    const project = path.join(
+      "tests",
+      "AFKRaiders.Server.Tests",
+      "AFKRaiders.Server.Tests.csproj"
+    );
+    checks.push(
+      fast
+        ? check("server build", "dotnet", ["build", project, "--nologo"])
+        : check("server tests", "dotnet", ["test", project])
+    );
+  }
+
+  if (categories.web) {
+    checks.push(
+      check(
+        "web production build",
+        "npm",
+        ["run", "build"],
+        {
+          cwd: path.join(repositoryRoot, "web"),
+          shell: process.platform === "win32",
+        }
+      )
+    );
+  }
+
+  return { files, categories, checks };
+}
+
+function resultFailure(result) {
+  return result.checks.find((item) => item.code !== 0);
+}
+
+function runManual(fast) {
+  const result = verifyChangeSet("all", { fast });
+  console.log(
+    result.files.length
+      ? `Changed files: ${result.files.length}`
+      : "No changed files; running whitespace checks only."
+  );
+
+  for (const item of result.checks) {
+    if (item.code === 0) {
+      console.log(`PASS ${item.label}`);
+      continue;
+    }
+
+    console.error(`FAIL ${item.label}\n${item.detail}`);
+  }
+
+  process.exitCode = resultFailure(result) ? 1 : 0;
+}
+
+function runHook() {
+  let hookInput;
+  try {
+    hookInput = JSON.parse(fs.readFileSync(0, "utf8"));
+  } catch (error) {
+    console.error(
+      `COPILOT VERIFY: could not parse hook input: ${
+        error instanceof Error ? error.message : String(error)
+      }`
+    );
+    process.stdout.write("{}\n");
+    return;
+  }
+
+  const analysis = analyzeReleaseCommand(extractHookCommand(hookInput));
+  if (analysis.reason) {
+    process.stdout.write(
+      `${JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          `Release command is not supported by the repository hook because ${analysis.reason}.`,
+      })}\n`
+    );
+    return;
+  }
+
+  if (!analysis.mode) {
+    process.stdout.write("{}\n");
+    return;
+  }
+
+  try {
+    const result = verifyChangeSet(analysis.mode, { fast: true });
+    const failure = resultFailure(result);
+    if (!failure) {
+      process.stdout.write("{}\n");
+      return;
+    }
+
+    process.stdout.write(
+      `${JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          `Release verification failed at "${failure.label}". ` +
+          `Run node tools\\copilot\\verify-change-set.mjs --fast and fix the failure before retrying.\n${failure.detail}`,
+      })}\n`
+    );
+  } catch (error) {
+    process.stdout.write(
+      `${JSON.stringify({
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          `Release verification could not complete: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+      })}\n`
+    );
+  }
+}
+
+const mainModule = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
+if (mainModule) {
+  process.argv.includes("--hook") ? runHook() : runManual(process.argv.includes("--fast"));
+}

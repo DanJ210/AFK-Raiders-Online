@@ -53,6 +53,9 @@ Keep these roles distinct. Implemented prototype rules are not validated balance
 ## Workflow and progress
 
 - Treat the progress ledger's **Agent handoff checkpoint** and stable S-step checklists as the authoritative execution state. Read them at task start; do not infer progress from chat or session-local todos.
+- For a multi-step implementation, design, review or handoff slice, use the `/afk-slice` skill. For multi-file work with possible product-contract impact, use the read-only `afk-invariant-reviewer` agent before implementation.
+- Keep unrelated slices in separate sessions and one branch at a time. Use Plan mode for broad cross-layer work and record scope, frozen behavior, acceptance evidence, stop conditions and commit/push authority before editing.
+- Before a CLI commit or `gh pr create`, run `node tools\copilot\verify-change-set.mjs`; the repository hook also attempts this gate for matching shell commands.
 - Before code changes, record the active step, bounded scope, prerequisites, unresolved decisions, and next action. Mark implementation **In progress** when it begins, not during proposal-only planning.
 - For unresolved gameplay choices, seek confirmation unless the user has authorized autonomous execution. Under that authorization, document assumptions as experimental before treating them as requirements.
 - When asked for a copy/paste prompt to start the next stage, verify the current checkpoint and relevant design-document step numbers, then include the complete usable prompt in that response rather than only promising to provide one.
