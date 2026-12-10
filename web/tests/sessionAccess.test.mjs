@@ -71,7 +71,15 @@ function harness(initialHealthMode = 'Off') {
     'fetch', 'verifyServerVersion', 'verifyGameplayRuntime', 'fetchItemCatalogs', 'connectLive',
     'acceptProjection', 'clearSession', 'stopOwnedConnection', 'clearLiveWarning',
     `let sessionRefreshSequence = 0, sessionMetadataStale = false, connection = null, liveRaidId = null, readyUpIntent = null,
-       gameplayEpoch = 0, liveGeneration = 0;
+       gameplayEpoch = 0, liveGeneration = 0, supportActionSequence = 0, pocketActionSequence = 0;
+     const actionReceipts = { value: {} },
+       readyUpPending = { value: false },
+       supportActionPending = { value: false },
+       supportPendingAction = { value: null },
+       supportActionFeedback = { value: '' },
+       supportActionError = { value: false },
+       pocketActionPending = { value: false },
+       pocketFeedback = { value: '' };
      ${compiled}
      return { restoreHandler, refreshSession, refreshProjection, request,
        setLive(value) { connection = value; liveRaidId = 'raid-one' } };`,
