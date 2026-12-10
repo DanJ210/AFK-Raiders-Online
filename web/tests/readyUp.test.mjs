@@ -38,7 +38,9 @@ function harness(statuses = [200]) {
   }
   const readyUp = new Function('session', 'handlerProjection', 'readyUpPending', 'error', 'actionReceipts',
     'acceptProjection', 'clearSession', 'fetch', 'signalCurrent',
-    `let readyUpIntent = null, gameplayEpoch = 0;\n${compiled}\nreturn readyUp;`)(
+    `let readyUpIntent = null, gameplayEpoch = 0, supportActionSequence = 0;
+      const gameplayAccessEnabled = { value: true };
+      \n${compiled}\nreturn readyUp;`)(
     session, handlerProjection, pending, error, actionReceipts,
     (value, access) => accepted.push({ value, access }),
     (...args) => cleared.push(args), fetch, signalCurrent)

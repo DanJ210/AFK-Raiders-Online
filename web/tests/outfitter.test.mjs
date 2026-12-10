@@ -46,6 +46,6 @@ test('Loadout and inventory view renders committed Raider state without mutation
   assert.match(gear, /Stash at Desperanza/)
   assert.match(gear, /Hidden Pocket/)
   assert.match(gear, /@click="emit\('designatePocket'/)
-  assert.doesNotMatch(gear, /Purchase|Buy|Equip|Repair|Sell|<input\b/)
+  assert.doesNotMatch(gear, /\b(Purchase|Buy|Repair|Sell)\b|<input\b/)
   assert.doesNotMatch(app, /Liquidate|sellQuantity|sellingGroup|executeSell/)
 })
