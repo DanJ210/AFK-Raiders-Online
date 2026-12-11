@@ -259,7 +259,7 @@ Legend:
 
 | ID | Missing surface | Cause slice/commit | Likely cause |
 |---|---|---|---|
-| L-1 | All/Diary/Hub/Encounters journal filters | UX-3 `a44148b` / `c68ffd8` | `HandlerCommsPanel` was redesigned around categories/legend; the filter state and buttons were not retained. |
+| L-1 | All/Diary/Hub/Encounters journal filters | UX-1 (already absent at merge `6bbe7db`) | The unified Diary hard-coded the `all` view and omitted filter state/buttons before UX-3 added categories and the legend. |
 | L-2 | Current Hub resident roster, resident errand/status, world monitor and its empty state | UX-3 `a44148b` | `hubResidents` remained in `HandlerProjection` but `RaiderTab` received a derived `nearbyRaiders` list from `raid.players`; the Home roster was never mounted. |
 | L-3 | Full shared world roster, map/neighbors, per-location occupancy, opportunities and robot state | UX-3 `a44148b` / `c68ffd8` | UX-3 replaced the broad `App.vue` Raider panels with `RaiderTab`; the DTO still types and receives `players`, `locations`, `opportunities` and `robot`. |
 | L-4 | Live condition/zone description, hazard warning and factual world-state copy | UX-3 `a44148b` | Survival-HUD data was reduced to `NowView`, `LoadoutView` and own Condition. Warning/condition prose has no normal UI consumer. |
