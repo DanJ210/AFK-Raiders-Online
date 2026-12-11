@@ -52,6 +52,7 @@ internal static class DiaryEventRouting
     private static readonly HashSet<string> HubDetails = new(StringComparer.Ordinal)
     {
         "ItemAppraisal",
+        "PreparationVisitRecoveredAsIs",
         "RaidWorldClosed"
     };
 
@@ -80,8 +81,9 @@ internal static class DiaryEventRouting
         "PreparationRepair", "PreparationRest", "PreparationSale", "PreparationShieldPurchase",
         "PreparationShieldRepair", "PreparationShieldUnaffordable", "PreparationSuppliesStaged",
         "PreparationSupplyPurchase", "PreparationWeaponEquipped", "PreparationWeaponFallback",
-        "PreparationWeaponPurchase", "RaidAdmission", "RaidWorldClosed", "ReturnedHome",
-        "ShieldLost", "StashOverflow", "WeaponLiquidated", "WeaponLost"
+        "PreparationVisitRecoveredAsIs", "PreparationWeaponPurchase", "RaidAdmission",
+        "RaidWorldClosed", "ReturnedHome", "ShieldLost", "StashOverflow",
+        "WeaponLiquidated", "WeaponLost"
     ];
 
     internal static DiaryEventTier Raid(

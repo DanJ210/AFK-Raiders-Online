@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent } from '../src/journal.ts'
+import { diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, isJournalDetails, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent, visibleJournalEntries } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -94,6 +94,28 @@ test('the Handler Channel displays newest journal entries first without mutating
   assert.deepEqual(newestJournalEntries(entries, 'hub').map(entry => entry.sequence), [2])
   assert.deepEqual(newestJournalEntries(entries, 'encounters').map(entry => entry.sequence), [3])
   assert.deepEqual(entries.map(entry => entry.sequence), [1, 2, 3])
+})
+
+test('private Details stay in technical diagnostics and cannot enter Diary or unread state', () => {
+  const detail = {
+    sequence: 2,
+    sourceEventId: 'hub:preparation:4:completed-as-is',
+    channel: 'Details',
+    kind: 'PreparationVisitRecoveredAsIs',
+  }
+  const entries = [
+    { sequence: 1, sourceEventId: 'diary:1', channel: 'Hub', kind: 'ReturnedHome' },
+    detail,
+  ]
+
+  assert.equal(isJournalDetails(detail), true)
+  assert.equal(isJournalDetails({
+    ...detail,
+    channel: 'Hub',
+  }), true)
+  assert.deepEqual(visibleJournalEntries(entries), [entries[0]])
+  assert.deepEqual(newestJournalEntries(entries, 'all'), [entries[0]])
+  assert.equal(matchesJournalFilter(detail, 'all'), false)
 })
 
 test('the unified diary tracks scroll position and unread jumps from the newest-first top edge', () => {
@@ -191,6 +213,9 @@ test('the diary keeps technical records behind one default-off Details toggle', 
   assert.match(comms, /Development diagnostics \{\{ detailsVisible \? 'on' : 'off' \}\}/)
   assert.match(comms, /v-if="development && detailsVisible" class="technical-log"/)
   assert.match(comms, /development && detailsVisible && event\.flavor/)
+  assert.match(comms, /visibleJournalEntries\(props\.entries\)/)
+  assert.match(comms, /props\.entries\.filter\(isJournalDetails\)/)
+  assert.match(comms, /watch\(diaryEntries/)
   assert.doesNotMatch(comms, /Accepted narrator output/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })

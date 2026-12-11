@@ -8,6 +8,16 @@ using AFKRaiders.Server.Content;
 
 namespace AFKRaiders.Server.Domain;
 
+internal enum PreparationVisitWriteStep
+{
+    Started,
+    PlanStored,
+    ErrandsStored,
+    ErrandsCommitted,
+    OrphanCompleted,
+    OrphanFactStored
+}
+
 public sealed class RaidCoordinator
 {
     private static readonly TimeSpan AdmissionPulse = TimeSpan.FromSeconds(30);
@@ -50,6 +60,7 @@ public sealed class RaidCoordinator
     private readonly DiaryPacingOptions diaryPacingOptions;
     private readonly int liveRaiderCapacity;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
+    private readonly Action<PreparationVisitWriteStep>? afterPreparationVisitWrite;
     private readonly Func<string, bool> canParticipateAutonomously;
     private DateTimeOffset nextAdmissionAt;
 
@@ -76,7 +87,8 @@ public sealed class RaidCoordinator
         int liveRaiderCapacity = 200,
         Func<string, bool>? canParticipateAutonomously = null,
         DiaryPacingOptions? diaryPacingOptions = null,
-        Microsoft.Extensions.Logging.ILogger<RaidCoordinator>? logger = null)
+        Microsoft.Extensions.Logging.ILogger<RaidCoordinator>? logger = null,
+        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -89,6 +101,7 @@ public sealed class RaidCoordinator
         this.diaryPacingOptions = diaryPacingOptions ?? DiaryPacingOptions.Default;
         ValidateDiaryPacingOptions(this.diaryPacingOptions);
         this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
+        this.afterPreparationVisitWrite = afterPreparationVisitWrite;
         this.canParticipateAutonomously = canParticipateAutonomously ?? (_ => true);
         this.logger = logger
             ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<RaidCoordinator>.Instance;
@@ -325,24 +338,29 @@ public sealed class RaidCoordinator
             TryCloseAutonomousWorld(recoveryTime);
         }
 
-        if (stateStore is not IActiveRaidRecoveryStore recovery)
-            return;
+        var recoveryStore = stateStore as IActiveRaidRecoveryStore;
         var now = time.GetUtcNow();
-        var pendingByRaider = recovery.PendingRaidRecoveries.ToDictionary(
-            pending => pending.RaiderId, StringComparer.Ordinal);
+        var pendingByRaider = recoveryStore?.PendingRaidRecoveries.ToDictionary(
+            pending => pending.RaiderId, StringComparer.Ordinal)
+            ?? new Dictionary<string, ActiveRaidRecovery>(StringComparer.Ordinal);
         var needsRecovery = pendingByRaider.Count > 0
             || unreadableCheckpoints.Count > 0
             || handlers.All().Any(handler => handler.RestoredPendingErrands.Count > 0)
-            || handlers.All().Any(handler => handler.IsHome && handler.CurrentRaidId is not null);
+            || handlers.All().Any(handler => handler.IsHome && handler.CurrentRaidId is not null)
+            || handlers.All().Any(IsOrphanedPreparationVisit);
         if (!needsRecovery) return;
+        var recoveredOrphans = new List<(string Slot, int Visit)>();
         InTransaction(() =>
         {
-            foreach (var handler in handlers.All().ToArray())
+            foreach (var handler in handlers.All()
+                .OrderBy(handler => handler.Slot, StringComparer.Ordinal)
+                .ThenBy(handler => handler.PlayerId, StringComparer.Ordinal)
+                .ToArray())
             {
                 pendingByRaider.TryGetValue(handler.PlayerId, out var pending);
                 if (pending is not null
                     && !recoveredRaids.Contains(pending.RaidId)
-                    && stateStore is IActiveRaidRecoveryStore recoveryStore)
+                    && recoveryStore is not null)
                 {
                     recoveryStore.RestorePreAdmissionState(pending);
                 }
@@ -362,6 +380,11 @@ public sealed class RaidCoordinator
                         handler.PreparationPlan,
                         handler.RestoredPendingErrands,
                         recordPlanningDiagnostics: false);
+                    handler.RestoredPendingErrands = [];
+                }
+                if (TryRecoverOrphanedPreparationVisit(handler, now))
+                {
+                    recoveredOrphans.Add((handler.Slot, handler.HomeVisit));
                 }
                 if (recoveredRaids.Contains(handler.CurrentRaidId ?? string.Empty)
                     && raids.Find(handler.CurrentRaidId!) is { } recoveredWorld
@@ -390,6 +413,47 @@ public sealed class RaidCoordinator
             | StorageCheckpoint.Events
             | StorageCheckpoint.RaiderState
             | StorageCheckpoint.WorldState);
+        foreach (var (slot, visit) in recoveredOrphans)
+        {
+            logger.LogWarning(
+                "Admission watchdog recovery: Raider {Slot} visit {Visit} was orphaned after restart; "
+                + "Action=complete_as_is; EconomyActionsReplayed=false.",
+                slot,
+                visit);
+        }
+    }
+
+    private static bool IsOrphanedPreparationVisit(HandlerState handler) =>
+        handler.IsHome
+        && handler.CurrentRaidId is null
+        && handler.PreparationStartedVisit == handler.HomeVisit
+        && handler.PreparationCompletedVisit != handler.HomeVisit
+        && handler.PendingErrands.Count == 0
+        && handler.RestoredPendingErrands.Count == 0;
+
+    private bool TryRecoverOrphanedPreparationVisit(
+        HandlerState handler,
+        DateTimeOffset at)
+    {
+        if (!IsOrphanedPreparationVisit(handler))
+            return false;
+        handler.PreparationCompletedVisit = handler.HomeVisit;
+        afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.OrphanCompleted);
+        var message =
+            $"Preparation visit {handler.HomeVisit} was closed complete-as-is after a server restart. "
+            + "Its errand queue was already empty; no economy action was replayed.";
+        AddJournalEntry(
+            handler,
+            null,
+            at,
+            "PreparationVisitRecoveredAsIs",
+            "Details",
+            message,
+            $"hub:preparation:{handler.HomeVisit}:completed-as-is",
+            factsText: message,
+            reason: "preparation_orphan_completed_as_is");
+        afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.OrphanFactStored);
+        return true;
     }
 
     public EnrolledHandler EnrollHandler(string slot)
@@ -1735,6 +1799,15 @@ public sealed class RaidCoordinator
             || handler.PreparationCompletedVisit == handler.HomeVisit)
             return;
 
+        if (handler.PreparationStartedVisit == handler.HomeVisit
+            && (handler.PendingErrands.Count == 0 || handler.PendingErrands[0].Paced))
+            return;
+
+        InTransaction(() => PrepareForArrivalCore(handler, paced));
+    }
+
+    private void PrepareForArrivalCore(HandlerState handler, bool paced)
+    {
         if (handler.PreparationStartedVisit != handler.HomeVisit)
         {
             var arrivedAt = handler.HomeArrivedAt
@@ -1742,6 +1815,7 @@ public sealed class RaidCoordinator
             beforeAutonomousEconomyDecision?.Invoke(
                 handler.AccessToken, handler.Slot, handler.PlayerId, handler.HomeVisit, arrivedAt);
             handler.PreparationStartedVisit = handler.HomeVisit;
+            afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.Started);
             handler.LatestPreparationDecisions.Clear();
             handler.PendingErrands.Clear();
             handler.HubErrandLabel = null;
@@ -1754,7 +1828,10 @@ public sealed class RaidCoordinator
         }
 
         if (handler.PendingErrands.Count > 0 && !handler.PendingErrands[0].Paced)
+        {
             CommitDueErrands(handler, DateTimeOffset.MaxValue);
+            afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.ErrandsCommitted);
+        }
     }
 
     private RaiderPreparationPlan DecidePreparation(
@@ -2135,6 +2212,7 @@ public sealed class RaidCoordinator
         handler.PreparationPlan = plan;
         handler.PreparationReserveShiftPercent = reserveShiftPercent;
         handler.PreparationPaced = paced;
+        afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.PlanStored);
 
         var stops = new List<(string Label, Action<DateTimeOffset> Commit)>();
 
@@ -2388,6 +2466,7 @@ public sealed class RaidCoordinator
                     $"stop:{index}", arrivedAt, stop.Label, stop.Commit,
                     Paced: false, Optional: false)).ToList();
             RestorePendingErrands(handler, scheduled, restoredPending);
+            afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.ErrandsStored);
             return;
         }
 
@@ -2422,6 +2501,7 @@ public sealed class RaidCoordinator
                     lines[handler.HomeVisit % lines.Count]);
             }, Paced: true, Optional: true));
         RestorePendingErrands(handler, scheduledErrands, restoredPending);
+        afterPreparationVisitWrite?.Invoke(PreparationVisitWriteStep.ErrandsStored);
         handler.NextHubActivityAt = restAt + HubActivityInterval;
     }
 
@@ -4680,6 +4760,8 @@ public sealed class RaidCoordinator
             DiaryEventRouting.HubKinds.Contains(kind, StringComparer.Ordinal))
         {
             var tier = DiaryEventRouting.Hub(kind);
+            var privateDetail = tier == DiaryEventTier.Details
+                && channel.Equals("Details", StringComparison.Ordinal);
             if (tier == DiaryEventTier.Thread)
             {
                 handler.DiaryPacing?.TouchThreadLog(sourceEventId, kind, at);
@@ -4687,7 +4769,7 @@ public sealed class RaidCoordinator
             }
             if (tier == DiaryEventTier.Diary)
                 handler.DiaryPacing?.TouchJournal(at);
-            if (tier != DiaryEventTier.Diary)
+            if (tier != DiaryEventTier.Diary && !privateDetail)
                 return;
         }
         var visibleText = pacingEnabled
@@ -5582,6 +5664,7 @@ public sealed class RaidCoordinator
             PreparationCompletedVisit,
             LatestPreparationDecisions.ToArray(),
             PendingErrands.ToArray(),
+            RestoredPendingErrands.ToArray(),
             PreparationPlan,
             PreparationReserveShiftPercent,
             PreparationPaced,
@@ -5639,10 +5722,10 @@ public sealed class RaidCoordinator
             LatestPreparationDecisions.AddRange(state.LatestPreparationDecisions);
             PendingErrands.Clear();
             PendingErrands.AddRange(state.PendingErrands);
+            RestoredPendingErrands = state.RestoredPendingErrands;
             PreparationPlan = state.PreparationPlan;
             PreparationReserveShiftPercent = state.PreparationReserveShiftPercent;
             PreparationPaced = state.PreparationPaced;
-            RestoredPendingErrands = [];
             HubErrandLabel = state.HubErrandLabel;
             NextHubActivityAt = state.NextHubActivityAt;
             HubActivitySequence = state.HubActivitySequence;
@@ -5836,6 +5919,7 @@ public sealed class RaidCoordinator
         int PreparationCompletedVisit,
         IReadOnlyList<PreparationDecisionView> LatestPreparationDecisions,
         IReadOnlyList<PreparationErrand> PendingErrands,
+        IReadOnlyList<PreparationErrandDurableState> RestoredPendingErrands,
         RaiderPreparationPlan? PreparationPlan,
         int PreparationReserveShiftPercent,
         bool PreparationPaced,

@@ -806,6 +806,150 @@ public sealed class SqlServerCrashRestartTests
         Assert.Single(restarted.GetHandlerComms(
                 enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries,
             entry => entry.SourceEventId == "hub:preparation:2:ready");
+        Assert.DoesNotContain(restarted.GetHandlerComms(
+                enrolled.AccessToken, sinceSequence: 0, limit: 200).Entries,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void PreparationVisitCommitCrashNeverPersistsAStartedPlanWithoutErrands(
+        int crashPhaseValue)
+    {
+        var crashPhase = (SqlCommitPhase)crashPhaseValue;
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(
+            DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var fault = new OneShotSqlCrash(SqlCommitKind.Checkpoint, crashPhase);
+        var store = new SqlGameStateStore(factory, fault);
+        var first = DeterministicCoordinator(clock, store, allowed.Contains);
+        var account = first.CreateIdentityAccount("issuer", "visit-crash");
+        var token = first.GetIdentityAccessToken(
+            account.AccountId, account.SessionGeneration);
+        allowed.Add(account.AccountId);
+        fault.Arm();
+        clock.Now += TimeSpan.FromMinutes(10);
+
+        Assert.Throws<SimulatedSqlCrashException>(() => first.AdvanceRaids());
+
+        using (var atCrash = factory.CreateDbContext())
+        {
+            var row = Assert.Single(atCrash.RaiderStates);
+            var state = JsonNode.Parse(row.StateJson)!.AsObject();
+            var visit = state["HomeVisit"]!.GetValue<int>();
+            var started = state["PreparationStartedVisit"]!.GetValue<int>();
+            var completed = state["PreparationCompletedVisit"]!.GetValue<int>();
+            var errands = state["PendingErrands"]!.AsArray();
+            Assert.False(
+                started == visit && completed != visit && errands.Count == 0,
+                "The visit start was persisted without a plan or completion.");
+        }
+
+        var restarted = DeterministicCoordinator(
+            clock, new SqlGameStateStore(factory), allowed.Contains);
+        restarted.AdvanceRaids();
+        Assert.True(restarted.GetHandlerProjection(token).IsHome);
+        clock.Now += TimeSpan.FromSeconds(30);
+        restarted.AdvanceRaids();
+        Assert.False(restarted.GetHandlerProjection(token).IsHome);
+        Assert.NotNull(restarted.GetHandlerProjection(token).CurrentRaidId);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void OrphanRecoverySqlCrashCommitsMarkerAndDetailAtomically(
+        int crashPhaseValue)
+    {
+        var crashPhase = (SqlCommitPhase)crashPhaseValue;
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var clock = new ManualTimeProvider(
+            DateTimeOffset.Parse("2026-12-07T12:00:00Z"));
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var first = DeterministicCoordinator(
+            clock, new SqlGameStateStore(factory), allowed.Contains);
+        var account = first.CreateIdentityAccount("issuer", "orphan-crash");
+        var token = first.GetIdentityAccessToken(
+            account.AccountId, account.SessionGeneration);
+        allowed.Add(account.AccountId);
+        first.ResetPreparationForTesting(token, 500, clock.Now);
+        first.DropPreparationErrandsForTesting(token);
+        clock.Now += TimeSpan.FromMinutes(10);
+        first.GetHandlerProjection(token);
+
+        JsonObject beforeState;
+        string beforeInventory;
+        int beforeCoins;
+        int beforeFreeSignal;
+        int beforeBankedSignal;
+        long beforeCursor;
+        int beforeLedgerCount;
+        var fault = new OneShotSqlCrash(
+            SqlCommitKind.Checkpoint, crashPhase);
+        var faultedStore = new SqlGameStateStore(factory, fault);
+        using (var before = factory.CreateDbContext())
+        {
+            var raider = Assert.Single(before.RaiderStates);
+            beforeState = JsonNode.Parse(raider.StateJson)!.AsObject();
+            beforeInventory = Assert.Single(before.InventoryStates).StateJson;
+            var balance = Assert.Single(before.BalanceStates);
+            beforeCoins = balance.Coins;
+            beforeFreeSignal = balance.FreeSignal;
+            beforeBankedSignal = balance.BankedSignal;
+            beforeCursor = Assert.Single(before.PrivateEventCursors).LastSequence;
+            beforeLedgerCount = before.DomainLedgerEntries.Count();
+        }
+        fault.Arm();
+
+        Assert.Throws<SimulatedSqlCrashException>(() =>
+            DeterministicCoordinator(clock, faultedStore, allowed.Contains));
+
+        var restarted = DeterministicCoordinator(
+            clock, new SqlGameStateStore(factory), allowed.Contains);
+        var recovered = restarted.GetHandlerProjection(token);
+        Assert.True(recovered.IsHome);
+        Assert.Single(restarted.GetHandlerComms(
+                token, sinceSequence: 0, limit: 200).Entries,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        using (var after = factory.CreateDbContext())
+        {
+            var raider = Assert.Single(after.RaiderStates);
+            var afterState = JsonNode.Parse(raider.StateJson)!.AsObject();
+            var visit = beforeState["HomeVisit"]!.GetValue<int>();
+            Assert.Equal(visit, afterState["PreparationCompletedVisit"]!.GetValue<int>());
+            afterState["PreparationCompletedVisit"] = beforeState[
+                "PreparationCompletedVisit"]!.GetValue<int>();
+            Assert.True(JsonNode.DeepEquals(beforeState, afterState));
+
+            Assert.Equal(beforeInventory,
+                Assert.Single(after.InventoryStates).StateJson);
+            var balance = Assert.Single(after.BalanceStates);
+            Assert.Equal(beforeCoins, balance.Coins);
+            Assert.Equal(beforeFreeSignal, balance.FreeSignal);
+            Assert.Equal(beforeBankedSignal, balance.BankedSignal);
+            Assert.Equal(beforeLedgerCount, after.DomainLedgerEntries.Count());
+            Assert.Equal(beforeCursor + 1,
+                Assert.Single(after.PrivateEventCursors).LastSequence);
+            var detail = Assert.Single(after.PrivateEventOutbox.Where(
+                row => row.SourceEventId.EndsWith(":completed-as-is")));
+            Assert.Equal(beforeCursor + 1, detail.Sequence);
+            Assert.Equal(clock.Now, detail.OccurredAtUtc);
+        }
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        restarted.AdvanceRaids();
+        Assert.False(restarted.GetHandlerProjection(token).IsHome);
     }
 
     private static ServiceCollection ProtectionServices(
@@ -838,7 +982,8 @@ public sealed class SqlServerCrashRestartTests
 
     private static RaidCoordinator DeterministicCoordinator(
         ManualTimeProvider clock,
-        IGameStateStore store)
+        IGameStateStore store,
+        Func<string, bool>? canParticipateAutonomously = null)
     {
         var nextId = 0;
         var nextSeed = 0;
@@ -852,7 +997,8 @@ public sealed class SqlServerCrashRestartTests
             traderSeed: 8675309,
             nextId: () => $"deterministic-{++nextId:0000}",
             BalanceExperimentArm.Arm3Baseline,
-            stateStore: store);
+            stateStore: store,
+            canParticipateAutonomously: canParticipateAutonomously);
     }
 
     private static void AdvanceUntilHome(

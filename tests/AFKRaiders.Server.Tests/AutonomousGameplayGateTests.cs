@@ -1,4 +1,6 @@
 using AFKRaiders.Server.Domain;
+using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace AFKRaiders.Server.Tests;
 
@@ -11,13 +13,24 @@ public sealed class AutonomousGameplayGateTests
     }
 
     private static RaidCoordinator CreateCoordinator(
-        ManualTime clock, HashSet<string> allowed, IGameStateStore? store = null)
+        ManualTime clock,
+        HashSet<string> allowed,
+        IGameStateStore? store = null,
+        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null,
+        Func<int>? nextSeed = null,
+        Func<string>? nextId = null,
+        bool pacingEnabled = false,
+        ILogger<RaidCoordinator>? logger = null)
     {
         var id = 0;
-        return new RaidCoordinator(clock, null, null, null, false, () => 0, 0,
-            () => $"{++id:x32}", BalanceExperimentArm.Arm3Baseline,
+        return new RaidCoordinator(
+            clock, null, null, null, false, nextSeed ?? (() => 0), 0,
+            nextId ?? (() => $"{++id:x32}"), BalanceExperimentArm.Arm3Baseline,
+            pacingEnabled: pacingEnabled,
             stateStore: store,
-            canParticipateAutonomously: allowed.Contains);
+            canParticipateAutonomously: allowed.Contains,
+            logger: logger,
+            afterPreparationVisitWrite: afterPreparationVisitWrite);
     }
 
     [Fact]
@@ -156,6 +169,8 @@ public sealed class AutonomousGameplayGateTests
         var resumed = coordinator.GetHandlerProjection(token);
         Assert.Contains(resumed.LatestPreparationDecisions!,
             decision => decision.Kind == "PreparationReady");
+        Assert.DoesNotContain(resumed.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
         var count = resumed.LatestPreparationDecisions!.Count;
         var coins = resumed.Coins;
         coordinator.AdvanceRaids();
@@ -164,42 +179,290 @@ public sealed class AutonomousGameplayGateTests
         Assert.Equal(coins, repeated.Coins);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void PreparationWriteInterruptionsRollbackAndAdmitWithinOneNormalCycle(
+        int stepValue)
+    {
+        var step = (PreparationVisitWriteStep)stepValue;
+        var clock = new ManualTime();
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var store = new RecoverableStore();
+        var fault = new OneShotWriteFault(step);
+        var coordinator = CreateCoordinator(
+            clock, allowed, store, afterPreparationVisitWrite: fault.After);
+        var account = coordinator.CreateIdentityAccount("issuer", $"interrupted-{step}");
+        var token = coordinator.GetIdentityAccessToken(account.AccountId, account.SessionGeneration);
+        allowed.Add(account.AccountId);
+        fault.Arm();
+        clock.Now += TimeSpan.FromMinutes(10);
+
+        Assert.Throws<InvalidOperationException>(() => coordinator.AdvanceRaids());
+
+        store.RoundTripRaiders();
+        coordinator = CreateCoordinator(clock, allowed, store);
+        coordinator.AdvanceRaids();
+        var prepared = coordinator.GetHandlerProjection(token);
+        Assert.True(prepared.IsHome);
+        Assert.Null(prepared.CurrentRaidId);
+        Assert.Contains(prepared.LatestPreparationDecisions!,
+            decision => decision.Kind == "PreparationReady");
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        var admitted = coordinator.GetHandlerProjection(token);
+        Assert.False(admitted.IsHome);
+        Assert.NotNull(admitted.CurrentRaidId);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void PacedPreparationWriteInterruptionsRollbackTheWholeVisit(
+        int stepValue)
+    {
+        var step = (PreparationVisitWriteStep)stepValue;
+        var clock = new ManualTime();
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var store = new RecoverableStore();
+        var fault = new OneShotWriteFault(step);
+        var coordinator = CreateCoordinator(
+            clock, allowed, store, afterPreparationVisitWrite: fault.After);
+        var account = coordinator.CreateIdentityAccount("issuer", $"paced-{step}");
+        var token = coordinator.GetIdentityAccessToken(account.AccountId, account.SessionGeneration);
+        allowed.Add(account.AccountId);
+        fault.Arm();
+
+        Assert.Throws<InvalidOperationException>(() =>
+            coordinator.ResetPreparationForTesting(token, 500, clock.Now));
+
+        store.RoundTripRaiders();
+        clock.Now += TimeSpan.FromMinutes(10);
+        coordinator = CreateCoordinator(clock, allowed, store);
+        coordinator.AdvanceRaids();
+        var prepared = coordinator.GetHandlerProjection(token);
+        Assert.True(prepared.IsHome);
+        Assert.Contains(prepared.LatestPreparationDecisions!,
+            decision => decision.Kind == "PreparationReady");
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void OrphanRecoveryWriteInterruptionsRollbackMarkerAndPrivateFact(
+        int stepValue)
+    {
+        var step = (PreparationVisitWriteStep)stepValue;
+        var clock = new ManualTime();
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var store = CreateOrphanStore(clock, allowed, $"recovery-{step}", out var token);
+        var fault = new OneShotWriteFault(step);
+        fault.Arm();
+
+        Assert.Throws<InvalidOperationException>(() => CreateCoordinator(
+            clock, allowed, store, afterPreparationVisitWrite: fault.After));
+        Assert.DoesNotContain(store.PrivateEvents.Read(token.RaiderId),
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        var coordinator = CreateCoordinator(clock, allowed, store);
+        var recovered = coordinator.GetHandlerProjection(token.AccessToken);
+        Assert.True(recovered.IsHome);
+        Assert.Single(recovered.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        Assert.False(coordinator.GetHandlerProjection(token.AccessToken).IsHome);
+    }
+
     [Fact]
-    public void AdmissionWatchdogReportsAnEmptyPreparationQueueAcrossRestartWithoutForcingAdmission()
+    public void RecoveryRollbackPreservesAnotherRaidersRestoredErrandsOnSameStoreRetry()
     {
         var clock = new ManualTime();
         var allowed = new HashSet<string>(StringComparer.Ordinal);
         var store = new RecoverableStore();
         var coordinator = CreateCoordinator(clock, allowed, store);
-        var account = coordinator.CreateIdentityAccount("issuer", "orphaned");
-        var token = coordinator.GetIdentityAccessToken(account.AccountId, account.SessionGeneration);
+        var valid = coordinator.CreateIdentityAccount("issuer", "valid-restored");
+        var orphan = coordinator.CreateIdentityAccount("issuer", "later-orphan");
+        var validToken = coordinator.GetIdentityAccessToken(
+            valid.AccountId, valid.SessionGeneration);
+        var orphanToken = coordinator.GetIdentityAccessToken(
+            orphan.AccountId, orphan.SessionGeneration);
+        allowed.Add(valid.AccountId);
+        allowed.Add(orphan.AccountId);
+        coordinator.ResetPreparationForTesting(validToken, 500, clock.Now);
+        coordinator.ResetPreparationForTesting(orphanToken, 500, clock.Now);
+        coordinator.DropPreparationErrandsForTesting(orphanToken);
+        store.RoundTripRaiders();
+        var fault = new OneShotWriteFault(
+            PreparationVisitWriteStep.OrphanFactStored);
+        fault.Arm();
+
+        Assert.Throws<InvalidOperationException>(() => CreateCoordinator(
+            clock, allowed, store, afterPreparationVisitWrite: fault.After));
+
+        coordinator = CreateCoordinator(clock, allowed, store);
+        var validBeforeDue = coordinator.GetHandlerProjection(validToken);
+        var orphanBeforeAdmission = coordinator.GetHandlerProjection(orphanToken);
+        Assert.Empty(validBeforeDue.LatestPreparationDecisions!);
+        Assert.DoesNotContain(validBeforeDue.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+        Assert.Single(orphanBeforeAdmission.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        clock.Now += TimeSpan.FromMinutes(10);
+        coordinator.AdvanceRaids();
+        var validAfterDue = coordinator.GetHandlerProjection(validToken);
+        Assert.Contains(validAfterDue.LatestPreparationDecisions!,
+            decision => decision.Kind == "PreparationReady");
+        Assert.DoesNotContain(validAfterDue.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+    }
+
+    [Fact]
+    public void OrphanRecoveryDrawsNoRngChangesNoOwnedStateAndPersistsOnePrivateDetail()
+    {
+        var clock = new ManualTime();
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var logger = new RecordingLogger<RaidCoordinator>();
+        var store = CreateOrphanStore(clock, allowed, "owned-state", out var token);
+        var beforeState = token.OwnedState;
+        var seedDraws = 0;
+        var idDraws = 0;
+
+        var coordinator = CreateCoordinator(
+            clock,
+            allowed,
+            store,
+            nextSeed: () =>
+            {
+                seedDraws++;
+                return 101;
+            },
+            nextId: () =>
+            {
+                idDraws++;
+                return $"unexpected-{idDraws}";
+            },
+            pacingEnabled: true,
+            logger: logger);
+        var recovered = coordinator.GetHandlerProjection(token.AccessToken);
+
+        Assert.Equal(beforeState, OwnedStateJson(recovered));
+        Assert.Equal(0, seedDraws);
+        Assert.Equal(0, idDraws);
+        var detail = Assert.Single(recovered.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+        Assert.Equal("Details", detail.Channel);
+        Assert.Equal("preparation_orphan_completed_as_is", detail.Reason);
+        Assert.Contains(logger.Messages, message =>
+            message.Contains("Admission watchdog recovery", StringComparison.Ordinal)
+            && message.Contains("EconomyActionsReplayed=false", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            coordinator.GetHandlerComms(
+                coordinator.GetIdentityAccessToken(
+                    token.Observer.AccountId, token.Observer.SessionGeneration),
+                sinceSequence: 0,
+                limit: 200).Entries,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        store.RoundTripRaiders();
+        coordinator = CreateCoordinator(clock, allowed, store, pacingEnabled: true);
+        var repeated = coordinator.GetHandlerProjection(token.AccessToken);
+        Assert.Single(repeated.FullJournal!,
+            entry => entry.Kind == "PreparationVisitRecoveredAsIs");
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+        var admitted = coordinator.GetHandlerProjection(token.AccessToken);
+        Assert.False(admitted.IsHome);
+        Assert.NotNull(admitted.CurrentRaidId);
+    }
+
+    private static RecoverableStore CreateOrphanStore(
+        ManualTime clock,
+        HashSet<string> allowed,
+        string subject,
+        out OrphanAccess access)
+    {
+        var store = new RecoverableStore();
+        var coordinator = CreateCoordinator(clock, allowed, store);
+        var account = coordinator.CreateIdentityAccount("issuer", subject);
+        var token = coordinator.GetIdentityAccessToken(
+            account.AccountId, account.SessionGeneration);
+        var other = coordinator.CreateIdentityAccount("issuer", $"{subject}-observer");
         allowed.Add(account.AccountId);
         coordinator.ResetPreparationForTesting(token, 500, clock.Now);
         coordinator.DropPreparationErrandsForTesting(token);
-        var before = coordinator.GetHandlerProjection(token);
-
-        clock.Now += TimeSpan.FromMinutes(10)
-            + RaidCoordinator.AdmissionWatchdogLimit
-            + TimeSpan.FromMinutes(1);
-        coordinator.AdvanceRaids();
-        var warned = coordinator.GetHandlerProjection(token);
-        Assert.True(warned.IsHome);
-        Assert.Null(warned.CurrentRaidId);
-        Assert.Equal("Gate delayed", warned.Now!.Phase);
-        Assert.Contains("ready stamp", warned.Now.Sentence);
-        Assert.Equal(before.Coins, warned.Coins);
-        Assert.Equal(before.StashCount, warned.StashCount);
-        Assert.Equal(before.StagedSupplies, warned.StagedSupplies);
-        Assert.Equal(before.SupplyStock, warned.SupplyStock);
-        Assert.Equal(before.OwnedWeapons, warned.OwnedWeapons);
-
+        clock.Now += TimeSpan.FromMinutes(10);
+        var ownedState = OwnedStateJson(
+            coordinator.GetHandlerProjection(token));
         store.RoundTripRaiders();
-        coordinator = CreateCoordinator(clock, allowed, store);
-        coordinator.AdvanceRaids();
-        var restarted = coordinator.GetHandlerProjection(token);
-        Assert.True(restarted.IsHome);
-        Assert.Null(restarted.CurrentRaidId);
-        Assert.Equal("Gate delayed", restarted.Now!.Phase);
+        access = new OrphanAccess(account.RaiderId, token, other, ownedState);
+        return store;
+    }
+
+    private static string OwnedStateJson(HandlerProjection projection) =>
+        JsonSerializer.Serialize(new
+        {
+            projection.Coins,
+            projection.SignalCurrent,
+            projection.SignalMax,
+            projection.Stash,
+            projection.StashValue,
+            projection.StashCount,
+            projection.EquippedWeapon,
+            projection.OwnedWeapons,
+            projection.SupplyStock,
+            projection.StagedSupplies,
+            projection.Shield,
+            projection.TraderStock,
+            projection.Stats,
+            projection.LatestPreparationDecisions,
+            projection.PendingEconomyNudge
+        });
+
+    private sealed record OrphanAccess(
+        string RaiderId,
+        string AccessToken,
+        AccountRecord Observer,
+        string OwnedState);
+
+    private sealed class OneShotWriteFault(PreparationVisitWriteStep target)
+    {
+        private bool armed;
+
+        public void Arm() => armed = true;
+
+        public void After(PreparationVisitWriteStep step)
+        {
+            if (!armed || step != target) return;
+            armed = false;
+            throw new InvalidOperationException($"Simulated interruption after {step}.");
+        }
+    }
+
+    private sealed class RecordingLogger<T> : ILogger<T>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull =>
+            null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) =>
+            Messages.Add(formatter(state, exception));
     }
 
     private sealed class RecoverableStore : IGameStateStore, IActiveRaidRecoveryStore

@@ -11,7 +11,19 @@ export function journalCategories(event: { channel: string; kind: string }): str
   return [...categories]
 }
 
+export function isJournalDetails(event: { channel: string; kind: string }): boolean {
+  return event.channel.toLowerCase() === 'details' ||
+    event.kind === 'PreparationVisitRecoveredAsIs'
+}
+
+export function visibleJournalEntries<T extends { channel: string; kind: string }>(
+  entries: readonly T[],
+): T[] {
+  return entries.filter(entry => !isJournalDetails(entry))
+}
+
 export function matchesJournalFilter(event: { channel: string; kind: string }, filter: string): boolean {
+  if (isJournalDetails(event)) return false
   if (filter === 'all') return true
   const category = filter === 'encounters' ? 'encounter' : filter
   return journalCategories(event).some(value => value.toLowerCase() === category)

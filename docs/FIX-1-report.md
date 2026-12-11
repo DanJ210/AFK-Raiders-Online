@@ -2,9 +2,9 @@
 
 **Status:** local implementation verified for presentation, scheduler,
 watchdog and restart-persistence work. No commit, push, migration, deployment
-or Production restart occurred. The live economy-recovery choice remains
-**GAMEPLAY - designer approval required** because it can change trader stock,
-coins, equipment or admission timing.
+or Production restart occurred. FIX-1b below records the designer-approved
+`complete as-is` resolution, implemented locally and verified without any
+Production action.
 
 ## Frozen contract
 
@@ -347,15 +347,252 @@ no code, ownership, determinism or parity blocker remained. The reviewer
 confirmed the warning-only watchdog, clock retry, quiet recency/cadence and
 restart state, callsign fail-closed behavior, shared-presence truth, Now/combat
 display and untouched orphan recovery. The remaining condition is the
-designer's explicit GAMEPLAY choice for the existing live orphan; SQL
-integration and a retained second-browser session also remain evidence
-limitations.
+designer's explicit GAMEPLAY choice for the existing live orphan at that
+historical FIX-1 review stop. FIX-1b below records the later complete-as-is
+approval and implementation. SQL integration and a retained second-browser
+session remained FIX-1 evidence limitations.
 
 ## Limitations / next action
 
-The existing live orphan cannot be repaired under FIX-1's frozen-outcome contract.
-Choose and approve one of the three GAMEPLAY recovery options above, then add a
-one-time, account-scoped, source-ID-deduplicated recovery transaction with SQL
-crash tests before any deployment. The presentation/watchdog/scheduler work is
-otherwise ready for normal review; do not treat this report as approval to mutate
-Production.
+The existing live orphan could not be repaired inside FIX-1's original
+frozen-outcome contract. The separate FIX-1b section resolves that historical
+gate with the designer-approved complete-as-is rule and crash-tested,
+source-ID-deduplicated startup recovery. The presentation/watchdog/scheduler
+work is otherwise ready for normal review; nothing in this report authorizes
+deployment or a Production mutation.
+
+## FIX-1b - Orphaned visit recovery
+
+**Status:** implementation and full local verification complete on 2026-12-11.
+The final `afk-invariant-reviewer` handoff verdict is **PASS**. No commit, push,
+migration, deployment, service restart or Production query/write occurred. The
+designer's supplied `complete as-is` ruling resolves the GAMEPLAY gate above.
+
+### Designer-approved recovery rule
+
+An interrupted preparation visit is an orphan only when all of these facts are
+true on load:
+
+```text
+IsHome
+CurrentRaidId is null
+PreparationStartedVisit == HomeVisit
+PreparationCompletedVisit != HomeVisit
+PendingErrands is empty
+RestoredPendingErrands is empty
+```
+
+The visit is closed by setting `PreparationCompletedVisit = HomeVisit`.
+No preparation policy, trader lookup, stop, purchase, sale, repair, equip,
+staging action, narration request or gameplay-random draw runs. Coins/Credits,
+Signal, items, inventory, balances, stock, statistics, domain ledger and raid
+state remain unchanged. The existing `EligibleHandlers` predicate and normal
+30-second admission pulse then apply without another recovery-only admission.
+
+Both pending lists are required in the predicate. Durable snapshots restore
+valid errands into `RestoredPendingErrands` before `PendingErrands` is rebuilt;
+checking only the runtime list would incorrectly discard legitimate paced
+errands. Valid restored queues are rebuilt and completed through their normal
+once-only stops.
+
+### Root cause and prevention
+
+`PrepareForArrival` previously wrote `PreparationStartedVisit` before it built
+the durable plan and pending queue. Enrollment and settlement callers supplied
+outer transactions, but `PrepareUncompletedHomeVisits` did not. A process stop
+or thrown failure could therefore leave an in-memory started marker that a
+later unrelated persistence transaction could checkpoint without its plan or
+queue. On the next load, the original start guard saw
+`started == HomeVisit`, skipped planning and left the normal admission gate
+incomplete forever.
+
+`PrepareForArrival` now owns a unit of work around the entire visit start,
+preparation plan, queue and immediate errand commits. Existing outer
+transactions remain nested; scheduler-only recovery gets its own atomic
+write. The logical fault boundaries are `Started`, `PlanStored`,
+`ErrandsStored` and `ErrandsCommitted`. An exception at any boundary rolls all
+Raider state, inventory, balances, stock, ledger and private-event staging back
+to the pre-write snapshot.
+
+### Startup recovery and operator visibility
+
+After loading durable states, the coordinator rebuilds any valid restored
+errands first. It then recovers exact empty-queue orphans in deterministic
+Slot/Raider order. One transaction persists:
+
+1. the completed-visit marker; and
+2. one owner-private private-journal entry with kind
+   `PreparationVisitRecoveredAsIs`, channel `Details`, and source ID
+   `hub:preparation:<visit>:completed-as-is`.
+
+The fact says only that the visit was closed complete-as-is and that no economy
+action was replayed. It bypasses narrator/model callbacks and authored gameplay
+text. The Vue client removes `Details` entries from the visible Diary and unread
+tracking, then includes them only in the default-off Development diagnostics
+view. Production renders neither the toggle nor the row.
+
+After the recovery transaction commits, the coordinator writes a
+`LogWarning` through the existing admission-watchdog channel:
+
+```text
+Admission watchdog recovery: ... Action=complete_as_is; EconomyActionsReplayed=false.
+```
+
+The source-ID/private-row write is idempotent. Logging is deliberately
+commit-following best effort: an injected crash after SQL commit can lose that
+process log call, but restart cannot duplicate the completed marker or
+private fact.
+
+### Live row/field delta
+
+No live or Production connection was used. The values below are from a
+read-only before/after SQL query over a disposable, shape-equivalent
+non-Production `MSSQLLocalDB` orphan replay. The actual deployed orphan may have
+different visit/cursor/timestamp values; the operator query and checks below
+must supply its values before deployment.
+
+| Row | Field | Before | After |
+|---|---|---:|---:|
+| `RaiderStates` for the target `RaiderId` | `StateJson.HomeVisit` | `2` | `2` |
+| `RaiderStates` | `StateJson.PreparationStartedVisit` | `2` | `2` |
+| `RaiderStates` | `StateJson.PreparationCompletedVisit` | `1` | `2` |
+| `RaiderStates` | `StateJson.PendingErrands` | `[]` | `[]` |
+| `RaiderStates` | `RowVersion` | `0x00000000000007dd` | `0x00000000000007e1` |
+| `BalanceStates` | `Coins` | `500` | `500` |
+| `BalanceStates` | `FreeSignal` / `BankedSignal` | `3` / `0` | `3` / `0` |
+| `InventoryStates` | `StateJson` SHA-256 | `350A16CE7C2F1D747D72B79DF668146BD0FDBABD011C7EBBD1D7F7433635F519` | unchanged |
+| `PrivateEventCursors` | `LastSequence` | `1` | `2` |
+| `DomainLedgerEntries` | target-row count | `4` | `4` |
+| `SharedStockStates` | row count | `2` | `2` |
+| `PrivateEventOutbox` | row | absent | one inserted row |
+
+The inserted `PrivateEventOutbox` row was:
+
+| Field | After value |
+|---|---|
+| `SourceEventId` | `hub:preparation:2:completed-as-is` |
+| `Sequence` | `2` |
+| `OccurredAtUtc` | `2026-12-11T14:10:00+00:00` |
+| `ExpiresAtUtc` | `2027-01-10T14:10:00+00:00` |
+| `Payload` byte length | `528` |
+| `RowVersion` | `0x00000000000007e0` |
+
+The same read-only replay returned `IsHome=true` and `CurrentRaidId=NULL`
+before and after recovery. No row in `Accounts`, `InventoryStates`,
+`BalanceStates`, `SharedStockStates`, `ActiveRaidRecoveries`,
+`WorldCheckpoints`, `DomainLedgerEntries` or the active-world tables is inserted,
+deleted or materially changed by FIX-1b itself.
+
+Use this exact read-only query before deployment and again immediately after
+startup, substituting the private operator-selected `RaiderId`:
+
+```sql
+DECLARE @RaiderId nvarchar(100) = N'<target-raider-id>';
+
+SELECT
+    r.RaiderId,
+    a.AccountId,
+    r.Slot,
+    r.IsHome,
+    r.CurrentRaidId,
+    CONVERT(int, JSON_VALUE(r.StateJson, '$.HomeVisit')) AS HomeVisit,
+    CONVERT(int, JSON_VALUE(r.StateJson, '$.PreparationStartedVisit')) AS PreparationStartedVisit,
+    CONVERT(int, JSON_VALUE(r.StateJson, '$.PreparationCompletedVisit')) AS PreparationCompletedVisit,
+    JSON_QUERY(r.StateJson, '$.PendingErrands') AS PendingErrands,
+    sys.fn_varbintohexstr(r.RowVersion) AS RaiderRowVersion,
+    b.Coins,
+    b.FreeSignal,
+    b.BankedSignal,
+    CONVERT(varchar(64), HASHBYTES('SHA2_256', i.StateJson), 2) AS InventorySha256,
+    c.LastSequence,
+    sys.fn_varbintohexstr(c.RowVersion) AS CursorRowVersion,
+    (SELECT COUNT(*) FROM dbo.DomainLedgerEntries WHERE RaiderId = @RaiderId) AS DomainLedgerCount,
+    (SELECT COUNT(*) FROM dbo.SharedStockStates WHERE IsolationNamespace IS NULL) AS SharedStockRows
+FROM dbo.RaiderStates AS r
+JOIN dbo.Accounts AS a ON a.RaiderId = r.RaiderId
+JOIN dbo.BalanceStates AS b ON b.RaiderId = r.RaiderId
+JOIN dbo.InventoryStates AS i ON i.RaiderId = r.RaiderId
+JOIN dbo.PrivateEventCursors AS c ON c.AccountId = a.AccountId
+WHERE r.RaiderId = @RaiderId;
+
+SELECT
+    p.SourceEventId,
+    p.Sequence,
+    p.OccurredAtUtc,
+    p.ExpiresAtUtc,
+    DATALENGTH(p.Payload) AS PayloadBytes,
+    sys.fn_varbintohexstr(p.RowVersion) AS RowVersion
+FROM dbo.PrivateEventOutbox AS p
+JOIN dbo.Accounts AS a ON a.AccountId = p.AccountId
+WHERE a.RaiderId = @RaiderId
+  AND p.SourceEventId LIKE '%:completed-as-is'
+ORDER BY p.Sequence;
+
+SELECT
+    s.StockType,
+    s.KeyType,
+    s.KeyJson,
+    CONVERT(varchar(64), HASHBYTES('SHA2_256', s.StateJson), 2) AS StockStateSha256,
+    sys.fn_varbintohexstr(s.RowVersion) AS RowVersion
+FROM dbo.SharedStockStates AS s
+WHERE s.IsolationNamespace IS NULL
+ORDER BY s.StockType, s.KeyType, s.KeyJson;
+```
+
+### One-time live repair and deployment
+
+**Prerequisite:** the target database must already have migration
+`20261207230635_S6_5PrivateEventJournal` applied. The documented Production
+baseline is S6-4; if S6-5 is not applied, stop before running the queries above
+or deploying this artifact and obtain separate migration approval. This
+procedure does not authorize that migration. The schema-unchanged instruction
+below applies only after this prerequisite is met.
+
+No separate SQL orphan-repair script is needed. Once the prerequisite is met,
+deploy Part A; the coordinator constructor performs the one-time recovery.
+
+1. Run the focused, full server, SQL, web, parity and invariant checks recorded
+   below. Preserve the successful artifact and release checks; do not hot-patch
+   a running process.
+2. Do not execute this query from this task. At deployment time, after separate
+   read-only access authorization to the target environment, run the query
+   above from an operator connection. Require exactly one orphan row with
+   `IsHome=1`, no `CurrentRaidId`, started visit equal to home visit,
+   completion behind it and an empty `PendingErrands` array. Preserve the
+   output privately; never paste account IDs or journal payloads into a public
+   report.
+3. Take a normal application/database backup according to the live operating
+   runbook. Do not issue an `UPDATE`, `INSERT` or `DELETE`.
+4. Deploy the artifact through the existing protected workflow. Keep the
+   database schema unchanged and allow the normal Container App revision
+   restart to load durable state.
+5. Before the next 30-second admission pulse, repeat the query. The completion
+   marker must equal the current visit, the private cursor must advance by one
+   and exactly one `completed-as-is` source row must exist. Coins, Signal,
+   inventory hash, domain-ledger count and stock rows must be unchanged.
+6. Confirm one warning with `Action=complete_as_is` and
+   `EconomyActionsReplayed=false`.
+7. Wait no more than one normal admission pulse after normal eligibility
+   conditions are met. Verify the Raider is admitted by the ordinary path; do
+   not call a force-admission or Ready Up repair endpoint.
+8. After normal admission, capture the current cursor/fact baseline. Restart
+   once more with the same artifact and repeat the read query: relative to that
+   post-admission baseline, cursor and fact count must remain unchanged. This
+   is the idempotence check.
+9. Verify the owner-only Details routing only with synthetic state in an
+   isolated Development environment. It must not appear in the visible Diary.
+   Do not enable or copy Production diagnostics to verify it.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| Focused server recovery | **15/15** in `AutonomousGameplayGateTests` plus the Details-tier routing guard: all logical start/plan/queue/immediate-commit and recovery marker/fact interruptions; mixed-handler rollback/retry; exact orphan; restored errands; no-RNG/no-owned-state; privacy; one-cycle admission. |
+| SQL integration/crash | **77/77 passed in 59s** on disposable non-Production `MSSQLLocalDB`. The new suites cover every `SqlCommitPhase` for visit writes and orphan recovery. |
+| Journal routing web guard | **18/18 passed**; Details are excluded from visible Diary, unread and filters, and merged only into Development diagnostics. |
+| Full server suite | **805/805 passed**. Wall time **16m32.134s** (runner **16m23s**), below the 30-minute ceiling. |
+| Full web suite/build | **88 passed, 9 expected skips, 0 failed**; production build passed. |
+| Gameplay parity | Eight-seed, 24-hour, four-policy normal-run report is byte-stable at **53,575 bytes**, SHA-256 `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`. Recovery is covered separately and does not enter normal runs. |
+| Narration compatibility | All five unchanged: Arm3 `FA27EE92027EA8CB61780A80B0EE21F20740F4606722D8E939A306AE9B289A47`; Arm4A `FD27CE8AA434CC9FE0F3E932AC1B76D7492FEB8E58967E1509048170CA39DAC0`; Arm4B `604E8180D310A8CFE871D58364D8F5CB7FF2177C5254AF1917EE58AA320884B5`; Arm5 `006CDA5F820E5AFBDA0010E4A198AF17951F5359A22259D6FEFFED7C05228EAC`; Arm4B+Arm5 `EE7586B9DCEEC6897F3BD4F0E06857BEE98F3C157E1AF5F66C78495843825B4D`. |
+| Changed-set verifier | **PASS**: 13 changed files; unstaged/staged whitespace, full server tests and web production build passed. |
+| Invariant review | Final `afk-invariant-reviewer` verdict **PASS**. The restored-errand rollback condition and documentation/operator caveats were fixed and rechecked. |

@@ -384,6 +384,9 @@ public sealed class DiaryPacingTests
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("FoundWeapon"));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("KnockedOutReturn"));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Hub("WeaponLost"));
+        Assert.Equal(DiaryEventTier.Details,
+            DiaryEventRouting.Hub("PreparationVisitRecoveredAsIs"));
+        Assert.Contains("PreparationVisitRecoveredAsIs", DiaryEventRouting.HubKinds);
     }
 
     [Fact]
