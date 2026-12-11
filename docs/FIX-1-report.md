@@ -541,8 +541,15 @@ ORDER BY s.StockType, s.KeyType, s.KeyJson;
 
 ### One-time live repair and deployment
 
-No separate SQL repair script is needed. Deploy Part A; the coordinator
-constructor is the one-time recovery.
+**Prerequisite:** the target database must already have migration
+`20261207230635_S6_5PrivateEventJournal` applied. The documented Production
+baseline is S6-4; if S6-5 is not applied, stop before running the queries above
+or deploying this artifact and obtain separate migration approval. This
+procedure does not authorize that migration. The schema-unchanged instruction
+below applies only after this prerequisite is met.
+
+No separate SQL orphan-repair script is needed. Once the prerequisite is met,
+deploy Part A; the coordinator constructor performs the one-time recovery.
 
 1. Run the focused, full server, SQL, web, parity and invariant checks recorded
    below. Preserve the successful artifact and release checks; do not hot-patch
