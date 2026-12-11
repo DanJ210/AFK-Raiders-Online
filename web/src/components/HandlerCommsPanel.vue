@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
-import { newestJournalEntries } from '../journal'
+import {
+  isJournalDetails,
+  mergeJournal,
+  newestJournalEntries,
+  visibleJournalEntries,
+} from '../journal'
 import { canClearCommsUnread, shouldMarkCommsUnread } from '../mobileTabs'
 import {
   diaryMark,
@@ -65,11 +70,14 @@ const hasUnread = ref(false)
 const previousIds = new Set<string>()
 let initialized = false
 
-const visibleEntries = computed(() => newestJournalEntries(props.entries, 'all'))
-const technicalEntries = computed(() => [...props.technicalEntries]
-  .sort((left, right) => Date.parse(right.at) - Date.parse(left.at)))
+const diaryEntries = computed(() => visibleJournalEntries(props.entries))
+const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, 'all'))
+const technicalEntries = computed(() => mergeJournal(
+  props.technicalEntries,
+  props.entries.filter(isJournalDetails),
+).sort((left, right) => Date.parse(right.at) - Date.parse(left.at)))
 
-watch(() => props.entries, async entries => {
+watch(diaryEntries, async entries => {
   const additions = entries.filter(entry => !previousIds.has(entry.sourceEventId))
   for (const entry of entries) previousIds.add(entry.sourceEventId)
   if (!initialized) {
