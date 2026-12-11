@@ -176,7 +176,7 @@ Legend:
 | Weapon durability number | `OwnedWeapon.currentDurability/maxDurability` | Loadout card | Yes | Raider | Qualitative/percent condition | Yes | Yes | MOVED/reworded |
 | Owned weapons list | `ownedWeapons` | Loadout panel | Home | Raider | `GearTab` owned-weapons list | Yes | Yes | Kept/simplified |
 | Shield mitigation, max charge, numeric durability/tier/color | `shield`, raid shield fields | Loadout/Survival HUD | Yes | Raider | Charge/condition summary in Loadout/Gear | Yes/raid | Yes/raid | L-5 for non-forbidden detail |
-| Owned medical/recharger quantities and staged limits | `supplyStock`, `stagedSupplies` | Loadout panel | Home | Raider | Supply names/combined summary | Yes | Yes | L-5 |
+| Owned medical/recharger quantities and staged limits | `supplyStock`, `stagedSupplies` | Loadout panel | Home | Raider | Deployed/staged names and quantities are rendered; owned stock and staging limits are absent | Yes | Yes | Staged counts kept; stock/limits L-5 |
 | Stash count/capacity meter/value | `stashCount/capacity/value` | Stash panel | Yes | Stash | `GearTab` | Home | Home | MOVED |
 | Stash item groups, names, quantities, flavor, values | `stashGroups` | Stash panel | Yes | Stash | `GearTab` | Home | Home | MOVED |
 | Stash Appraise button and result modal | `/api/dev/handler/item/appraise` + catalog/appraisal | Stash/Backpack | Yes | Tab | No mounted Appraise UI | - | - | L-7 |
@@ -242,12 +242,14 @@ Legend:
 | Information/action | Data source | BASELINE component | B 1280 | B 390 | Main component | M 1280 | M 390 | Verdict |
 |---|---|---|---:|---:|---|---:|---:|---|
 | Latest extraction/KO outcome | `lastReturnSummary.outcome` / `raidResult.outcome` | Mission debrief | Home | Raider | Diary inline + `RecordsTab` | Yes | Yes | MOVED |
-| Secured count/value and credits delta | Return summary / `raidResult` | Debrief/payoff | Home | Raider | `RaidResultCard` | Yes | Yes | Kept/simplified |
-| KO cause, lost haul value, pocket salvage, Medbay text | `lastReturnSummary` KO fields | KO debrief | Home | Raider | Generic result highlights only | - | - | L-8 |
+| Secured count and credits delta | Return summary / `raidResult` | Debrief/payoff | Home | Raider | `RaidResultCard` | Yes | Yes | Kept/simplified |
+| Total secured value | `lastReturnSummary` / `raidResult` payout fields | Debrief/payoff | Home | Raider | Not shown | - | - | L-8 |
+| KO cause and salvaged pocket-item name | `lastReturnSummary` KO fields / `raidResult.highlights` | KO debrief | Home | Raider | Generic result highlights retain these facts when present | Yes | Yes | Kept |
+| Lost haul value and Medbay text | `lastReturnSummary` KO fields | KO debrief | Home | Raider | Not shown | - | - | L-8 |
 | Payoff retained/auto-sold/overflow, stash-after and balance-after | `HaulPayoffView` | Debrief payoff | Home | Raider | Not mounted | - | - | L-8 |
 | AAR bullets and source | `lastReturnSummary.aarDebrief` | Debrief card | Home | Raider | Not mounted | - | - | L-8 |
 | Top-item appraisal/classification/cause | `lastReturnSummary.topItemAppraisal` | Debrief appraisal card | Home | Raider | Not mounted | - | - | L-8 |
-| Latest secured item list | `myLastExtractedLoot` / return `items` | Last secured result | Home | Raider | Two short `raidResult.highlights`, not full manifest | Partial | Partial | L-8 |
+| Latest secured item list | `myLastExtractedLoot` / return `items` | Last secured result | Home | Raider | Short retained item highlights, not the full manifest | Partial | Partial | L-8 |
 | Career total raids/extractions/KO/Credits earned | `stats.total/economy` | `RaiderStatsPanel` | Yes | Raider | `RaiderTab`, `RecordsTab` | Yes | Yes | MOVED |
 | Detailed per-danger combat, hazard, social, loot and economy stats | `stats.byDanger/economy` | `RaiderStatsPanel` | Yes | Raider | No mounted component | - | - | D-3 / L-9 |
 | No-result empty state | Null `lastReturnSummary` | Empty/last result fallback | State | State | `RecordsTab` | State | State | Kept/new |
@@ -259,14 +261,14 @@ Legend:
 
 | ID | Missing surface | Cause slice/commit | Likely cause |
 |---|---|---|---|
-| L-1 | All/Diary/Hub/Encounters journal filters | UX-3 `a44148b` / `c68ffd8` | `HandlerCommsPanel` was redesigned around categories/legend; the filter state and buttons were not retained. |
+| L-1 | All/Diary/Hub/Encounters journal filters | UX-1 unified-Diary change `6bbe7db` | `HandlerCommsPanel` at the UX-1 merge already used one category-neutral journal view and no filter buttons; the filter removal predates UX-3. |
 | L-2 | Current Hub resident roster, resident errand/status, world monitor and its empty state | UX-3 `a44148b` | `hubResidents` remained in `HandlerProjection` but `RaiderTab` received a derived `nearbyRaiders` list from `raid.players`; the Home roster was never mounted. |
 | L-3 | Full shared world roster, map/neighbors, per-location occupancy, opportunities and robot state | UX-3 `a44148b` / `c68ffd8` | UX-3 replaced the broad `App.vue` Raider panels with `RaiderTab`; the DTO still types and receives `players`, `locations`, `opportunities` and `robot`. |
 | L-4 | Live condition/zone description, hazard warning and factual world-state copy | UX-3 `a44148b` | Survival-HUD data was reduced to `NowView`, `LoadoutView` and own Condition. Warning/condition prose has no normal UI consumer. |
-| L-5 | Gear detail not forbidden by UX-2: damage/rarity, owned/staged supply quantities, and detailed shield facts | UX-3 `a44148b` | `GearTab` accepts only a narrow weapon/loadout/supply-name subset; `shopCatalog` and supply stock are not consumed. UX-2 required details to be moved, not silently omitted. |
+| L-5 | Gear detail not forbidden by UX-2: damage/rarity, owned supply stock, staged supply limits, and detailed shield facts | UX-3 `a44148b` | `GearTab` accepts only a narrow weapon/loadout subset and renders staged supply names/counts, but it does not consume owned supply stock or staging limits. UX-2 required the remaining details to be moved, not silently omitted. |
 | L-6 | Trader stock/cycle/price/quantity and latest preparation decisions | UX-3 `a44148b` | `traderStock`, `hubErrand` and `latestPreparationDecisions` remained in `HandlerProjection` but no new component accepts them. |
 | L-7 | Appraise controls and appraisal results for Stash/Backpack items | UX-3 `a44148b` | The Appraisal route/client action was removed from `App.vue`; `GearTab` has no Appraise action or modal. |
-| L-8 | KO/payout/AAR/appraisal settlement detail and full secured manifest | UX-3 `a44148b` | `RecordsTab` receives only `lastReturnSummary.raidResult`; `payoff`, `aarDebrief`, `topItemAppraisal`, `causeOfDefeat`, pocket salvage and full item list are discarded at render time. |
+| L-8 | Missing settlement detail: total secured value, lost haul/Medbay detail, payout/AAR/appraisal fields and full secured manifest | UX-3 `a44148b` | `RecordsTab` receives only `lastReturnSummary.raidResult`. Payout, AAR, appraisal, lost-haul/Medbay fields and the full item list are not mounted; retained count, credits delta, KO highlights and occasional pocket-salvage names remain. |
 | L-9 | Per-danger, combat, social, loot, economy and shield career statistics | UX-3 `a44148b` | The existing `RaiderStatsPanel.vue` was unmounted, and only four total fields are passed into `RaiderTab`/`RecordsTab`. |
 | L-10 | Current/recent thread logs, progression and completed-thread summaries | UX-3 `a44148b`; design began UX-1b P3 | `currentThread`/`recentThreads` remain in the raid DTO but are not rendered except as a compressed `NowView` and Diary rows. |
 | L-11 | Encounter and robot receipt cards with committed factual damage/outcome details | UX-3 `a44148b` | Receipt templates were deleted from `App.vue`; only journal facts remain. |
@@ -370,7 +372,9 @@ comprehension, but the replacement props covered only the minimum visible
 core. Broad data that survived in `HandlerProjection` and `RaidProjection` was
 not mapped into another screen.
 
-This one cause explains L-2 through L-11 and D-3/D-4.
+This one cause explains L-2 through L-11 and D-3/D-4. L-1 is separate:
+the All/Diary/Hub/Encounters filter boundary was already removed by the UX-1
+unified-Diary change, before the later UX-3 redesign.
 
 ### R2 - A completed `raid` projection was reused as current Home state
 
@@ -415,7 +419,7 @@ No fix was built in UI-AUDIT-1.
 |---|---|---|---|---|
 | UI-FIX-1 - state-qualified Home projections | Fix D-1/D-2 first: choose current Home Condition and Hub residents; never render completed-raid state as live. Add D-1/D-2 regression fixtures. | `web/src/App.vue`, `RaiderTab.vue`, `PinnedTopBar.vue`, `ux3.ts`, focused web tests; potentially a small server `HomeView` field if current Home Condition is not otherwise authoritative. | M (3-6 files) | **High:** FIX-1 is already changing `App.vue`, Now/shared-presence projection and admission/presentation files. Merge after FIX-1 or explicitly carve non-Now `App.vue` lines. |
 | UI-FIX-2 - restore shared world facts | Add one responsive "Around the Raider"/shared-world card for actual roster, location/activity, map/occupancy, opportunities and robot state, hiding only UX-2-forbidden fields. | `App.vue`, `RaiderTab.vue`, new `SharedWorldCard.vue`, `style.css`, web tests. | M-L (5-8 files) | **Partial/High:** FIX-1 touches encounters, shared presence and Now; keep this after FIX-1's presentation contracts settle. |
-| UI-FIX-3 - restore Gear details and Stash utilities | Show trader stock/cycle, preparation decisions, factual weapon/shield detail, owned/staged supply counts and item appraisal without economy controls. | `App.vue`, `GearTab.vue`, `style.css`, `web/tests/*`; optional Appraisal modal component. | M-L (5-9 files) | **Medium/High:** FIX-1 is also changing Hub life/preparation and shared-state presentation. `App.vue` overlap and the live preparation semantic model require sequencing after FIX-1. |
+| UI-FIX-3 - restore Gear details and Stash utilities | Show trader stock/cycle, preparation decisions, factual weapon/shield detail, owned supply stock and staging limits, plus item appraisal without economy controls. Preserve the staged supply quantities already rendered. | `App.vue`, `GearTab.vue`, `style.css`, `web/tests/*`; optional Appraisal modal component. | M-L (5-9 files) | **Medium/High:** FIX-1 is also changing Hub life/preparation and shared-state presentation. `App.vue` overlap and the live preparation semantic model require sequencing after FIX-1. |
 | UI-FIX-4 - restore settlement and Records depth | Render committed pocket loss/salvage, payoff, full secured manifest, AAR/top appraisal where available; mount summarized `RaiderStatsPanel` or an approved successor in Records. | `RecordsTab.vue`, `RaidResultCard.vue`, `RaiderStatsPanel.vue`, `App.vue`, `ux3.ts`, CSS/tests. | M-L (6-10 files) | Low except `App.vue`; no Now/Diary dependency. |
 | UI-FIX-5 - restore event/thread and receipt navigation; fix B-1 | Add Diary filters or equivalent category navigation, recent/current thread summary and compact committed encounter receipts; scope settlement-list CSS so nested bullets do not become Diary rows. Keep IDs/modifiers/probabilities hidden. | `HandlerCommsPanel.vue`, `RaidResultCard.vue`, `style.css`, `App.vue`, possible receipt component, web tests. | M (5-8 files) | **Direct/High:** FIX-1 is working in Diary/encounters. Do after FIX-1. |
 | UI-FIX-6 - parity manifest and browser guard | Add seeded populated-state fixture, desktop/mobile parity checks and a manifest consumed by the verifier. | `web/tests`, test fixtures, `tools/copilot/verify-change-set.mjs`, possibly `package.json` script. | M (4-6 files) | No FIX-1 feature overlap; can run after its worktree settles. |
