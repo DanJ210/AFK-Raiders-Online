@@ -3478,7 +3478,7 @@ public sealed class RaidCoordinator
     {
         if (handler.IsHome)
         {
-            if (handler.AdmissionWatchdogWarnedAt is not null)
+            if (handler.DutyEnabled && handler.AdmissionWatchdogWarnedAt is not null)
             {
                 return new NowView(
                     "Gate delayed",
