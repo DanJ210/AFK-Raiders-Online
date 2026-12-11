@@ -5,7 +5,15 @@ public sealed record NowView(
     string Sentence,
     int ProgressPermille,
     string ProgressKind,
-    DateTimeOffset? EndsAt = null);
+    DateTimeOffset? EndsAt = null,
+    DateTimeOffset? StartedAt = null,
+    NowEncounterView? Encounter = null);
+
+public sealed record NowEncounterView(
+    string RobotName,
+    int RobotConditionPermille,
+    int RaiderConditionPermille,
+    int? ShieldChargePermille);
 
 public sealed record LoadoutSupplyView(string Name, int Count);
 

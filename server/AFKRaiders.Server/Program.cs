@@ -123,7 +123,9 @@ var diaryPacingOptions = new DiaryPacingOptions(
     builder.Configuration.GetValue("DiaryVariety:Pacing:MaximumBurstEntries", 1),
     builder.Configuration.GetValue("DiaryVariety:Pacing:FastMinimumGapSeconds", 30),
     builder.Configuration.GetValue("DiaryVariety:Pacing:HomeSilenceCapSeconds", 150),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:MergeWindowSeconds", 45));
+    builder.Configuration.GetValue("DiaryVariety:Pacing:MergeWindowSeconds", 45),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:FillerMinimumGapSeconds", 360),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:FillerMaximumGapSeconds", 600));
 builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<IRaidNarrator>(),
@@ -139,7 +141,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     stateStore: sp.GetRequiredService<IGameStateStore>(),
     liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
     canParticipateAutonomously: gameplayRuntime.CanAccess,
-    diaryPacingOptions: diaryPacingOptions));
+    diaryPacingOptions: diaryPacingOptions,
+    logger: sp.GetRequiredService<ILogger<RaidCoordinator>>()));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();

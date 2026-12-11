@@ -11,6 +11,7 @@ namespace AFKRaiders.Server.Domain;
 public sealed class RaidCoordinator
 {
     private static readonly TimeSpan AdmissionPulse = TimeSpan.FromSeconds(30);
+    internal static readonly TimeSpan AdmissionWatchdogLimit = TimeSpan.FromMinutes(30);
     private static readonly TimeSpan HomeInterval = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan HubActivityInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ErrandRecovery = TimeSpan.FromMinutes(1);
@@ -37,6 +38,7 @@ public sealed class RaidCoordinator
     private readonly IRequestReceiptStore requestReceipts;
     private readonly IPrivateEventStore privateEvents;
     private readonly ILootCatalog catalog;
+    private readonly Microsoft.Extensions.Logging.ILogger<RaidCoordinator> logger;
     private readonly TraderStockGenerator traderStockGenerator;
     private readonly bool fastPacing;
     private bool committingPriorityPredecessors;
@@ -73,7 +75,8 @@ public sealed class RaidCoordinator
         IGameStateStore? stateStore = null,
         int liveRaiderCapacity = 200,
         Func<string, bool>? canParticipateAutonomously = null,
-        DiaryPacingOptions? diaryPacingOptions = null)
+        DiaryPacingOptions? diaryPacingOptions = null,
+        Microsoft.Extensions.Logging.ILogger<RaidCoordinator>? logger = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -87,6 +90,8 @@ public sealed class RaidCoordinator
         ValidateDiaryPacingOptions(this.diaryPacingOptions);
         this.beforeAutonomousEconomyDecision = beforeAutonomousEconomyDecision;
         this.canParticipateAutonomously = canParticipateAutonomously ?? (_ => true);
+        this.logger = logger
+            ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<RaidCoordinator>.Instance;
         this.stateStore = stateStore ?? new InMemoryGameStateStore();
         if (liveRaiderCapacity < 1)
             throw new ArgumentOutOfRangeException(nameof(liveRaiderCapacity));
@@ -123,7 +128,10 @@ public sealed class RaidCoordinator
             options.MaximumBurstEntries < 1 ||
             options.FastMinimumGapSeconds < 0 ||
             options.HomeSilenceCapSeconds <= 0 ||
-            options.MergeWindowSeconds < 0)
+            options.MergeWindowSeconds < 0 ||
+            options.FillerMinimumGapSeconds < 360 ||
+            options.FillerMaximumGapSeconds < options.FillerMinimumGapSeconds ||
+            options.FillerMaximumGapSeconds > 600)
         {
             throw new InvalidOperationException("DiaryVariety:Pacing contains invalid cadence values.");
         }
@@ -268,6 +276,11 @@ public sealed class RaidCoordinator
 
     private void RecoverDurableState()
     {
+        foreach (var handler in handlers.All())
+        {
+            handler.InventoryState = inventory.Get(handler.PlayerId);
+            handler.BalanceState = balances.Get(handler.PlayerId);
+        }
         if (pacingEnabled)
         {
             foreach (var handler in handlers.All().Where(handler => handler.DiaryPacing is null))
@@ -275,6 +288,11 @@ public sealed class RaidCoordinator
                 handler.DiaryPacing = new DiaryPacingState(
                     $"diary-pacing-v2:{handler.PlayerId}:{handler.TraitSeed}:narration-epoch-1",
                     diaryPacingOptions);
+                if (handler.RestoredDiaryPacing is { } restoredPacing)
+                {
+                    handler.DiaryPacing.RestoreResumeState(restoredPacing);
+                    handler.RestoredDiaryPacing = null;
+                }
             }
         }
         var recoveredRaids = new HashSet<string>(StringComparer.Ordinal);
@@ -967,6 +985,7 @@ public sealed class RaidCoordinator
             TryCloseAutonomousWorld(nextAdmissionAt);
             RecordCommittedHomeEvents(nextAdmissionAt);
             AdmitEligibleRaiders(nextAdmissionAt, revisions);
+            ObserveAdmissionWatchdog(nextAdmissionAt);
             AdvancePacedPresentation(nextAdmissionAt);
             nextAdmissionAt += AdmissionPulse;
         }
@@ -976,6 +995,7 @@ public sealed class RaidCoordinator
         ProcessDueErrands(now);
         TryCloseAutonomousWorld(now);
         RecordCommittedHomeEvents(now);
+        ObserveAdmissionWatchdog(now);
         AdvancePacedPresentation(now);
         return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
     }
@@ -1088,6 +1108,53 @@ public sealed class RaidCoordinator
                     new RaidRevision(world.Simulation.RaidId, world.Simulation.Revision);
             }
         });
+    }
+
+    private void ObserveAdmissionWatchdog(DateTimeOffset at)
+    {
+        var overdue = handlers.All()
+            .Where(handler =>
+                handler.IsHome
+                && handler.CurrentRaidId is null
+                && handler.DutyEnabled
+                && CanParticipateAutonomously(handler)
+                && handler.HomeAvailableAt is { } readyAt
+                && at - readyAt >= AdmissionWatchdogLimit
+                && handler.AdmissionWatchdogWarnedAt is null)
+            .OrderBy(handler => handler.Slot, StringComparer.Ordinal)
+            .ToArray();
+        if (overdue.Length == 0)
+            return;
+
+        InTransaction(() =>
+        {
+            foreach (var handler in overdue)
+            {
+                if (!handler.IsHome || handler.AdmissionWatchdogWarnedAt is not null)
+                    continue;
+                handler.AdmissionWatchdogWarnedAt = at;
+                var reason = handler.PreparationCompletedVisit != handler.HomeVisit
+                    ? handler.PendingErrands.Count == 0
+                        ? "preparation_incomplete_empty_errands"
+                        : "preparation_incomplete_pending_errands"
+                    : "eligible_not_admitted";
+                var activeWorld = raids.ActiveAutonomousRaidId is { } activeRaidId
+                    ? raids.Find(activeRaidId)?.Simulation
+                    : null;
+                logger.LogWarning(
+                    "Admission watchdog: Raider {Slot} has waited {WaitMinutes} minutes "
+                    + "after home readiness. Reason={Reason}; ActiveWorld={ActiveWorld}; "
+                    + "ActiveWorldAgeMinutes={ActiveWorldAgeMinutes}; Participants={Participants}.",
+                    handler.Slot,
+                    Math.Floor((at - handler.HomeAvailableAt!.Value).TotalMinutes),
+                    reason,
+                    activeWorld?.RaidId ?? "none",
+                    activeWorld is null
+                        ? 0
+                        : Math.Floor((at - activeWorld.StartsAt).TotalMinutes),
+                    activeWorld?.ParticipantCount ?? 0);
+            }
+        }, checkpoint: StorageCheckpoint.RaiderState);
     }
 
     private void TryStartAutonomousWorld(DateTimeOffset at)
@@ -1223,6 +1290,7 @@ public sealed class RaidCoordinator
         }
         handler.DeployedShield = handler.Shield;
         handler.DeployedWeaponCatalogId = equipped.CatalogId;
+        handler.AdmissionWatchdogWarnedAt = null;
         handler.CurrentRaidId = world.Simulation.RaidId;
         if (pacingEnabled)
             InterruptHubActivity(handler, at);
@@ -2518,6 +2586,7 @@ public sealed class RaidCoordinator
         handler.PreparationPaced = false;
         handler.RestoredPendingErrands = [];
         handler.HomeArrivedAt = at;
+        handler.AdmissionWatchdogWarnedAt = null;
         handler.HomeAvailableAt = at + (fastPacing
             ? initial ? TimeSpan.Zero : TimeSpan.FromSeconds(60)
             : HomeInterval);
@@ -2620,7 +2689,11 @@ public sealed class RaidCoordinator
             pacing.Touch(at);
             pacing.ProcessDue(at, 0);
             if (pacing.MaybeQuietCap(
-                at, currentThread, 0, atHome: true) is not { } quietCap)
+                at,
+                currentThread,
+                0,
+                atHome: true,
+                BuildQuietLineContext(handler, null, currentThread, at)) is not { } quietCap)
                 continue;
             AddJournalEntry(
                 handler,
@@ -2776,7 +2849,7 @@ public sealed class RaidCoordinator
         var title = settling
             ? "Settling in"
             : waiting
-                ? "Waiting at Desperanza gate"
+                ? "Desperanza gate"
                 : "Holding in Desperanza";
         var location = settling
             ? handler.HubErrandLabel ?? "Desperanza"
@@ -2791,8 +2864,8 @@ public sealed class RaidCoordinator
         var summary = settling
             ? $"I settle in after the return. {handler.PendingErrands[0].Label} can find me without applause."
             : waiting
-                ? "I wait at the Desperanza gate. Admission can finish its dramatic pause."
-                : "I wait in Desperanza. Paused duty still has a chair.";
+                ? "I have the papers for the next departure. Desperanza can finish the final stamp."
+                : "I rest in Desperanza. Paused duty still has a chair.";
         var thread = new HubActivityThreadState(
             $"hub:{handler.Slot}:{handler.HomeVisit}:{key}:{at.ToUnixTimeSeconds()}",
             title,
@@ -2970,7 +3043,9 @@ public sealed class RaidCoordinator
         var nextSignalAt = handler.SignalCurrent < handler.SignalMax
             ? handler.LastSignalRegenAt + SignalRegenerationInterval
             : (DateTimeOffset?)null;
-        var nowView = ProjectNow(handler, raidProjection, currentThread, at);
+        var hubResidents = GetHubResidents(at);
+        var nowView = ProjectNow(
+            handler, raidProjection, currentThread, hubResidents, at);
         var loadoutView = ProjectLoadout(handler, raidProjection, equippedWeapon);
         var actionAvailability = ProjectActionAvailability(
             handler, raidProjection, nextSignalAt, at);
@@ -2992,7 +3067,7 @@ public sealed class RaidCoordinator
             handler.Stash.Items, handler.Stash.GetGroups(),
             equippedWeapon, handler.OwnedWeapons.ToArray(), supplyList, stagedList, shopCatalogView,
             handler.SignalCurrent, handler.SignalMax, raidProjection?.MyHiddenPocketInstanceId,
-            GetHubResidents(at), handler.IsHome,
+            hubResidents, handler.IsHome,
             handler.IsHome && (!handler.DutyEnabled || handler.HomeAvailableAt > at), ReadyUpSignalCost,
             handler.PrimaryTrait.ToString(), handler.LatestPreparationDecisions.ToArray(),
             handler.IsHome ? handler.HubErrandLabel : null,
@@ -3364,35 +3439,110 @@ public sealed class RaidCoordinator
         return fallbackText ?? safeFacts;
     }
 
+    private QuietLineContext BuildQuietLineContext(
+        HandlerState handler,
+        RaidProjection? raid,
+        ActivityThreadView? thread,
+        DateTimeOffset at)
+    {
+        var phase = thread?.Kind switch
+        {
+            "Recovery" or "Survival" => QuietPhase.Recovering,
+            _ when handler.IsHome
+                && handler.DutyEnabled
+                && handler.HomeAvailableAt is { } readyAt
+                && readyAt <= at
+                && handler.PendingErrands.Count == 0
+                    => QuietPhase.Gate,
+            _ when handler.IsHome
+                => QuietPhase.Hub,
+            _ => QuietPhase.InRaidLull
+        };
+        return new QuietLineContext(
+            phase,
+            HasStash: handler.Stash.Count > 0,
+            HasRecentRaid: handler.LastReturnSummary is not null,
+            HasTraderStock: handler.IsHome
+                && TraderStockAt(at).AvailableQuantities.Values.Any(quantity => quantity > 0),
+            LowCondition: raid is not null
+                && raid.MyMaxHealth > 0
+                && raid.MyHealth * 4 <= raid.MyMaxHealth);
+    }
+
     private static NowView ProjectNow(
         HandlerState handler,
         RaidProjection? raid,
         ActivityThreadView? homeThread,
+        IReadOnlyList<HubResidentView> hubResidents,
         DateTimeOffset at)
     {
         if (handler.IsHome)
         {
-            if (homeThread is null)
+            if (handler.AdmissionWatchdogWarnedAt is not null)
             {
                 return new NowView(
-                    "Admission",
-                    handler.DutyEnabled
-                        ? "Packed, stamped, and waiting for the next departure."
-                        : "The Raider is home while future admissions stay paused.",
+                    "Gate delayed",
+                    handler.PreparationCompletedVisit != handler.HomeVisit
+                        ? "My errands ran out, but the ready stamp never arrived."
+                        : "The gate has my paperwork; the next departure is taking its time.",
                     0,
                     "time",
-                    handler.HomeAvailableAt);
+                    StartedAt: handler.HomeAvailableAt);
             }
+            if (homeThread is null)
+            {
+                var ready = handler.DutyEnabled
+                    && handler.HomeAvailableAt is { } availableAt
+                    ? availableAt <= at
+                    : false;
+                var startedAt = handler.HomeArrivedAt
+                    ?? handler.HomeAvailableAt?.AddMinutes(-10)
+                    ?? at;
+                var noThreadSentence = handler.DutyEnabled
+                    ? ready
+                        ? "I have the papers for the next departure."
+                        : "I am settled in Desperanza until the next departure."
+                    : "I am home while future departures stay paused.";
+                var noThreadHomePhase = handler.LastReturnSummary is not null
+                    && handler.HomeArrivedAt is { } initialReturnAt
+                    && at - initialReturnAt < ErrandRecovery
+                        ? "Returning"
+                        : ready ? "Gate" : "Hub";
+                return new NowView(
+                    noThreadHomePhase,
+                    AppendHubResidents(noThreadSentence, handler, hubResidents),
+                    TimeProgress(startedAt, handler.HomeAvailableAt, at),
+                    "time",
+                    handler.HomeAvailableAt,
+                    startedAt);
+            }
+            var threadHomePhase = handler.LastReturnSummary is not null
+                && handler.HomeArrivedAt is { } threadReturnAt
+                && at - threadReturnAt < ErrandRecovery
+                ? "Returning"
+                : homeThread.Title.Contains("Desperanza gate", StringComparison.Ordinal)
+                || handler.DutyEnabled
+                    && handler.HomeAvailableAt is { } homeReadyAt
+                    && homeReadyAt <= at
+                    ? "Gate"
+                    : "Hub";
+            var hubSentence = FirstSentences(homeThread.Summary, 1);
             return new NowView(
-                "Desperanza errand",
-                FirstSentences(homeThread.Summary, 1),
+                threadHomePhase,
+                AppendHubResidents(hubSentence, handler, hubResidents),
                 TimeProgress(homeThread.StartedAt, homeThread.EndsAt, at),
                 "time",
-                homeThread.EndsAt);
+                homeThread.EndsAt,
+                homeThread.StartedAt);
         }
 
         if (raid is null)
-            return new NowView("Desperanza", "Waiting for the next committed activity.", 0, "time");
+            return new NowView(
+                "Hub",
+                "I am in Desperanza until the next departure.",
+                0,
+                "time",
+                StartedAt: handler.HomeArrivedAt);
 
         var player = raid.Players.Single(candidate => candidate.PlayerId == handler.PlayerId);
         var thread = raid.CurrentThread;
@@ -3402,30 +3552,74 @@ public sealed class RaidCoordinator
             var limit = raid.Condition is null
                 ? 3
                 : RaidConditions.Profile(raid.Condition.Danger).RobotRounds;
+            var robotName = DisplayRobotName(raid.Robot.RobotId, raid.Robot.Name);
             return new NowView(
-                $"Fight · round {Math.Min(rounds + 1, limit)} of {limit}",
-                $"Dealing with {raid.Robot.Name} at {raid.Robot.Location}.",
+                $"Encounter · {robotName} · round "
+                    + $"{Math.Min(rounds + 1, limit)} of {limit}",
+                $"I am fighting {robotName} at {DisplayLocation(raid.Robot.Location)}.",
                 Math.Clamp(rounds * 1000 / Math.Max(1, limit), 0, 1000),
-                "rounds");
+                "rounds",
+                raid.Robot.NextRoundAt,
+                thread.StartedAt,
+                new NowEncounterView(
+                    robotName,
+                    Math.Clamp(
+                        raid.Robot.Health * 1000 / Math.Max(1, raid.Robot.MaxHealth),
+                        0,
+                        1000),
+                    Math.Clamp(
+                        raid.MyHealth * 1000 / Math.Max(1, raid.MyMaxHealth),
+                        0,
+                        1000),
+                    raid.MyShieldMaxCharge > 0
+                        ? Math.Clamp(
+                            raid.MyShieldCharge * 1000 / raid.MyShieldMaxCharge,
+                            0,
+                            1000)
+                        : null));
         }
 
-        var phase = PlayerPresentation.RaidPhase(player, thread);
-        var sentence = phase switch
+        var location = DisplayLocation(player.Location);
+        var destination = DisplayLocation(player.Destination ?? raid.Location);
+        var activityPhase = PlayerPresentation.RaidPhase(player, thread);
+        var phase = activityPhase switch
         {
-            "Pod ride" => $"Riding the Tube Routes toward {player.Destination ?? raid.Location}.",
-            "Travel" => $"Heading from {player.Location} to {player.Destination ?? raid.Location}.",
-            "Search" => $"Searching at {player.Location}; the bag is still a bag.",
-            "Area activity" => $"{player.Activity} at {player.Location}.",
-            "Packing" => $"Packing the haul at {player.Location}.",
-            "Recovery" => $"Catching my breath at {player.Location}.",
-            "Extraction" when player.Activity == "WaitingToDepart" =>
-                $"Boarding for Desperanza from {player.Location}.",
-            "Extraction" => $"Waiting for the service elevator at {player.Location}.",
-            "Settled" => player.Activity == "Extracted"
-                ? "Back in Desperanza; the result is in Records."
-                : "Knocked out and back under medbay observation.",
-            _ => $"Moving through {player.Location}."
+            "Pod ride" => "Deploying",
+            "Search" => $"Searching · {location}",
+            "Area activity" => $"Surveying · {location}",
+            "Packing" => "Packing",
+            "Recovery" => "Recovering",
+            "Extraction" => "Extracting",
+            _ => activityPhase
         };
+        var sentence = activityPhase switch
+        {
+            "Pod ride" => $"I am riding the Tube Routes toward {destination}.",
+            "Travel" => $"I am heading from {location} to {destination}.",
+            "Search" => $"I am searching the {location}; the bag remains professionally undecided.",
+            "Area activity" => $"I am {player.Activity.ToLowerInvariant()} around {location}.",
+            "Packing" => $"I am packing the haul at {location}.",
+            "Recovery" => $"I am catching my breath at {location}.",
+            "Extraction" when player.Activity == "WaitingToDepart" =>
+                $"I am boarding for Desperanza from {location}.",
+            "Extraction" => $"I am heading for the service elevator at {location}.",
+            "Settled" => player.Activity == "Extracted"
+                ? "I am back in Desperanza; the result is in Records."
+                : "I am under medbay observation after being Knocked out.",
+            _ => $"I am moving through {location}."
+        };
+        var nearby = raid.Players
+            .Where(candidate =>
+                candidate.PlayerId != handler.PlayerId
+                && candidate.Location == player.Location
+                && candidate.Activity is not ("Extracted" or "KnockedOut"))
+            .Select(candidate => CallsignFromDisplayName(candidate.DisplayName))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (nearby.Length > 0)
+            sentence += nearby.Length == 1
+                ? $" {nearby[0]} is here too; the corridor has witnesses."
+                : $" {string.Join(", ", nearby)} are here too; the corridor has a committee.";
         var endsAt = thread?.EndsAt ?? player.ActivityEndsAt;
         return new NowView(
             phase,
@@ -3434,7 +3628,73 @@ public sealed class RaidCoordinator
                 ? 0
                 : TimeProgress(thread.StartedAt, endsAt, at),
             "time",
-            endsAt);
+            endsAt,
+            thread?.StartedAt);
+    }
+
+    private static string DisplayLocation(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return "the field";
+        var words = value.Replace('_', ' ').Replace('-', ' ')
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return string.Join(" ", words.Select(word =>
+            char.ToUpperInvariant(word[0]) + word[1..]));
+    }
+
+    private static string AppendHubResidents(
+        string sentence,
+        HandlerState handler,
+        IReadOnlyList<HubResidentView> residents)
+    {
+        var callsigns = residents
+            .Where(resident => resident.Slot != handler.Slot)
+            .Select(resident => CallsignFromDisplayName(resident.DisplayName))
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        return callsigns.Length switch
+        {
+            0 => sentence,
+            1 => $"{sentence} {callsigns[0]} is here too; we leave the bench unclaimed.",
+            _ => $"{sentence} {string.Join(", ", callsigns)} are here too; "
+                + "the bench has acquired witnesses."
+        };
+    }
+
+    internal static string CallsignFromDisplayName(
+        string displayName)
+    {
+        var start = displayName.IndexOf('"');
+        var end = start >= 0
+            ? displayName.IndexOf('"', start + 1)
+            : -1;
+        if (end > start)
+        {
+            var candidate = displayName[(start + 1)..end];
+            if (candidate.Length is > 0 and <= 24
+                && candidate.All(character =>
+                    char.IsLetterOrDigit(character)
+                    || character is ' ' or '-' or '\'' or '.'))
+                return candidate;
+        }
+        if (displayName.StartsWith("Desperanza Raider ", StringComparison.Ordinal)
+            && displayName["Desperanza Raider ".Length..].All(char.IsAsciiDigit))
+            return $"Raider {displayName["Desperanza Raider ".Length..]}";
+        return "Raider";
+    }
+
+    private static string DisplayRobotName(string robotId, string robotName)
+    {
+        foreach (var danger in new[] { "Low", "Medium", "High" })
+        {
+            var profile = RaidConditions.Profile(danger);
+            if (profile.RobotId.Equals(robotId, StringComparison.OrdinalIgnoreCase))
+                return profile.RobotName;
+        }
+        return robotName.Contains('_')
+            || robotName.Contains('-')
+                ? DisplayLocation(robotName)
+                : robotName;
     }
 
     private static LoadoutView? ProjectLoadout(
@@ -3745,6 +4005,19 @@ public sealed class RaidCoordinator
                 handler.PendingErrands.Clear();
                 handler.HubErrandLabel = null;
                 PrepareForArrival(handler, paced: true);
+            });
+        }
+    }
+
+    internal void DropPreparationErrandsForTesting(string accessToken)
+    {
+        lock (gate)
+        {
+            InTransaction(() =>
+            {
+                var handler = GetAuthorizedHandler(accessToken);
+                handler.PendingErrands.Clear();
+                handler.PreparationCompletedVisit = handler.HomeVisit - 1;
             });
         }
     }
@@ -4339,7 +4612,11 @@ public sealed class RaidCoordinator
 
         if (pacingEnabled && pacing is not null &&
             pacing.MaybeQuietCap(
-                time.GetUtcNow(), raidProj.CurrentThread, simulation.PacingWorldSeed) is { } quietCap)
+                time.GetUtcNow(),
+                raidProj.CurrentThread,
+                simulation.PacingWorldSeed,
+                context: BuildQuietLineContext(
+                    handler, raidProj, raidProj.CurrentThread, time.GetUtcNow())) is { } quietCap)
         {
             AddJournalEntry(
                 handler,
@@ -5202,6 +5479,7 @@ public sealed class RaidCoordinator
         public bool HomeReadinessLogged { get; set; }
         public DateTimeOffset? HomeAvailableAt { get; set; }
         public DateTimeOffset? HomeArrivedAt { get; set; }
+        public DateTimeOffset? AdmissionWatchdogWarnedAt { get; set; }
         public int HomeVisit { get; set; }
         public int PreparationStartedVisit { get; set; }
         public int PreparationCompletedVisit { get; set; }
@@ -5215,6 +5493,7 @@ public sealed class RaidCoordinator
         public DateTimeOffset? NextHubActivityAt { get; set; }
         public int HubActivitySequence { get; set; }
         public DiaryPacingState? DiaryPacing { get; set; }
+        public DiaryPacingResumeSnapshot? RestoredDiaryPacing { get; set; }
         public Dictionary<string, DiaryEventTier> PacingEventTiers { get; } = new(StringComparer.Ordinal);
         public HashSet<string> PacingVisitedLocations { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, CommittedRaidEvent> CommittedRaidEvents { get; } =
@@ -5300,6 +5579,7 @@ public sealed class RaidCoordinator
             HomeReadinessLogged,
             HomeAvailableAt,
             HomeArrivedAt,
+            AdmissionWatchdogWarnedAt,
             HomeVisit,
             PreparationStartedVisit,
             PreparationCompletedVisit,
@@ -5354,6 +5634,7 @@ public sealed class RaidCoordinator
             HomeReadinessLogged = state.HomeReadinessLogged;
             HomeAvailableAt = state.HomeAvailableAt;
             HomeArrivedAt = state.HomeArrivedAt;
+            AdmissionWatchdogWarnedAt = state.AdmissionWatchdogWarnedAt;
             HomeVisit = state.HomeVisit;
             PreparationStartedVisit = state.PreparationStartedVisit;
             PreparationCompletedVisit = state.PreparationCompletedVisit;
@@ -5377,6 +5658,7 @@ public sealed class RaidCoordinator
                 state.DiaryPacing.State.RestoreState(state.DiaryPacing.Snapshot);
                 DiaryPacing = (DiaryPacingState)state.DiaryPacing.State;
             }
+            RestoredDiaryPacing = null;
             PacingEventTiers.Clear();
             foreach (var tier in state.PacingEventTiers) PacingEventTiers.Add(tier.Key, tier.Value);
             PacingVisitedLocations.Clear();
@@ -5444,7 +5726,9 @@ public sealed class RaidCoordinator
         RaiderStatisticsDurableState Statistics,
         RaiderVoiceState? VoiceState,
         PendingEconomyNudge? PendingEconomyNudge,
-        IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes)
+        IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes,
+        DateTimeOffset? AdmissionWatchdogWarnedAt = null,
+        DiaryPacingResumeSnapshot? DiaryPacing = null)
     {
         public static HandlerDurableSnapshot Capture(HandlerState state) => new(
             state.Slot,
@@ -5485,7 +5769,9 @@ public sealed class RaidCoordinator
             state.Stats.CaptureDurable(),
             state.VoiceState,
             state.PendingEconomyNudge,
-            state.EconomyNudgeOutcomes.ToArray());
+            state.EconomyNudgeOutcomes.ToArray(),
+            state.AdmissionWatchdogWarnedAt,
+            state.DiaryPacing?.CaptureResumeState());
 
         public HandlerState Restore()
         {
@@ -5500,6 +5786,7 @@ public sealed class RaidCoordinator
                 HomeReadinessLogged = HomeReadinessLogged,
                 HomeAvailableAt = HomeAvailableAt,
                 HomeArrivedAt = HomeArrivedAt,
+                AdmissionWatchdogWarnedAt = AdmissionWatchdogWarnedAt,
                 HomeVisit = HomeVisit,
                 PreparationStartedVisit = PreparationStartedVisit,
                 PreparationCompletedVisit = PreparationCompletedVisit,
@@ -5516,7 +5803,8 @@ public sealed class RaidCoordinator
                 LastReturnSummary = LastReturnSummary,
                 Personality = Personality,
                 VoiceState = VoiceState,
-                PendingEconomyNudge = PendingEconomyNudge
+                PendingEconomyNudge = PendingEconomyNudge,
+                RestoredDiaryPacing = DiaryPacing
             };
             foreach (var id in OfferedHighRaidIds) state.OfferedHighRaidIds.Add(id);
             foreach (var id in GateBlockedHighRaidIds) state.GateBlockedHighRaidIds.Add(id);
@@ -5545,6 +5833,7 @@ public sealed class RaidCoordinator
         bool HomeReadinessLogged,
         DateTimeOffset? HomeAvailableAt,
         DateTimeOffset? HomeArrivedAt,
+        DateTimeOffset? AdmissionWatchdogWarnedAt,
         int HomeVisit,
         int PreparationStartedVisit,
         int PreparationCompletedVisit,
@@ -5681,7 +5970,11 @@ public sealed record HandlerProjection(
 internal sealed record EconomyNudgeTelemetry(string CommandId, string ActionType, string Outcome, DateTimeOffset At);
 public sealed record TraderStockView(long CycleIndex, IReadOnlyList<TraderStockItemView> Items);
 public sealed record TraderStockItemView(string CatalogId, string Name, string Category, int? Quantity, int UnitPrice);
-public sealed record HubResidentView(string Slot, string DisplayName, string Status, DateTimeOffset? HomeAvailableAt);
+public sealed record HubResidentView(
+    string Slot,
+    string DisplayName,
+    string Status,
+    DateTimeOffset? HomeAvailableAt);
 public sealed record HandlerEventView(int Sequence, DateTimeOffset At, string Kind, string Text);
 public sealed record PreparationDecisionView(DateTimeOffset At, string Kind, string Text);
 

@@ -59,6 +59,13 @@ internal static partial class NarrationContracts
         "hub.errand-recover",
         "hub.errand-rest-canteen",
         "hub.errand-rest-outpost",
+        "quiet.hub.general",
+        "quiet.hub.stash",
+        "quiet.hub.recent",
+        "quiet.hub.trader",
+        "quiet.gate",
+        "quiet.in-raid",
+        "quiet.recovering",
     ];
 
     internal static readonly IReadOnlyDictionary<string, int> TemplateArguments = new Dictionary<string, int>(StringComparer.Ordinal)

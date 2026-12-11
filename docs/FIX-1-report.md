@@ -1,0 +1,361 @@
+# FIX-1 - stuck gate, Hub life and encounter time
+
+**Status:** local implementation verified for presentation, scheduler,
+watchdog and restart-persistence work. No commit, push, migration, deployment
+or Production restart occurred. The live economy-recovery choice remains
+**GAMEPLAY - designer approval required** because it can change trader stock,
+coins, equipment or admission timing.
+
+## Frozen contract
+
+- Rules remain `desperanza-bal-4-arm3-econ3b-v1`.
+- No admission cadence, one-active-world rule, two-Raider gameplay cap,
+  ownership, settlement, trader, Temptrest, weapon wear, no-PvP/theft,
+  extraction, knockout or Hidden Pocket rule changed.
+- The before and after authoritative gameplay reports are byte-identical:
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- The five existing narration compatibility fingerprints remain unchanged.
+  FIX-1 adds presentation catalog
+  `desperanza-narration-fix1-v1`.
+
+## Part A - stall diagnosis and watchdog
+
+### Live evidence
+
+The live Production health endpoint reported SQL Server persistence,
+`Gameplay__Mode=AllowList`, current rules and one active replica. Read-only SQL
+evidence was checked without changing any row.
+
+For the callsign `Refund`:
+
+| Evidence | Value |
+|---|---|
+| Home state | `IsHome=true`, `DutyEnabled=true` |
+| Ready time | 2026-12-10 04:29 UTC (2026-12-09 11:29 PM ET) |
+| Home arrival / last admission | 04:19 / 03:58 UTC |
+| Home visit / preparation start / completion | 124 / 124 / 123 |
+| Remaining persisted errands | empty |
+| Latest preparation receipts | recovery, then one of the planned sale chunks |
+| Planned but absent receipts | remaining sale chunks, repair, supply purchase, staging, ready |
+| Active recovery row for this Raider | none |
+
+The private journal confirms the same symptom at the exact reported window:
+
+- The last pre-gap `QuietCap` occurred at 2026-12-10 23:28 UTC
+  (6:28 PM ET).
+- The next row occurred at 2026-12-11 06:38 UTC (1:38 AM ET), a 7h10m gap.
+- The latter was the first quiet row in a fresh in-memory pacing sequence after
+  the 1:35 AM ET revision start.
+- In the preceding hours, quiet rows had been emitted every 2m30s and only
+  paraphrased the stale `Now` sentence. No raid, loot or encounter entry was
+  committed because admission eligibility never passed.
+
+### Reproduction and root cause
+
+`PrepareForArrival` starts a preparation visit once and schedules paced
+errands. `EligibleHandlers` then requires `PreparationCompletedVisit` to equal
+`HomeVisit`.
+
+`PrepareUncompletedHomeVisits` kept calling the preparation path, but
+`PrepareForArrival` only schedules errands when `PreparationStartedVisit`
+differs from the current visit. For the live orphan:
+
+```text
+started == home visit
+completed != home visit
+pending errands == empty
+```
+
+so every admission pulse did nothing. S6-5 restart recovery restored the same
+state, and the 30-second clock had nothing it could safely replay. This is why
+the wait survived restart and why the active world's other participants could
+continue while `Refund` remained at the gate.
+
+Every other admission gate was checked:
+
+| Gate | Result |
+|---|---|
+| Other Raider / batch | Not required; solo admission is established behavior. |
+| Duty and home stay | Duty was enabled; the ten-minute stay elapsed more than 18 hours before the screenshot. |
+| Handler Signal / Ready Up | Automatic admission spends no Signal. Ready Up is optional and was not the blocker. |
+| Usable weapon | Admission never reached this check because preparation was incomplete. |
+| First-24h High readiness | Not applicable to the completed-eligibility failure; High fallback still uses Low/Medium. |
+| Condition / cooldown | No cooldown or Condition gate blocked a Low/Medium admission after ready. |
+| AllowList | The account was permitted and had previously admitted repeatedly. |
+| Active-world / 300-second admission window / capacity | Real constraints, but a new solo world continued operating for the other Raider; they did not explain this state. |
+| S6-5 cursor | Cursor/page state controls delivery only. The durable state and admission marker had no replay gap. |
+| S6-4 recovery | No recovery row existed for this orphan. Restart restored the checkpointed home state unchanged. |
+
+### FIX-1 scheduler/watchdog change
+
+- A `RaidClock` tick failure is now logged and the hosted service remains alive
+  for the next 250 ms pulse.
+- A warning-only world rule starts after a permitted, duty-enabled Raider has
+  been home-ready for **30 minutes** without admission:
+
+> If gate readiness has lasted 30 minutes, warn once per Home visit and mark
+> the visible phase `Gate delayed`. Do not force a new world, bypass capacity,
+> consume supplies, alter trade stock or change an existing raid.
+
+Thirty minutes is longer than the 22-minute world deadline plus an eight-minute
+recovery margin for the current solo topology. It therefore catches an
+impossible solo wait without reacting to the normal 30-second pulse or ordinary
+20-second combat rounds. Under larger populations it is an operator warning,
+not an S6-4b fairness promise.
+
+The warning marker is durable and survives restart. The regression test creates
+the exact empty-errand/incomplete-visit state, advances past the limit,
+round-trips the Raider, restarts the coordinator and verifies:
+
+- the Raider was not force-admitted;
+- no inventory, stock or settlement changed;
+- `Now` changed from an unexplained gate to `Gate delayed`;
+- the marker did not disappear across restart.
+
+### GAMEPLAY proposal - required to resolve the existing live orphan
+
+FIX-1 does **not** replay the missing live errands. Any of the possible repairs
+changes deploy timing or outcomes:
+
+1. **Resume missing original errands once** and persist a per-stop source ID.
+   This is the recommended direction, but it can perform old sales, repair,
+   purchase and staging against current stock and balances.
+2. **Mark the interrupted plan complete as-is.** This preserves current coins
+   and items but admits with the uncommitted repair/purchases/staging omitted.
+3. **Rebuild the plan from current state.** This avoids old-plan replay but can
+   duplicate a decision basis and select different items/stock.
+
+Selecting one is a GAMEPLAY review decision. No Production row was mutated.
+
+## Part B - quiet time
+
+Quiet filler no longer derives from the current `Now` thread. The catalog is
+split into:
+
+- Hub;
+- Gate;
+- in-raid lull;
+- Recovering.
+
+Hub/Gate contain 56 original AFK lines. All lines are first-person, deadpan,
+25 words or fewer, and carry no banned system vocabulary. Every selection must
+be absent from the previous 30 visible asides; its family must be absent from
+the previous five families. The phase and state choose grounded pools where
+available: Stash, recent return, trader stock and low Raider Condition.
+Selection recency, last-visible time, quiet sequence and the next quiet deadline
+are now persisted with durable Raider state.
+
+The first quiet line may appear after the ordinary silence cap. After a quiet
+line, the next eligible quiet line is deterministically scheduled 6-10 minutes
+later and still requires six minutes of visible silence. It is acceptable for
+the Diary to remain empty.
+
+### Two-hour idle diary sample (verbatim)
+
+```text
+00:00:00 | DutyEnabled | I start autonomous duty. Desperanza hands me a route and no useful supervision.
+00:00:00 | DutyPaused | I pause future duty. The current raid still expects a proper exit.
+00:02:30 | QuietCap | I let the Water Ration Desk measure my cup; my dignity is not part of the allowance.
+00:09:00 | QuietCap | I read one stocked counter label; the adjective is doing most of the work.
+00:16:20 | QuietCap | I note Hydroponic Arguments has achieved peace with three leaves; I keep this out of the minutes.
+00:25:55 | QuietCap | I refuse Coupon Barons' premium confidence tier; the ordinary tier is smug enough.
+00:32:50 | QuietCap | I hear the stocked display hum with contractual optimism.
+00:40:15 | QuietCap | I notice Gear Weirdos has stock again; the shelf calls this a limited opportunity.
+00:48:00 | QuietCap | I adjust my collar; Desperanza mistakes this for confidence every time.
+00:56:25 | QuietCap | I call the Canteen cup warm enough to claim civic importance.
+01:05:30 | QuietCap | I count four exits and one decorative grate; the grate remains ambitious.
+01:12:45 | QuietCap | I inspect a wall cable; it appears more organized than the whole desk.
+01:19:20 | QuietCap | I see stock at the field counter; my wallet has begun a separate meeting.
+01:27:40 | QuietCap | I see a stocked shelf and keep my wallet outside the argument.
+01:34:05 | QuietCap | I inspect the stocked glass case; it looks prepared for a complaint.
+01:41:05 | QuietCap | I watch the trader rotate a sign; none of the prices become more charming.
+01:47:40 | QuietCap | I admire Hatch Authority arranging three forms into a warning; the commitment is sincere.
+01:56:40 | QuietCap | I check one boot for optimism; it has none, but the strap is holding.
+```
+
+Idle result: **18 entries / 2h = 9.0 entries/hour**. Exact quiet-line repeats in
+the previous 30: **0%**. Quiet-family repeat in the previous five: **0%**.
+
+### Sixty-minute active-raid diary sample (verbatim)
+
+```text
+00:00:00 | DutyEnabled | I start autonomous duty. Desperanza hands me a route and no useful supervision.
+00:02:30 | QuietCap | I let the Water Ration Desk measure my cup; my dignity is not part of the allowance.
+00:09:00 | QuietCap | I read one stocked counter label; the adjective is doing most of the work.
+00:10:00 | RaidAdmission | I join another raid. Desperanza stamps me away with suspicious speed.
+Raider:
+00:11:10 | SearchCompleted | I start a search at Market; I finish the search at Market; Left Boot and Shattered Collector Plate change pockets.
+Raider: I took one prudent step; the floor accepted it as a down payment.
+00:11:35 | AreaActivityStarted | I begin a fresh check at Market.
+Raider: I'm checking the sightlines; my dignity prefers an unobstructed escape.
+00:13:35 | Travel | I leave Entry Tunnel for Market.
+Raider: I read the arrival line in smaller print; my boots expected better typography.
+00:14:40 | RobotDefeated | I approach an A.R.C. unit; I hear Anxietick is disabled; The cargo has a new owner; I secure Spent Energy Core from the resolved A.R.C. unit cargo.
+Raider: I hear the fight is over; my complaint remains open.
+00:15:35 | PersonalityChanged | My priorities shift; plans protest.
+Raider: I brought a spare plan; it has no spare pages.
+00:17:05 | AreaActivityStarted | I begin a fresh check at Service Depot.
+Raider: I consider a suspiciously philosophical label useful route intelligence.
+00:19:35 | PersonalityChanged | I stay deeper; paperwork follows.
+Raider: I let my boots lead; they billed for the route afterward.
+00:21:30 | EncounterResolved | I start a search at Salvage Yard; I finish the search at Salvage Yard; Cracked Circuit Board and Shattered Collector Plate change pockets.
+Raider: I hear the Before-ish described like a filing category with excellent publicity.
+00:22:35 | PersonalityChanged | I take a step; evidence follows.
+Raider: I know I am home when the paperwork recognizes my handwriting.
+00:24:25 | AreaActivityStarted | I begin a fresh check at Salvage Yard.
+Raider: I'm inspecting empty fittings; even my greed needs directions.
+00:26:05 | ExtractionStarted | I call the service elevator.
+Raider: I leave while the next crate is still only a possibility.
+00:27:30 | ReturnedHome | I make Desperanza again.
+Raider: I return to Desperanza; it asks no questions about the happier version.
+00:34:00 | QuietCap | I adjust my collar; Desperanza mistakes this for confidence every time.
+00:37:30 | RaidAdmission | I join another raid. Desperanza stamps me away with suspicious speed.
+Raider:
+00:38:05 | Travel | I leave Entry Tunnel for Market.
+Raider: I'm following the route; my instincts are strictly advisory.
+00:38:50 | SearchCompleted | I start a search at Market; I finish the search at Market; Left Boot and Shattered Collector Plate change pockets.
+Raider: I keep my optimism in a pocket with no zipper.
+00:40:00 | PersonalityChanged | My priorities shift; plans protest.
+Raider: I follow all roads to a Tube Routes map; the routes remain a separate matter.
+00:42:10 | Search | I start a search at Salvage Yard.
+Raider: I'm conducting research; the clipboard would only introduce bias.
+00:42:55 | EncounterResolved | I finish the search at Salvage Yard; Chassis Data Shard (Corrupted) and Robot Toe change pockets.
+Raider: I'm maintaining a professional distance from my own judgment.
+00:44:05 | PersonalityChanged | I revise caution; research follows.
+Raider: I'm filing that under cautiously optimistic.
+00:46:30 | AreaActivityStarted | I begin a fresh check at Market.
+Raider: I'm evaluating this route as an exit strategy, not a lifestyle.
+00:48:25 | Travel | I leave Salvage Yard for Market.
+Raider: I'm treating every step as a small investment in dry socks.
+00:49:15 | RobotDefeated | I approach an A.R.C. unit; I get the report: Anxietick is disabled; its cargo is claimed; I secure Spent Energy Core from the resolved A.R.C. unit cargo.
+Raider: I survive the machine encounter with several unhelpful insights.
+00:50:25 | PersonalityChanged | My priorities shift; plans protest.
+Raider: I consider my confidence provisional, like the flooring.
+00:54:10 | ExtractionStarted | I call the train.
+Raider: I keep one boot pointed home and the other pointed toward evidence.
+00:55:30 | ReturnedHome | I make Desperanza again.
+Raider: I am back with the haul; dignity may arrive in a second trip.
+```
+
+Active result: **30 entries / 1h = 30.0 entries/hour**. One material line
+repeated across the full visible stream, so the all-row previous-30 repeat rate
+was **3.33%**. The quiet-pool repeat rate remained **0%**.
+
+## Part C - Hub and shared-space audit
+
+### What still exists
+
+The simulation still produces:
+
+- actual Hub residents from enrolled home Raiders;
+- current Hub activity threads and completed Hub commits;
+- actual same-world players and their locations;
+- `CrossedPaths`, shared search contests/cooperation and `EncounterResolved`;
+- shared robot participation and per-Raider private receipts.
+
+No saved opponent snapshots are used.
+
+### Where it was hidden
+
+| Loss | Slice / commit | What happened | FIX-1 |
+|---|---|---|---|
+| Current Hub resident list | UX-3 `a44148b` | The old visible list was removed from the Raider route while the DTO remained in `HandlerProjection`. | Now names any actual co-resident by callsign in first-person Hub prose. |
+| Active/recent thread spotlight | UX-3 `a44148b` | `currentThread`, recent threads and their logs stopped being shown as a standalone UI; only the compact Now projection remained. | Now owns the current committed activity and current progress. |
+| Same-location truth | UX-3 `a44148b` | The new `nearbyRaiders` included every other player in the world, not only the committed location. | It now filters to the Raider's location and renders callsigns plus display locations. |
+| Committed shared outcomes | UX-1b `954c557` routed them to lower-priority technical/thread lanes; UX-3 restored result-bearing rows. | The simulation never stopped producing them. | Remains visible; FIX-1 does not alter routing. |
+| Quiet Hub life | UX-1b `954c557` introduced `NowLines`, so every filler paraphrased `Now`. | This was presentation-only, but it became the main visible symptom. | Replaced by the phase/state pools above. |
+
+No smallest-restore proposal is needed: all requested Hub/shared state is still
+produced. The loss was presentation routing, and FIX-1 restored it without
+exposing account data or another Raider's inventory.
+
+## Part D - Now strip
+
+`Now` now projects:
+
+- phase: Hub, Gate, Deploying, Searching plus location, Encounter plus robot,
+  Extracting, Returning or Recovering;
+- a first-person committed sentence;
+- current-activity progress, never odds;
+- elapsed time (`for 3 min`);
+- display names through explicit location/robot mapping;
+- actual same-location or Hub callsigns.
+
+The web regression guard now fails any rendered player line containing a lowercase raw-ID
+pattern such as `desperanza_gate`. The test fixture also verifies
+`desperanza_gate` becomes `Desperanza Gate` and `service-depot` becomes
+`Service Depot`.
+
+### 390 px screenshots
+
+| Hub | Gate |
+|---|---|
+| ![Hub Now](screenshots/fix1/hub-390.png) | ![Gate Now](screenshots/fix1/gate-390.png) |
+
+| Searching | Encounter | Extracting |
+|---|---|---|
+| ![Searching Now](screenshots/fix1/searching-390.png) | ![Encounter Now](screenshots/fix1/encounter-390.png) | ![Extracting Now](screenshots/fix1/extracting-390.png) |
+
+Screenshots use a 390 px viewport and the real `NowStrip.vue` component with
+representative committed DTOs.
+
+## Part E - encounter timing
+
+Encounters already are multi-round, HP-based server state:
+
+| Danger | A.R.C. unit | HP | Raider damage / round | Max rounds | Wall time |
+|---|---|---:|---:|---:|---:|
+| Low | Anxietick | 12 | 8 | 3 | 5-15 s |
+| Medium | Passive-Aggressor Drone | 22 | 12 | 3 | 5-15 s |
+| High | Roomba Prime | 45 | 18 | 4 | 5-20 s |
+
+Rounds are resolved from explicit five-second deadlines. Weapon damage reduces
+shared robot HP first; if it survives, it attacks each active participant,
+Condition and shield are applied, and autonomous supplies may be used. A fight
+ends on robot HP zero, the round cap/escape rule or no remaining fighter. The
+round stream is authoritative and already survives durable world recovery.
+
+During normal running, rounds are separated by real server time. On a restart,
+`AdvanceWorlds(recoveryTime)` processes all overdue deadlines deterministically
+in one recovery call while preserving their original committed timestamps.
+Polling and animation never mutate the encounter.
+
+FIX-1 only changes display: the Now strip shows the robot's condition bar,
+Raider Condition, shield charge and round-progress over server revisions. The
+diary still receives the terminal outcome; `RobotRound` remains thread/detail
+material. No current fight reaches 90 seconds, so no mid-fight Diary row is
+needed. There is **no Part E GAMEPLAY proposal** because HP rounds already exist.
+
+## Part F - verification
+
+| Check | Result |
+|---|---|
+| Full server suite | 792/792 passed in 19m03s. **Over 10 minutes: flagged.** |
+| Full web suite | 86 passed, 9 expected skips, 0 failed; production build passed. |
+| SQL integration | 65 tests discovered. Not executed: no `AFK_SQL_INTEGRATION_CONNECTION` and Docker daemon unavailable. Live SQL was read-only only. |
+| Focused FIX-1 | watchdog/restart, clock-failure retry, quiet timing/restart, content, shared callsigns, Now/round updates and web guards passed. |
+| Gameplay parity | Before and after reports are byte-identical, 53,575 bytes, SHA-256 `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`. |
+| Narration compatibility | Arm3 `FA27EE92027EA8CB61780A80B0EE21F20740F4606722D8E939A306AE9B289A47`; Arm4A `FD27CE8AA434CC9FE0F3E932AC1B76D7492FEB8E58967E1509048170CA39DAC0`; Arm4B `604E8180D310A8CFE871D58364D8F5CB7FF2177C5254AF1917EE58AA320884B5`; Arm5 `006CDA5F820E5AFBDA0010E4A198AF17951F5359A22259D6FEFFED7C05228EAC`; Arm4B+Arm5 `EE7586B9DCEEC6897F3BD4F0E06857BEE98F3C157E1AF5F66C78495843825B4D` (all unchanged). |
+| Browser | 390 px component captures checked for all five requested states. Shared Hub Now was also observed in an integrated local session as a callsign-only `Wet Socks` presence; a second independent browser context could not be retained by the available browser tool. Server-side two-Raider projection coverage passed. |
+| Changed-set verifier | PASS: 80 changed files considered; unstaged whitespace, staged whitespace, server tests and web production build passed. |
+| `git diff --check` | Passed through both verifier whitespace checks. |
+
+## Invariant review
+
+Final `afk-invariant-reviewer` verdict: **CONDITIONAL**. After final remediation,
+no code, ownership, determinism or parity blocker remained. The reviewer
+confirmed the warning-only watchdog, clock retry, quiet recency/cadence and
+restart state, callsign fail-closed behavior, shared-presence truth, Now/combat
+display and untouched orphan recovery. The remaining condition is the
+designer's explicit GAMEPLAY choice for the existing live orphan; SQL
+integration and a retained second-browser session also remain evidence
+limitations.
+
+## Limitations / next action
+
+The live Refund orphan cannot be repaired under FIX-1's frozen-outcome contract.
+Choose and approve one of the three GAMEPLAY recovery options above, then add a
+one-time, account-scoped, source-ID-deduplicated recovery transaction with SQL
+crash tests before any deployment. The presentation/watchdog/scheduler work is
+otherwise ready for normal review; do not treat this report as approval to mutate
+Production.

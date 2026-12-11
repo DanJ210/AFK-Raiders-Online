@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using AFKRaiders.Server.Content;
 
 namespace AFKRaiders.Server.Domain;
 
@@ -16,7 +17,9 @@ internal sealed record DiaryPacingOptions(
     int MaximumBurstEntries = 1,
     int FastMinimumGapSeconds = 45,
     int HomeSilenceCapSeconds = 150,
-    int MergeWindowSeconds = 45)
+    int MergeWindowSeconds = 45,
+    int FillerMinimumGapSeconds = 360,
+    int FillerMaximumGapSeconds = 600)
 {
     internal static DiaryPacingOptions Default { get; } = new();
 }
@@ -27,6 +30,21 @@ internal enum DiaryPriorityTier
     Fast,
     Immediate
 }
+
+internal enum QuietPhase
+{
+    Hub,
+    Gate,
+    InRaidLull,
+    Recovering
+}
+
+internal sealed record QuietLineContext(
+    QuietPhase Phase,
+    bool HasStash = false,
+    bool HasRecentRaid = false,
+    bool HasTraderStock = false,
+    bool LowCondition = false);
 
 internal sealed partial class DiaryPacingState(
     string seedIdentity,
@@ -57,6 +75,8 @@ internal sealed partial class DiaryPacingState(
     private DateTimeOffset? lastNormalVisibleAt;
     private DateTimeOffset? lastThreadLogAt;
     private DateTimeOffset? nextSoftReleaseAt;
+    private DateTimeOffset? lastQuietAt;
+    private DateTimeOffset? nextQuietAt;
     private int quietCapSequence;
 
     internal double Pressure { get; private set; }
@@ -211,39 +231,52 @@ internal sealed partial class DiaryPacingState(
         DateTimeOffset at,
         ActivityThreadView? currentThread,
         int worldSeed,
-        bool atHome = false)
+        bool atHome = false,
+        QuietLineContext? context = null)
     {
         var cap = atHome ? options.HomeSilenceCapSeconds : options.HardSilenceCapSeconds;
         if (currentThread is null ||
             pending.Count > 0 ||
-            releases.LastOrDefault()?.Kind == "QuietCap" ||
-            releases.Count(release =>
-                release.Kind == "QuietCap" &&
-                release.VisibleAt > at - TimeSpan.FromHours(1)) >= 6 ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
             at - (lastVisibleAt ?? firstCommittedEventAt)!.Value <
-                TimeSpan.FromSeconds(cap))
+                TimeSpan.FromSeconds(cap) ||
+            lastQuietAt is not null &&
+                (nextQuietAt is null || at < nextQuietAt) ||
+            lastQuietAt is not null &&
+                at - lastVisibleAt!.Value < TimeSpan.FromSeconds(options.FillerMinimumGapSeconds))
         {
             return null;
         }
 
-        var eligible = NowLines(currentThread);
-        var recent = releasedAsides.TakeLast(50).ToHashSet(StringComparer.Ordinal);
-        var fresh = eligible.Where(aside => !recent.Contains(aside)).ToArray();
-        eligible = fresh;
+        var recent = releasedAsides.TakeLast(30).ToHashSet(StringComparer.Ordinal);
+        var recentFamilies = releasedFamilies.TakeLast(5).ToHashSet(StringComparer.Ordinal);
+        var eligible = QuietLines(
+                context ?? InferQuietContext(currentThread),
+                atHome)
+            .Where(candidate => !recent.Contains(candidate.Text)
+                && !recentFamilies.Contains(candidate.Family))
+            .ToArray();
         if (eligible.Length == 0)
             return null;
 
         var ordinal = ++quietCapSequence;
-        var aside = eligible[(int)(Roll(worldSeed, $"quiet-cap:{ordinal}:{currentThread.ThreadId}") % (uint)eligible.Length)];
-        RecordVisible(at, null, aside);
+        var candidate = eligible[(int)(
+            Roll(worldSeed, $"quiet-cap:{ordinal}:{currentThread.ThreadId}")
+            % (uint)eligible.Length)];
+        RecordVisible(at, null, candidate.Text, candidate.Family);
+        lastQuietAt = at;
+        nextQuietAt = at + TimeSpan.FromSeconds(
+            options.FillerMinimumGapSeconds
+            + Roll(worldSeed, $"quiet-cap-gap:{ordinal}:{currentThread.ThreadId}")
+            % (uint)(options.FillerMaximumGapSeconds
+                - options.FillerMinimumGapSeconds + 1));
         QuietCapFires++;
         var sourceId = $"quiet-cap:{seedIdentity}:{ordinal}";
         releases[^1] = releases[^1] with { Kind = "QuietCap", SourceEventId = sourceId };
         return new QuietCapEntry(
             sourceId,
             at,
-            aside,
+            candidate.Text,
             currentThread.ThreadId,
             currentThread.Location);
     }
@@ -254,6 +287,28 @@ internal sealed partial class DiaryPacingState(
         threadLogs.ToArray(),
         QuietCapFires,
         BurstCapBlocks);
+
+    internal DiaryPacingResumeSnapshot CaptureResumeState() => new(
+        releasedAsides.TakeLast(100).ToArray(),
+        releasedFamilies.TakeLast(100).ToArray(),
+        lastVisibleAt,
+        lastQuietAt,
+        nextQuietAt,
+        quietCapSequence,
+        QuietCapFires);
+
+    internal void RestoreResumeState(DiaryPacingResumeSnapshot state)
+    {
+        releasedAsides.Clear();
+        releasedAsides.AddRange(state.ReleasedAsides ?? []);
+        releasedFamilies.Clear();
+        releasedFamilies.AddRange(state.ReleasedFamilies ?? []);
+        lastVisibleAt = state.LastVisibleAt;
+        lastQuietAt = state.LastQuietAt;
+        nextQuietAt = state.NextQuietAt;
+        quietCapSequence = state.QuietCapSequence;
+        QuietCapFires = state.QuietCapFires;
+    }
 
     object ITransactionalAggregate.SnapshotState() => new DiaryPacingSnapshot(
         seenSourceIds.ToArray(),
@@ -279,7 +334,9 @@ internal sealed partial class DiaryPacingState(
         quietCapSequence,
         Pressure,
         BurstCapBlocks,
-        QuietCapFires);
+        QuietCapFires,
+        lastQuietAt,
+        nextQuietAt);
 
     void ITransactionalAggregate.RestoreState(object snapshot)
     {
@@ -321,6 +378,8 @@ internal sealed partial class DiaryPacingState(
         lastNormalVisibleAt = state.LastNormalVisibleAt;
         lastThreadLogAt = state.LastThreadLogAt;
         nextSoftReleaseAt = state.NextSoftReleaseAt;
+        lastQuietAt = state.LastQuietAt;
+        nextQuietAt = state.NextQuietAt;
         quietCapSequence = state.QuietCapSequence;
         Pressure = state.Pressure;
         BurstCapBlocks = state.BurstCapBlocks;
@@ -497,34 +556,56 @@ internal sealed partial class DiaryPacingState(
         kind is "SearchCompleted" or "EncounterResolved" or
             "RobotDefeated" or "RobotDefeatCargoResolved";
 
-    private static string[] NowLines(ActivityThreadView thread)
+    private static QuietLineContext InferQuietContext(ActivityThreadView thread)
     {
-        var location = string.IsNullOrWhiteSpace(thread.Location) ? "here" : thread.Location;
-        var activity = thread.Kind switch
+        var phase = thread.Kind switch
         {
-            "Travel" => $"traveling from {location}",
-            "AreaActivity" => $"{thread.Title.ToLowerInvariant()} at {location}",
-            "Search" => $"searching at {location}",
-            "RobotCombat" => $"arguing with the A.R.C. unit at {location}",
-            "Extraction" => $"waiting for Extraction at {location}",
-            "Packing" => $"securing salvage at {location}",
-            "Recovery" => $"recovering at {location}",
-            "Survival" => $"down at {location}",
-            _ when thread.Kind.StartsWith("Hub:", StringComparison.Ordinal) =>
-                $"{thread.Title.ToLowerInvariant()} at {location}",
-            _ => $"at {location}"
+            "Recovery" or "Survival" => QuietPhase.Recovering,
+            _ when thread.Kind.StartsWith("Hub:", StringComparison.Ordinal)
+                && thread.Title.Contains("Desperanza gate", StringComparison.Ordinal)
+                    => QuietPhase.Gate,
+            _ when thread.Kind.StartsWith("Hub:", StringComparison.Ordinal)
+                => QuietPhase.Hub,
+            _ => QuietPhase.InRaidLull
         };
-        return
-        [
-            $"I am still {activity}.",
-            $"I remain {activity}.",
-            $"I keep {activity}.",
-            $"I continue {activity}.",
-            $"I hold at {location} while I am {activity}.",
-            $"I stay {activity}.",
-            $"I am currently {activity}.",
-            $"I spend another moment {activity}."
-        ];
+        return new QuietLineContext(phase);
+    }
+
+    private static QuietLineCandidate[] QuietLines(
+        QuietLineContext context,
+        bool atHome)
+    {
+        string[] poolIds = context.Phase switch
+        {
+            QuietPhase.Hub => [
+                "quiet.hub.general",
+                ..(context.HasStash ? new[] { "quiet.hub.stash" } : []),
+                ..(context.HasRecentRaid ? new[] { "quiet.hub.recent" } : []),
+                ..(context.HasTraderStock ? new[] { "quiet.hub.trader" } : [])
+            ],
+            QuietPhase.Gate => ["quiet.gate"],
+            QuietPhase.InRaidLull => [
+                "quiet.in-raid",
+                ..(context.LowCondition ? new[] { "quiet.recovering" } : [])
+            ],
+            QuietPhase.Recovering => ["quiet.recovering"],
+            _ => throw new ArgumentOutOfRangeException()
+        };
+        var candidates = new List<QuietLineCandidate>();
+        foreach (var poolId in poolIds)
+        {
+            var lines = NarrationContent.Default.Pool(poolId);
+            for (var index = 0; index < lines.Count; index++)
+            {
+                candidates.Add(new QuietLineCandidate(
+                    lines[index],
+                    $"{poolId}:{index / 2}"));
+            }
+        }
+        return candidates
+            .Where(candidate => !atHome || !candidate.Text.Contains(
+                "bag", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
     }
 
     private void RecordVisible(DateTimeOffset at, string? sourceId, string aside, string? family = null)
@@ -651,6 +732,8 @@ internal sealed partial class DiaryPacingState(
         bool Shared,
         int? ItemValue = null);
 
+    private sealed record QuietLineCandidate(string Text, string Family);
+
     private sealed record DiaryPacingSnapshot(
         IReadOnlyList<string> SeenSourceIds,
         IReadOnlyList<string> ReleasedSourceIds,
@@ -675,7 +758,9 @@ internal sealed partial class DiaryPacingState(
         int QuietCapSequence,
         double Pressure,
         int BurstCapBlocks,
-        int QuietCapFires);
+        int QuietCapFires,
+        DateTimeOffset? LastQuietAt = null,
+        DateTimeOffset? NextQuietAt = null);
 }
 
 internal sealed record DiaryPacingRelease(
@@ -686,6 +771,15 @@ internal sealed record DiaryPacingRelease(
     bool Burst,
     bool Priority,
     DiaryPriorityTier Tier = DiaryPriorityTier.Normal);
+
+internal sealed record DiaryPacingResumeSnapshot(
+    IReadOnlyList<string>? ReleasedAsides = null,
+    IReadOnlyList<string>? ReleasedFamilies = null,
+    DateTimeOffset? LastVisibleAt = null,
+    DateTimeOffset? LastQuietAt = null,
+    DateTimeOffset? NextQuietAt = null,
+    int QuietCapSequence = 0,
+    int QuietCapFires = 0);
 
 internal sealed record DiaryPacingTelemetry(
     double Pressure,

@@ -164,6 +164,44 @@ public sealed class AutonomousGameplayGateTests
         Assert.Equal(coins, repeated.Coins);
     }
 
+    [Fact]
+    public void AdmissionWatchdogReportsAnEmptyPreparationQueueAcrossRestartWithoutForcingAdmission()
+    {
+        var clock = new ManualTime();
+        var allowed = new HashSet<string>(StringComparer.Ordinal);
+        var store = new RecoverableStore();
+        var coordinator = CreateCoordinator(clock, allowed, store);
+        var account = coordinator.CreateIdentityAccount("issuer", "orphaned");
+        var token = coordinator.GetIdentityAccessToken(account.AccountId, account.SessionGeneration);
+        allowed.Add(account.AccountId);
+        coordinator.ResetPreparationForTesting(token, 500, clock.Now);
+        coordinator.DropPreparationErrandsForTesting(token);
+        var before = coordinator.GetHandlerProjection(token);
+
+        clock.Now += TimeSpan.FromMinutes(10)
+            + RaidCoordinator.AdmissionWatchdogLimit
+            + TimeSpan.FromMinutes(1);
+        coordinator.AdvanceRaids();
+        var warned = coordinator.GetHandlerProjection(token);
+        Assert.True(warned.IsHome);
+        Assert.Null(warned.CurrentRaidId);
+        Assert.Equal("Gate delayed", warned.Now!.Phase);
+        Assert.Contains("ready stamp", warned.Now.Sentence);
+        Assert.Equal(before.Coins, warned.Coins);
+        Assert.Equal(before.StashCount, warned.StashCount);
+        Assert.Equal(before.StagedSupplies, warned.StagedSupplies);
+        Assert.Equal(before.SupplyStock, warned.SupplyStock);
+        Assert.Equal(before.OwnedWeapons, warned.OwnedWeapons);
+
+        store.RoundTripRaiders();
+        coordinator = CreateCoordinator(clock, allowed, store);
+        coordinator.AdvanceRaids();
+        var restarted = coordinator.GetHandlerProjection(token);
+        Assert.True(restarted.IsHome);
+        Assert.Null(restarted.CurrentRaidId);
+        Assert.Equal("Gate delayed", restarted.Now!.Phase);
+    }
+
     private sealed class RecoverableStore : IGameStateStore, IActiveRaidRecoveryStore
     {
         private readonly InMemoryGameStateStore inner = new();

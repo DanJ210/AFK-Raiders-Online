@@ -629,6 +629,50 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void DurableRestartRetainsQuietRecencyAndSixMinuteCadence()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 211, true, store);
+        var enrolled = coordinator.EnrollHandler("raider-one", "resume-quiet");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        for (var seconds = 0; seconds <= 3 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+        }
+        var before = coordinator.GetHandlerProjection(enrolled.AccessToken)
+            .FullJournal!
+            .Where(entry => entry.Kind == "QuietCap")
+            .OrderBy(entry => entry.At)
+            .ToArray();
+        Assert.NotEmpty(before);
+
+        RoundTripRaiders(store);
+        coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 211, true, store);
+        clock.Now = Start.AddMinutes(5);
+        coordinator.AdvanceRaids();
+        var duringGap = coordinator.GetHandlerProjection(enrolled.AccessToken)
+            .FullJournal!
+            .Count(entry => entry.Kind == "QuietCap");
+        Assert.Equal(before.Length, duringGap);
+
+        clock.Now = Start.AddMinutes(12);
+        coordinator.AdvanceRaids();
+        var after = coordinator.GetHandlerProjection(enrolled.AccessToken)
+            .FullJournal!
+            .Where(entry => entry.Kind == "QuietCap")
+            .OrderBy(entry => entry.At)
+            .ToArray();
+        Assert.True(after.Length > before.Length);
+        Assert.DoesNotContain(
+            after.Take(before.Length).Select(entry => entry.Text),
+            line => line == after.Last().Text);
+    }
+
+    [Fact]
     public void PresentationSchedulerSuppressesRepeatedAsidesAndBackToBackFamilies()
     {
         var options = new DiaryPacingOptions(
@@ -767,19 +811,123 @@ public sealed class DiaryPacingTests
                 BindingFlags.Instance | BindingFlags.NonPublic)!
             .GetValue(pacing)!;
         releasedAsides.AddRange(
-        [
-            "I am still checking at Market.",
-            "I remain checking at Market.",
-            "I keep checking at Market.",
-            "I continue checking at Market.",
-            "I hold at Market while I am checking at Market.",
-            "I stay checking at Market.",
-            "I am currently checking at Market.",
-            "I spend another moment checking at Market."
-        ]);
+            NarrationContent.Default.Pool("quiet.in-raid"));
 
         Assert.Null(pacing.MaybeQuietCap(Start.AddMinutes(2), thread, 1));
         Assert.Equal(0, pacing.Telemetry().QuietCapFires);
+    }
+
+    [Fact]
+    public void QuietCapUsesSixToTenMinuteSilenceAndFreshLinesAndFamilies()
+    {
+        var pacing = new DiaryPacingState(
+            "quiet-idle",
+            new DiaryPacingOptions(
+                HardSilenceCapSeconds: 60,
+                HomeSilenceCapSeconds: 60));
+        pacing.TouchJournal(Start);
+        var thread = new ActivityThreadView(
+            "area:one", "AreaActivity", "Checking", "Market", "Active",
+            Start, Start.AddHours(3), 10_800, "I check Market.", []);
+        var quiet = new List<QuietCapEntry>();
+        for (var minute = 0; minute <= 120; minute++)
+        {
+            var entry = pacing.MaybeQuietCap(
+                Start.AddMinutes(minute),
+                thread,
+                101,
+                context: new QuietLineContext(QuietPhase.InRaidLull));
+            if (entry is not null)
+                quiet.Add(entry);
+        }
+
+        Assert.InRange(quiet.Count, 12, 20);
+        var adjacent = quiet.Zip(quiet.Skip(1), (left, right) =>
+            (right.At - left.At).TotalMinutes).ToArray();
+        Assert.All(adjacent, gap => Assert.InRange(gap, 6, 10));
+        Assert.Equal(quiet.Select(entry => entry.Aside).Distinct(StringComparer.Ordinal).Count(),
+            quiet.Count);
+        var lines = NarrationContent.Default.Pool("quiet.in-raid");
+        for (var index = 0; index < quiet.Count; index++)
+        {
+            var lineIndex = Array.IndexOf(lines.ToArray(), quiet[index].Aside);
+            Assert.InRange(lineIndex, 0, lines.Count - 1);
+            if (index >= 5)
+            {
+                var recentFamilies = quiet.Skip(index - 5).Take(5)
+                    .Select(entry => Array.IndexOf(lines.ToArray(), entry.Aside) / 2);
+                Assert.DoesNotContain(lineIndex / 2, recentFamilies);
+            }
+        }
+    }
+
+    [Fact]
+    public void Fix1DiarySamplesHitIdleAndActiveRhythmTargets()
+    {
+        var idleClock = new FixedClock(Start);
+        var idleCoordinator = CreateCoordinator(
+            idleClock, RaiderPrimaryTrait.Cautious, 101, true);
+        var idleHandler = idleCoordinator.EnrollHandler(
+            "raider-one", "fix1-idle");
+        idleCoordinator.SetDuty(idleHandler.AccessToken, false);
+        for (var seconds = 5; seconds <= 2 * 60 * 60; seconds += 5)
+        {
+            idleClock.Now = Start.AddSeconds(seconds);
+            idleCoordinator.AdvanceRaids();
+        }
+        var idle = idleCoordinator.GetHandlerProjection(idleHandler.AccessToken)
+            .FullJournal!
+            .Where(entry => entry.At >= Start && entry.At <= Start.AddHours(2))
+            .OrderBy(entry => entry.At)
+            .ToArray();
+
+        var active = Run(
+                RaiderPrimaryTrait.Cautious, 101, false, true, 1)
+            .Projection.FullJournal!
+            .Where(entry => entry.At >= Start && entry.At <= Start.AddHours(1))
+            .OrderBy(entry => entry.At)
+            .ToArray();
+
+        Assert.InRange(idle.Length, 12, 20);
+        Assert.Equal(0, RepeatCount(idle.Select(entry => entry.Text).ToArray()));
+        Assert.DoesNotContain(idle, entry =>
+            Regex.IsMatch(entry.Text, @"\bI (?:wait|remain|stay|keep|continue).*\bat\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+        Assert.True(active.Length > 0);
+
+        var outputPath = Environment.GetEnvironmentVariable("AFK_FIX1_DIARY_SAMPLE_PATH");
+        if (!string.IsNullOrWhiteSpace(outputPath))
+        {
+            Directory.CreateDirectory(
+                Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+            File.WriteAllText(
+                outputPath,
+                JsonSerializer.Serialize(new
+                {
+                    Idle = idle,
+                    Active = active,
+                    IdleEntriesPerHour = idle.Length / 2.0,
+                    ActiveEntriesPerHour = active.Length,
+                    IdleRepeatRatePrevious30 =
+                        RepeatCount(idle.Select(entry => entry.Text).ToArray()) /
+                        (double)Math.Max(1, idle.Length),
+                    ActiveRepeatRatePrevious30 =
+                        RepeatCount(active.Select(entry => entry.Text).ToArray()) /
+                        (double)Math.Max(1, active.Length)
+                }, new JsonSerializerOptions { WriteIndented = true }));
+        }
+    }
+
+    private static int RepeatCount(IReadOnlyList<string> lines)
+    {
+        var count = 0;
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (lines.Skip(Math.Max(0, index - 30)).Take(Math.Min(30, index))
+                .Contains(lines[index], StringComparer.Ordinal))
+                count++;
+        }
+        return count;
     }
 
     [Fact]
@@ -1209,6 +1357,29 @@ public sealed class DiaryPacingTests
             var persistent = (IPersistentStateStore)entry.Value!;
             foreach (var state in persistent.PersistentEntries().Select(pair => pair.Value))
                 state.GetType().GetProperty("DiaryPacing")!.SetValue(state, null);
+        }
+    }
+
+    private static void RoundTripRaiders(InMemoryGameStateStore store)
+    {
+        var field = typeof(InMemoryGameStateStore).GetField(
+            "raiderStores", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var stores = (System.Collections.IDictionary)field.GetValue(store)!;
+        foreach (System.Collections.DictionaryEntry pair in stores)
+        {
+            var storeValue = pair.Value!;
+            var persistent = (IPersistentStateStore)storeValue;
+            foreach (var entry in persistent.PersistentEntries().ToArray())
+            {
+                Assert.True(RaidCoordinator.TrySerializeDurableRaiderState(
+                    entry.Value.GetType(), entry.Value, out var json));
+                Assert.True(RaidCoordinator.TryDeserializeDurableRaiderState(
+                    entry.Value.GetType(), json, out var restored));
+                storeValue.GetType().GetMethod("Remove")!.Invoke(
+                    storeValue, [entry.Key]);
+                storeValue.GetType().GetMethod("Add")!.Invoke(
+                    storeValue, [entry.Key, restored]);
+            }
         }
     }
 

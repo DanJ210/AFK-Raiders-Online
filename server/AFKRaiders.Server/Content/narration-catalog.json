@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-narration-voice2-v1",
+  "contentVersion": "desperanza-narration-fix1-v1",
   "pools": [
     {
       "id": "survival.downed",
@@ -527,6 +527,121 @@
         "I let the pod board cycle through departures nobody ordered.",
         "The outpost bench accepted me without a witness.",
         "I finished resting at Hatch Outpost. The gate remains administratively ready."
+      ]
+    },
+    {
+      "id": "quiet.hub.general",
+      "lines": [
+        "I check one boot for optimism. It has none, but the strap is holding.",
+        "I call the Canteen cup warm enough to claim civic importance.",
+        "I inspect a wall cable. It appears more organized than the whole desk.",
+        "I note Hydroponic Arguments has achieved peace with three leaves. I keep this out of the minutes.",
+        "I count four exits and one decorative grate. The grate remains ambitious.",
+        "I let the Water Ration Desk measure my cup. My dignity is not part of the allowance.",
+        "I adjust my collar. Desperanza mistakes this for confidence every time.",
+        "I admire Hatch Authority arranging three forms into a warning. The commitment is sincere.",
+        "I sit where the floor is dry. This is my most complete plan.",
+        "I trust the Tube Routes map with recreational caution. It still promises shortcuts.",
+        "I watch a Permit Choir clerk stamp one corner twice. Apparently one corner spoke first.",
+        "I give my weapon room on the bench. It contributes no useful conversation."
+      ]
+    },
+    {
+      "id": "quiet.hub.stash",
+      "lines": [
+        "My Stash smells like future paperwork and one damp achievement.",
+        "I review the Stash without opening it. The debate goes smoothly.",
+        "I keep the Pawn Desk's opinions outside my Stash. This improves custody.",
+        "My Stash contains evidence that I leave with a plan sometimes.",
+        "I call the leaning Stash shelf market pressure. The shelf has accepted the diagnosis.",
+        "I imagine my Stash neatly organized. The shelves decline the proposal.",
+        "I find enough junk in the Stash to support several contradictory theories.",
+        "I rotate one crate label so the Stash looks intentional."
+      ]
+    },
+    {
+      "id": "quiet.hub.recent",
+      "lines": [
+        "My last return still has chalk marks on the boots. The floor remembers.",
+        "I give the medbay one satisfied nod. It checks its notes before replying.",
+        "I left the last raid respecting walls more and furniture less.",
+        "I check the bruises against the receipt. The medbay did not itemize the drama.",
+        "My last trip is filed under educational. The file is heavy.",
+        "I recovered enough composure to criticize the cot professionally.",
+        "I smell dust and unresolved locker policy on the return. Both follow me home.",
+        "I count my limbs after the last trip. The total remains persuasive."
+      ]
+    },
+    {
+      "id": "quiet.hub.trader",
+      "lines": [
+        "I notice Gear Weirdos has stock again. The shelf calls this a limited opportunity.",
+        "I see a stocked shelf and keep my wallet outside the argument.",
+        "I inspect the stocked glass case. It looks prepared for a complaint.",
+        "I hear the stocked display hum with contractual optimism.",
+        "I refuse Coupon Barons' premium confidence tier. The ordinary tier is smug enough.",
+        "I see stock at the field counter. My wallet has begun a separate meeting.",
+        "I read one stocked counter label. The adjective is doing most of the work.",
+        "I watch the trader rotate a sign. None of the prices become more charming."
+      ]
+    },
+    {
+      "id": "quiet.gate",
+      "lines": [
+        "I check the departure board. It declines to become useful under observation.",
+        "I watch Hatch Authority polish one stamp. It appears emotionally prepared.",
+        "I watch the gate light blink in a measured way. My patience lacks that instrument.",
+        "I share the bench with my backpack. Neither of us has conceded first turn.",
+        "I point out that the pod map faces the ceiling. The ceiling refuses comment.",
+        "I count the empty seats. The missing one has a strong reputation.",
+        "I watch a gate clerk review the line. The line continues existing anyway.",
+        "I hold my papers by the correct corner. Their content remains a private mystery.",
+        "I watch the Tube Routes sign flicker. It is considering several explanations.",
+        "I inspect the pod door hinge. It meets the minimum standard for confidence.",
+        "I watch Hatch Authority place a stamp beside a blank form. Tension rises.",
+        "I hear the departure chime warm up and change its mind. I take no notes.",
+        "I stand clear of the doors. The floor appreciates the personal space.",
+        "I note the gate clock keeps perfect time. Nobody has informed the paperwork.",
+        "I watch a pod arrive empty. It looks pleased with its efficiency.",
+        "I receive a route from a clerk. We negotiate the request in silence.",
+        "I test the bench for squeaks. It offers one complaint and retracts it.",
+        "I call the departure board's blank line room for improvement.",
+        "My badge catches the light. It has the authority and none of the plan.",
+        "I watch Hatch Authority file the dramatic pause under routine operations."
+      ]
+    },
+    {
+      "id": "quiet.in-raid",
+      "lines": [
+        "I give the corridor one more look. The corridor keeps its options open.",
+        "My backpack zipper holds a private argument with gravity.",
+        "I mark an exit without making the exit feel important.",
+        "I let the room settle around me. I decline to trust its manners.",
+        "I listen for loose metal. My boots volunteer nothing useful.",
+        "I see the light flicker once. I treat that as a polite warning.",
+        "I count the quiet corners. Every one of them looks occupied by theory.",
+        "My shadow reaches the corner first. I let it keep the promotion.",
+        "I test the floor with one boot. It replies in the language of dust.",
+        "I feel the backpack shift behind me. I accept the delayed feedback.",
+        "I pause near cover. The cover has not noticed the admiration.",
+        "I call the route technically open. The debris has filed an objection."
+      ]
+    },
+    {
+      "id": "quiet.recovering",
+      "lines": [
+        "I breathe slowly. The walls show no interest in the technique.",
+        "My hands finally stop copying the last bad decision.",
+        "I check the straps again. They survived with less commentary than I did.",
+        "I shift my weight slowly. My knees remain inside the conversation.",
+        "I count one breath, then another. Both arrive without paperwork.",
+        "I decide the floor feels stable enough to forgive. I reserve judgment.",
+        "I let my legs finish their complaint. The rest of me makes notes.",
+        "I count my breathing again. Recovery has simplified the agenda.",
+        "I check the nearest exit before standing. Habit has become useful.",
+        "My heartbeat returns to a reasonable argument. I do not escalate.",
+        "I watch the dust settle before I do. I respect its professionalism.",
+        "I rest one knee and one opinion. The knee recovers first."
       ]
     },
     {
