@@ -391,6 +391,10 @@ async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtractio
   } catch (cause) {
     if (requestSequence !== supportActionSequence
       || session.value?.sessionKey !== access.sessionKey) return
+    if (isUnauthorized(cause)) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
+    }
     supportActionError.value = true
     supportActionFeedback.value = cause instanceof Error ? cause.message : 'Support action failed'
     actionReceipts.value[action] = {
@@ -433,6 +437,10 @@ async function designatePocket(itemInstanceId: string | null) {
   } catch (cause) {
     if (requestSequence !== pocketActionSequence
       || session.value?.sessionKey !== access.sessionKey) return
+    if (isUnauthorized(cause)) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
+    }
     pocketFeedback.value = cause instanceof Error
       ? cause.message
       : 'Pocket designation failed.'
@@ -502,6 +510,13 @@ function rejectedActionText(message: string) {
   return 'The server rejected the Signal. No outcome was guaranteed.'
 }
 
+function isUnauthorized(cause: unknown): boolean {
+  if (!(cause instanceof Error)) return false
+  if ('status' in cause &&
+    (cause as Error & { status?: unknown }).status === 401) return true
+  return /\b401\b|unauthorized/iu.test(cause.message)
+}
+
 function clearSession(_targetSlot?: string, message?: string) {
   supportActionSequence++
   pocketActionSequence++
@@ -514,6 +529,7 @@ function clearSession(_targetSlot?: string, message?: string) {
   handlerProjection.value = null
   projection.value = null
   journalEntries.value = []
+  journalSyncState.value = 'idle'
   journalConsumerKey = null
   journalCursor = null
   readyUpIntent = null
@@ -618,9 +634,13 @@ async function csrfToken(): Promise<string> {
 async function request<T>(path: string, access: HandlerAccess | null, init: RequestInit = {}): Promise<T> {
   const epoch = gameplayEpoch
   const gameplayRequest = access !== null && path.startsWith('/api/dev/')
+  const sessionKey = access?.sessionKey ?? null
   const headers = new Headers(init.headers)
   if (init.method && !['GET', 'HEAD', 'OPTIONS'].includes(init.method.toUpperCase()))
     headers.set('X-CSRF-TOKEN', await csrfToken())
+  if (access !== null &&
+    (session.value?.sessionKey !== sessionKey || gameplayEpoch !== epoch))
+    throw new Error('Session access changed before the request was sent.')
   if (init.body) headers.set('Content-Type', 'application/json')
   const response = await fetch(path, { ...init, headers })
   if (!response.ok) {
@@ -641,12 +661,14 @@ async function request<T>(path: string, access: HandlerAccess | null, init: Requ
     throw Object.assign(new Error(reason), { status: response.status })
   }
   const value = await response.json() as T
-  if (gameplayRequest && (epoch !== gameplayEpoch || session.value?.sessionKey !== access?.sessionKey))
+  if (gameplayRequest &&
+    (epoch !== gameplayEpoch || session.value?.sessionKey !== sessionKey))
     throw new Error('Gameplay access changed while the request was in progress.')
   return value
 }
 
 async function syncPrivateJournal(access: HandlerAccess) {
+  const requestEpoch = gameplayEpoch
   if (journalSyncInFlight || !gameplayEnabled.value
     || !session.value || session.value.sessionKey !== access.sessionKey
     || !accountId.value) return
@@ -658,6 +680,7 @@ async function syncPrivateJournal(access: HandlerAccess) {
       journalConsumerKey = consumerKey
       journalCursor = null
       journalEntries.value = []
+      journalSyncState.value = 'idle'
     }
     let cursor = journalCursor
     while (session.value?.sessionKey === access.sessionKey && gameplayEnabled.value) {
@@ -681,7 +704,13 @@ async function syncPrivateJournal(access: HandlerAccess) {
     syncActionReceipts()
     journalSyncState.value = 'idle'
   } catch (cause) {
-    if (session.value?.sessionKey === access.sessionKey) {
+    if (session.value?.sessionKey === access.sessionKey &&
+      requestEpoch === gameplayEpoch) {
+      if (isUnauthorized(cause)) {
+        clearSession(access.slot, 'Your session expired. Please sign in again.')
+        authState.value = 'anonymous'
+        return
+      }
       journalSyncState.value = 'error'
       error.value = cause instanceof Error
         ? `Private journal sync failed: ${cause.message}`
@@ -850,7 +879,18 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     acceptProjection(state.projection, access)
     if (!state.projection.raid && !connection) transport.value = 'At home - polling'
     if (gameplayEnabled.value && refreshMetadata) {
-      await verifyGameplayRuntime()
+      try {
+        await verifyGameplayRuntime()
+      } catch (cause) {
+        if (isUnauthorized(cause) &&
+          session.value?.sessionKey === access.sessionKey &&
+          sequence === sessionRefreshSequence) {
+          clearSession(access.slot, 'Your session expired. Please sign in again.')
+          authState.value = 'anonymous'
+          return
+        }
+        throw cause
+      }
       if (!isCurrent() || !gameplayEnabled.value) return
       if (state.projection.raid) void connectLive()
     }
@@ -864,7 +904,7 @@ async function refreshSession(access: HandlerAccess) {
     state = await request<AuthSession>('/api/auth/session', access)
   } catch (cause) {
     if (session.value?.sessionKey === access.sessionKey && sequence === sessionRefreshSequence
-      && cause instanceof Error && 'status' in cause && cause.status === 401) {
+      && isUnauthorized(cause)) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
       authState.value = 'anonymous'
       return
@@ -878,6 +918,7 @@ async function refreshSession(access: HandlerAccess) {
 async function refreshProjection() {
   const access = session.value
   if (!access) return
+  const requestEpoch = gameplayEpoch
   if (!gameplayEnabled.value || sessionMetadataStale) {
     try {
       await refreshSession(access)
@@ -901,9 +942,11 @@ async function refreshProjection() {
       })
     }
   } catch (cause) {
-    if (session.value?.sessionKey === access.sessionKey) {
-      if (cause instanceof Error && cause.message.includes('401')) {
+    if (session.value?.sessionKey === access.sessionKey &&
+      requestEpoch === gameplayEpoch) {
+      if (isUnauthorized(cause)) {
         clearSession(access.slot, 'Your session expired. Please sign in again.')
+        return
       } else {
         error.value = cause instanceof Error ? cause.message : 'Unable to refresh raid'
       }
@@ -937,6 +980,13 @@ async function connectLive() {
   try {
     token = await csrfToken()
   } catch (cause) {
+    if (isUnauthorized(cause) &&
+      generation === liveGeneration &&
+      session.value?.sessionKey === access.sessionKey) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      authState.value = 'anonymous'
+      return
+    }
     if (generation === liveGeneration) {
       liveRaidId = null
       error.value = cause instanceof Error ? cause.message : 'Unable to protect live connection'
@@ -988,6 +1038,11 @@ async function connectLive() {
       liveRaidId = null
     }
     if (stillOwned && session.value?.sessionKey === access.sessionKey) {
+      if (isUnauthorized(cause)) {
+        clearSession(access.slot, 'Your session expired. Please sign in again.')
+        authState.value = 'anonymous'
+        return
+      }
       transport.value = 'Disconnected - polling'
       error.value = cause instanceof Error ? cause.message : 'Unable to connect live'
     }
@@ -1046,13 +1101,25 @@ async function completeAuth(path: string, body?: unknown) {
 async function endSession(action: 'signout' | 'revoke-all' | 'delete') {
   if (action === 'delete' && !window.confirm('Delete this account? You can recover it for 30 days.')) return
   if (action === 'revoke-all' && !window.confirm('Sign out all sessions?')) return
+  const access = session.value
+  const originSessionKey = access?.sessionKey ?? null
+  const requestEpoch = gameplayEpoch
   const path = action === 'delete' ? '/api/auth/account'
     : action === 'revoke-all' ? '/api/auth/sessions/revoke-all' : '/api/auth/signout'
   try {
-    await request(path, session.value, { method: action === 'delete' ? 'DELETE' : 'POST' })
+    await request(path, access, { method: action === 'delete' ? 'DELETE' : 'POST' })
+    if (session.value?.sessionKey !== (originSessionKey ?? undefined) ||
+      requestEpoch !== gameplayEpoch) return
     clearSession()
     authState.value = 'anonymous'
   } catch (cause) {
+    if (isUnauthorized(cause) &&
+      session.value?.sessionKey === (originSessionKey ?? undefined) &&
+      requestEpoch === gameplayEpoch) {
+      clearSession(undefined, 'Your session expired. Please sign in again.')
+      authState.value = 'anonymous'
+      return
+    }
     error.value = cause instanceof Error ? cause.message : 'Unable to update account'
   }
 }
@@ -1061,16 +1128,22 @@ async function toggleDuty() {
   const access = session.value
   const home = handlerProjection.value
   if (!access || !home) return
+  const requestEpoch = gameplayEpoch
   error.value = ''
   try {
     const value = await request<HandlerProjection>('/api/dev/handler/duty', access, {
       method: 'PUT',
       body: JSON.stringify({ enabled: !home.dutyEnabled }),
     })
+    if (requestEpoch !== gameplayEpoch ||
+      session.value?.sessionKey !== access.sessionKey) return
     acceptProjection(value, access)
   } catch (cause) {
-    if (cause instanceof Error && cause.message.includes('401')) {
+    if (isUnauthorized(cause) &&
+      requestEpoch === gameplayEpoch &&
+      session.value?.sessionKey === access.sessionKey) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to update autonomous duty'
     }
@@ -1113,8 +1186,9 @@ async function readyUp() {
   } catch (cause) {
     if (requestSequence !== supportActionSequence
       || session.value?.sessionKey !== originSessionKey) return
-    if (cause instanceof Error && cause.message.includes('401')) {
+    if (isUnauthorized(cause)) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to ready up'
     }

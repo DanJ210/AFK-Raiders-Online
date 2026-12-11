@@ -125,8 +125,10 @@ public sealed class DiaryPacingTests
             coordinator.AdvanceRaids();
         }
 
-        var oneProjection = coordinator.GetHandlerProjection(one.AccessToken);
-        var twoProjection = coordinator.GetHandlerProjection(two.AccessToken);
+        var oneProjection = RaidCoordinator.ProjectHandlerForTransport(
+            coordinator.GetHandlerProjection(one.AccessToken));
+        var twoProjection = RaidCoordinator.ProjectHandlerForTransport(
+            coordinator.GetHandlerProjection(two.AccessToken));
         var oneJournal = oneProjection.FullJournal!;
         var twoJournal = twoProjection.FullJournal!;
         var telemetry = coordinator.GetDiaryPacingTelemetry(one.AccessToken);
@@ -141,6 +143,50 @@ public sealed class DiaryPacingTests
             twoProjection.TechnicalJournal!, other => other.SourceEventId == entry.SourceEventId));
         Assert.All(twoPrivate, entry => Assert.DoesNotContain(
             oneProjection.TechnicalJournal!, other => other.SourceEventId == entry.SourceEventId));
+        var oneItems = onePrivate.Select(entry => entry.ItemName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Cast<string>()
+            .ToArray();
+        var twoItems = twoPrivate.Select(entry => entry.ItemName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Cast<string>()
+            .ToArray();
+        Assert.All(
+            (oneProjection.Raid?.Events ?? [])
+                .Where(entry => entry.Kind is "SearchCompleted" or "EncounterResolved"),
+            entry => Assert.All(twoItems.Except(oneItems), item =>
+                Assert.DoesNotContain(item, entry.FactsText ?? entry.Text)));
+        Assert.All(
+            (twoProjection.Raid?.Events ?? [])
+                .Where(entry => entry.Kind is "SearchCompleted" or "EncounterResolved"),
+            entry => Assert.All(oneItems.Except(twoItems), item =>
+                Assert.DoesNotContain(item, entry.FactsText ?? entry.Text)));
+        Assert.All(
+            oneProjection.TechnicalJournal!
+                .Where(entry => entry.Kind is "SearchCompleted" or "EncounterResolved"),
+            entry => Assert.All(twoItems.Except(oneItems), item =>
+                Assert.DoesNotContain(item, entry.FactsText ?? entry.Text)));
+        Assert.All(
+            twoProjection.TechnicalJournal!
+                .Where(entry => entry.Kind is "SearchCompleted" or "EncounterResolved"),
+            entry => Assert.All(oneItems.Except(twoItems), item =>
+                Assert.DoesNotContain(item, entry.FactsText ?? entry.Text)));
+        var oneComms = RaidCoordinator.ProjectCommsForTransport(
+            coordinator.GetHandlerComms(one.AccessToken));
+        var twoComms = RaidCoordinator.ProjectCommsForTransport(
+            coordinator.GetHandlerComms(two.AccessToken));
+        Assert.All(
+            oneJournal.Concat(oneComms.Entries)
+                .Where(entry => entry.Kind is
+                    "SearchCompleted" or "EncounterResolved" or "ItemAllocated"),
+            entry => Assert.All(twoItems.Except(oneItems), item =>
+                Assert.DoesNotContain(item, $"{entry.Text}\n{entry.FactsText}")));
+        Assert.All(
+            twoJournal.Concat(twoComms.Entries)
+                .Where(entry => entry.Kind is
+                    "SearchCompleted" or "EncounterResolved" or "ItemAllocated"),
+            entry => Assert.All(oneItems.Except(twoItems), item =>
+                Assert.DoesNotContain(item, $"{entry.Text}\n{entry.FactsText}")));
 
         var commonSources = oneJournal
             .Select(entry => entry.SourceEventId)
@@ -150,6 +196,8 @@ public sealed class DiaryPacingTests
         {
             var left = oneJournal.Single(entry => entry.SourceEventId == source);
             var right = twoJournal.Single(entry => entry.SourceEventId == source);
+            if (left.Kind is "SearchCompleted" or "EncounterResolved")
+                continue;
             Assert.Equal(left.FactsText, right.FactsText);
             DiaryPacingState.TrySplitAside(left.Text, out var leftFacts, out _);
             DiaryPacingState.TrySplitAside(right.Text, out var rightFacts, out _);
@@ -157,6 +205,154 @@ public sealed class DiaryPacingTests
             Assert.Equal(left.Flavor, right.Flavor);
         }
     }
+
+    [Fact]
+    public void JournalTransportSanitizationScopesMergedCargoToRaidAndOpportunity()
+    {
+        var oldAllocation = JournalEntry(
+            10, "raid:old:10", "raid-old", "ItemAllocated", "market-locker",
+            "thread-old", "Old Signal Fan",
+            "Market search. Mira recovered an Old Signal Fan.");
+        var newAllocation = oldAllocation with
+        {
+            Sequence = 20,
+            SourceEventId = "raid:new:20",
+            RaidId = "raid-new",
+            ThreadId = "thread-new",
+            ItemName = "Fresh Copper Monkey",
+            Text = "Market search. Mira recovered a Fresh Copper Monkey.",
+            FactsText = "Market search. Mira recovered a Fresh Copper Monkey."
+        };
+        var oldMerged = oldAllocation with
+        {
+            Sequence = 11,
+            SourceEventId = "raid:old:11",
+            Kind = "EncounterResolved",
+            ItemName = null,
+            ItemValue = null,
+            Text = "Market search. Mira recovered an Old Signal Fan.",
+            FactsText = "Market search. Cooperation: Mira recovered an Old Signal Fan; Tess recovered a Forbidden Tape."
+        };
+        var newMerged = newAllocation with
+        {
+            Sequence = 21,
+            SourceEventId = "raid:new:21",
+            Kind = "EncounterResolved",
+            ItemName = null,
+            ItemValue = null,
+            Text = "Market search. Mira recovered a Fresh Copper Monkey.",
+            FactsText = "Market search. Cooperation: Mira recovered a Fresh Copper Monkey; Tess recovered a Future Relic."
+        };
+        var raw = new HandlerProjection(
+            "raider-one",
+            "one",
+            "Mira",
+            true,
+            "At Home",
+            Start,
+            null,
+            null,
+            [],
+            [],
+            Start,
+            FullJournal: [oldAllocation, oldMerged, newAllocation, newMerged],
+            TechnicalJournal: []);
+
+        var safe = RaidCoordinator.ProjectHandlerForTransport(raw);
+
+        var oldSafe = Assert.Single(safe.FullJournal!, entry =>
+            entry.SourceEventId == oldMerged.SourceEventId);
+        var newSafe = Assert.Single(safe.FullJournal!, entry =>
+            entry.SourceEventId == newMerged.SourceEventId);
+        Assert.Contains("Old Signal Fan", oldSafe.FactsText);
+        Assert.DoesNotContain("Forbidden Tape", oldSafe.FactsText);
+        Assert.DoesNotContain("Fresh Copper Monkey", oldSafe.FactsText);
+        Assert.Contains("Fresh Copper Monkey", newSafe.FactsText);
+        Assert.DoesNotContain("Future Relic", newSafe.FactsText);
+        Assert.DoesNotContain("Old Signal Fan", newSafe.FactsText);
+        var oldItem = Assert.Single(safe.FullJournal!, entry =>
+            entry.SourceEventId == oldAllocation.SourceEventId);
+        Assert.Contains("Old Signal Fan", oldItem.FactsText);
+        Assert.DoesNotContain("no cargo", oldItem.FactsText);
+    }
+
+    [Fact]
+    public void JournalTransportPreservesCompactMergedRobotOutcomeAndAside()
+    {
+        var compactText =
+            "I get the report: Roomba Prime is disabled; I secure Robot Toe " +
+            "from the resolved A.R.C. unit cargo.\n" +
+            "Raider: The robot filed its last improvement request.";
+        var ownerAllocation = new OwnedJournalAllocation(
+            "raid:robot:12",
+            "raid-robot",
+            "service-depot",
+            "robot:one",
+            12,
+            "Robot Toe",
+            "item-robot-toe");
+        var merged = new HandlerJournalEntryView(
+            12,
+            "raid:robot:12",
+            "raid-robot",
+            Start,
+            "ItemAllocated",
+            "Raid",
+            compactText,
+            Location: "Service Depot",
+            ItemName: "Robot Toe",
+            ItemValue: 60,
+            ItemInstanceId: "item-robot-toe",
+            OpportunityId: "service-depot",
+            ThreadId: "robot:one",
+            FactsText:
+                "Roomba Prime is disabled. Mira recovered Robot Toe. Tess recovered Forbidden Tape.")
+        {
+            OwnerAllocations = [ownerAllocation]
+        };
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse(
+                [merged],
+                1,
+                12,
+                false)
+            {
+                OwnerDisplayName = "Mira"
+            });
+
+        var safe = Assert.Single(response.Entries);
+        Assert.Equal(compactText, safe.Text);
+        Assert.Contains("Mira recovered Robot Toe", safe.FactsText);
+        Assert.DoesNotContain("Forbidden Tape", safe.FactsText);
+        Assert.Contains("improvement request", safe.Text);
+        Assert.DoesNotContain(
+            "OwnerAllocations",
+            JsonSerializer.Serialize(response),
+            StringComparison.Ordinal);
+    }
+
+    private static HandlerJournalEntryView JournalEntry(
+        long sequence,
+        string sourceEventId,
+        string raidId,
+        string kind,
+        string opportunityId,
+        string threadId,
+        string itemName,
+        string factsText) =>
+        new(
+            sequence,
+            sourceEventId,
+            raidId,
+            Start.AddSeconds(sequence),
+            kind,
+            "Raid",
+            factsText,
+            Location: "Market",
+            ItemName: kind == "ItemAllocated" ? itemName : null,
+            OpportunityId: opportunityId,
+            ThreadId: threadId,
+            FactsText: factsText);
 
     [Fact]
     public void TierRouterKeepsMaterialFactsInDiaryAndRoutineFactsInThreadOnly()
@@ -263,8 +459,9 @@ public sealed class DiaryPacingTests
             "The shared opportunity is resolved.\n" +
             "Raider: It may be morale infrastructure.");
         Assert.Equal(
-            "I finish the search at the site; a Mug changes pockets.",
+            "I finish the search at the site; no cargo changes my Backpack.",
             outcome);
+        Assert.DoesNotContain("a Mug", outcome);
 
         var overrun = RaidCoordinator.CompactDiaryText(
             "RobotEscaped",
@@ -643,6 +840,146 @@ public sealed class DiaryPacingTests
         Assert.False(pacing.ShouldRender(cargoId));
         Assert.Equal(new[] { outcomeId, cargoId }, pacing.MergedSources(outcomeId));
         Assert.Contains("Robot Toe", pacing.VisibleText(outcomeId, string.Empty));
+    }
+
+    [Fact]
+    public void SharedRobotOutcomeMergesOnlyWithTheOwnersPrivateCargo()
+    {
+        var pacing = new DiaryPacingState("shared-robot-merge");
+        pacing.TouchJournal(Start);
+        var outcome = Event(
+            "RobotDefeated",
+            "Roomba Prime is disabled.\nRaider: The locker loses its appeal.")
+            with
+            {
+                ParticipantIds = ["one", "two"],
+                At = Start.AddSeconds(5),
+                ThreadId = "robot:shared"
+            };
+        var ownAward = Event(
+            "ItemAllocated",
+            "Mira recovered Robot Toe.\nRaider: Future infrastructure.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(10),
+                ThreadId = "robot:shared",
+                ItemName = "Robot Toe",
+                ItemValue = 60
+            };
+
+        pacing.Observe(outcome, "raid-one", 1);
+        pacing.Observe(ownAward, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(50), 1);
+
+        var outcomeId = "raid:raid-one:1";
+        var awardId = "raid:raid-one:2";
+        Assert.True(pacing.IsReleased(outcomeId));
+        Assert.True(pacing.IsReleased(awardId));
+        Assert.False(pacing.ShouldRender(outcomeId));
+        Assert.True(pacing.ShouldRender(awardId));
+        Assert.Equal(new[] { outcomeId, awardId }, pacing.MergedSources(awardId));
+        Assert.Contains("Roomba Prime is disabled", pacing.VisibleText(awardId, string.Empty));
+        Assert.Contains("Robot Toe", pacing.VisibleText(awardId, string.Empty));
+        Assert.DoesNotContain("finish the search", pacing.VisibleText(awardId, string.Empty));
+    }
+
+    [Fact]
+    public void SharedOutcomeUsesHighestValuePrivateAwardForDisplayMetadata()
+    {
+        var pacing = new DiaryPacingState("shared-robot-rare");
+        pacing.TouchJournal(Start);
+        var outcome = Event(
+            "RobotDefeated",
+            "Roomba Prime is disabled.\nRaider: The cargo is accessible.")
+            with
+            {
+                ParticipantIds = ["one", "two"],
+                At = Start.AddSeconds(5),
+                ThreadId = "robot:shared"
+            };
+        var ordinary = Event(
+            "ItemAllocated",
+            "Mira recovered Basic Scrap.\nRaider: Useful.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(6),
+                ThreadId = "robot:shared",
+                ItemName = "Basic Scrap",
+                ItemValue = 10
+            };
+        var rare = Event(
+            "ItemAllocated",
+            "Mira recovered Energy Core.\nRaider: Valuable.")
+            with
+            {
+                Sequence = 3,
+                At = Start.AddSeconds(7),
+                ThreadId = "robot:shared",
+                ItemName = "Energy Core",
+                ItemValue = 150
+            };
+
+        pacing.Observe(outcome, "raid-one", 1);
+        pacing.Observe(ordinary, "raid-one", 1);
+        pacing.Observe(rare, "raid-one", 1);
+        pacing.ProcessDue(Start.AddSeconds(50), 1);
+
+        var rareId = "raid:raid-one:3";
+        Assert.True(pacing.ShouldRender(rareId));
+        Assert.False(pacing.ShouldRender("raid:raid-one:1"));
+        Assert.False(pacing.ShouldRender("raid:raid-one:2"));
+        Assert.Equal(
+            ["raid:raid-one:1", "raid:raid-one:2", rareId],
+            pacing.MergedSources(rareId));
+        var release = Assert.Single(
+            pacing.Telemetry().Releases,
+            candidate => candidate.SourceEventId == rareId);
+        Assert.True(release.Priority);
+    }
+
+    [Fact]
+    public void SharedSearchTextNeverNamesAnotherRaidersCargo()
+    {
+        var sharedOutcome = Event(
+            "EncounterResolved",
+            "Cooperation: Mira recovered Own Item; Dev recovered Other Item.")
+            with
+            {
+                ParticipantIds = ["one", "two"],
+                At = Start.AddSeconds(5),
+                ThreadId = "search:shared",
+                OpportunityId = "opportunity:shared"
+            };
+        var ownAward = Event(
+            "ItemAllocated",
+            "Mira recovered Own Item.")
+            with
+            {
+                Sequence = 2,
+                At = Start.AddSeconds(5),
+                ThreadId = "search:shared",
+                OpportunityId = "opportunity:shared",
+                ItemName = "Own Item",
+                ItemValue = 60
+            };
+
+        var noAward = RaidCoordinator.CompactMergedDiaryText(
+            [sharedOutcome],
+            sharedOutcome,
+            "raid:one:1");
+        Assert.Contains("no cargo changes my Backpack", noAward.Text);
+        Assert.DoesNotContain("Own Item", noAward.Text);
+        Assert.DoesNotContain("Other Item", noAward.Text);
+
+        var withOwnAward = RaidCoordinator.CompactMergedDiaryText(
+            [sharedOutcome, ownAward],
+            ownAward,
+            "raid:one:2");
+        Assert.Contains("Own Item", withOwnAward.Text);
+        Assert.DoesNotContain("Other Item", withOwnAward.Text);
+        Assert.DoesNotContain("finish the search; no cargo", withOwnAward.Text);
     }
 
     [Fact]

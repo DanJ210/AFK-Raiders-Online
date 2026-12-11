@@ -8,7 +8,7 @@ const program = readFileSync(new URL('../../server/AFKRaiders.Server/Program.cs'
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
 const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
-  && ['readyUp', 'request', 'csrfToken', 'isRecord'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
+  && ['readyUp', 'request', 'csrfToken', 'isRecord', 'isUnauthorized'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
 const compiled = ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
@@ -43,8 +43,16 @@ function harness(statuses = [200]) {
       \n${compiled}\nreturn readyUp;`)(
     session, handlerProjection, pending, error, actionReceipts,
     (value, access) => accepted.push({ value, access }),
-    (...args) => cleared.push(args), fetch, signalCurrent)
-  return { readyUp, session, handlerProjection, pending, error, calls, accepted, cleared, signalCurrent }
+    (...args) => {
+      cleared.push(args)
+      actionReceipts.value = {}
+      session.value = null
+      pending.value = false
+    }, fetch, signalCurrent)
+  return {
+    readyUp, session, handlerProjection, pending, error, actionReceipts,
+    calls, accepted, cleared, signalCurrent,
+  }
 }
 
 test('Ready Up posts authenticated intent and accepts the authoritative projection', async () => {
@@ -87,6 +95,7 @@ test('Ready Up clears expired sessions and exposes the reason', async () => {
   assert.match(h.cleared[0][1], /expired/)
   assert.equal(h.accepted.length, 0)
   assert.equal(h.pending.value, false)
+  assert.deepEqual(h.actionReceipts.value, {})
 })
 
 test('Ready Up creates fresh intent when switching Handler identity', async () => {

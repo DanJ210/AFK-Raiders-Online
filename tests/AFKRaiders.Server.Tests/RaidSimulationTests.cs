@@ -165,14 +165,39 @@ public sealed class RaidSimulationTests
                 return projection.Players.All(player => player.PrimaryTrait == "Cautious")
                     && projection.Encounters.SingleOrDefault()?.Resolution == "Cooperation";
             });
-        var one = simulation.Project("one", Start);
-        var two = simulation.Project("two", Start);
-        var receipt = Assert.Single(one.Encounters);
-        Assert.Equal("Cooperation", receipt.Resolution);
-        Assert.Equal(["one", "two"], receipt.ParticipantIds);
-        Assert.Equal(JsonSerializer.Serialize(one.Encounters), JsonSerializer.Serialize(two.Encounters));
-        Assert.Equal(2, receipt.Awards.Select(item => item.RecipientId).Distinct().Count());
-        Assert.All(receipt.Factors, factor => Assert.Equal("Cautious", factor.PrimaryTrait));
+        var one = RaidCoordinator.ProjectRaidForPlayer(simulation, "one", Start);
+        var two = RaidCoordinator.ProjectRaidForPlayer(simulation, "two", Start);
+        var oneReceipt = Assert.Single(one.Encounters);
+        var twoReceipt = Assert.Single(two.Encounters);
+        Assert.Equal("Cooperation", oneReceipt.Resolution);
+        Assert.Equal(["one", "two"], oneReceipt.ParticipantIds);
+        Assert.All(oneReceipt.Awards, award => Assert.Equal("one", award.RecipientId));
+        Assert.All(twoReceipt.Awards, award => Assert.Equal("two", award.RecipientId));
+        Assert.NotEmpty(oneReceipt.Awards);
+        Assert.NotEmpty(twoReceipt.Awards);
+        Assert.Single(oneReceipt.Factors);
+        Assert.Single(twoReceipt.Factors);
+        Assert.Equal("one", oneReceipt.Factors[0].PlayerId);
+        Assert.Equal("two", twoReceipt.Factors[0].PlayerId);
+        Assert.All(oneReceipt.Factors, factor => Assert.Equal("Cautious", factor.PrimaryTrait));
+        Assert.DoesNotContain(
+            one.Events.Where(evt => evt.Kind == "EncounterResolved"),
+            evt => twoReceipt.Awards.Any(award =>
+                evt.Text.Contains(award.ItemName, StringComparison.Ordinal)));
+        Assert.DoesNotContain(
+            two.Events.Where(evt => evt.Kind == "EncounterResolved"),
+            evt => oneReceipt.Awards.Any(award =>
+                evt.Text.Contains(award.ItemName, StringComparison.Ordinal)));
+        Assert.DoesNotContain(
+            one.RecentThreads ?? [],
+            thread => twoReceipt.Awards.Any(award =>
+                thread.Summary.Contains(award.ItemName, StringComparison.Ordinal) ||
+                thread.Logs.Any(log => log.Contains(award.ItemName, StringComparison.Ordinal))));
+        Assert.DoesNotContain(
+            two.RecentThreads ?? [],
+            thread => oneReceipt.Awards.Any(award =>
+                thread.Summary.Contains(award.ItemName, StringComparison.Ordinal) ||
+                thread.Logs.Any(log => log.Contains(award.ItemName, StringComparison.Ordinal))));
         var expectedPerRaider = one.Robot.Status == "Defeated" ? 3 : 2;
         Assert.Equal(expectedPerRaider, one.MyExtractedLoot.Count);
         Assert.Equal(expectedPerRaider, two.MyExtractedLoot.Count);
@@ -208,13 +233,18 @@ public sealed class RaidSimulationTests
         {
             simulation.Advance(simulation.NextActivityAt!.Value);
         }
-        var projection = simulation.Project("one", Start);
+        var projection = RaidCoordinator.ProjectRaidForPlayer(
+            simulation, "one", Start);
         var receipt = Assert.Single(projection.Encounters);
+        var committed = Assert.Single(
+            simulation.Project("one", Start).Encounters);
         Assert.Equal("Contest", receipt.Resolution);
-        Assert.All(receipt.Factors, factor => Assert.Equal(
+        Assert.Single(receipt.Factors);
+        Assert.All(committed.Factors, factor => Assert.Equal(
             factor.Greed + factor.Aptitude * 3 + factor.Initiative - factor.BackpackValue / 5, factor.Score));
-        var winner = receipt.Factors.OrderByDescending(factor => factor.Score).First();
+        var winner = committed.Factors.OrderByDescending(factor => factor.Score).First();
         Assert.All(receipt.Awards, award => Assert.Equal(winner.PlayerId, award.RecipientId));
+        Assert.Equal(winner.PlayerId == "one", receipt.Awards.Count > 0);
         Assert.All(projection.Players, player =>
         {
             Assert.Equal("Recovering", player.Activity);
@@ -231,11 +261,16 @@ public sealed class RaidSimulationTests
             .Select(simulation =>
             {
                 simulation.Advance(Start.AddMinutes(3));
-                return (Simulation: simulation, Receipt: simulation.Project("one", Start).Encounters.SingleOrDefault());
+                return (
+                    Simulation: simulation,
+                    Receipt: RaidCoordinator.ProjectRaidForPlayer(
+                        simulation, "one", Start).Encounters.SingleOrDefault(),
+                    Committed: simulation.Project("one", Start).Encounters.SingleOrDefault());
             })
-            .FirstOrDefault(candidate => candidate.Receipt is { Resolution: "Contest", Factors.Count: 2 }
-                && candidate.Receipt.Factors[0].Score == candidate.Receipt.Factors[1].Score);
+            .FirstOrDefault(candidate => candidate.Committed is { Resolution: "Contest", Factors.Count: 2 }
+                && candidate.Committed.Factors[0].Score == candidate.Committed.Factors[1].Score);
         Assert.NotNull(tied.Receipt);
+        Assert.NotNull(tied.Committed);
         Assert.All(tied.Receipt!.Awards, award => Assert.Equal("one", award.RecipientId));
     }
 

@@ -1,7 +1,9 @@
 # UX-3 - Core comprehension
 
-**Status:** implementation and local verification complete; stopped for designer
-review. No commit, push, deployment or gameplay change is part of this slice.
+**Status:** implementation and local verification complete on
+`ux-3-core-comprehension` / PR #27, with locally verified follow-up remediation
+on PR #29 recorded below. No deployment or gameplay change is part of this
+slice.
 
 ## Open questions
 
@@ -165,14 +167,14 @@ need a second catalog fetch.
 | Check | Result |
 |---|---|
 | UX-3 server pacing/projection selection | 37/37 passed |
-| Full server suite | 775/775 passed |
-| Web suite | 79 passed, 9 expected skips, 0 failed |
+| Full server suite | 780/780 passed after final review remediation |
+| Web suite | 86 passed, 9 expected skips, 0 failed after final review remediation |
 | Vue production build | Passed |
 | Narration compatibility fingerprints | Passed; all five hashes unchanged |
 | `git diff --check` | Passed |
 | Same-machine parity, clean isolated `HEAD` vs UX-3 | Byte-identical `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` |
 | Published parity | Same `7048...CB98`; passed |
-| SQL Server 2022 suite | Environment-blocked: `AFK_SQL_INTEGRATION_CONNECTION` is unset and ports 1433/14333 have no local server. 12 setup-independent tests ran; 53 DB tests stopped before test code. |
+| SQL Server 2022 suite | PR #27 CI job passed 65/65. Local rerun was environment-blocked because `AFK_SQL_INTEGRATION_CONNECTION` was unset and no local SQL listener was available. |
 
 Narration fingerprint values were unchanged because UX-3 did not edit authored
 text:
@@ -255,10 +257,85 @@ Integrated-browser verification was run at 360, 390 and 1440 CSS widths:
 |---|---|---|---|
 | ![Extracted](screenshots/ux3/raid-result-extracted.png) | ![Knocked out](screenshots/ux3/raid-result-knocked-out.png) | ![Nothing secured](screenshots/ux3/raid-result-nothing-secured.png) | ![Missing optional](screenshots/ux3/raid-result-missing-optional.png) |
 
+## PR #27 review remediation
+
+The first Copilot review found ten open threads. All ten are addressed:
+
+1. Handler receipts are cleared at sign-out, account change and gameplay-access
+   revocation; stale async action writes are guarded by request/session sequence.
+2. Exhausted recent filler candidates now produce no filler instead of falling
+   back to a repeated line.
+3. Raid-result copy describes extra items as secured in the raid, not
+   incorrectly transferred to the Stash.
+4. `creditsDelta` uses the full balance change across weapon liquidation and
+   Stash overflow settlement.
+5. Robot-cargo consolidation preserves the robot outcome and uses cargo wording
+   rather than calling the row a search.
+6. The verifier rejects compound/pathspec/`-a` commit forms and requires exact
+   staging (`c85abf4`).
+7. The verifier includes deleted files when selecting application checks and
+   skips deleted customization content reads (`c85abf4`).
+8. Applied Spend/Save receipts use applied copy rather than pending copy.
+9. Existing Hidden Pocket designation/clear controls are restored in Gear.
+10. Mobile Diary remains a bounded scroller so unread and jump-to-newest continue
+    to use the component's scroll state.
+11. Shared Search/Encounter projections, completed threads and encounter factors
+    now expose only the requesting owner’s cargo/factors; shared robot merges
+    use the owner’s highest-value private award as display primary.
+12. Runtime verification, live startup, comms, Pocket, duty, Ready Up and
+    account-action 401s clear expired state without clearing a replacement
+    session.
+13. The internal simulation projection keeps its frozen authoritative
+    `Text`/`FactsText` and serialized shape. Owner-safe copies are produced only
+    at player-response boundaries for handler/session projections, raid reads,
+    full/technical journals and paged Comms snapshots/entries.
+
+Focused remediation evidence:
+
+- Server presentation/pacing/survival selection: 48/48 passed.
+- Frozen narrator, parity fixtures, presentation, pacing and simulation
+  selection: 149/149 passed after moving sanitization to transport copies.
+- Identity, hosting-guard and private-journal selection: 65/65 passed.
+- Owner-private raid projection selection: 4/4 passed.
+- Web suite: 86 passed, 9 expected skips.
+- Verifier tests: 8/8 passed.
+- Vue production build passed.
+
+### PR #29 follow-up
+
+The follow-up review found three journal/privacy findings, all addressed
+locally:
+
+1. Owner-safe compact journal text is now projected separately from sanitized
+   `FactsText`, so an `ItemAllocated` primary retains the committed robot/search
+   outcome and its Raider aside instead of becoming a generic search-complete
+   line.
+2. New private-journal payloads carry hidden, structured owner allocations.
+   SQL persistence writes a versioned payload and continues to read legacy
+   direct-entry payloads. Missing technical-raider groups fall back to the
+   durable owner-private allocation rows; unknown legacy cargo is described as
+   unavailable instead of falsely reporting no cargo.
+3. Normal Comms pages sanitize only their requested entries at the transport
+   boundary. They no longer read or deserialize the full retained journal and
+   only construct a Handler snapshot when a cursor reset requires it.
+   Ownership-metadata-only updates retain the existing journal sequence.
+
+Focused evidence:
+
+- Parity plus review regression selection: **17/17 passed**, including all 12
+  frozen 8-hour outcome fixtures.
+- Existing shared-owner/private-journal selection: **5/5 passed**.
+- `node tools\copilot\verify-change-set.mjs` passed its full changed-set server
+  tests and staged/unstaged whitespace gates.
+- Public journal JSON contains no ownership metadata.
+
+This follow-up changes neither gameplay nor rules version, narration hashes,
+presentation cadence, SQL schema or settlement. No commit, push, thread
+resolution or deployment occurred.
+
 ## Stop assessment
 
-No gameplay-rule, new-state or parity stop condition was encountered. The only
-unverified requested check is the SQL Server suite because this environment has
-no configured/reachable disposable SQL Server; the application/server/web code
-and in-memory replay/parity paths pass. This slice remains intentionally
-uncommitted and unpushed for designer review.
+No gameplay-rule, new-state or parity stop condition was encountered. PR #27 CI
+verified the SQL suite. The original local SQL rerun lacked a configured local
+listener, but GitHub's disposable SQL Server run passed. The slice is committed
+and pushed for designer review; no deployment occurred.

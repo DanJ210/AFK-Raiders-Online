@@ -288,7 +288,9 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(request, raids, raids.GetHandlerProjection));
+            var projection = ExecuteForIdentity(
+                request, raids, raids.GetHandlerProjection);
+            return Results.Ok(RaidCoordinator.ProjectHandlerForTransport(projection));
         }
         catch (RaidAccessException)
         {
@@ -301,10 +303,12 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(
+            var response = ExecuteForIdentity(
                 request,
                 raids,
-                token => raids.GetHandlerComms(token, sinceSequence, limit ?? 200)));
+                token => raids.GetHandlerComms(
+                    token, sinceSequence, limit ?? 200));
+            return Results.Ok(RaidCoordinator.ProjectCommsForTransport(response));
         }
         catch (RaidAccessException)
         {
@@ -317,7 +321,12 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.SetDuty(token, request.Enabled)));
+            var projection = ExecuteForIdentity(
+                httpRequest,
+                raids,
+                token => raids.SetDuty(token, request.Enabled));
+            return Results.Ok(
+                RaidCoordinator.ProjectHandlerForTransport(projection));
         }
         catch (RaidAccessException)
         {
@@ -330,7 +339,12 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(httpRequest, raids, token => raids.ReadyUp(token, request)));
+            var projection = ExecuteForIdentity(
+                httpRequest,
+                raids,
+                token => raids.ReadyUp(token, request));
+            return Results.Ok(
+                RaidCoordinator.ProjectHandlerForTransport(projection));
         }
         catch (RaidAccessException)
         {

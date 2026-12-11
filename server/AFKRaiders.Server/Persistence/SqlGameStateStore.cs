@@ -1696,9 +1696,24 @@ internal sealed class SqlGameStateStore :
                     RememberCommitted(lookupKey, committed);
                 }
             }
-            if (committed is not null
-                && committed with { Sequence = entry.Sequence } == entry)
-                return false;
+            if (committed is not null)
+            {
+                var committedWithoutOwnership = committed with
+                {
+                    Sequence = entry.Sequence,
+                    OwnerAllocations = null
+                };
+                var entryWithoutOwnership = entry with { OwnerAllocations = null };
+                if (committedWithoutOwnership == entryWithoutOwnership)
+                {
+                    if ((committed.OwnerAllocations ?? [])
+                        .SequenceEqual(entry.OwnerAllocations ?? []))
+                        return false;
+                    return staging.UpsertCommitted(
+                        raiderId,
+                        entry with { Sequence = committed.Sequence });
+                }
+            }
             return staging.Upsert(raiderId, entry);
         }
 
@@ -1844,24 +1859,11 @@ internal sealed class SqlGameStateStore :
             return merged;
         }
 
-        private static byte[] Serialize(HandlerJournalEntryView entry)
-        {
-            var json = JsonSerializer.SerializeToUtf8Bytes(entry);
-            using var output = new MemoryStream();
-            using (var compressor = new BrotliStream(
-                       output, CompressionLevel.Fastest, leaveOpen: true))
-                compressor.Write(json);
-            return output.ToArray();
-        }
+        private static byte[] Serialize(HandlerJournalEntryView entry) =>
+            PrivateEventJournalPayload.Serialize(entry);
 
-        private static HandlerJournalEntryView Deserialize(byte[] payload)
-        {
-            using var input = new MemoryStream(payload);
-            using var decompressor = new BrotliStream(input, CompressionMode.Decompress);
-            return JsonSerializer.Deserialize<HandlerJournalEntryView>(decompressor)
-                ?? throw new InvalidOperationException(
-                    "A durable private event payload is unreadable.");
-        }
+        private static HandlerJournalEntryView Deserialize(byte[] payload) =>
+            PrivateEventJournalPayload.Deserialize(payload);
     }
 
     private sealed record BalanceSnapshot(
@@ -1904,6 +1906,50 @@ internal sealed class SqlGameStateStore :
 
     private sealed class SqlCommittedFaultException(Exception innerException)
         : Exception("SQL committed before the persistence phase failed.", innerException);
+}
+
+internal static class PrivateEventJournalPayload
+{
+    public static byte[] Serialize(HandlerJournalEntryView entry)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            Version = 1,
+            Entry = entry,
+            entry.OwnerAllocations
+        });
+        using var output = new MemoryStream();
+        using (var compressor = new BrotliStream(
+                   output, CompressionLevel.Fastest, leaveOpen: true))
+            compressor.Write(json);
+        return output.ToArray();
+    }
+
+    public static HandlerJournalEntryView Deserialize(byte[] payload)
+    {
+        using var input = new MemoryStream(payload);
+        using var decompressor = new BrotliStream(input, CompressionMode.Decompress);
+        using var document = JsonDocument.Parse(decompressor);
+        if (!document.RootElement.TryGetProperty("Entry", out var entryJson))
+        {
+            return document.RootElement.Deserialize<HandlerJournalEntryView>()
+                ?? throw new InvalidOperationException(
+                    "A durable private event payload is unreadable.");
+        }
+        var entry = entryJson.Deserialize<HandlerJournalEntryView>()
+            ?? throw new InvalidOperationException(
+                "A durable private event payload is unreadable.");
+        if (!document.RootElement.TryGetProperty(
+                "OwnerAllocations", out var allocationsJson) ||
+            allocationsJson.ValueKind is JsonValueKind.Null)
+        {
+            return entry;
+        }
+        var allocations = allocationsJson.Deserialize<OwnedJournalAllocation[]>();
+        return allocations is null
+            ? entry
+            : entry with { OwnerAllocations = allocations };
+    }
 }
 
 file static class DictionaryExtensions
