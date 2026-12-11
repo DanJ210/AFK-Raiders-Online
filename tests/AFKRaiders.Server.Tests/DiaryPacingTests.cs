@@ -861,6 +861,59 @@ public sealed class DiaryPacingTests
         }
     }
 
+    [Theory]
+    [InlineData("Hub")]
+    [InlineData("Gate")]
+    public void LongLivedHomeQuietPoolsContinueBeyondRecencyWindow(string phaseName)
+    {
+        var phase = Enum.Parse<QuietPhase>(phaseName);
+        var pacing = new DiaryPacingState(
+            $"quiet-long-lived-{phase}",
+            new DiaryPacingOptions(
+                HomeSilenceCapSeconds: 60,
+                FillerMinimumGapSeconds: 60,
+                FillerMaximumGapSeconds: 60));
+        pacing.TouchJournal(Start);
+        var thread = new ActivityThreadView(
+            $"hub:{phase}", "Hub:Wait", "Desperanza", "Desperanza", "Active",
+            Start, Start.AddHours(2), 7_200, "I am home.", []);
+        var quiet = new List<QuietCapEntry>();
+        for (var minute = 0; minute <= 50; minute++)
+        {
+            var entry = pacing.MaybeQuietCap(
+                Start.AddMinutes(minute),
+                thread,
+                303,
+                atHome: true,
+                context: new QuietLineContext(phase));
+            if (entry is not null)
+                quiet.Add(entry);
+        }
+
+        var poolId = phase == QuietPhase.Hub
+            ? "quiet.hub.general"
+            : "quiet.gate";
+        var pool = NarrationContent.Default.Pool(poolId);
+        Assert.True(pool.Count > 30, $"{poolId} must exceed the 30-entry recency window.");
+        Assert.True(quiet.Count > 30);
+        for (var index = 0; index < quiet.Count; index++)
+        {
+            var lineIndex = Array.IndexOf(pool.ToArray(), quiet[index].Aside);
+            Assert.InRange(lineIndex, 0, pool.Count - 1);
+            if (index > 0)
+                Assert.DoesNotContain(
+                    quiet[index].Aside,
+                    quiet.Skip(Math.Max(0, index - 30)).Take(Math.Min(30, index))
+                        .Select(entry => entry.Aside));
+            if (index >= 5)
+            {
+                var recentFamilies = quiet.Skip(index - 5).Take(5)
+                    .Select(entry => Array.IndexOf(pool.ToArray(), entry.Aside) / 2);
+                Assert.DoesNotContain(lineIndex / 2, recentFamilies);
+            }
+        }
+    }
+
     [Fact]
     public void Fix1DiarySamplesHitIdleAndActiveRhythmTargets()
     {

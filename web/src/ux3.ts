@@ -169,6 +169,30 @@ export function displayLocation(location: string): string {
     .replace(/\b\p{L}/gu, letter => letter.toUpperCase())
 }
 
+export type PresencePlayerView = {
+  playerId: string
+  location: string
+  activity: string
+}
+
+export function isPlayerTransit(activity: string): boolean {
+  return activity === 'Preparing' || activity === 'Traveling'
+}
+
+export function arePlayersCoPresent(
+  owner: PresencePlayerView,
+  candidate: PresencePlayerView,
+): boolean {
+  return candidate.playerId !== owner.playerId
+    && candidate.location === owner.location
+    && !isPlayerTransit(owner.activity)
+    && !isPlayerTransit(candidate.activity)
+    && owner.activity !== 'Extracted'
+    && owner.activity !== 'KnockedOut'
+    && candidate.activity !== 'Extracted'
+    && candidate.activity !== 'KnockedOut'
+}
+
 export function diaryMark(display: DiaryDisplayView | undefined): {
   icon: string
   label: string

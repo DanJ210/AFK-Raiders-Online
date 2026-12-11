@@ -32,7 +32,7 @@ import type {
   NowView,
   RaidResultView,
 } from './ux3'
-import { callsign, displayLocation } from './ux3'
+import { arePlayersCoPresent, callsign, displayLocation } from './ux3'
 
 type PlayerView = {
   playerId: string; displayName: string; primaryTrait: string; location: string
@@ -349,14 +349,10 @@ const activeFieldSupplies = computed(() => projection.value?.myFieldSupplies ?? 
 const activeSupplyNames = computed(() => activeFieldSupplies.value
   .map(item => `${item.name} ${item.quantity}`)
   .join(' · '))
-const nearbyRaiders = computed(() => projection.value?.players
-  .filter(player =>
-    player.playerId !== session.value?.playerId
-    && player.location === me.value?.location
-    && player.activity !== 'Extracted'
-    && player.activity !== 'KnockedOut')
+const nearbyRaiders = computed(() => me.value && projection.value?.players
+  .filter(player => arePlayersCoPresent(me.value!, player))
   .map(player =>
-    `${callsign(player.displayName)} at ${displayLocation(player.location)}`) ?? [])
+    `${callsign(player.displayName)} at ${displayLocation(player.location)}`) || [])
 
 async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value

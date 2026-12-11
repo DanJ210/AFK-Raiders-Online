@@ -53,18 +53,20 @@ Last updated: 2026-12-11
   2026-12-11. Investigation reproduced the
   live admission blocker; implementation was limited to recovery/presentation
   work that preserves gameplay. No commit, push, migration, deployment or
-  service restart is authorized.
+  service restart is authorized. PR #31 review remediation is verified locally:
+  idle Hub/Gate pools exceed the 30-entry recency window, traveling Raiders no
+  longer count as co-present in server/AI/web projections, and FIX-1's public
+  reports use synthetic evidence instead of account-linked state.
 - **Bounded scope:** keep the Raider out of an unexplained gate wait, replace
   Now-paraphrase quiet filler, restore truthful Hub/shared presence, make the
   Now strip phase/progress/time-aware, and display existing combat rounds over
   server time. Combat HP/round rules and admission outcomes remain frozen.
-- **Live evidence:** the production `raider-one` state was read-only and is home
-  with `DutyEnabled=true` and `HomeAvailableAt=2026-12-10T04:29:04Z`, but
-  `PreparationStartedVisit=124`, `PreparationCompletedVisit=123` and an empty
-  persisted errand queue. The one completed recovery and first sale stop never
-  reached the plan's repair/purchase/stage/ready stops. Because the normal
-  preparation repair path only acts when errands already exist, admission
-  remains blocked after restart.
+- **Reproduction:** a synthetic durable state has a started home visit whose
+  completion marker lags one visit and whose persisted errand queue is empty.
+  The reproduction leaves repair, purchase, staging and readiness stops absent.
+  Because the normal preparation repair path only acts when errands already
+  exist, admission remains blocked after restart. Account-linked production
+  evidence is retained only in a private incident record.
 - **Frozen:** all gameplay/rules, ownership, settlement, the one-active-world
   cap, admission cadence, trader stock, Temptrest, once-per-raid wear, no
   PvP/theft, rules version `desperanza-bal-4-arm3-econ3b-v1` and byte-identical
@@ -77,9 +79,9 @@ Last updated: 2026-12-11
   parity contract. Scheduler resilience and warning-only watchdog work do not
   force admission or mutate an economy plan.
 - **Implemented:** warning-only 30-minute watchdog; clock retry after tick
-  failure; durable quiet-pacing recency and 6-10 minute cadence; 56 Hub/Gate
-  lines plus in-raid/recovery pools; actual Hub and same-location callsigns;
-  moving Now progress/elapsed time and committed encounter bars.
+  failure; durable quiet-pacing recency and 6-10 minute cadence; 96 Hub/Gate
+  lines plus in-raid/recovery pools; actual Hub and stationary same-location
+  callsigns; moving Now progress/elapsed time and committed encounter bars.
 - **Verification (2026-12-11):** server **792/792** in **19m03s** (flagged
   over ten minutes); web **86 passed, 9 expected skips** plus production
   build; changed-set verifier passed. Before/after parity reports are
@@ -87,7 +89,11 @@ Last updated: 2026-12-11
   `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`;
   narration compatibility fingerprints are unchanged. SQL integration was
   discovered at 65 tests but not executed because no SQL listener/connection
-  or Docker daemon was available.
+  or Docker daemon was available. Review remediation focused server tests passed
+  **51/51** for pacing/projection and **88/88** for narration/prompt coverage;
+  the focused web guard passed **10/10**. The changed-set verifier then passed
+  unstaged/staged whitespace, the full applicable server suite and the web
+  production build.
 - **Invariant review:** final verdict **CONDITIONAL**, with no code or invariant
   blocker after remediation. The only remaining condition is designer approval
   for the live orphan's GAMEPLAY recovery choice. No Production row was changed.
@@ -854,7 +860,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **UX-3 core comprehension implemented on PR #27 and review remediation verified (2026-12-10).** Loot/outcome Diary routing, pinned bar, Now, in-raid loadout, Handler receipts, Diary categories and inline results are complete. Server 775/775, focused UX-3 48/48, web 81 plus 9 expected skips/build, verifier 8/8 and byte-identical clean-HEAD parity at `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` passed; PR CI SQL passed 65/65. |
-| Active implementation | **None — FIX-1 locally verified and UI-AUDIT-1 review remediation merged (2026-12-11).** FIX-1 reproduced and documented the live orphan; its gameplay-affecting recovery choice remains stopped for approval. Warning-only watchdog, scheduler resilience and presentation-only quiet/Hub/Now/encounter work passed server, web, parity and verifier checks. UI-AUDIT-1 is a documents-only slice with 54 captures, corrected retained/missing classifications and explicit FIX-1 sequencing. UI-FIX proposals remain unauthorized; gameplay, rules version, narration fingerprints and SQL schema remain frozen. No deployment, service restart or runtime edit occurred. |
+| Active implementation | **None — FIX-1 PR #31 review remediation verified locally (2026-12-11).** Long-lived Hub/Gate quiet pools now exceed the previous-30 window without weakening recency/family rules, transit is excluded from same-location and AI-prompt presence on server and web, and account-linked FIX-1 evidence is redacted to a synthetic reproduction. Focused tests and the changed-set verifier passed. The gameplay-affecting live orphan recovery remains stopped for approval. Frozen: gameplay, ownership, settlement, admission cadence, economy, rules version, narration compatibility fingerprints and SQL schema. No commit, push, deployment, service restart or Production runtime edit occurred. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |

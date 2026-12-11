@@ -3609,10 +3609,7 @@ public sealed class RaidCoordinator
             _ => $"I am moving through {location}."
         };
         var nearby = raid.Players
-            .Where(candidate =>
-                candidate.PlayerId != handler.PlayerId
-                && candidate.Location == player.Location
-                && candidate.Activity is not ("Extracted" or "KnockedOut"))
+            .Where(candidate => PlayerPresentation.IsCoPresent(player, candidate))
             .Select(candidate => CallsignFromDisplayName(candidate.DisplayName))
             .Distinct(StringComparer.Ordinal)
             .ToArray();

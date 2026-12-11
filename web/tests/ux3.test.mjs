@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
+  arePlayersCoPresent,
   callsign,
   diaryMark,
   diaryDisplayFor,
@@ -117,6 +118,26 @@ test('player copy rejects IDs, hidden modifiers, odds and technical labels', () 
   assert.equal(callsign('account:private@example.test'), 'Raider')
   assert.equal(callsign('Unsafe "bad\nname" Person'), 'Raider')
   assert.equal(callsign('Long "this is far too long to be a callsign" Name'), 'Raider')
+})
+
+test('nearby presence requires both Raiders to remain at a committed location', () => {
+  const stationary = {
+    playerId: 'stationary',
+    location: 'Entry Tunnel',
+    activity: 'Ready',
+  }
+  const traveling = {
+    playerId: 'traveling',
+    location: 'Entry Tunnel',
+    activity: 'Traveling',
+  }
+  assert.equal(arePlayersCoPresent(stationary, traveling), false)
+  assert.equal(arePlayersCoPresent(traveling, stationary), false)
+  assert.equal(arePlayersCoPresent(
+    stationary,
+    { ...traveling, activity: 'Searching' },
+  ), true)
+  assert.match(app, /arePlayersCoPresent\(me\.value!, player\)/)
 })
 
 test('raid result omits unavailable optional fields and keeps Records navigation', () => {

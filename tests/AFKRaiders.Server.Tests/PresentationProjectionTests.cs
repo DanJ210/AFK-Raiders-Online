@@ -58,16 +58,46 @@ public sealed class PresentationProjectionTests
         var raid = coordinator.GetHandlerProjection(first.AccessToken);
         Assert.NotNull(raid.Raid);
         Assert.Equal(2, raid.Raid.Players.Count);
-        Assert.Contains("Wet Socks", raid.Now!.Sentence);
+        Assert.DoesNotContain("Wet Socks", raid.Now!.Sentence);
         Assert.DoesNotContain("Kowalski", raid.Now.Sentence);
+        clock.Now = Start.AddSeconds(90);
+        coordinator.AdvanceRaids();
+        var arrived = coordinator.GetHandlerProjection(first.AccessToken);
+        Assert.Contains("Wet Socks", arrived.Now!.Sentence);
         foreach (var line in new[]
         {
-            raid.Now.Sentence,
-            raid.Raid.Robot.Name,
-            raid.Raid.Players.Select(player => player.Location).Aggregate(
+            arrived.Now.Sentence,
+            arrived.Raid!.Robot.Name,
+            arrived.Raid.Players.Select(player => player.Location).Aggregate(
                 string.Empty, (left, right) => $"{left} {right}")
         })
             Assert.DoesNotMatch(@"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", line);
+    }
+
+    [Fact]
+    public void TransitExcludesCoPresenceAndCompanyForEitherProjectionSide()
+    {
+        var stationary = new PlayerView(
+            "stationary", "Desperanza Raider 001", "Cautious",
+            "Entry Tunnel", "Ready", null, null);
+        var traveling = stationary with
+        {
+            PlayerId = "traveling",
+            DisplayName = "Desperanza Raider 002",
+            Activity = "Traveling"
+        };
+
+        Assert.False(PlayerPresentation.IsCoPresent(stationary, traveling));
+        Assert.False(PlayerPresentation.IsCoPresent(traveling, stationary));
+
+        var simulation = new RaidSimulation("transit-presence", Start, 1);
+        simulation.AddRaider("stationary", "raider-one", Start);
+        simulation.Advance(Start.AddSeconds(RaidSimulation.AdmissionWindow.TotalSeconds));
+        simulation.AddAutonomousRaider(
+            "traveling", "raider-two", Start.AddSeconds(20));
+
+        Assert.Equal(0, simulation.OtherActiveRaidersAt("Entry Tunnel", "traveling"));
+        Assert.Equal(0, simulation.OtherActiveRaidersAt("Entry Tunnel", "stationary"));
     }
 
     [Fact]

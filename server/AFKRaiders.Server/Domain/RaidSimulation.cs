@@ -311,8 +311,19 @@ public sealed class RaidSimulation : ITransactionalAggregate
     public int ParticipantCount => raiders.Count;
     public string RobotName => robot.Name;
     // Prompt context only: counts other active Raiders sharing a location; never projected with identities.
-    internal int OtherActiveRaidersAt(string location, string playerId) => raiders.Count(r =>
-        r.PlayerId != playerId && r.Location == location && r.Activity is not ("Extracted" or "KnockedOut"));
+    internal int OtherActiveRaidersAt(string location, string playerId)
+    {
+        var owner = raiders.Single(raider => raider.PlayerId == playerId);
+        if (owner.Location != location ||
+            PlayerPresentation.IsTransitActivity(owner.Activity) ||
+            owner.Activity is "Extracted" or "KnockedOut")
+            return 0;
+        return raiders.Count(candidate =>
+            candidate.PlayerId != playerId &&
+            candidate.Location == location &&
+            !PlayerPresentation.IsTransitActivity(candidate.Activity) &&
+            candidate.Activity is not ("Extracted" or "KnockedOut"));
+    }
     internal bool HasRaider(string playerId) => raiders.Any(r => r.PlayerId == playerId);
     public int Revision { get; private set; } = 1;
     public bool Completed => departed && raiders.Count > 0 && raiders.All(raider => raider.Activity is "Extracted" or "KnockedOut");

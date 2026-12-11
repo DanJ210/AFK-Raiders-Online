@@ -214,10 +214,9 @@ public sealed class NarrationContentTests
             "quiet.hub.trader", "quiet.gate"
         }.SelectMany(content.Pool).ToArray();
         Assert.True(hubGate.Length >= 40);
-        foreach (var phasePool in new[]
-        {
-            "quiet.hub.general", "quiet.gate", "quiet.in-raid", "quiet.recovering"
-        })
+        Assert.True(content.Pool("quiet.hub.general").Count > 30);
+        Assert.True(content.Pool("quiet.gate").Count > 30);
+        foreach (var phasePool in new[] { "quiet.in-raid", "quiet.recovering" })
             Assert.InRange(content.Pool(phasePool).Count, 12, 36);
         foreach (var line in hubGate
             .Concat(content.Pool("quiet.in-raid"))

@@ -45,6 +45,17 @@ public sealed record RaidResultView(
 
 internal static class PlayerPresentation
 {
+    internal static bool IsTransitActivity(string activity) =>
+        activity is "Preparing" or "Traveling";
+
+    internal static bool IsCoPresent(PlayerView owner, PlayerView candidate) =>
+        candidate.PlayerId != owner.PlayerId &&
+        candidate.Location == owner.Location &&
+        !IsTransitActivity(owner.Activity) &&
+        !IsTransitActivity(candidate.Activity) &&
+        owner.Activity is not ("Extracted" or "KnockedOut") &&
+        candidate.Activity is not ("Extracted" or "KnockedOut");
+
     internal static string RaidPhase(PlayerView player, ActivityThreadView? thread) =>
         thread?.Kind switch
         {

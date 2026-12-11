@@ -20,35 +20,33 @@ coins, equipment or admission timing.
 
 ## Part A - stall diagnosis and watchdog
 
-### Live evidence
+### Synthetic reproduction
 
-The live Production health endpoint reported SQL Server persistence,
-`Gameplay__Mode=AllowList`, current rules and one active replica. Read-only SQL
-evidence was checked without changing any row.
+Account-linked production evidence is retained only in a private incident
+record. This public report uses a synthetic reproduction of the same
+server-state shape, without a callsign, account reference, exact private
+timestamp or owner-private journal history.
 
-For the callsign `Refund`:
+For a synthetic Raider:
 
 | Evidence | Value |
 |---|---|
 | Home state | `IsHome=true`, `DutyEnabled=true` |
-| Ready time | 2026-12-10 04:29 UTC (2026-12-09 11:29 PM ET) |
-| Home arrival / last admission | 04:19 / 03:58 UTC |
-| Home visit / preparation start / completion | 124 / 124 / 123 |
+| Readiness | Home stay completed |
+| Home visit / preparation start / completion | 4 / 4 / 3 |
 | Remaining persisted errands | empty |
-| Latest preparation receipts | recovery, then one of the planned sale chunks |
+| Latest preparation receipts | recovery, then one early sale |
 | Planned but absent receipts | remaining sale chunks, repair, supply purchase, staging, ready |
 | Active recovery row for this Raider | none |
 
-The private journal confirms the same symptom at the exact reported window:
+The synthetic timeline reproduces the visible symptom without exposing a
+player's journal:
 
-- The last pre-gap `QuietCap` occurred at 2026-12-10 23:28 UTC
-  (6:28 PM ET).
-- The next row occurred at 2026-12-11 06:38 UTC (1:38 AM ET), a 7h10m gap.
-- The latter was the first quiet row in a fresh in-memory pacing sequence after
-  the 1:35 AM ET revision start.
-- In the preceding hours, quiet rows had been emitted every 2m30s and only
-  paraphrased the stale `Now` sentence. No raid, loot or encounter entry was
-  committed because admission eligibility never passed.
+- A long quiet-journal gap follows the stalled preparation state.
+- The next quiet row begins a fresh in-memory pacing sequence after restart.
+- Before the gap, quiet rows paraphrase the stale `Now` sentence.
+- No raid, loot or encounter entry commits because admission eligibility never
+  passes.
 
 ### Reproduction and root cause
 
@@ -58,7 +56,7 @@ errands. `EligibleHandlers` then requires `PreparationCompletedVisit` to equal
 
 `PrepareUncompletedHomeVisits` kept calling the preparation path, but
 `PrepareForArrival` only schedules errands when `PreparationStartedVisit`
-differs from the current visit. For the live orphan:
+differs from the current visit. For the synthetic orphan:
 
 ```text
 started == home visit
@@ -69,19 +67,19 @@ pending errands == empty
 so every admission pulse did nothing. S6-5 restart recovery restored the same
 state, and the 30-second clock had nothing it could safely replay. This is why
 the wait survived restart and why the active world's other participants could
-continue while `Refund` remained at the gate.
+continue while the synthetic Raider remained at the gate.
 
 Every other admission gate was checked:
 
 | Gate | Result |
 |---|---|
 | Other Raider / batch | Not required; solo admission is established behavior. |
-| Duty and home stay | Duty was enabled; the ten-minute stay elapsed more than 18 hours before the screenshot. |
+| Duty and home stay | Duty was enabled; the ten-minute stay elapsed long before the synthetic check. |
 | Handler Signal / Ready Up | Automatic admission spends no Signal. Ready Up is optional and was not the blocker. |
 | Usable weapon | Admission never reached this check because preparation was incomplete. |
 | First-24h High readiness | Not applicable to the completed-eligibility failure; High fallback still uses Low/Medium. |
 | Condition / cooldown | No cooldown or Condition gate blocked a Low/Medium admission after ready. |
-| AllowList | The account was permitted and had previously admitted repeatedly. |
+| AllowList | A permitted synthetic account has normal prior admissions. |
 | Active-world / 300-second admission window / capacity | Real constraints, but a new solo world continued operating for the other Raider; they did not explain this state. |
 | S6-5 cursor | Cursor/page state controls delivery only. The durable state and admission marker had no replay gap. |
 | S6-4 recovery | No recovery row existed for this orphan. Restart restored the checkpointed home state unchanged. |
@@ -137,7 +135,8 @@ split into:
 - in-raid lull;
 - Recovering.
 
-Hub/Gate contain 56 original AFK lines. All lines are first-person, deadpan,
+Hub/Gate contain 96 original AFK lines. The unconditional Hub and Gate pools
+each exceed the 30-entry recency window. All lines are first-person, deadpan,
 25 words or fewer, and carry no banned system vocabulary. Every selection must
 be absent from the previous 30 visible asides; its family must be absent from
 the previous five families. The phase and state choose grounded pools where
@@ -156,21 +155,21 @@ the Diary to remain empty.
 00:00:00 | DutyEnabled | I start autonomous duty. Desperanza hands me a route and no useful supervision.
 00:00:00 | DutyPaused | I pause future duty. The current raid still expects a proper exit.
 00:02:30 | QuietCap | I let the Water Ration Desk measure my cup; my dignity is not part of the allowance.
-00:09:00 | QuietCap | I read one stocked counter label; the adjective is doing most of the work.
+00:09:00 | QuietCap | I count the lockers still holding their doors; the others have reconsidered employment.
 00:16:20 | QuietCap | I note Hydroponic Arguments has achieved peace with three leaves; I keep this out of the minutes.
-00:25:55 | QuietCap | I refuse Coupon Barons' premium confidence tier; the ordinary tier is smug enough.
-00:32:50 | QuietCap | I hear the stocked display hum with contractual optimism.
-00:40:15 | QuietCap | I notice Gear Weirdos has stock again; the shelf calls this a limited opportunity.
-00:48:00 | QuietCap | I adjust my collar; Desperanza mistakes this for confidence every time.
-00:56:25 | QuietCap | I call the Canteen cup warm enough to claim civic importance.
-01:05:30 | QuietCap | I count four exits and one decorative grate; the grate remains ambitious.
-01:12:45 | QuietCap | I inspect a wall cable; it appears more organized than the whole desk.
-01:19:20 | QuietCap | I see stock at the field counter; my wallet has begun a separate meeting.
-01:27:40 | QuietCap | I see a stocked shelf and keep my wallet outside the argument.
-01:34:05 | QuietCap | I inspect the stocked glass case; it looks prepared for a complaint.
-01:41:05 | QuietCap | I watch the trader rotate a sign; none of the prices become more charming.
-01:47:40 | QuietCap | I admire Hatch Authority arranging three forms into a warning; the commitment is sincere.
-01:56:40 | QuietCap | I check one boot for optimism; it has none, but the strap is holding.
+00:25:55 | QuietCap | I adjust my collar; Desperanza mistakes this for confidence every time.
+00:32:50 | QuietCap | I let a loose tile introduce itself; it has become locally important.
+00:40:15 | QuietCap | I move one empty cup out of the walkway; civic policy remains mostly theoretical.
+00:48:00 | QuietCap | I call the Canteen cup warm enough to claim civic importance.
+00:56:25 | QuietCap | I check the bulletin's date; the bulletin has chosen a broader historical frame.
+01:05:30 | QuietCap | I trust the Tube Routes map with recreational caution; it still promises shortcuts.
+01:12:45 | QuietCap | I return a borrowed wrench to the bench; the wrench looks personally relieved.
+01:19:20 | QuietCap | I hear a cot complain once; the mattress refuses a formal hearing.
+01:27:40 | QuietCap | I inspect a chalk arrow on the floor; its destination remains aspirational.
+01:34:05 | QuietCap | I count four exits and one decorative grate; the grate remains ambitious.
+01:41:05 | QuietCap | I inspect a wall cable; it appears more organized than the whole desk.
+01:47:40 | QuietCap | I test the drinking fountain; it produces a statement about pressure.
+01:56:40 | QuietCap | I see stock at the field counter; my wallet has begun a separate meeting.
 ```
 
 Idle result: **18 entries / 2h = 9.0 entries/hour**. Exact quiet-line repeats in
@@ -181,7 +180,7 @@ the previous 30: **0%**. Quiet-family repeat in the previous five: **0%**.
 ```text
 00:00:00 | DutyEnabled | I start autonomous duty. Desperanza hands me a route and no useful supervision.
 00:02:30 | QuietCap | I let the Water Ration Desk measure my cup; my dignity is not part of the allowance.
-00:09:00 | QuietCap | I read one stocked counter label; the adjective is doing most of the work.
+00:09:00 | QuietCap | I count the lockers still holding their doors; the others have reconsidered employment.
 00:10:00 | RaidAdmission | I join another raid. Desperanza stamps me away with suspicious speed.
 Raider:
 00:11:10 | SearchCompleted | I start a search at Market; I finish the search at Market; Left Boot and Shattered Collector Plate change pockets.
@@ -208,7 +207,7 @@ Raider: I'm inspecting empty fittings; even my greed needs directions.
 Raider: I leave while the next crate is still only a possibility.
 00:27:30 | ReturnedHome | I make Desperanza again.
 Raider: I return to Desperanza; it asks no questions about the happier version.
-00:34:00 | QuietCap | I adjust my collar; Desperanza mistakes this for confidence every time.
+00:34:00 | QuietCap | I inspect a chalk arrow on the floor; its destination remains aspirational.
 00:37:30 | RaidAdmission | I join another raid. Desperanza stamps me away with suspicious speed.
 Raider:
 00:38:05 | Travel | I leave Entry Tunnel for Market.
@@ -279,7 +278,7 @@ exposing account data or another Raider's inventory.
 - current-activity progress, never odds;
 - elapsed time (`for 3 min`);
 - display names through explicit location/robot mapping;
-- actual same-location or Hub callsigns.
+- actual same-location or Hub callsigns, excluding Raiders still in transit.
 
 The web regression guard now fails any rendered player line containing a lowercase raw-ID
 pattern such as `desperanza_gate`. The test fixture also verifies
@@ -339,6 +338,7 @@ needed. There is **no Part E GAMEPLAY proposal** because HP rounds already exist
 | Browser | 390 px component captures checked for all five requested states. Shared Hub Now was also observed in an integrated local session as a callsign-only `Wet Socks` presence; a second independent browser context could not be retained by the available browser tool. Server-side two-Raider projection coverage passed. |
 | Changed-set verifier | PASS: 80 changed files considered; unstaged whitespace, staged whitespace, server tests and web production build passed. |
 | `git diff --check` | Passed through both verifier whitespace checks. |
+| Review remediation | Hub/Gate idle pools exceed the 30-line window; server, AI prompt and web co-presence exclude transit; public evidence is synthetic. Focused server **51/51** plus narration/prompt **88/88**, web **10/10**, and the full changed-set verifier passed. |
 
 ## Invariant review
 
@@ -353,7 +353,7 @@ limitations.
 
 ## Limitations / next action
 
-The live Refund orphan cannot be repaired under FIX-1's frozen-outcome contract.
+The existing live orphan cannot be repaired under FIX-1's frozen-outcome contract.
 Choose and approve one of the three GAMEPLAY recovery options above, then add a
 one-time, account-scoped, source-ID-deduplicated recovery transaction with SQL
 crash tests before any deployment. The presentation/watchdog/scheduler work is
