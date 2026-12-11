@@ -7,10 +7,16 @@ import { clearLiveWarning, stopOwnedConnection } from '../src/liveConnection.ts'
 const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
 const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-const names = ['isRecord', 'csrfToken', 'request', 'applySessionState', 'refreshSession', 'refreshProjection', 'restoreHandler']
+const names = ['isRecord', 'isUnauthorized', 'csrfToken', 'request', 'applySessionState', 'refreshSession', 'refreshProjection', 'restoreHandler']
 const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
   && names.includes(node.name?.text)).map(node => node.getText(source)).join('\n')
 const compiled = ts.transpileModule(functions, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText
+const reviewCleanupFunctions = source.statements.filter(node => ts.isFunctionDeclaration(node)
+  && ['endSession', 'designatePocket', 'isUnauthorized'].includes(node.name?.text))
+  .map(node => node.getText(source)).join('\n')
+const reviewCleanupCompiled = ts.transpileModule(reviewCleanupFunctions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
 
@@ -224,7 +230,7 @@ test('expired session during gameplay revalidation is cleared', async () => {
 })
 
 const realNames = [
-  'isRecord', 'assertCurrentProjection', 'verifyServerVersion', 'verifyGameplayRuntime',
+  'isRecord', 'isUnauthorized', 'assertCurrentProjection', 'verifyServerVersion', 'verifyGameplayRuntime',
   'csrfToken', 'request', 'acceptProjection', 'applySessionState', 'refreshSession',
   'refreshProjection', 'restoreHandler', 'connectLive', 'clearSession',
 ]
@@ -256,7 +262,7 @@ function realHarness() {
   const actionReceipts = { value: {} }
   const now = { value: 0 }, calls = [], connections = []
   let state = identity('Off', false), mode = 'Off', handlerStatus = 200
-  let csrfResponse = null, handlerResponse = null, startResponse = null
+  let csrfResponse = null, handlerResponse = null, startResponse = null, runtimeStatus = 200
   const fetch = async path => {
     calls.push(path)
     if (path === '/health') return Response.json({
@@ -265,7 +271,9 @@ function realHarness() {
     })
     if (path === '/api/auth/session') return Response.json(state)
     if (path === '/api/auth/csrf') return csrfResponse ? csrfResponse() : Response.json({ token: 'csrf' })
-    if (path === '/api/dev/status') return Response.json({ rulesVersion })
+    if (path === '/api/dev/status') return runtimeStatus === 200
+      ? Response.json({ rulesVersion })
+      : Response.json({ error: 'Expired' }, { status: runtimeStatus })
     if (path === '/api/dev/handler') {
       if (handlerResponse) return handlerResponse()
       return handlerStatus === 200 ? Response.json(enabledIdentity().projection)
@@ -303,6 +311,7 @@ function realHarness() {
       liveRaidId = null, liveGeneration = 0, gameplayEpoch = 0, readyUpIntent = null, serverOffset = 0;
      const fetchItemCatalogs = async () => {};
       const syncActionReceipts = () => {};
+      const journalSyncState = { value: 'idle' };
      const mergeJournal = (_, entries) => entries;
      ${realCompiled}
      return { restoreHandler, refreshProjection, refreshSession, connectLive, request };`,
@@ -324,6 +333,7 @@ function realHarness() {
     setCsrfResponse(value) { csrfResponse = value },
     setHandlerResponse(value) { handlerResponse = value },
     setStartResponse(value) { startResponse = value },
+    setRuntimeStatus(value) { runtimeStatus = value },
   }
 }
 
@@ -370,6 +380,32 @@ test('an authenticated Raider at home shows polling instead of an artificial off
   assert.equal(h.connections.length, 0)
 })
 
+test('runtime verification 401 clears the newly accepted private session', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setRuntimeStatus(401)
+  h.setState(identity('Everyone', true))
+  await h.restoreHandler()
+  await flush()
+  assert.equal(h.session.value, null)
+  assert.equal(h.gameplayEnabled.value, false)
+  assert.equal(h.handlerProjection.value, null)
+  assert.deepEqual(h.actionReceipts.value, {})
+})
+
+test('live startup 401 clears the current session', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  h.setStartResponse(() => {
+    throw Object.assign(new Error('401 Unauthorized'), { status: 401 })
+  })
+  await h.restoreHandler()
+  await flush()
+  assert.equal(h.session.value, null)
+  assert.equal(h.gameplayEnabled.value, false)
+})
+
 test('a successful in-flight projection cannot return after revocation and regrant', async () => {
   const h = realHarness()
   h.setMode('Everyone')
@@ -390,6 +426,55 @@ test('a successful in-flight projection cannot return after revocation and regra
   await assert.rejects(old, /Gameplay access changed/)
   assert.equal(h.gameplayEnabled.value, true)
 })
+
+test('a delayed 401 cannot clear a regranted session', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.restoreHandler()
+  await flush()
+  let release
+  h.setHandlerResponse(() => new Promise(resolve => { release = resolve }))
+  const old = h.refreshProjection()
+  h.setState(identity('AllowList', false))
+  h.setMode('AllowList')
+  await h.refreshSession(h.session.value)
+  h.setHandlerResponse(null)
+  h.setMode('Everyone')
+  h.setState(enabledIdentity())
+  await h.refreshSession(h.session.value)
+  release(Response.json({ error: 'Expired' }, { status: 401 }))
+  await old
+  await flush()
+  assert.equal(h.gameplayEnabled.value, true)
+  assert.ok(h.session.value)
+})
+
+for (const path of ['/api/dev/handler/support/action', '/api/auth/sessions/revoke-all']) {
+  test(`stale CSRF cannot dispatch ${path} after a session replacement`, async () => {
+    const h = realHarness()
+    h.setMode('Everyone')
+    h.setState(identity('Everyone', true))
+    await h.restoreHandler()
+    await flush()
+    let release
+    h.setCsrfResponse(() => new Promise(resolve => { release = resolve }))
+    const pending = h.request(path, h.session.value, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+    await flush()
+    h.setState(identity('AllowList', false))
+    h.setMode('AllowList')
+    await h.refreshSession(h.session.value)
+    h.setState(identity('Everyone', true))
+    h.setMode('Everyone')
+    await h.refreshSession(h.session.value)
+    release(Response.json({ token: 'stale-csrf' }))
+    await assert.rejects(pending, /before the request was sent/)
+    assert.equal(h.calls.includes(path), false)
+  })
+}
 
 test('a stale CSRF response cannot start a second connection after revocation and regrant', async () => {
   const h = realHarness()
@@ -449,4 +534,71 @@ test('gameplay access revocation clears Handler receipts from the released sessi
   h.setMode('AllowList')
   await h.refreshSession(h.session.value)
   assert.deepEqual(h.actionReceipts.value, {})
+})
+
+test('account actions and Pocket designation clear a locally expired session', async () => {
+  const unauthorized = Object.assign(new Error('Request failed (401)'), { status: 401 })
+  let cleared = 0
+  const cleanup = new Function(
+    'session', 'authState', 'request', 'clearSession', 'window', 'error',
+    `let gameplayEpoch = 0;\n${reviewCleanupCompiled}\nreturn { endSession, designatePocket };`,
+  )(
+    { value: { sessionKey: 'expired', slot: 'raider-one' } },
+    { value: 'authenticated' },
+    async () => { throw unauthorized },
+    () => { cleared++ },
+    { confirm: () => true },
+    { value: '' },
+  )
+  await cleanup.endSession('signout')
+  assert.equal(cleared, 1)
+
+  const session = { value: { sessionKey: 'expired', slot: 'raider-one' } }
+  const pocketActionPending = { value: false }
+  const pocketFeedback = { value: '' }
+  const pocketCleanup = new Function(
+    'session', 'pocketActionPending', 'pocketFeedback', 'request', 'refreshProjection',
+    'clearSession', 'gameplayAccessEnabled', 'crypto',
+    `let pocketActionSequence = 0;\n${reviewCleanupCompiled}\nreturn designatePocket;`,
+  )(
+    session,
+    pocketActionPending,
+    pocketFeedback,
+    async () => { throw unauthorized },
+    async () => {},
+    () => {
+      cleared++
+      session.value = null
+      pocketActionPending.value = false
+      pocketFeedback.value = ''
+    },
+    { value: true },
+    { randomUUID: () => 'pocket-uuid' },
+  )
+  await pocketCleanup('item-one')
+  assert.equal(cleared, 2)
+  assert.equal(session.value, null)
+  assert.equal(pocketActionPending.value, false)
+  assert.equal(pocketFeedback.value, '')
+
+  const replacementSession = { value: null }
+  let rejectAccountAction
+  let staleCleared = 0
+  const staleAccountAction = new Function(
+    'session', 'authState', 'request', 'clearSession', 'window', 'error',
+    `let gameplayEpoch = 0;\n${reviewCleanupCompiled}\nreturn endSession;`,
+  )(
+    replacementSession,
+    { value: 'anonymous' },
+    () => new Promise((_, reject) => { rejectAccountAction = reject }),
+    () => { staleCleared++ },
+    { confirm: () => true },
+    { value: '' },
+  )
+  const pendingAccountAction = staleAccountAction('signout')
+  replacementSession.value = { sessionKey: 'replacement', slot: 'raider-one' }
+  rejectAccountAction(unauthorized)
+  await pendingAccountAction
+  assert.equal(staleCleared, 0)
+  assert.equal(replacementSession.value.sessionKey, 'replacement')
 })

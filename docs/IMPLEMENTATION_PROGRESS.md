@@ -69,21 +69,28 @@ Last updated: 2026-12-10
   standalone `Arrived` rows. Filler fell 178 to 59/day with zero repeats in the
   previous 50 and zero back-to-back filler; search outcomes rose 6 to 58 and
   encounter outcomes 0 to 49. Full server evidence passed **775/775**; the
-  final presentation-routing recheck passed **47/47**. Web passed **79** with
-  9 expected skips plus production build. After PR review remediation, the
-  focused server selection passed 47/47, web passed 80 with 9 expected skips
-  and verifier tests passed 8/8. PR #27 CI SQL passed 65/65. Clean `HEAD` and UX-3 parity reports
+  final presentation-routing recheck passed **48/48**. Web passed **79** with
+  9 expected skips plus production build. After final PR review remediation,
+  the full server suite passed **780/780**, web passed **86** with 9 expected
+  skips and verifier tests passed 8/8. PR #27 CI SQL passed 65/65. Clean `HEAD` and UX-3 parity reports
   are byte-identical at
   `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
   Narration fingerprints are unchanged. Browser checks at 360/390 px had no
   overflow, sub-44 px targets or forbidden player-DOM terms. `git diff --check`
   passed. The local SQL rerun remains environment-blocked because no
   `AFK_SQL_INTEGRATION_CONNECTION` or local listener is available.
-- **PR remediation:** ten open Copilot review threads were addressed: receipt
+- **PR remediation:** the ten original Copilot review threads were addressed: receipt
   session isolation/stale-write guards, exhausted filler reuse, settlement
   highlight/delta truth, robot-cargo consolidation, Pocket restoration,
   mobile Diary scrolling, verifier commit-form parsing and deleted-file
-  validation. The latter two were already fixed in merged `c85abf4`.
+  validation. Final invariant follow-up also owner-filtered Search/Encounter
+  cargo, factors and completed threads, and closed runtime/live-start 401
+  cleanup races. The final frozen-contract correction keeps internal
+  simulation/narration projections byte-identical and applies owner filtering
+  only to outward handler, session, raid, journal and paged-Comms copies. The
+  focused frozen/pacing/simulation selection now passes **149/149**, with
+  identity/hosting/private-journal coverage passing **65/65**. The latter two
+  verifier findings were already fixed in merged `c85abf4`.
 - **Next action:** rerun PR #27 checks after pushing review remediation, resolve
   the ten threads, and designer reviews [UX-3-report.md](UX-3-report.md), including
   low individual clock hours, the repeat-rate trade-off, state captures and
@@ -741,7 +748,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **UX-3 core comprehension implemented on PR #27 and review remediation verified (2026-12-10).** Loot/outcome Diary routing, pinned bar, Now, in-raid loadout, Handler receipts, Diary categories and inline results are complete. Server 775/775, focused UX-3 47/47, web 80 plus 9 expected skips/build, verifier 8/8 and byte-identical clean-HEAD parity at `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` passed; PR CI SQL passed 65/65. |
+| Last verified step | **UX-3 core comprehension implemented on PR #27 and review remediation verified (2026-12-10).** Loot/outcome Diary routing, pinned bar, Now, in-raid loadout, Handler receipts, Diary categories and inline results are complete. Server 775/775, focused UX-3 48/48, web 81 plus 9 expected skips/build, verifier 8/8 and byte-identical clean-HEAD parity at `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` passed; PR CI SQL passed 65/65. |
 | Active implementation | **None - UX-3 is complete and in PR review remediation/handoff.** The next action is resolve the ten addressed threads after the remediation push. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

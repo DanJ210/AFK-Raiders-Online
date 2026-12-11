@@ -881,7 +881,12 @@ public sealed class RaidCoordinator
                 playerId,
                 raidId,
                 playerId));
-            return new CreatedRaid(raidId, inviteCode, playerId, accessToken, simulation.Project(playerId, now));
+            return new CreatedRaid(
+                raidId,
+                inviteCode,
+                playerId,
+                accessToken,
+                simulation.Project(playerId, now));
         }
     }
 
@@ -912,7 +917,10 @@ public sealed class RaidCoordinator
                 playerId,
                 state.Simulation.RaidId,
                 playerId));
-            return new JoinedRaid(state.Simulation.RaidId, playerId, accessToken,
+            return new JoinedRaid(
+                state.Simulation.RaidId,
+                playerId,
+                accessToken,
                 state.Simulation.Project(playerId, now));
         }
     }
@@ -922,7 +930,7 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var (state, playerId) = GetAuthorizedPlayer(raidId, accessToken);
-            return state.Simulation.Project(playerId, time.GetUtcNow());
+            return ProjectRaidForPlayer(state.Simulation, playerId, time.GetUtcNow());
         }
     }
 
@@ -2894,9 +2902,11 @@ public sealed class RaidCoordinator
     private HandlerProjection ProjectHandler(HandlerState handler, DateTimeOffset at)
     {
         RaidProjection? raidProjection = null;
+        RaidProjection? authoritativeRaidProjection = null;
         if (handler.CurrentRaidId is { } raidId && raids.Find(raidId) is { } world)
         {
-            raidProjection = world.Simulation.Project(handler.PlayerId, at);
+            raidProjection = ProjectRaidForPlayer(world.Simulation, handler.PlayerId, at);
+            authoritativeRaidProjection = world.Simulation.Project(handler.PlayerId, at);
             if (pacingEnabled && handler.IsHome)
             {
                 raidProjection = raidProjection with { CurrentThread = null };
@@ -2965,8 +2975,14 @@ public sealed class RaidCoordinator
         var actionAvailability = ProjectActionAvailability(
             handler, raidProjection, nextSignalAt, at);
 
+        var handlerRaidProjection = authoritativeRaidProjection is null
+            ? null
+            : authoritativeRaidProjection with
+            {
+                CurrentThread = raidProjection?.CurrentThread
+            };
         return new HandlerProjection(handler.Slot, handler.PlayerId, DisplayName(handler.Slot), handler.DutyEnabled,
-            status, handler.HomeAvailableAt, handler.CurrentRaidId, raidProjection,
+            status, handler.HomeAvailableAt, handler.CurrentRaidId, handlerRaidProjection,
             handler.LastExtractedLoot, handler.Events.ToArray(), at,
             handler.LastReturnSummary,
             privateEvents.IncludeFullJournalInProjection
@@ -2990,6 +3006,272 @@ public sealed class RaidCoordinator
             loadoutView,
             actionAvailability,
             nextSignalAt);
+    }
+
+    internal static RaidProjection ProjectRaidForPlayer(
+        RaidSimulation simulation,
+        string playerId,
+        DateTimeOffset at)
+    {
+        return SanitizeRaidProjectionForPlayer(
+            simulation.Project(playerId, at),
+            playerId);
+    }
+
+    internal static HandlerProjection ProjectHandlerForTransport(
+        HandlerProjection projection)
+    {
+        var safeRaid = projection.Raid is null
+            ? null
+            : SanitizeRaidProjectionForPlayer(
+                projection.Raid,
+                projection.PlayerId);
+        var ownershipSource = projection.TechnicalJournal
+            ?? projection.FullJournal
+            ?? [];
+        return projection with
+        {
+            Raid = safeRaid,
+            FullJournal = projection.FullJournal is null
+                ? null
+                : SanitizeJournalEntries(
+                    projection.FullJournal,
+                    projection.DisplayName,
+                    ownershipSource),
+            TechnicalJournal = projection.TechnicalJournal is null
+                ? null
+                : SanitizeJournalEntries(
+                    projection.TechnicalJournal,
+                    projection.DisplayName,
+                    ownershipSource)
+        };
+    }
+
+    internal static PagedCommsResponse ProjectCommsForTransport(
+        PagedCommsResponse response) =>
+        response with
+        {
+            Snapshot = response.Snapshot is null
+                ? null
+                : ProjectHandlerForTransport(response.Snapshot)
+        };
+
+    private static IReadOnlyList<HandlerJournalEntryView> SanitizeJournalEntries(
+        IReadOnlyList<HandlerJournalEntryView> entries,
+        string ownerName,
+        IReadOnlyList<HandlerJournalEntryView>? ownershipSource = null)
+    {
+        var source = ownershipSource ?? entries;
+        var ownedItems = source
+            .Where(entry =>
+                entry.Kind == "ItemAllocated" &&
+                entry.OpportunityId is not null &&
+                !string.IsNullOrWhiteSpace(entry.ItemName))
+            .GroupBy(entry => (
+                entry.RaidId,
+                entry.OpportunityId,
+                entry.ThreadId))
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderBy(entry => entry.Sequence)
+                    .Select(entry => entry.ItemName!)
+                    .ToArray());
+        var ownedItemsByOpportunity = source
+            .Where(entry =>
+                entry.Kind == "ItemAllocated" &&
+                entry.OpportunityId is not null &&
+                !string.IsNullOrWhiteSpace(entry.ItemName))
+            .GroupBy(entry => (entry.RaidId, entry.OpportunityId))
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderBy(entry => entry.Sequence)
+                    .Select(entry => entry.ItemName!)
+                    .ToArray());
+        return entries
+            .Select(entry =>
+            {
+                if (entry.OpportunityId is null ||
+                    entry.Kind is not ("SearchCompleted" or "EncounterResolved" or "ItemAllocated"))
+                    return entry;
+
+                var exactKey = (
+                    entry.RaidId,
+                    entry.OpportunityId,
+                    entry.ThreadId);
+                var opportunityKey = (
+                    entry.RaidId,
+                    entry.OpportunityId);
+                var items = ownedItems.GetValueOrDefault(exactKey)
+                    ?? ownedItemsByOpportunity.GetValueOrDefault(opportunityKey)
+                    ?? [];
+                var recovery = items.Length == 0
+                    ? $"{ownerName} recovered no cargo."
+                    : $"{ownerName} recovered {string.Join("; ", items)}.";
+                var resolution = ExtractEncounterResolution(entry.FactsText);
+                var safeFacts = resolution is null
+                    ? $"Search complete at {entry.Location ?? "the current location"}. {recovery}"
+                    : $"Search complete at {entry.Location ?? "the current location"}. {resolution}: {recovery}";
+                if (!string.IsNullOrWhiteSpace(entry.Reason))
+                    safeFacts += $" {entry.Reason}";
+                return entry with
+                {
+                    Text = ReplaceProjectedFacts(
+                        entry.Text,
+                        entry.FactsText,
+                        safeFacts.Trim()),
+                    FactsText = safeFacts.Trim()
+                };
+            })
+            .ToArray();
+    }
+
+    private static string? ExtractEncounterResolution(string? facts)
+    {
+        if (string.IsNullOrWhiteSpace(facts))
+            return null;
+        var resolutions = new[] { "Cooperation", "Contest", "SoloSearch" };
+        return resolutions.FirstOrDefault(
+            resolution => facts.Contains(resolution, StringComparison.Ordinal));
+    }
+
+    private static RaidProjection SanitizeRaidProjectionForPlayer(
+        RaidProjection projection,
+        string playerId)
+    {
+        var owner = projection.Players.Single(player =>
+            player.PlayerId == playerId);
+        var safeEvents = projection.Events
+            .Select(raidEvent => ProjectOwnerSafeEvent(projection, owner, raidEvent))
+            .ToArray();
+        return projection with
+        {
+            Events = safeEvents,
+            Encounters = projection.Encounters
+                .Select(encounter => encounter with
+                {
+                    Factors = encounter.Factors
+                        .Where(factor => factor.PlayerId == playerId)
+                        .ToArray(),
+                    Awards = encounter.Awards
+                        .Where(award => award.RecipientId == playerId)
+                        .ToArray()
+                })
+                .ToArray(),
+            RecentThreads = projection.RecentThreads?
+                .Select(thread => ProjectOwnerSafeThread(
+                    thread,
+                    owner,
+                    projection.Events,
+                    safeEvents))
+                .ToArray()
+        };
+    }
+
+    private static RaidEventView ProjectOwnerSafeEvent(
+        RaidProjection projection,
+        PlayerView owner,
+        RaidEventView raidEvent)
+    {
+        if (raidEvent.Kind is not ("SearchCompleted" or "EncounterResolved"))
+            return raidEvent;
+
+        var ownAwards = projection.Events
+            .Where(candidate =>
+                candidate.Kind == "ItemAllocated" &&
+                candidate.OpportunityId == raidEvent.OpportunityId &&
+                candidate.ParticipantIds.Contains(owner.PlayerId))
+            .OrderBy(candidate => candidate.Sequence)
+            .Select(candidate => candidate.ItemName)
+            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Cast<string>()
+            .ToArray();
+        var recovery = ownAwards.Length == 0
+            ? $"{owner.DisplayName} recovered no cargo."
+            : $"{owner.DisplayName} recovered {string.Join("; ", ownAwards)}.";
+        var resolution = raidEvent.Kind == "EncounterResolved"
+            ? projection.Encounters
+                .FirstOrDefault(encounter =>
+                    encounter.ResolvedAt == raidEvent.At &&
+                    encounter.ParticipantIds.Contains(owner.PlayerId))
+                ?.Resolution
+            : null;
+        var safeFacts = resolution is null
+            ? $"Search complete at {raidEvent.Location ?? projection.Location}. {recovery}"
+            : $"Search complete at {raidEvent.Location ?? projection.Location}. {resolution}: {recovery}";
+        if (!string.IsNullOrWhiteSpace(raidEvent.Reason))
+            safeFacts += $" {raidEvent.Reason}";
+        safeFacts = safeFacts.Trim();
+
+        var safeText = ReplaceProjectedFacts(
+            raidEvent.Text,
+            raidEvent.FactsText,
+            safeFacts);
+        return raidEvent with
+        {
+            Text = safeText,
+            FactsText = safeFacts
+        };
+    }
+
+    private static ActivityThreadView ProjectOwnerSafeThread(
+        ActivityThreadView thread,
+        PlayerView owner,
+        IReadOnlyList<RaidEventView> rawEvents,
+        IReadOnlyList<RaidEventView> safeEvents)
+    {
+        var outcome = safeEvents
+            .LastOrDefault(candidate =>
+                candidate.ThreadId == thread.ThreadId &&
+                candidate.ParticipantIds.Contains(owner.PlayerId) &&
+                candidate.Kind is "SearchCompleted" or "EncounterResolved");
+        var eventReplacements = rawEvents
+            .Zip(
+                safeEvents,
+                (original, safe) => (Original: original, Safe: safe))
+            .Where(pair =>
+                pair.Original.ThreadId == thread.ThreadId &&
+                pair.Original.ParticipantIds.Contains(owner.PlayerId))
+            .GroupBy(pair => pair.Original.Text, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Last().Safe.Text,
+                StringComparer.Ordinal);
+        var summary = outcome?.FactsText ?? thread.Summary;
+        return thread with
+        {
+            Summary = summary,
+            Logs = thread.Logs
+                .Select(log =>
+                {
+                    if (eventReplacements.TryGetValue(log, out var replacement))
+                        return replacement;
+                    return log == thread.Summary ? summary : log;
+                })
+                .ToArray()
+        };
+    }
+
+    private static string ReplaceProjectedFacts(
+        string originalText,
+        string? originalFacts,
+        string safeFacts)
+    {
+        if (!string.IsNullOrWhiteSpace(originalFacts))
+        {
+            var index = originalText.IndexOf(
+                originalFacts,
+                StringComparison.Ordinal);
+            if (index >= 0)
+            {
+                return string.Concat(
+                    originalText.AsSpan(0, index),
+                    safeFacts,
+                    originalText.AsSpan(index + originalFacts.Length));
+            }
+        }
+        return safeFacts;
     }
 
     private static NowView ProjectNow(
@@ -3471,9 +3753,27 @@ public sealed class RaidCoordinator
         {
             var state = GetAuthorizedHandler(accessToken);
             var page = privateEvents.Page(state.PlayerId, sinceSequence, limit);
+            var authoritative = ProjectHandler(state, time.GetUtcNow());
+            var safeJournal = SanitizeJournalEntries(
+                    privateEvents.Read(state.PlayerId),
+                    DisplayName(state.Slot),
+                    authoritative.TechnicalJournal)
+                .ToDictionary(entry => entry.Sequence);
+            var safePage = page with
+            {
+                Entries = page.Entries
+                    .Select(entry => safeJournal.GetValueOrDefault(
+                        entry.Sequence,
+                        entry))
+                    .ToArray()
+            };
             return page.SnapshotReset is null
-                ? page
-                : page with { Snapshot = ProjectHandler(state, time.GetUtcNow()) };
+                ? safePage
+                : safePage with
+                {
+                    Snapshot = ProjectHandlerForTransport(
+                        authoritative)
+                };
         }
     }
 
@@ -3812,7 +4112,8 @@ public sealed class RaidCoordinator
     {
         foreach (var evt in simulation.Project(handler.PlayerId, time.GetUtcNow()).Events)
             QueueLiveNarration(simulation, evt);
-        var raidProj = simulation.Project(handler.PlayerId, time.GetUtcNow());
+        var raidProj = simulation.Project(
+            handler.PlayerId, time.GetUtcNow());
         foreach (var evt in raidProj.Events)
             handler.CommittedRaidEvents.TryAdd(
                 $"raid:{simulation.RaidId}:{evt.Sequence}",
@@ -4116,7 +4417,9 @@ public sealed class RaidCoordinator
             .ToArray();
         var compactFacts = allocatedItems.Length > 0
             ? members
-                .Where(member => member.Kind != "ItemAllocated")
+                .Where(member =>
+                    member.Kind != "ItemAllocated" &&
+                    member.Kind is not ("SearchCompleted" or "EncounterResolved"))
                 .Select(member => CompactDiaryText(
                     member.Kind,
                     member.Text,
@@ -4316,10 +4619,9 @@ public sealed class RaidCoordinator
 
     private static string SearchFact(string facts, string? location)
     {
-        var items = RecoveredItemNames(facts);
-        if (items.Length == 0)
-            return $"I finish the search at {location ?? "the site"}; the locker keeps its silence.";
-        return LootSentence(location, items);
+        return facts.Contains("recovered", StringComparison.OrdinalIgnoreCase)
+            ? $"I finish the search at {location ?? "the site"}; no cargo changes my Backpack."
+            : $"I finish the search at {location ?? "the site"}; the locker keeps its silence.";
     }
 
     private static string CompactFactFragment(string text)
@@ -4333,13 +4635,6 @@ public sealed class RaidCoordinator
             characters[boundary - 1] = ';';
         return new string(characters).TrimEnd('.', '!', '?');
     }
-
-    private static string[] RecoveredItemNames(string facts) =>
-        Regex.Matches(facts, @"\brecovered (?<item>[^;.]+)")
-            .Select(match => match.Groups["item"].Value.Trim())
-            .Where(item => !string.IsNullOrWhiteSpace(item))
-            .Distinct(StringComparer.Ordinal)
-            .ToArray();
 
     private static string LootOutcomeFact(
         IReadOnlyList<RaidEventView> members,

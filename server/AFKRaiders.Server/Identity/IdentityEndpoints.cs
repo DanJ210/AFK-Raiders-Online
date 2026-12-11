@@ -266,7 +266,10 @@ internal sealed class IdentityConfiguration
                         gameplayAccessEnabled,
                         projection = coordinator.ExecuteForIdentity<HandlerProjection?>(
                             accountId, generation.Value,
-                            token => gameplayAccessEnabled ? coordinator.GetHandlerProjection(token) : null)
+                            token => gameplayAccessEnabled
+                                ? RaidCoordinator.ProjectHandlerForTransport(
+                                    coordinator.GetHandlerProjection(token))
+                                : null)
                     });
                 }
                 catch (RaidAccessException)

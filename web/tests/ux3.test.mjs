@@ -64,6 +64,8 @@ test('Handler cards cover availability and every accepted receipt state', () => 
   assert.doesNotMatch(app, /Spend is queued for the next economy decision\./)
   assert.match(app, /requestSequence !== supportActionSequence/)
   assert.match(app, /function clearSession[\s\S]*actionReceipts\.value = \{\}/)
+  assert.match(app, /async function syncPrivateJournal[\s\S]*isUnauthorized\(cause\)[\s\S]*clearSession/)
+  assert.match(app, /async function endSession[\s\S]*requestEpoch !== gameplayEpoch/)
 })
 
 test('Diary categories have one icon and accent without textual prefixes', () => {

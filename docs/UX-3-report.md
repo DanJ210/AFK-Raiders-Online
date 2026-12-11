@@ -166,8 +166,8 @@ need a second catalog fetch.
 | Check | Result |
 |---|---|
 | UX-3 server pacing/projection selection | 37/37 passed |
-| Full server suite | 775/775 passed |
-| Web suite | 80 passed, 9 expected skips, 0 failed after review remediation |
+| Full server suite | 780/780 passed after final review remediation |
+| Web suite | 86 passed, 9 expected skips, 0 failed after final review remediation |
 | Vue production build | Passed |
 | Narration compatibility fingerprints | Passed; all five hashes unchanged |
 | `git diff --check` | Passed |
@@ -278,18 +278,31 @@ The first Copilot review found ten open threads. All ten are addressed:
 9. Existing Hidden Pocket designation/clear controls are restored in Gear.
 10. Mobile Diary remains a bounded scroller so unread and jump-to-newest continue
     to use the component's scroll state.
+11. Shared Search/Encounter projections, completed threads and encounter factors
+    now expose only the requesting owner’s cargo/factors; shared robot merges
+    use the owner’s highest-value private award as display primary.
+12. Runtime verification, live startup, comms, Pocket, duty, Ready Up and
+    account-action 401s clear expired state without clearing a replacement
+    session.
+13. The internal simulation projection keeps its frozen authoritative
+    `Text`/`FactsText` and serialized shape. Owner-safe copies are produced only
+    at player-response boundaries for handler/session projections, raid reads,
+    full/technical journals and paged Comms snapshots/entries.
 
 Focused remediation evidence:
 
-- Server presentation/pacing/survival selection: 47/47 passed.
-- Web suite: 80 passed, 9 expected skips.
+- Server presentation/pacing/survival selection: 48/48 passed.
+- Frozen narrator, parity fixtures, presentation, pacing and simulation
+  selection: 149/149 passed after moving sanitization to transport copies.
+- Identity, hosting-guard and private-journal selection: 65/65 passed.
+- Owner-private raid projection selection: 4/4 passed.
+- Web suite: 86 passed, 9 expected skips.
 - Verifier tests: 8/8 passed.
 - Vue production build passed.
 
 ## Stop assessment
 
-No gameplay-rule, new-state or parity stop condition was encountered. The only
-unverified requested check is the SQL Server suite because this environment has
-no configured/reachable disposable SQL Server; the application/server/web code
-and in-memory replay/parity paths pass. This slice remains intentionally
-uncommitted and unpushed for designer review.
+No gameplay-rule, new-state or parity stop condition was encountered. PR #27 CI
+verified the SQL suite. The original local SQL rerun lacked a configured local
+listener, but GitHub's disposable SQL Server run passed. The slice is committed
+and pushed for designer review; no deployment occurred.

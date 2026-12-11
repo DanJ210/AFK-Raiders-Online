@@ -86,7 +86,8 @@ internal sealed partial class DiaryPacingState(
             aside,
             Weight(evt.Kind),
             Tier(evt),
-            evt.ParticipantIds.Count > 1);
+            evt.ParticipantIds.Count > 1,
+            evt.ItemValue);
         if (reaction.Tier == DiaryPriorityTier.Normal &&
             !string.IsNullOrWhiteSpace(reaction.ThreadId))
         {
@@ -375,15 +376,30 @@ internal sealed partial class DiaryPacingState(
         if (!pending.Contains(reaction))
             return false;
         var members = MergeWindow(reaction);
-        var primary = members
-            .OrderByDescending(member => member.Tier)
+        var ownerPrivateAward = members
+            .Where(member =>
+                member.Kind == "ItemAllocated" &&
+                !member.Shared)
+            .OrderByDescending(member => member.ItemValue ?? 0)
             .ThenBy(member => member.EventAt)
             .ThenBy(member => member.Sequence)
-            .First();
+            .FirstOrDefault();
+        var factBearingAllocationMerge = ownerPrivateAward is not null &&
+            members.Any(member =>
+                member.Shared && IsItemAllocationOutcome(member.Kind));
+        var primary = factBearingAllocationMerge
+            ? ownerPrivateAward!
+            : members
+                .OrderByDescending(member => member.Tier)
+                .ThenBy(member => member.EventAt)
+                .ThenBy(member => member.Sequence)
+                .First();
+        var priority = factBearingAllocationMerge ||
+            primary.Tier != DiaryPriorityTier.Normal;
         var repeatedAside = releasedAsides
             .TakeLast(30)
             .Contains(primary.Aside, StringComparer.Ordinal);
-        if (primary.Tier == DiaryPriorityTier.Normal && repeatedAside)
+        if (!priority && repeatedAside)
         {
             foreach (var member in members)
             {
@@ -394,9 +410,9 @@ internal sealed partial class DiaryPacingState(
         }
 
         var family = TemplateFamily(primary.Kind);
-        if (primary.Tier == DiaryPriorityTier.Normal && releasedFamilies.LastOrDefault() == family)
+        if (!priority && releasedFamilies.LastOrDefault() == family)
             return false;
-        if (primary.Tier == DiaryPriorityTier.Normal)
+        if (!priority)
         {
             burstReleases.RemoveAll(releasedAt =>
                 releasedAt < at - TimeSpan.FromSeconds(options.BurstWindowSeconds));
@@ -434,8 +450,8 @@ internal sealed partial class DiaryPacingState(
             primary.Kind,
             primary.EventAt,
             at,
-            primary.Tier != DiaryPriorityTier.Normal,
-            primary.Tier != DiaryPriorityTier.Normal,
+            priority,
+            priority,
             primary.Tier));
         if (primary.SourceId.StartsWith("hub:", StringComparison.Ordinal))
             releasedHubEntries.Add(new ReleasedHubEntry(
@@ -446,7 +462,7 @@ internal sealed partial class DiaryPacingState(
                 at,
                 combined,
                 ordered[0].Facts));
-        if (primary.Tier == DiaryPriorityTier.Normal)
+        if (!priority)
         {
             burstReleases.Add(at);
             lastNormalVisibleAt = at;
@@ -463,12 +479,23 @@ internal sealed partial class DiaryPacingState(
         return pending
             .Where(candidate =>
                 candidate.ThreadId == reaction.ThreadId &&
-                candidate.Shared == reaction.Shared &&
+                CanShareMergeWindow(candidate, reaction) &&
                 Math.Abs((candidate.EventAt - reaction.EventAt).TotalSeconds) <=
                     options.MergeWindowSeconds &&
                 candidate.Tier <= reaction.Tier)
             .ToArray();
     }
+
+    private static bool CanShareMergeWindow(
+        PendingReaction left,
+        PendingReaction right) =>
+        left.Shared == right.Shared ||
+        left.Kind == "ItemAllocated" && IsItemAllocationOutcome(right.Kind) ||
+        right.Kind == "ItemAllocated" && IsItemAllocationOutcome(left.Kind);
+
+    private static bool IsItemAllocationOutcome(string kind) =>
+        kind is "SearchCompleted" or "EncounterResolved" or
+            "RobotDefeated" or "RobotDefeatCargoResolved";
 
     private static string[] NowLines(ActivityThreadView thread)
     {
@@ -621,7 +648,8 @@ internal sealed partial class DiaryPacingState(
         string Aside,
         double Weight,
         DiaryPriorityTier Tier,
-        bool Shared);
+        bool Shared,
+        int? ItemValue = null);
 
     private sealed record DiaryPacingSnapshot(
         IReadOnlyList<string> SeenSourceIds,

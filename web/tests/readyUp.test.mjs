@@ -8,7 +8,7 @@ const program = readFileSync(new URL('../../server/AFKRaiders.Server/Program.cs'
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
 const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
 const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
-  && ['readyUp', 'request', 'csrfToken', 'isRecord'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
+  && ['readyUp', 'request', 'csrfToken', 'isRecord', 'isUnauthorized'].includes(node.name?.text)).map(node => node.getText(source)).join('\n')
 const compiled = ts.transpileModule(functions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
