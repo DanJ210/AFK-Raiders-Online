@@ -2,7 +2,50 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-10
+Last updated: 2026-12-11
+
+### UI-AUDIT-1 - UI regression inventory (2026-12-11)
+
+- **Status:** Documents-only audit complete and stopped before implementation.
+  `afk-invariant-reviewer` returned **PASS WITH CAVEATS**. No commit, push,
+  deployment, service restart or code/style/config/test edit occurred.
+- **Bounded scope:** compare the last `main` commit before UX-1
+  (`4bad3667c29dcaf0bdaf09975d43c7348fccced4`) with committed `main`
+  (`acdf7fbb268c9551108d745715856d9e493b77ca`) at 390 px and 1280 px. Inventory
+  Home, in-raid, shared-world, Handler, Diary, Raider, Gear, Records,
+  settlement, account/sign-in and help surfaces.
+- **Isolation:** both revisions were run from detached worktrees against the
+  same seed-101, 48-hour coordinator-generated world. The current in-raid
+  snapshot had two co-located actual Raiders, two Backpack items, completed
+  raids, one prior KO, Stash items, Credits and Handler history. FIX-1's
+  uncommitted files were not read as the main build and were not edited.
+- **Results:** no populated current-main desktop/mobile gap or horizontal
+  overflow was reproduced; Records is non-empty at both 390 px and 1280 px.
+  The dominant regression is data loss from the UX-3 component split: Home
+  uses stale terminal raid state for Condition and Nearby Raiders;
+  Hub/shared world, trader/preparation detail, appraisal, settlement depth and
+  dense records remain in the API but are no longer mounted. One responsive
+  BROKEN case is confirmed: nested settlement bullets in the 390 px Diary
+  inherit the outer Diary-row grid. UX-2-forbidden IDs, hidden modifiers and
+  probabilities were correctly omitted.
+- **Evidence:** 54 screenshots under [screenshots/ui-audit-1](screenshots/ui-audit-1/),
+  the full inventory/classification/root-cause/fix plan in
+  [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md), and clean BASELINE/main
+  coordinator fact parity. REST payloads were verified; a real deployed
+  SignalR/reconnect check remains a live-only follow-up. Documentation
+  whitespace and all 54 links passed, and the changed-set web build passed.
+  The verifier's server phase was environment-blocked by a pre-existing
+  parallel `testhost` holding the test DLL, with no server-test failure result.
+- **Fix planning:** `UI-FIX-1` is state-qualified Home/shared presence;
+  `UI-FIX-2` is shared-world facts; later slices restore Gear/Stash,
+  settlement/Records and Diary/thread evidence, including the mobile nested
+  list fix. UI-FIX-1 is blocked on an explicit Home Condition semantic
+  decision; slices touching `App.vue`, Hub, Now, Diary or encounters are
+  marked as conflicting with the active FIX-1.
+- **Next action:** retain the report's live-check limitations and invariant
+  review caveats, then schedule UI-FIX-1 only after FIX-1's overlapping
+  state/presentation work is stable and the Home Condition semantics are
+  selected.
 
 ### COPILOT-1 - CLI workflow customizations (2026-12-10)
 
