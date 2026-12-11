@@ -173,6 +173,7 @@ public sealed class NarrationContentTests
                 rendered.Add((line, visibleDiaryVoice));
             }
         }
+
         foreach (var template in document["templates"]!.AsArray())
         {
             var id = template!["id"]!.GetValue<string>();
@@ -201,6 +202,33 @@ public sealed class NarrationContentTests
         }
         Assert.Equal(rendered.Count, rendered.Select(entry => entry.Text)
             .Distinct(StringComparer.Ordinal).Count());
+    }
+
+    [Fact]
+    public void QuietPoolsCoverEachPhaseWithoutWaitingAtNowRewrites()
+    {
+        var content = NarrationContent.Default;
+        var hubGate = new[]
+        {
+            "quiet.hub.general", "quiet.hub.stash", "quiet.hub.recent",
+            "quiet.hub.trader", "quiet.gate"
+        }.SelectMany(content.Pool).ToArray();
+        Assert.True(hubGate.Length >= 40);
+        Assert.True(content.Pool("quiet.hub.general").Count > 30);
+        Assert.True(content.Pool("quiet.gate").Count > 30);
+        foreach (var phasePool in new[] { "quiet.in-raid", "quiet.recovering" })
+            Assert.InRange(content.Pool(phasePool).Count, 12, 36);
+        foreach (var line in hubGate
+            .Concat(content.Pool("quiet.in-raid"))
+            .Concat(content.Pool("quiet.recovering")))
+        {
+            Assert.DoesNotMatch(
+                @"\b(?:I\s+)?(?:wait|remain|stay|keep|continue|am still|am currently)\b.*\b(?:at|in)\b",
+                line);
+            Assert.Matches(FirstPersonVoice, line);
+            Assert.InRange(WordCount(line), 1, 25);
+            Assert.DoesNotMatch(BannedSystemWord, line);
+        }
     }
 
     [Fact]
@@ -323,7 +351,7 @@ public sealed class NarrationContentTests
             new AmbientCommsContext("Desperanza", "reviewing my paperwork"));
         Assert.Contains("tube route maps", hubPrompt);
         Assert.Contains("tube route maps", OnnxGenAiNarrativeGenerator.BuildAmbientPrompt("Desperanza", "Checking"));
-        Assert.Equal("desperanza-narration-voice2-v1", NarrationContent.Default.ContentVersion);
+        Assert.Equal("desperanza-narration-fix1-v1", NarrationContent.Default.ContentVersion);
         Assert.Null(OnnxGenAiNarrativeGenerator.ValidateAmbient("I recovered legendary loot from a robot."));
         Assert.NotNull(OnnxGenAiNarrativeGenerator.ValidateAmbient("I consider paperwork a defective compass."));
     }

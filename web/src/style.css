@@ -904,6 +904,24 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   background: linear-gradient(90deg, var(--action), var(--good));
   transition: width 260ms ease;
 }
+.now-encounter-vitals {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+}
+.encounter-vital {
+  display: grid;
+  grid-template-columns: minmax(110px, 145px) minmax(120px, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.encounter-vital > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.encounter-vital small { color: var(--muted); }
 .inline-help {
   margin: 12px 0 0;
   padding: 10px 12px;
@@ -1166,6 +1184,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .pinned-help { align-items: start; }
   .now-strip { padding: 14px; }
   .now-progress-row { grid-template-columns: 1fr; gap: 7px; }
+  .encounter-vital { grid-template-columns: 1fr; gap: 5px; }
   .raid-loadout-card { padding: 14px; }
   .loadout-deltas { position: static; margin-top: 8px; justify-content: flex-start; }
   .screen-heading { align-items: start; }

@@ -4,6 +4,13 @@ export type NowView = {
   progressPermille: number
   progressKind: 'time' | 'rounds' | string
   endsAt?: string | null
+  startedAt?: string | null
+  encounter?: {
+    robotName: string
+    robotConditionPermille: number
+    raiderConditionPermille: number
+    shieldChargePermille?: number | null
+  } | null
 }
 
 export type LoadoutSupplyView = { name: string; count: number }
@@ -127,6 +134,65 @@ export function formatRelativeWait(
   return `${Math.ceil(hours / 24)} days`
 }
 
+export function formatElapsedSince(
+  startedAt: string | null | undefined,
+  clientNow: number,
+  serverOffset = 0,
+): string | null {
+  if (!startedAt) return null
+  const seconds = Math.max(0, Math.floor(
+    (clientNow + serverOffset - Date.parse(startedAt)) / 1000,
+  ))
+  if (seconds < 60) return 'under a minute'
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `${hours} hr`
+  return `${Math.floor(hours / 24)} days`
+}
+
+export function callsign(displayName: string): string {
+  const quoted = displayName.match(/"([^"]+)"/)
+  if (quoted && quoted[1].length <= 24
+      && /^[\p{L}\p{N} .'-]+$/u.test(quoted[1]))
+    return quoted[1]
+  const generated = displayName.match(/^Desperanza Raider (\d+)$/)
+  return generated ? `Raider ${generated[1]}` : 'Raider'
+}
+
+export function displayLocation(location: string): string {
+  return location
+    .replaceAll('_', ' ')
+    .replaceAll('-', ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\p{L}/gu, letter => letter.toUpperCase())
+}
+
+export type PresencePlayerView = {
+  playerId: string
+  location: string
+  activity: string
+}
+
+export function isPlayerTransit(activity: string): boolean {
+  return activity === 'Preparing' || activity === 'Traveling'
+}
+
+export function arePlayersCoPresent(
+  owner: PresencePlayerView,
+  candidate: PresencePlayerView,
+): boolean {
+  return candidate.playerId !== owner.playerId
+    && candidate.location === owner.location
+    && !isPlayerTransit(owner.activity)
+    && !isPlayerTransit(candidate.activity)
+    && owner.activity !== 'Extracted'
+    && owner.activity !== 'KnockedOut'
+    && candidate.activity !== 'Extracted'
+    && candidate.activity !== 'KnockedOut'
+}
+
 export function diaryMark(display: DiaryDisplayView | undefined): {
   icon: string
   label: string
@@ -173,4 +239,5 @@ export function hasForbiddenPlayerText(text: string): boolean {
     || /\b\d+(?:\.\d+)?%\s*mitigation\b/i.test(text)
     || /\bmitigation\s*\d+(?:\.\d+)?%/i.test(text)
     || /\b(?:[a-f0-9]{16,}|raid\s+[a-z0-9_-]{6,}|wpn_|item instance)/i.test(text)
+    || /\b[a-z0-9]+(?:_[a-z0-9]+){1,}\b/.test(text)
 }

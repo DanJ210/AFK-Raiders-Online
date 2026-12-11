@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { formatRelativeWait, type NowView } from '../ux3'
+import { formatElapsedSince, formatRelativeWait, type NowView } from '../ux3'
 
 const props = defineProps<{
   view: NowView
@@ -12,20 +12,19 @@ const helpOpen = ref(false)
 const progress = computed(() => Math.max(
   0, Math.min(100, Math.round(props.view.progressPermille / 10)),
 ))
+const encounter = computed(() => props.view.encounter ?? null)
 const label = computed(() => {
-  if (props.view.progressKind === 'rounds')
-    return props.view.phase
-  const wait = formatRelativeWait(
-    props.view.endsAt, props.clientNow, props.serverOffset,
+  const elapsed = formatElapsedSince(
+    props.view.startedAt, props.clientNow, props.serverOffset,
   )
-  return wait
-    ? `${props.view.phase} · ${wait === 'ready now'
-      ? 'finishing now'
-      : wait === 'under a minute'
-        ? 'under a minute left'
-        : `about ${wait} left`}`
-    : props.view.phase
+  if (elapsed)
+    return `${props.view.phase} · for ${elapsed}`
+  const wait = formatRelativeWait(props.view.endsAt, props.clientNow, props.serverOffset)
+  return wait ? `${props.view.phase} · ${wait} left` : props.view.phase
 })
+const encounterPercent = (permille: number) => Math.max(
+  0, Math.min(100, Math.round(permille / 10)),
+)
 </script>
 
 <template>
@@ -44,9 +43,39 @@ const label = computed(() => {
       </span>
       <span>{{ label }}</span>
     </div>
+    <div v-if="encounter" class="now-encounter-vitals">
+      <div class="encounter-vital">
+        <div><span>{{ encounter.robotName }}</span><small>Robot</small></div>
+        <span class="now-progress-bar" role="progressbar"
+          :aria-label="`${encounter.robotName} condition`"
+          :aria-valuenow="encounterPercent(encounter.robotConditionPermille)"
+          aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: `${encounterPercent(encounter.robotConditionPermille)}%` }" />
+        </span>
+      </div>
+      <div class="encounter-vital">
+        <div><span>Raider</span><small>Condition</small></div>
+        <span class="now-progress-bar" role="progressbar"
+          aria-label="Raider Condition"
+          :aria-valuenow="encounterPercent(encounter.raiderConditionPermille)"
+          aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: `${encounterPercent(encounter.raiderConditionPermille)}%` }" />
+        </span>
+      </div>
+      <div v-if="encounter.shieldChargePermille !== null
+          && encounter.shieldChargePermille !== undefined" class="encounter-vital">
+        <div><span>Shield</span><small>Charge</small></div>
+        <span class="now-progress-bar" role="progressbar"
+          aria-label="Shield Charge"
+          :aria-valuenow="encounterPercent(encounter.shieldChargePermille)"
+          aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: `${encounterPercent(encounter.shieldChargePermille)}%` }" />
+        </span>
+      </div>
+    </div>
     <p v-if="helpOpen" class="inline-help">
-      This bar covers the current phase only: the ride, search, fight, packing
-      step or extraction wait shown in the sentence.
+      The top bar covers the current phase only. During an encounter, the
+      smaller bars show the robot, Raider Condition and shield as committed.
     </p>
   </section>
 </template>

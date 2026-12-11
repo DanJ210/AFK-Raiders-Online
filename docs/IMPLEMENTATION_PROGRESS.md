@@ -47,6 +47,60 @@ Last updated: 2026-12-11
   state/presentation work is stable and the Home Condition semantics are
   selected.
 
+### FIX-1 - Stuck gate, Hub life and encounter time (2026-12-11)
+
+- **Status:** Implementation verified locally for the frozen scope on
+  2026-12-11. Investigation reproduced the
+  live admission blocker; implementation was limited to recovery/presentation
+  work that preserves gameplay. No commit, push, migration, deployment or
+  service restart is authorized. PR #31 review remediation is verified locally:
+  idle Hub/Gate pools exceed the 30-entry recency window, traveling Raiders no
+  longer count as co-present in server/AI/web projections, and FIX-1's public
+  reports use synthetic evidence instead of account-linked state.
+- **Bounded scope:** keep the Raider out of an unexplained gate wait, replace
+  Now-paraphrase quiet filler, restore truthful Hub/shared presence, make the
+  Now strip phase/progress/time-aware, and display existing combat rounds over
+  server time. Combat HP/round rules and admission outcomes remain frozen.
+- **Reproduction:** a synthetic durable state has a started home visit whose
+  completion marker lags one visit and whose persisted errand queue is empty.
+  The reproduction leaves repair, purchase, staging and readiness stops absent.
+  Because the normal preparation repair path only acts when errands already
+  exist, admission remains blocked after restart. Account-linked production
+  evidence is retained only in a private incident record.
+- **Frozen:** all gameplay/rules, ownership, settlement, the one-active-world
+  cap, admission cadence, trader stock, Temptrest, once-per-raid wear, no
+  PvP/theft, rules version `desperanza-bal-4-arm3-econ3b-v1` and byte-identical
+  parity. The before hash is
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Stop condition:** repairing the already-started live economy plan could
+  repeat or resume sale/repair/purchase/stage effects and can change deploy
+  timing/outcomes. That recovery choice is explicitly **GAMEPLAY-gated** and
+  will be reported for approval rather than applied under FIX-1's frozen
+  parity contract. Scheduler resilience and warning-only watchdog work do not
+  force admission or mutate an economy plan.
+- **Implemented:** warning-only 30-minute watchdog; clock retry after tick
+  failure; durable quiet-pacing recency and 6-10 minute cadence; 96 Hub/Gate
+  lines plus in-raid/recovery pools; actual Hub and stationary same-location
+  callsigns; moving Now progress/elapsed time and committed encounter bars.
+- **Verification (2026-12-11):** server **792/792** in **19m03s** (flagged
+  over ten minutes); web **86 passed, 9 expected skips** plus production
+  build; changed-set verifier passed. Before/after parity reports are
+  byte-identical at
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`;
+  narration compatibility fingerprints are unchanged. SQL integration was
+  discovered at 65 tests but not executed because no SQL listener/connection
+  or Docker daemon was available. Review remediation focused server tests passed
+  **51/51** for pacing/projection and **88/88** for narration/prompt coverage;
+  the focused web guard passed **10/10**. The changed-set verifier then passed
+  unstaged/staged whitespace, the full applicable server suite and the web
+  production build.
+- **Invariant review:** final verdict **CONDITIONAL**, with no code or invariant
+  blocker after remediation. The only remaining condition is designer approval
+  for the live orphan's GAMEPLAY recovery choice. No Production row was changed.
+- **Next action:** designer chooses resume, complete-as-is or rebuild for the
+  existing orphan; implement the chosen one in a separate source-ID-deduplicated
+  transaction with SQL crash evidence before deployment.
+
 ### COPILOT-1 - CLI workflow customizations (2026-12-10)
 
 - **Status:** Verified for the repository-tooling scope on 2026-12-10.
@@ -806,7 +860,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **UX-3 core comprehension implemented on PR #27 and review remediation verified (2026-12-10).** Loot/outcome Diary routing, pinned bar, Now, in-raid loadout, Handler receipts, Diary categories and inline results are complete. Server 775/775, focused UX-3 48/48, web 81 plus 9 expected skips/build, verifier 8/8 and byte-identical clean-HEAD parity at `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` passed; PR CI SQL passed 65/65. |
-| Active implementation | **None - PR #30 UI-AUDIT-1 review remediation verified (2026-12-11).** The authoritative checkpoint now includes the audit gates and sequencing, and the audit classifications separate retained raid-result highlights and staged-supply quantities from missing settlement and stock/limit facts. UI-FIX proposals remain unauthorized; gameplay, rules version, narration fingerprints and SQL schema remain frozen. No commit, push, deployment or runtime edit occurred. |
+| Active implementation | **None — FIX-1 PR #31 review remediation verified locally (2026-12-11).** Long-lived Hub/Gate quiet pools now exceed the previous-30 window without weakening recency/family rules, transit is excluded from same-location and AI-prompt presence on server and web, and account-linked FIX-1 evidence is redacted to a synthetic reproduction. Focused tests and the changed-set verifier passed. The gameplay-affecting live orphan recovery remains stopped for approval. Frozen: gameplay, ownership, settlement, admission cadence, economy, rules version, narration compatibility fingerprints and SQL schema. No commit, push, deployment, service restart or Production runtime edit occurred. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -825,9 +879,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Finish PR #30 review remediation, then the designer reviews UI-AUDIT-1 and resolves the open UX-3 recommendations before UX-4 content modeling. UI-FIX-1 remains blocked until the Home Condition semantics are selected and FIX-1's overlapping state/presentation work is stable; later UI-FIX slices follow their recorded FIX-1 conflict sequencing. Separately, VOICE-2/S6-5 review remediation, NARRATOR-SPIKE and S6-4b remain independent queued work. |
+| Next proposed step | Finish reviewing FIX-1 because it changes the Now/Hub/Diary/admission/encounter surfaces, with the live orphan recovery choice blocked on a designer GAMEPLAY decision. Then choose the authoritative Home Condition semantics and authorize UI-FIX-1 from the merged UI-AUDIT-1 report. Later UI-FIX slices follow the report's FIX-1 conflict sequencing. UX-3/VOICE-2/S6-5 review, NARRATOR-SPIKE and S6-4b remain separately queued. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Correct the PR #30 review findings, resolve the addressed review threads, verify documentation links and whitespace, and only then return to the locally verified PR #29 follow-up and [UX-3-report.md](UX-3-report.md) review. Keep UI-FIX-1/Home Condition, the mobile live Records check and FIX-1 overlap as explicit gates; do not implement proposed UI-FIX slices without authorization. SQL validation remains explicitly blocked until a disposable SQL Server is available. |
+| Next action | Review FIX-1 without expanding it into the UI-AUDIT fix list; separately obtain the GAMEPLAY recovery choice for the existing orphan. Decide whether Home Condition is omitted, explicitly historical or backed by an approved Home read model, then schedule UI-FIX-1. Keep the live Records/Safari, deployed SignalR reconnect and FIX-1-overlap checks explicit; do not treat UI-AUDIT-1 as implementation approval. UX-3/PR #29 and SQL follow-up items remain separate. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

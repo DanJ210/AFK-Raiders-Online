@@ -32,6 +32,7 @@ import type {
   NowView,
   RaidResultView,
 } from './ux3'
+import { arePlayersCoPresent, callsign, displayLocation } from './ux3'
 
 type PlayerView = {
   playerId: string; displayName: string; primaryTrait: string; location: string
@@ -163,7 +164,13 @@ type HandlerProjection = {
   homeAvailableAt: string | null; currentRaidId: string | null; raid: Projection | null
   isHome: boolean; canReadyUp: boolean
   readyUpSignalCost: number
-  hubResidents?: { slot: string; displayName: string; status: string; homeAvailableAt: string | null }[] | null
+  hubResidents?: {
+    slot: string
+    displayName: string
+    callsign?: string | null
+    status: string
+    homeAvailableAt: string | null
+  }[] | null
   myLastExtractedLoot: ItemView[]; comms: { sequence: number; at: string; kind: string; text: string }[]
   serverTime: string
   lastReturnSummary?: ReturnSummaryView | null
@@ -297,15 +304,16 @@ const actionAvailability = computed(() => handlerProjection.value?.actionAvailab
 const latestRaidResult = computed(() =>
   handlerProjection.value?.lastReturnSummary?.raidResult ?? null)
 const currentNow = computed<NowView>(() => handlerProjection.value?.now ?? {
-  phase: handlerProjection.value?.isHome ? 'Desperanza errand' : 'Raid activity',
+  phase: handlerProjection.value?.isHome ? 'Hub' : 'Raid activity',
   sentence: handlerProjection.value?.isHome
-    ? 'Waiting in Desperanza for the next committed activity.'
-    : 'The Raider keeps moving through the current phase.',
+    ? 'I am in Desperanza until the next departure.'
+    : 'I am moving through the current phase.',
   progressPermille: 0,
   progressKind: 'time',
   endsAt: handlerProjection.value?.isHome
     ? handlerProjection.value.homeAvailableAt
     : me.value?.activityEndsAt ?? null,
+  startedAt: null,
 })
 const isDevelopment = computed(() => serverEnvironment.value === 'DEVELOPMENT')
 
@@ -341,9 +349,10 @@ const activeFieldSupplies = computed(() => projection.value?.myFieldSupplies ?? 
 const activeSupplyNames = computed(() => activeFieldSupplies.value
   .map(item => `${item.name} ${item.quantity}`)
   .join(' · '))
-const nearbyRaiders = computed(() => projection.value?.players
-  .filter(player => player.playerId !== session.value?.playerId)
-  .map(player => `${player.displayName} at ${player.location}`) ?? [])
+const nearbyRaiders = computed(() => me.value && projection.value?.players
+  .filter(player => arePlayersCoPresent(me.value!, player))
+  .map(player =>
+    `${callsign(player.displayName)} at ${displayLocation(player.location)}`) || [])
 
 async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value

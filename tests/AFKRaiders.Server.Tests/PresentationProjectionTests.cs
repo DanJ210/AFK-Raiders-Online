@@ -17,8 +17,9 @@ public sealed class PresentationProjectionTests
         var projection = coordinator.GetHandlerProjection(handler.AccessToken);
 
         Assert.NotNull(projection.Now);
-        Assert.Equal("Admission", projection.Now.Phase);
+        Assert.Equal("Hub", projection.Now.Phase);
         Assert.DoesNotContain(". ", projection.Now.Sentence);
+        Assert.NotNull(projection.Now.StartedAt);
         Assert.Equal("time", projection.Now.ProgressKind);
         Assert.NotNull(projection.NextSignalAt);
         Assert.Null(projection.Loadout);
@@ -33,6 +34,85 @@ public sealed class PresentationProjectionTests
                 Assert.False(action.Available);
                 Assert.Equal("field_only", action.ReasonCode);
             });
+    }
+
+    [Fact]
+    public void NowShowsActualHubAndSameWorldRaidersByCallsignOnly()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var first = coordinator.EnrollHandler("raider-one", "presence-first");
+        var second = coordinator.EnrollHandler("raider-two", "presence-second");
+
+        var home = coordinator.GetHandlerProjection(first.AccessToken);
+        Assert.Contains("Wet Socks", home.Now!.Sentence);
+        Assert.DoesNotContain("Kowalski", home.Now.Sentence);
+
+        coordinator.SetSignalForTesting(first.AccessToken, 9);
+        coordinator.SetSignalForTesting(second.AccessToken, 9);
+        coordinator.ReadyUp(first.AccessToken, new("presence-ready-first"));
+        coordinator.ReadyUp(second.AccessToken, new("presence-ready-second"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+
+        var raid = coordinator.GetHandlerProjection(first.AccessToken);
+        Assert.NotNull(raid.Raid);
+        Assert.Equal(2, raid.Raid.Players.Count);
+        Assert.DoesNotContain("Wet Socks", raid.Now!.Sentence);
+        Assert.DoesNotContain("Kowalski", raid.Now.Sentence);
+        clock.Now = Start.AddSeconds(90);
+        coordinator.AdvanceRaids();
+        var arrived = coordinator.GetHandlerProjection(first.AccessToken);
+        Assert.Contains("Wet Socks", arrived.Now!.Sentence);
+        foreach (var line in new[]
+        {
+            arrived.Now.Sentence,
+            arrived.Raid!.Robot.Name,
+            arrived.Raid.Players.Select(player => player.Location).Aggregate(
+                string.Empty, (left, right) => $"{left} {right}")
+        })
+            Assert.DoesNotMatch(@"\b[a-z0-9]+(?:_[a-z0-9]+)+\b", line);
+    }
+
+    [Fact]
+    public void TransitExcludesCoPresenceAndCompanyForEitherProjectionSide()
+    {
+        var stationary = new PlayerView(
+            "stationary", "Desperanza Raider 001", "Cautious",
+            "Entry Tunnel", "Ready", null, null);
+        var traveling = stationary with
+        {
+            PlayerId = "traveling",
+            DisplayName = "Desperanza Raider 002",
+            Activity = "Traveling"
+        };
+
+        Assert.False(PlayerPresentation.IsCoPresent(stationary, traveling));
+        Assert.False(PlayerPresentation.IsCoPresent(traveling, stationary));
+
+        var simulation = new RaidSimulation("transit-presence", Start, 1);
+        simulation.AddRaider("stationary", "raider-one", Start);
+        simulation.Advance(Start.AddSeconds(RaidSimulation.AdmissionWindow.TotalSeconds));
+        simulation.AddAutonomousRaider(
+            "traveling", "raider-two", Start.AddSeconds(20));
+
+        Assert.Equal(0, simulation.OtherActiveRaidersAt("Entry Tunnel", "traveling"));
+        Assert.Equal(0, simulation.OtherActiveRaidersAt("Entry Tunnel", "stationary"));
+    }
+
+    [Fact]
+    public void CallsignProjectionFailsClosedForUntrustedDisplayNames()
+    {
+        Assert.Equal("Refund", RaidCoordinator.CallsignFromDisplayName(
+            "Mira \"Refund\" Malone"));
+        Assert.Equal("Raider 003", RaidCoordinator.CallsignFromDisplayName(
+            "Desperanza Raider 003"));
+        Assert.Equal("Raider", RaidCoordinator.CallsignFromDisplayName(
+            "account:private@example.test"));
+        Assert.Equal("Raider", RaidCoordinator.CallsignFromDisplayName(
+            "Unsafe \"bad\nname\" Person"));
+        Assert.Equal("Raider", RaidCoordinator.CallsignFromDisplayName(
+            "Full \"this is far too long to be a callsign\" Name"));
     }
 
     [Fact]
@@ -77,9 +157,23 @@ public sealed class PresentationProjectionTests
         }
 
         Assert.NotNull(fight);
-        Assert.StartsWith("Fight · round", fight.Now!.Phase);
+        Assert.StartsWith("Encounter · Anxietick · round", fight.Now!.Phase);
         Assert.Equal("rounds", fight.Now.ProgressKind);
-        Assert.Null(fight.Now.EndsAt);
+        Assert.NotNull(fight.Now.EndsAt);
+        Assert.NotNull(fight.Now.StartedAt);
+        Assert.NotNull(fight.Now.Encounter);
+        Assert.Equal("Anxietick", fight.Now.Encounter!.RobotName);
+        Assert.InRange(fight.Now.Encounter.RobotConditionPermille, 1, 1000);
+        Assert.InRange(fight.Now.Encounter.RaiderConditionPermille, 0, 1000);
+
+        clock.Now += TimeSpan.FromSeconds(5);
+        coordinator.AdvanceRaids();
+        var nextRound = coordinator.GetHandlerProjection(handler.AccessToken);
+        Assert.NotNull(nextRound.Now?.Encounter);
+        Assert.True(nextRound.Now.ProgressPermille > fight.Now.ProgressPermille);
+        Assert.True(
+            nextRound.Now.Encounter.RobotConditionPermille
+                < fight.Now.Encounter.RobotConditionPermille);
     }
 
     [Fact]
@@ -125,6 +219,7 @@ public sealed class PresentationProjectionTests
         Assert.NotNull(settled);
         var summary = Assert.IsType<ReturnSummaryView>(settled.LastReturnSummary);
         var result = Assert.IsType<RaidResultView>(summary.RaidResult);
+        Assert.Equal("Returning", settled.Now!.Phase);
         Assert.Equal(summary.Outcome, result.Outcome);
         Assert.True(result.Highlights.Count <= 2);
         Assert.NotNull(result.FunnyLineId);

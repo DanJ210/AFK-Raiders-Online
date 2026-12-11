@@ -2,8 +2,12 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
+  arePlayersCoPresent,
+  callsign,
   diaryMark,
   diaryDisplayFor,
+  displayLocation,
+  formatElapsedSince,
   formatRelativeWait,
   hasForbiddenPlayerText,
 } from '../src/ux3.ts'
@@ -30,8 +34,12 @@ test('Pinned stats keep labels and avoid an invented Backpack capacity', () => {
 test('Now labels relative time and uses rounds for fights without raw technical units', () => {
   assert.equal(formatRelativeWait('2026-01-01T00:00:30Z', Date.parse('2026-01-01T00:00:00Z')), 'under a minute')
   assert.equal(formatRelativeWait('2026-01-01T00:02:01Z', Date.parse('2026-01-01T00:00:00Z')), '3 min')
-  assert.match(nowStrip, /view\.progressKind === 'rounds'/)
+  assert.equal(formatElapsedSince('2026-01-01T00:00:00Z', Date.parse('2026-01-01T00:03:00Z')), '3 min')
   assert.match(nowStrip, /view\.phase/)
+  assert.match(nowStrip, /for \$\{elapsed\}/)
+  assert.match(nowStrip, /Robot/)
+  assert.match(nowStrip, /Raider Condition/)
+  assert.match(nowStrip, /Shield Charge/)
   assert.doesNotMatch(nowStrip, /server time|ticks|ETA|seconds|progress%\}/i)
 })
 
@@ -98,10 +106,38 @@ test('player copy rejects IDs, hidden modifiers, odds and technical labels', () 
     'resilience 3',
     '12% chance',
     'raid abcdef123456',
+    'desperanza_gate',
   ]) {
     assert.equal(hasForbiddenPlayerText(forbidden), true, forbidden)
   }
   assert.equal(hasForbiddenPlayerText('The Raider extracted with the Left Boot.'), false)
+  assert.equal(displayLocation('desperanza_gate'), 'Desperanza Gate')
+  assert.equal(displayLocation('service-depot'), 'Service Depot')
+  assert.equal(callsign('Mira "Refund" Malone'), 'Refund')
+  assert.equal(callsign('Desperanza Raider 003'), 'Raider 003')
+  assert.equal(callsign('account:private@example.test'), 'Raider')
+  assert.equal(callsign('Unsafe "bad\nname" Person'), 'Raider')
+  assert.equal(callsign('Long "this is far too long to be a callsign" Name'), 'Raider')
+})
+
+test('nearby presence requires both Raiders to remain at a committed location', () => {
+  const stationary = {
+    playerId: 'stationary',
+    location: 'Entry Tunnel',
+    activity: 'Ready',
+  }
+  const traveling = {
+    playerId: 'traveling',
+    location: 'Entry Tunnel',
+    activity: 'Traveling',
+  }
+  assert.equal(arePlayersCoPresent(stationary, traveling), false)
+  assert.equal(arePlayersCoPresent(traveling, stationary), false)
+  assert.equal(arePlayersCoPresent(
+    stationary,
+    { ...traveling, activity: 'Searching' },
+  ), true)
+  assert.match(app, /arePlayersCoPresent\(me\.value!, player\)/)
 })
 
 test('raid result omits unavailable optional fields and keeps Records navigation', () => {
