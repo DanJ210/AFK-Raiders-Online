@@ -1799,6 +1799,10 @@ public sealed class RaidCoordinator
             || handler.PreparationCompletedVisit == handler.HomeVisit)
             return;
 
+        if (handler.PreparationStartedVisit == handler.HomeVisit
+            && (handler.PendingErrands.Count == 0 || handler.PendingErrands[0].Paced))
+            return;
+
         InTransaction(() => PrepareForArrivalCore(handler, paced));
     }
 
