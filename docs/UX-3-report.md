@@ -1,8 +1,9 @@
 # UX-3 - Core comprehension
 
 **Status:** implementation and local verification complete on
-`ux-3-core-comprehension` / PR #27. PR review remediation is recorded below.
-No deployment or gameplay change is part of this slice.
+`ux-3-core-comprehension` / PR #27, with locally verified follow-up remediation
+on PR #29 recorded below. No deployment or gameplay change is part of this
+slice.
 
 ## Open questions
 
@@ -299,6 +300,38 @@ Focused remediation evidence:
 - Web suite: 86 passed, 9 expected skips.
 - Verifier tests: 8/8 passed.
 - Vue production build passed.
+
+### PR #29 follow-up
+
+The follow-up review found three journal/privacy findings, all addressed
+locally:
+
+1. Owner-safe compact journal text is now projected separately from sanitized
+   `FactsText`, so an `ItemAllocated` primary retains the committed robot/search
+   outcome and its Raider aside instead of becoming a generic search-complete
+   line.
+2. New private-journal payloads carry hidden, structured owner allocations.
+   SQL persistence writes a versioned payload and continues to read legacy
+   direct-entry payloads. Missing technical-raider groups fall back to the
+   durable owner-private allocation rows; unknown legacy cargo is described as
+   unavailable instead of falsely reporting no cargo.
+3. Normal Comms pages sanitize only their requested entries at the transport
+   boundary. They no longer read or deserialize the full retained journal and
+   only construct a Handler snapshot when a cursor reset requires it.
+   Ownership-metadata-only updates retain the existing journal sequence.
+
+Focused evidence:
+
+- Parity plus review regression selection: **17/17 passed**, including all 12
+  frozen 8-hour outcome fixtures.
+- Existing shared-owner/private-journal selection: **5/5 passed**.
+- `node tools\copilot\verify-change-set.mjs` passed its full changed-set server
+  tests and staged/unstaged whitespace gates.
+- Public journal JSON contains no ownership metadata.
+
+This follow-up changes neither gameplay nor rules version, narration hashes,
+presentation cadence, SQL schema or settlement. No commit, push, thread
+resolution or deployment occurred.
 
 ## Stop assessment
 

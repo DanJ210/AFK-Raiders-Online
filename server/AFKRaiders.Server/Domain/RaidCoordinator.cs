@@ -3026,9 +3026,9 @@ public sealed class RaidCoordinator
             : SanitizeRaidProjectionForPlayer(
                 projection.Raid,
                 projection.PlayerId);
-        var ownershipSource = projection.TechnicalJournal
-            ?? projection.FullJournal
-            ?? [];
+        var ownershipSource = (projection.TechnicalJournal ?? [])
+            .Concat(projection.FullJournal ?? [])
+            .ToArray();
         return projection with
         {
             Raid = safeRaid,
@@ -3051,6 +3051,9 @@ public sealed class RaidCoordinator
         PagedCommsResponse response) =>
         response with
         {
+            Entries = SanitizeJournalEntries(
+                response.Entries,
+                response.OwnerDisplayName ?? "Raider"),
             Snapshot = response.Snapshot is null
                 ? null
                 : ProjectHandlerForTransport(response.Snapshot)
@@ -3061,34 +3064,65 @@ public sealed class RaidCoordinator
         string ownerName,
         IReadOnlyList<HandlerJournalEntryView>? ownershipSource = null)
     {
-        var source = ownershipSource ?? entries;
-        var ownedItems = source
-            .Where(entry =>
-                entry.Kind == "ItemAllocated" &&
-                entry.OpportunityId is not null &&
-                !string.IsNullOrWhiteSpace(entry.ItemName))
-            .GroupBy(entry => (
-                entry.RaidId,
-                entry.OpportunityId,
-                entry.ThreadId))
-            .ToDictionary(
-                group => group.Key,
-                group => group
-                    .OrderBy(entry => entry.Sequence)
-                    .Select(entry => entry.ItemName!)
-                    .ToArray());
-        var ownedItemsByOpportunity = source
-            .Where(entry =>
-                entry.Kind == "ItemAllocated" &&
-                entry.OpportunityId is not null &&
-                !string.IsNullOrWhiteSpace(entry.ItemName))
-            .GroupBy(entry => (entry.RaidId, entry.OpportunityId))
-            .ToDictionary(
-                group => group.Key,
-                group => group
-                    .OrderBy(entry => entry.Sequence)
-                    .Select(entry => entry.ItemName!)
-                    .ToArray());
+        var source = (ownershipSource ?? [])
+            .Concat(entries)
+            .ToArray();
+        var ownedItems = new Dictionary<
+            (string? RaidId, string? OpportunityId, string? ThreadId),
+            Dictionary<string, (long Sequence, string ItemName)>>();
+        var ownedItemsByOpportunity = new Dictionary<
+            (string? RaidId, string? OpportunityId),
+            Dictionary<string, (long Sequence, string ItemName)>>();
+        var completeOwnership = new HashSet<
+            (string? RaidId, string? OpportunityId, string? ThreadId)>();
+        var completeOpportunityOwnership = new HashSet<
+            (string? RaidId, string? OpportunityId)>();
+
+        foreach (var sourceEntry in source.Where(entry => entry.OpportunityId is not null))
+        {
+            var exactKey = (
+                sourceEntry.RaidId,
+                sourceEntry.OpportunityId,
+                sourceEntry.ThreadId);
+            var opportunityKey = (
+                sourceEntry.RaidId,
+                sourceEntry.OpportunityId);
+            if (sourceEntry.OwnerAllocations is { } allocations)
+            {
+                completeOwnership.Add(exactKey);
+                completeOpportunityOwnership.Add(opportunityKey);
+                foreach (var allocation in allocations)
+                {
+                    AddOwnedItem(
+                        ownedItems, (
+                            allocation.RaidId,
+                            allocation.OpportunityId,
+                            allocation.ThreadId),
+                        allocation);
+                    AddOwnedItem(
+                        ownedItemsByOpportunity, (
+                            allocation.RaidId,
+                            allocation.OpportunityId),
+                        allocation);
+                }
+            }
+            if (sourceEntry.Kind != "ItemAllocated" ||
+                string.IsNullOrWhiteSpace(sourceEntry.ItemName))
+            {
+                continue;
+            }
+            var direct = new OwnedJournalAllocation(
+                sourceEntry.SourceEventId,
+                sourceEntry.RaidId,
+                sourceEntry.OpportunityId,
+                sourceEntry.ThreadId,
+                sourceEntry.Sequence,
+                sourceEntry.ItemName,
+                sourceEntry.ItemInstanceId);
+            AddOwnedItem(ownedItems, exactKey, direct);
+            AddOwnedItem(ownedItemsByOpportunity, opportunityKey, direct);
+        }
+
         return entries
             .Select(entry =>
             {
@@ -3103,28 +3137,83 @@ public sealed class RaidCoordinator
                 var opportunityKey = (
                     entry.RaidId,
                     entry.OpportunityId);
-                var items = ownedItems.GetValueOrDefault(exactKey)
-                    ?? ownedItemsByOpportunity.GetValueOrDefault(opportunityKey)
-                    ?? [];
+                var knownOwnership = completeOwnership.Contains(exactKey);
+                var candidates = ownedItems.GetValueOrDefault(exactKey);
+                if (!knownOwnership && completeOpportunityOwnership.Contains(opportunityKey))
+                {
+                    knownOwnership = true;
+                    candidates = ownedItemsByOpportunity.GetValueOrDefault(opportunityKey);
+                }
+                candidates ??= ownedItemsByOpportunity.GetValueOrDefault(opportunityKey);
+                var items = candidates is null
+                    ? []
+                    : candidates
+                        .Values
+                        .OrderBy(item => item.Sequence)
+                        .Select(item => item.ItemName)
+                        .ToArray();
                 var recovery = items.Length == 0
-                    ? $"{ownerName} recovered no cargo."
+                    ? knownOwnership
+                        ? $"{ownerName} recovered no cargo."
+                        : $"{ownerName}'s retained cargo details are unavailable."
                     : $"{ownerName} recovered {string.Join("; ", items)}.";
                 var resolution = ExtractEncounterResolution(entry.FactsText);
-                var safeFacts = resolution is null
+                var safeFacts = entry.Kind == "ItemAllocated" && items.Length > 0
+                    ? recovery
+                    : resolution is null
                     ? $"Search complete at {entry.Location ?? "the current location"}. {recovery}"
                     : $"Search complete at {entry.Location ?? "the current location"}. {resolution}: {recovery}";
                 if (!string.IsNullOrWhiteSpace(entry.Reason))
                     safeFacts += $" {entry.Reason}";
+                safeFacts = safeFacts.Trim();
                 return entry with
                 {
-                    Text = ReplaceProjectedFacts(
-                        entry.Text,
-                        entry.FactsText,
-                        safeFacts.Trim()),
-                    FactsText = safeFacts.Trim()
+                    Text = entry.Kind == "ItemAllocated"
+                        ? entry.Text
+                        : ReplaceProjectedFacts(
+                            entry.Text,
+                            entry.FactsText,
+                            safeFacts,
+                            ProjectOwnerSafeCompactText(
+                                entry,
+                                items,
+                                knownOwnership)),
+                    FactsText = safeFacts
                 };
             })
             .ToArray();
+    }
+
+    private static void AddOwnedItem<TKey>(
+        IDictionary<TKey, Dictionary<string, (long Sequence, string ItemName)>> groups,
+        TKey key,
+        OwnedJournalAllocation allocation)
+    {
+        if (!groups.TryGetValue(key, out var items))
+        {
+            items = new Dictionary<string, (long Sequence, string ItemName)>(
+                StringComparer.Ordinal);
+            groups.Add(key, items);
+        }
+        var identity = !string.IsNullOrWhiteSpace(allocation.ItemInstanceId)
+            ? $"instance:{allocation.ItemInstanceId}"
+            : $"{allocation.SourceEventId}:{allocation.ItemName}";
+        items.TryAdd(identity, (allocation.Sequence, allocation.ItemName));
+    }
+
+    private static string ProjectOwnerSafeCompactText(
+        HandlerJournalEntryView entry,
+        string[] items,
+        bool knownOwnership)
+    {
+        var fact = items.Length > 0
+            ? LootSentence(entry.Location, items)
+            : knownOwnership
+                ? $"I finish the search at {entry.Location ?? "the site"}; my Backpack is unchanged."
+                : $"I finish the search at {entry.Location ?? "the site"}; the retained cargo record is unavailable.";
+        if (DiaryPacingState.TrySplitAside(entry.Text, out _, out var aside))
+            fact += $"\nRaider: {aside}";
+        return fact;
     }
 
     private static string? ExtractEncounterResolution(string? facts)
@@ -3256,7 +3345,8 @@ public sealed class RaidCoordinator
     private static string ReplaceProjectedFacts(
         string originalText,
         string? originalFacts,
-        string safeFacts)
+        string safeFacts,
+        string? fallbackText = null)
     {
         if (!string.IsNullOrWhiteSpace(originalFacts))
         {
@@ -3271,7 +3361,7 @@ public sealed class RaidCoordinator
                     originalText.AsSpan(index + originalFacts.Length));
             }
         }
-        return safeFacts;
+        return fallbackText ?? safeFacts;
     }
 
     private static NowView ProjectNow(
@@ -3752,27 +3842,15 @@ public sealed class RaidCoordinator
         lock (gate)
         {
             var state = GetAuthorizedHandler(accessToken);
-            var page = privateEvents.Page(state.PlayerId, sinceSequence, limit);
-            var authoritative = ProjectHandler(state, time.GetUtcNow());
-            var safeJournal = SanitizeJournalEntries(
-                    privateEvents.Read(state.PlayerId),
-                    DisplayName(state.Slot),
-                    authoritative.TechnicalJournal)
-                .ToDictionary(entry => entry.Sequence);
-            var safePage = page with
+            var page = privateEvents.Page(state.PlayerId, sinceSequence, limit) with
             {
-                Entries = page.Entries
-                    .Select(entry => safeJournal.GetValueOrDefault(
-                        entry.Sequence,
-                        entry))
-                    .ToArray()
+                OwnerDisplayName = DisplayName(state.Slot)
             };
             return page.SnapshotReset is null
-                ? safePage
-                : safePage with
+                ? page
+                : page with
                 {
-                    Snapshot = ProjectHandlerForTransport(
-                        authoritative)
+                    Snapshot = GetHandlerProjection(accessToken)
                 };
         }
     }
@@ -4114,6 +4192,26 @@ public sealed class RaidCoordinator
             QueueLiveNarration(simulation, evt);
         var raidProj = simulation.Project(
             handler.PlayerId, time.GetUtcNow());
+        var ownerAllocationsByOpportunity = raidProj.Events
+            .Where(evt =>
+                evt.Kind == "ItemAllocated" &&
+                evt.OpportunityId is not null &&
+                !string.IsNullOrWhiteSpace(evt.ItemName))
+            .GroupBy(evt => evt.OpportunityId!, StringComparer.Ordinal)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<OwnedJournalAllocation>)group
+                    .OrderBy(evt => evt.Sequence)
+                    .Select(evt => new OwnedJournalAllocation(
+                        $"raid:{simulation.RaidId}:{evt.Sequence}",
+                        simulation.RaidId,
+                        evt.OpportunityId,
+                        evt.ThreadId,
+                        evt.Sequence,
+                        evt.ItemName!,
+                        evt.ItemInstanceId))
+                    .ToArray(),
+                StringComparer.Ordinal);
         foreach (var evt in raidProj.Events)
             handler.CommittedRaidEvents.TryAdd(
                 $"raid:{simulation.RaidId}:{evt.Sequence}",
@@ -4230,7 +4328,12 @@ public sealed class RaidCoordinator
                 evt.NarrativeSource,
                 evt.EnrichmentStatus,
                 evt.EnrichmentReason,
-                presentationRelease: presentationPrepared
+                presentationRelease: presentationPrepared,
+                ownerAllocations: evt.OpportunityId is not null &&
+                    evt.Kind is "SearchCompleted" or "EncounterResolved" or "ItemAllocated"
+                        ? ownerAllocationsByOpportunity.GetValueOrDefault(evt.OpportunityId)
+                            ?? []
+                        : null
             );
         }
 
@@ -4280,7 +4383,8 @@ public sealed class RaidCoordinator
         string enrichmentStatus = "NotRequested",
         string? enrichmentReason = null,
         bool presentationRelease = false,
-        RaidResultView? raidResult = null)
+        RaidResultView? raidResult = null,
+        IReadOnlyList<OwnedJournalAllocation>? ownerAllocations = null)
     {
         if (kind == "RaidAdmission" &&
             pacingEnabled &&
@@ -4349,7 +4453,10 @@ public sealed class RaidCoordinator
             raidResult ?? (kind is "ReturnedHome" or "KnockedOutReturn"
                 ? handler.LastReturnSummary?.RaidResult
                 : null)
-        );
+        )
+        {
+            OwnerAllocations = ownerAllocations
+        };
         privateEvents.Upsert(handler.PlayerId, entry);
     }
 
@@ -5625,7 +5732,19 @@ public sealed record HandlerJournalEntryView(
     string? EnrichmentReason = null,
     DiaryDisplayView? Display = null,
     RaidResultView? RaidResult = null
-);
+)
+{
+    internal IReadOnlyList<OwnedJournalAllocation>? OwnerAllocations { get; init; }
+}
+
+internal sealed record OwnedJournalAllocation(
+    string SourceEventId,
+    string? RaidId,
+    string? OpportunityId,
+    string? ThreadId,
+    long Sequence,
+    string ItemName,
+    string? ItemInstanceId);
 
 public sealed record PagedCommsResponse(
     IReadOnlyList<HandlerJournalEntryView> Entries,
@@ -5636,6 +5755,8 @@ public sealed record PagedCommsResponse(
     string? SnapshotReset = null,
     HandlerProjection? Snapshot = null)
 {
+    internal string? OwnerDisplayName { get; init; }
+
     internal static PagedCommsResponse CreateSnapshotReset(
         string raiderId,
         PrivateJournalCursor cursor,

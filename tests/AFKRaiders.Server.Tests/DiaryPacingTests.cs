@@ -171,8 +171,10 @@ public sealed class DiaryPacingTests
                 .Where(entry => entry.Kind is "SearchCompleted" or "EncounterResolved"),
             entry => Assert.All(oneItems.Except(twoItems), item =>
                 Assert.DoesNotContain(item, entry.FactsText ?? entry.Text)));
-        var oneComms = coordinator.GetHandlerComms(one.AccessToken);
-        var twoComms = coordinator.GetHandlerComms(two.AccessToken);
+        var oneComms = RaidCoordinator.ProjectCommsForTransport(
+            coordinator.GetHandlerComms(one.AccessToken));
+        var twoComms = RaidCoordinator.ProjectCommsForTransport(
+            coordinator.GetHandlerComms(two.AccessToken));
         Assert.All(
             oneJournal.Concat(oneComms.Entries)
                 .Where(entry => entry.Kind is
@@ -225,6 +227,9 @@ public sealed class DiaryPacingTests
         {
             Sequence = 11,
             SourceEventId = "raid:old:11",
+            Kind = "EncounterResolved",
+            ItemName = null,
+            ItemValue = null,
             Text = "Market search. Mira recovered an Old Signal Fan.",
             FactsText = "Market search. Cooperation: Mira recovered an Old Signal Fan; Tess recovered a Forbidden Tape."
         };
@@ -232,6 +237,9 @@ public sealed class DiaryPacingTests
         {
             Sequence = 21,
             SourceEventId = "raid:new:21",
+            Kind = "EncounterResolved",
+            ItemName = null,
+            ItemValue = null,
             Text = "Market search. Mira recovered a Fresh Copper Monkey.",
             FactsText = "Market search. Cooperation: Mira recovered a Fresh Copper Monkey; Tess recovered a Future Relic."
         };
@@ -248,7 +256,7 @@ public sealed class DiaryPacingTests
             [],
             Start,
             FullJournal: [oldAllocation, oldMerged, newAllocation, newMerged],
-            TechnicalJournal: [oldAllocation, newAllocation]);
+            TechnicalJournal: []);
 
         var safe = RaidCoordinator.ProjectHandlerForTransport(raw);
 
@@ -262,6 +270,65 @@ public sealed class DiaryPacingTests
         Assert.Contains("Fresh Copper Monkey", newSafe.FactsText);
         Assert.DoesNotContain("Future Relic", newSafe.FactsText);
         Assert.DoesNotContain("Old Signal Fan", newSafe.FactsText);
+        var oldItem = Assert.Single(safe.FullJournal!, entry =>
+            entry.SourceEventId == oldAllocation.SourceEventId);
+        Assert.Contains("Old Signal Fan", oldItem.FactsText);
+        Assert.DoesNotContain("no cargo", oldItem.FactsText);
+    }
+
+    [Fact]
+    public void JournalTransportPreservesCompactMergedRobotOutcomeAndAside()
+    {
+        var compactText =
+            "I get the report: Roomba Prime is disabled; I secure Robot Toe " +
+            "from the resolved A.R.C. unit cargo.\n" +
+            "Raider: The robot filed its last improvement request.";
+        var ownerAllocation = new OwnedJournalAllocation(
+            "raid:robot:12",
+            "raid-robot",
+            "service-depot",
+            "robot:one",
+            12,
+            "Robot Toe",
+            "item-robot-toe");
+        var merged = new HandlerJournalEntryView(
+            12,
+            "raid:robot:12",
+            "raid-robot",
+            Start,
+            "ItemAllocated",
+            "Raid",
+            compactText,
+            Location: "Service Depot",
+            ItemName: "Robot Toe",
+            ItemValue: 60,
+            ItemInstanceId: "item-robot-toe",
+            OpportunityId: "service-depot",
+            ThreadId: "robot:one",
+            FactsText:
+                "Roomba Prime is disabled. Mira recovered Robot Toe. Tess recovered Forbidden Tape.")
+        {
+            OwnerAllocations = [ownerAllocation]
+        };
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse(
+                [merged],
+                1,
+                12,
+                false)
+            {
+                OwnerDisplayName = "Mira"
+            });
+
+        var safe = Assert.Single(response.Entries);
+        Assert.Equal(compactText, safe.Text);
+        Assert.Contains("Mira recovered Robot Toe", safe.FactsText);
+        Assert.DoesNotContain("Forbidden Tape", safe.FactsText);
+        Assert.Contains("improvement request", safe.Text);
+        Assert.DoesNotContain(
+            "OwnerAllocations",
+            JsonSerializer.Serialize(response),
+            StringComparison.Ordinal);
     }
 
     private static HandlerJournalEntryView JournalEntry(

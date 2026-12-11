@@ -1103,8 +1103,20 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         if (indexes.TryGetValue((raiderId, entry.SourceEventId), out var index))
         {
             var previous = stream[index];
-            if (previous with { Sequence = entry.Sequence } == entry)
-                return false;
+            var previousWithoutOwnership = previous with
+            {
+                Sequence = entry.Sequence,
+                OwnerAllocations = null
+            };
+            var entryWithoutOwnership = entry with { OwnerAllocations = null };
+            if (previousWithoutOwnership == entryWithoutOwnership)
+            {
+                if ((previous.OwnerAllocations ?? [])
+                    .SequenceEqual(entry.OwnerAllocations ?? []))
+                    return false;
+                stream[index] = entry with { Sequence = previous.Sequence };
+                return true;
+            }
             var sequence = Math.Max(entry.Sequence, lastSequences.GetValueOrDefault(raiderId) + 1);
             lastSequences[raiderId] = sequence;
             stream[index] = entry with { Sequence = sequence };
@@ -1131,6 +1143,34 @@ internal sealed class InMemoryPrivateEventStore : IPrivateEventStore
         }
         entry = null!;
         return false;
+    }
+
+    internal bool UpsertCommitted(
+        string raiderId,
+        HandlerJournalEntryView entry)
+    {
+        if (!events.TryGetValue(raiderId, out var stream))
+        {
+            stream = [];
+            events.Add(raiderId, stream);
+        }
+        if (indexes.TryGetValue((raiderId, entry.SourceEventId), out var index))
+        {
+            var previous = stream[index];
+            if (previous with { OwnerAllocations = null } ==
+                    entry with { OwnerAllocations = null } &&
+                (previous.OwnerAllocations ?? [])
+                    .SequenceEqual(entry.OwnerAllocations ?? []))
+                return false;
+            stream[index] = entry;
+            return true;
+        }
+        indexes.Add((raiderId, entry.SourceEventId), stream.Count);
+        stream.Add(entry);
+        lastSequences[raiderId] = Math.Max(
+            lastSequences.GetValueOrDefault(raiderId),
+            entry.Sequence);
+        return true;
     }
 
     public void Remove(string raiderId)
