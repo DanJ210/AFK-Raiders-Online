@@ -73,9 +73,7 @@ with read/search tools only:
 node tools\copilot\verify-change-set.mjs
 ```
 
-The verifier selects the server test project, web production build, custom
-tooling syntax checks and `git diff --check` from the changed files. Escalate
-to the full validation commands in the repository instructions when the
+Escalate to the full validation commands in the repository instructions when the
 changed-file heuristic is not sufficient.
 
 The release hook uses the same verifier with `--fast`, which compiles server
