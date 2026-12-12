@@ -304,6 +304,27 @@ function collectUnstagedFiles() {
 
 export function classifyChangedFiles(files) {
   const normalized = mergeUnique(files);
+  const presentationDtoFiles = new Set([
+    "server/AFKRaiders.Server/Domain/Equipment.cs",
+    "server/AFKRaiders.Server/Domain/HomeStash.cs",
+    "server/AFKRaiders.Server/Domain/PresentationViews.cs",
+    "server/AFKRaiders.Server/Domain/RaidConditions.cs",
+    "server/AFKRaiders.Server/Domain/RaidCoordinator.cs",
+    "server/AFKRaiders.Server/Domain/RaidSimulation.cs",
+    "server/AFKRaiders.Server/Domain/RaiderStatistics.cs",
+    "server/AFKRaiders.Server/Domain/Shields.cs",
+  ]);
+  const uiSurface = normalized.some((file) =>
+    file === "web/src/App.vue" ||
+    file === "web/src/ux3.ts" ||
+    file === "web/src/style.css" ||
+    /^web\/src\/components\/.*\.vue$/u.test(file) ||
+    /^web\/tests\/ui-surface/u.test(file) ||
+    /^web\/tests\/fixtures\/ui-surface/u.test(file) ||
+    /^web\/playwright\.config\.ts$/u.test(file) ||
+    presentationDtoFiles.has(file) ||
+    /^server\/AFKRaiders\.Server\/.*(?:Projection|Presentation|View|Dto|DTO)\.cs$/u.test(file)
+  );
   return {
     files: normalized,
     server: normalized.some((file) =>
@@ -316,6 +337,7 @@ export function classifyChangedFiles(files) {
       /^\.github\/(?:skills|agents|hooks)\//u.test(file) ||
       /^tools\/copilot\//u.test(file)
     ),
+    uiSurface,
     customizations: normalized.filter((file) =>
       /^\.github\/(?:skills|agents)\/.*\.md$/u.test(file) ||
       /^\.github\/hooks\/.*\.json$/u.test(file)
@@ -479,6 +501,20 @@ export function verifyChangeSet(mode = "all", options = {}) {
       fast
         ? check("server build", "dotnet", ["build", project, "--nologo"])
         : check("server tests", "dotnet", ["test", project])
+    );
+  }
+
+  if (categories.uiSurface) {
+    checks.push(
+      check(
+        "UI surface guard",
+        "npm",
+        ["run", "test:ui-surface"],
+        {
+          cwd: path.join(repositoryRoot, "web"),
+          shell: process.platform === "win32",
+        }
+      )
     );
   }
 

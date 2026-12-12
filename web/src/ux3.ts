@@ -42,6 +42,18 @@ export type RaidResultView = {
   funnyLine?: string | null
 }
 
+export type ConditionPresentation = {
+  mode: 'live' | 'last-raid' | 'unavailable'
+  label: string | null
+  condition: number | null
+  maxCondition: number | null
+}
+
+export type PresenceRow = {
+  callsign: string
+  detail: string | null
+}
+
 export type DiaryDisplayView = {
   category: 'routine' | 'loot' | 'rare' | 'handler' | 'danger' | 'extraction'
     | 'knockedout' | 'settlement' | string
@@ -160,6 +172,68 @@ export function callsign(displayName: string): string {
   return generated ? `Raider ${generated[1]}` : 'Raider'
 }
 
+export function projectCondition(input: {
+  isHome: boolean
+  raid: {
+    myHealth: number
+    myMaxHealth: number
+  } | null | undefined
+  lastReturnSummary?: {
+    outcome?: string
+    terminalCondition?: number | null
+    maxCondition?: number | null
+  } | null
+}): ConditionPresentation {
+  if (!input.isHome) {
+    if (!input.raid
+        || !Number.isFinite(input.raid.myHealth)
+        || !Number.isFinite(input.raid.myMaxHealth)
+        || input.raid.myMaxHealth <= 0) {
+      return { mode: 'unavailable', label: null, condition: null, maxCondition: null }
+    }
+    return {
+      mode: 'live',
+      label: null,
+      condition: input.raid.myHealth,
+      maxCondition: input.raid.myMaxHealth,
+    }
+  }
+
+  const summary = input.lastReturnSummary
+  if (!summary) {
+    return { mode: 'unavailable', label: null, condition: null, maxCondition: null }
+  }
+  const condition = summary.terminalCondition
+  const maxCondition = summary.maxCondition
+  if (typeof condition !== 'number'
+      || typeof maxCondition !== 'number'
+      || !Number.isFinite(condition)
+      || !Number.isFinite(maxCondition)
+      || maxCondition <= 0
+      || condition < 0
+      || condition > maxCondition) {
+    return { mode: 'unavailable', label: null, condition: null, maxCondition: null }
+  }
+
+  if (summary.outcome === 'KnockedOut') {
+    return {
+      mode: 'last-raid',
+      label: 'Last raid: Knocked out',
+      condition,
+      maxCondition,
+    }
+  }
+
+  return {
+    mode: 'last-raid',
+    label: condition === maxCondition
+      ? 'Last raid: Extracted'
+      : `Last raid: ${condition}/${maxCondition}`,
+    condition,
+    maxCondition,
+  }
+}
+
 export function displayLocation(location: string): string {
   return location
     .replaceAll('_', ' ')
@@ -191,6 +265,36 @@ export function arePlayersCoPresent(
     && owner.activity !== 'KnockedOut'
     && candidate.activity !== 'Extracted'
     && candidate.activity !== 'KnockedOut'
+}
+
+export function projectPresence(input: {
+  isHome: boolean
+  ownerSlot?: string
+  hubResidents?: {
+    slot: string
+    displayName: string
+    status: string
+  }[] | null
+  ownerPlayerId?: string
+  raidPlayers?: (PresencePlayerView & {
+    displayName: string
+  })[] | null
+}): PresenceRow[] {
+  if (input.isHome) {
+    return (input.hubResidents ?? [])
+      .filter(resident => resident.slot !== input.ownerSlot)
+      .map(resident => ({
+        callsign: callsign(resident.displayName),
+        detail: resident.status,
+      }))
+  }
+
+  const owner = (input.raidPlayers ?? []).find(player =>
+    player.playerId === input.ownerPlayerId)
+  if (!owner) return []
+  return (input.raidPlayers ?? [])
+    .filter(player => arePlayersCoPresent(owner, player))
+    .map(player => ({ callsign: callsign(player.displayName), detail: null }))
 }
 
 export function diaryMark(display: DiaryDisplayView | undefined): {

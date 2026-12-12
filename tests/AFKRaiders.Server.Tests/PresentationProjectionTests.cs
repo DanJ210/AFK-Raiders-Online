@@ -1,4 +1,5 @@
 using AFKRaiders.Server.Domain;
+using System.Text.Json;
 
 namespace AFKRaiders.Server.Tests;
 
@@ -221,6 +222,12 @@ public sealed class PresentationProjectionTests
         var result = Assert.IsType<RaidResultView>(summary.RaidResult);
         Assert.Equal("Returning", settled.Now!.Phase);
         Assert.Equal(summary.Outcome, result.Outcome);
+        Assert.NotNull(summary.TerminalCondition);
+        Assert.NotNull(summary.MaxCondition);
+        Assert.InRange(summary.TerminalCondition.Value, 0, summary.MaxCondition.Value);
+        Assert.Equal(
+            summary.Outcome == "KnockedOut",
+            summary.TerminalCondition.Value == 0);
         Assert.True(result.Highlights.Count <= 2);
         Assert.NotNull(result.FunnyLineId);
         Assert.NotNull(result.FunnyLine);
@@ -230,6 +237,53 @@ public sealed class PresentationProjectionTests
             entry => entry.Kind is "ReturnedHome" or "KnockedOutReturn");
         Assert.Equal("settlement", settlementEntry.Display!.Category);
         Assert.Equal(result, settlementEntry.RaidResult);
+    }
+
+    [Fact]
+    public void LegacyReturnSummaryWithoutTerminalConditionFailsClosed()
+    {
+        foreach (var terminal in new[]
+        {
+            (Outcome: "KnockedOut", Condition: 0),
+            (Outcome: "Extracted", Condition: 31)
+        })
+        {
+            var current = new ReturnSummaryView(
+                "current-raid",
+                Start,
+                0,
+                0,
+                [],
+                "Current summary",
+                [],
+                Outcome: terminal.Outcome,
+                TerminalCondition: terminal.Condition,
+                MaxCondition: 40);
+            var restored = JsonSerializer.Deserialize<ReturnSummaryView>(
+                JsonSerializer.Serialize(current));
+
+            Assert.NotNull(restored);
+            Assert.Equal(terminal.Condition, restored.TerminalCondition);
+            Assert.Equal(40, restored.MaxCondition);
+        }
+
+        var json = """
+            {
+              "RaidId": "legacy-raid",
+              "ExtractedAt": "2026-12-10T00:10:00Z",
+              "SecuredLootCount": 0,
+              "TotalValue": 0,
+              "Items": [],
+              "DebriefSummary": "Legacy summary",
+              "Highlights": []
+            }
+            """;
+
+        var summary = JsonSerializer.Deserialize<ReturnSummaryView>(json);
+
+        Assert.NotNull(summary);
+        Assert.Null(summary.TerminalCondition);
+        Assert.Null(summary.MaxCondition);
     }
 
     [Fact]

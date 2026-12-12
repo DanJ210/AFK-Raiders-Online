@@ -4,6 +4,63 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-11
 
+### UI-FIX-1 - Home truth and UI parity guard (2026-12-11)
+
+- **Status:** Implementation and full local verification complete. The final
+  `afk-invariant-reviewer` verdict is **PASS WITH CAVEATS — Low only**; the
+  only caveat is the separately blocked authenticated live check. The
+  read-only preflight
+  `afk-invariant-reviewer` verdict is **CONDITIONAL**; the required conditions
+  are adopted below before presentation implementation.
+- **Bounded scope:** fix D-1 historical Home Condition, D-2 Home Hub presence,
+  B-1 nested Diary settlement bullets, and pull UI-FIX-6 forward as a
+  versioned manifest/seeded-fixture/390 px + 1280 px Playwright guard wired into
+  `verify-change-set`. Produce the requested before/after, local, and read-only
+  deployed evidence. No LOST L-1...L-11 restoration, UI-FIX-2...UI-FIX-5
+  expansion, commit, push, migration, deployment, service restart or
+  Production mutation is authorized.
+- **Prerequisites:** FIX-1 and FIX-1b are merged to `origin/main`; the working
+  branch was rebased to the merge and the worktree was clean. UI-AUDIT-1
+  supplies the D-1/D-2/B-1 evidence and reviewed option 2: historical Home
+  Condition, never current or recovered Condition.
+- **Frozen behavior:** no server gameplay, rules, RNG, timing, ownership,
+  settlement, economy, Signal, narration or persistence behavior changes.
+  Rules version remains `desperanza-bal-4-arm3-econ3b-v1`; the same-machine
+  gameplay parity hash is expected to remain
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Preflight conditions:** D-1 terminal Condition/max are copied into the
+  existing durable `ReturnSummaryView` inside settlement because a completed
+  raid projection can disappear; legacy summaries without values fail closed
+  rather than defaulting to 40/40. D-2 mirrors FIX-1: Home uses only
+  `hubResidents` and excludes the owner, while in-raid presence retains
+  co-presence/transit filtering and callsigns only.
+- **Decision interpretation:** an actual full-condition extraction must not
+  display the forbidden `40/40`; it will be labelled historically as
+  `Last raid: Extracted` rather than synthesizing a current full meter. KO
+  remains `Last raid: Knocked out`; other terminal values remain exact
+  `Last raid: <condition>/<max>`. There are no unresolved gameplay choices.
+- **Implemented:** Home Condition is a persisted terminal projection rather
+  than the completed raid's live state; Home presence uses only current
+  `hubResidents`, in-raid presence uses actual co-present players, Home stops
+  completed-raid live transport, and nested Diary settlement bullets no longer
+  inherit the outer Diary grid. A 64-entry versioned manifest, seed-101 Home/raid
+  fixture, 390 px/1280 px Playwright guard and change-set/CI wiring cover the
+  reviewable surfaces.
+- **Verification (2026-12-11):** server **806/806 in 18m32s**; web **91 passed,
+  9 expected skips** plus production build; Playwright **10/10** with 5 tests
+  at each width; verifier/tooling **9/9**. The changed-set verifier passed 41
+  files including whitespace, full server, UI guard and web build. Before and
+  after parity are byte-identical at 53,575 bytes and SHA-256
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Limitations:** The Production app passed a cache-disabled 390 px hard
+  reload at the expected rules version, but `/api/auth/session` was anonymous,
+  so Records, a real return and the Hub roster could not be observed. No
+  login, mutation, deployment or restart occurred; no stale-client-only
+  Records blank was observed.
+- **Next action:** stop at the authenticated live/deploy handoff; the final
+  read-only review verdict is recorded above and there is no remaining local
+  implementation.
+
 ### FIX-1b - Orphaned visit recovery (2026-12-11)
 
 - **Status:** Implementation and full local verification complete. The final
@@ -914,8 +971,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **FIX-1b orphaned visit recovery verified locally (2026-12-11).** Designer-approved completed-as-is recovery is atomic and RNG/economy/no-op-safe, valid restored errands survive rollback, and the private recovery fact is Details-only. Focused recovery 15/15, SQL 77/77, server 805/805 in 16m32.134s wall, web 88 passed/9 expected skips/build, changed-set verifier passed for 13 files, unchanged gameplay parity `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`, and final `afk-invariant-reviewer` **PASS**. |
-| Active implementation | **None — FIX-1b verified locally and stopped at deployment handoff (2026-12-11).** The complete-as-is rule is implemented; no implementation remains. No commit, push, deployment, service restart, Production query/write or schema migration occurred or is authorized. Any target-environment query requires separate operator authorization. |
+| Last verified step | **UI-FIX-1 Home truth/mobile Diary/UI guard verified locally (2026-12-11).** Rebased on merged FIX-1/FIX-1b; D-1 terminal Home Condition, D-2 `hubResidents` presence, B-1 direct Diary rows and the 64-entry seed-101 UI guard pass. Server 806/806 in 18m32s, web 91 passed/9 expected skips, Playwright 10/10 at 390/1280, tooling 9/9, final verifier PASS for 41 files, and parity is byte-identical at 53,575 bytes / SHA-256 `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`. Final `afk-invariant-reviewer` **PASS WITH CAVEATS — Low only**; the sole caveat is anonymous deployed access. |
+| Active implementation | **None — UI-FIX-1 is locally verified and stopped at the authenticated live/deploy handoff (2026-12-11).** D-1/D-2/B-1 and the UI-FIX-6 manifest/fixture/Playwright guard are complete. Production live play was not observable because the session was anonymous. No commit, push, deployment, service restart, Production mutation, schema migration, LOST-item restoration or gameplay/rules change is authorized. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -934,9 +991,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Finish reviewing FIX-1/FIX-1b for the Now/Hub/Diary/admission/encounter and completed-as-is recovery surfaces. The GAMEPLAY choice is resolved and implemented locally; only operator-authorized deployment/read-only live verification remains. Then choose the authoritative Home Condition semantics and authorize UI-FIX-1 from the merged UI-AUDIT-1 report. Later UI-FIX slices follow the report's FIX-1 conflict sequencing. UX-3/VOICE-2/S6-5 review, NARRATOR-SPIKE and S6-4b remain separately queued. |
+| Next proposed step | UI-FIX-1's final review is complete at **PASS WITH CAVEATS — Low only**. Finish only its separately operator-authorized deployment/authenticated live handoff, then select the next UI-AUDIT fix slice (UI-FIX-2 in audit order, unless sequencing is re-reviewed). FIX-1/FIX-1b deployment also remains separate. UX-3/VOICE-2/S6-5 review, NARRATOR-SPIKE and S6-4b remain separately queued. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Follow the FIX-1b report's deploy/verify handoff only after separate operator authorization; do not expand it into the UI-AUDIT fix list. Later decide whether Home Condition is omitted, explicitly historical or backed by an approved Home read model, then schedule UI-FIX-1. Keep the live Records/Safari, deployed SignalR reconnect and FIX-1-overlap checks explicit; do not treat UI-AUDIT-1 as implementation approval. UX-3/PR #29 and SQL follow-up items remain separate. |
+| Next action | UI-FIX-1 local work is complete. Stop at the deployment/authenticated-live handoff: in an authorized 390 px browser session, recheck Records, Home after a real return and the Hub roster; report a cache/version notice only if Records is blank solely in a stale client. Do not mutate or restart the deployed service and do not expand into LOST-item restoration. Then separately authorize UI-FIX-2 or another audit slice. FIX-1/FIX-1b deployment and UX-3/PR #29/SQL follow-up items remain separate. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
