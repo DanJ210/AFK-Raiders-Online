@@ -417,7 +417,7 @@ function validateCustomizations(files, mode) {
 
 export function stagedSnapshotHazard(categories, unstagedCategories) {
   const affected = [];
-  for (const suite of ["server", "web", "tooling"]) {
+  for (const suite of ["server", "web", "tooling", "uiSurface"]) {
     if (categories[suite] && unstagedCategories[suite]) {
       affected.push(suite);
     }

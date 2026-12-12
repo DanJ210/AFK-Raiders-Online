@@ -88,9 +88,17 @@ test("staged verification rejects dirty inputs for selected suites", () => {
   const selected = classifyChangedFiles(["tools/copilot/verify-change-set.mjs"]);
   const dirtyDocs = classifyChangedFiles(["docs/notes.md"]);
   const dirtyTooling = classifyChangedFiles(["tools/copilot/other.mjs"]);
+  const stagedServer = classifyChangedFiles([
+    "server/AFKRaiders.Server/Domain/RaidCoordinator.cs",
+  ]);
+  const unstagedWeb = classifyChangedFiles(["web/src/App.vue"]);
 
   assert.equal(stagedSnapshotHazard(selected, dirtyDocs), null);
   assert.match(stagedSnapshotHazard(selected, dirtyTooling), /tooling/u);
+  assert.match(
+    stagedSnapshotHazard(stagedServer, unstagedWeb),
+    /uiSurface/u,
+  );
 });
 
 test("customization validation accepts valid content and rejects broken content", () => {

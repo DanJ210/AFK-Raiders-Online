@@ -271,6 +271,59 @@ async function assertSurface(locator: Locator) {
   expect((await visible.innerText()).trim().length).toBeGreaterThan(0)
 }
 
+async function assertAccountControls(page: Page) {
+  const account = page.locator('.account-menu')
+  await expect(account).toHaveCount(1)
+  const summary = account.locator('summary')
+  await summary.click()
+  await expect(account).toHaveAttribute('open', '')
+  for (const label of [
+    'Pause future admissions',
+    'Sign out',
+    'Sign out all sessions',
+    'Delete account',
+  ]) {
+    await expect(account.getByRole('button', { name: label, exact: true }))
+      .toBeVisible()
+  }
+  await summary.click()
+  await expect(account).not.toHaveAttribute('open', '')
+  for (const label of [
+    'Pause future admissions',
+    'Sign out',
+    'Sign out all sessions',
+    'Delete account',
+  ]) {
+    await expect(account.getByRole('button', { name: label, exact: true }))
+      .not.toBeVisible()
+  }
+}
+
+async function assertGearValues(page: Page, state: 'home' | 'raid') {
+  await selectTab(page, 'gear')
+  const equipped = page.locator('[data-ui-surface="gear-equipped"]')
+  await expect(equipped).toBeVisible()
+  await expect(equipped).toContainText('Vernerider')
+  await expect(equipped).toContainText(state === 'raid' ? '80%' : '80%')
+  await expect(equipped).toContainText('Second Opinion Shield')
+  await expect(equipped).toContainText(state === 'raid' ? '44%' : '61%')
+  await expect(equipped).toContainText('Field Dressing')
+  await expect(equipped).toContainText(state === 'raid' ? '2' : '2')
+
+  if (state === 'raid') {
+    const backpack = page.locator('[data-ui-surface="gear-backpack"]')
+    await expect(backpack).toBeVisible()
+    await expect(backpack).toContainText('2 items')
+    await expect(backpack).toContainText('Oddly Intact Router')
+    await expect(backpack).toContainText('Surplus Coupler')
+  } else {
+    const stash = page.locator('[data-ui-surface="gear-stash"]')
+    await expect(stash).toBeVisible()
+    await expect(stash).toContainText('4 / 120 items')
+    await expect(stash).toContainText('Oddly Intact Router')
+  }
+}
+
 function isGlobalSurface(entry: ManifestEntry) {
   return ['shell', 'account', 'shared'].includes(entry.tab)
     || /^(?:pinned|now|shell|raid-loadout)-/u.test(entry.sectionTestId)
@@ -352,6 +405,7 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
 }, testInfo) => {
   const width = page.viewportSize()!.width
   await openFixture(page, 'home')
+  await assertAccountControls(page)
 
   const condition = page.locator('[data-ui-surface="pinned-condition"]')
   await expect(condition).toHaveAttribute('data-condition-mode', 'last-raid')
@@ -364,6 +418,7 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
     await selectTab(page, tab)
     await assertNoOverflow(page)
     await assertManifestTab(page, 'home', tab, width)
+    if (tab === 'gear') await assertGearValues(page, 'home')
 
     if (tab === 'records' && width === 390) {
       const panel = page.locator('.mobile-tab-panel.is-mobile-active')
@@ -425,6 +480,7 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
 }) => {
   const width = page.viewportSize()!.width
   await openFixture(page, 'raid')
+  await assertAccountControls(page)
 
   const condition = page.locator('[data-ui-surface="pinned-condition"]')
   await expect(condition).toHaveAttribute('data-condition-mode', 'live')
@@ -435,6 +491,7 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
     await selectTab(page, tab)
     await assertNoOverflow(page)
     await assertManifestTab(page, 'raid', tab, width)
+    if (tab === 'gear') await assertGearValues(page, 'raid')
   }
 
   await selectTab(page, 'raider')
