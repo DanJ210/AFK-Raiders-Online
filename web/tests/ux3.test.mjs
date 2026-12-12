@@ -10,6 +10,8 @@ import {
   formatElapsedSince,
   formatRelativeWait,
   hasForbiddenPlayerText,
+  projectCondition,
+  projectPresence,
 } from '../src/ux3.ts'
 
 const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
@@ -120,7 +122,60 @@ test('player copy rejects IDs, hidden modifiers, odds and technical labels', () 
   assert.equal(callsign('Long "this is far too long to be a callsign" Name'), 'Raider')
 })
 
-test('nearby presence requires both Raiders to remain at a committed location', () => {
+test('Home Condition is historical and never falls back to live full health', () => {
+  assert.deepEqual(projectCondition({
+    isHome: true,
+    raid: { myHealth: 0, myMaxHealth: 40 },
+    lastReturnSummary: {
+      outcome: 'KnockedOut',
+      terminalCondition: 0,
+      maxCondition: 40,
+    },
+  }), {
+    mode: 'last-raid',
+    label: 'Last raid: Knocked out',
+    condition: 0,
+    maxCondition: 40,
+  })
+  assert.equal(projectCondition({
+    isHome: true,
+    raid: { myHealth: 31, myMaxHealth: 40 },
+    lastReturnSummary: {
+      outcome: 'Extracted',
+      terminalCondition: 31,
+      maxCondition: 40,
+    },
+  }).label, 'Last raid: 31/40')
+  assert.equal(projectCondition({
+    isHome: true,
+    raid: { myHealth: 40, myMaxHealth: 40 },
+    lastReturnSummary: {
+      outcome: 'Extracted',
+      terminalCondition: 40,
+      maxCondition: 40,
+    },
+  }).label, 'Last raid: Extracted')
+  assert.equal(projectCondition({
+    isHome: true,
+    raid: { myHealth: 40, myMaxHealth: 40 },
+    lastReturnSummary: { outcome: 'KnockedOut' },
+  }).mode, 'unavailable')
+  assert.equal(projectCondition({
+    isHome: true,
+    raid: { myHealth: 40, myMaxHealth: 40 },
+  }).mode, 'unavailable')
+  assert.deepEqual(projectCondition({
+    isHome: false,
+    raid: { myHealth: 27, myMaxHealth: 40 },
+  }), {
+    mode: 'live',
+    label: null,
+    condition: 27,
+    maxCondition: 40,
+  })
+})
+
+test('presence switches from hub residents at Home to committed co-presence in a raid', () => {
   const stationary = {
     playerId: 'stationary',
     location: 'Entry Tunnel',
@@ -137,7 +192,41 @@ test('nearby presence requires both Raiders to remain at a committed location', 
     stationary,
     { ...traveling, activity: 'Searching' },
   ), true)
-  assert.match(app, /arePlayersCoPresent\(me\.value!, player\)/)
+  assert.deepEqual(projectPresence({
+    isHome: true,
+    ownerSlot: 'raider-one',
+    hubResidents: [
+      { slot: 'raider-one', displayName: 'Mira "Owner" Malone', status: 'Resting' },
+      { slot: 'raider-two', displayName: 'Kip "Refund" Vale', status: 'At the Gear Weirdos' },
+    ],
+    raidPlayers: [
+      { ...stationary, displayName: 'Stale "Old Raid" Person' },
+    ],
+  }), [{
+    callsign: 'Refund',
+    detail: 'At the Gear Weirdos',
+  }])
+  assert.deepEqual(projectPresence({
+    isHome: false,
+    ownerPlayerId: 'stationary',
+    raidPlayers: [
+      { ...stationary, displayName: 'Mira "Owner" Malone' },
+      {
+        ...traveling,
+        displayName: 'Kip "Refund" Vale',
+        activity: 'Searching',
+      },
+    ],
+  }), [{
+    callsign: 'Refund',
+    detail: null,
+  }])
+  assert.deepEqual(projectPresence({
+    isHome: true,
+    ownerSlot: 'raider-one',
+    hubResidents: [],
+  }), [])
+  assert.match(app, /projectPresence\(/)
 })
 
 test('raid result omits unavailable optional fields and keeps Records navigation', () => {

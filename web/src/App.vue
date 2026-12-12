@@ -32,7 +32,7 @@ import type {
   NowView,
   RaidResultView,
 } from './ux3'
-import { arePlayersCoPresent, callsign, displayLocation } from './ux3'
+import { projectCondition, projectPresence } from './ux3'
 
 type PlayerView = {
   playerId: string; displayName: string; primaryTrait: string; location: string
@@ -113,6 +113,8 @@ type ReturnSummaryView = {
   lostHaulValue?: number
   pocketSalvagedItem?: ItemView | null
   raidResult?: RaidResultView | null
+  terminalCondition?: number | null
+  maxCondition?: number | null
 }
 type HandlerJournalEntryView = {
   sequence: number; sourceEventId: string; raidId: string | null; at: string
@@ -332,8 +334,11 @@ const isRaidActive = computed(() => !!projection.value && me.value?.activity !==
 const signalCurrent = computed(() => handlerProjection.value?.signalCurrent ?? 3)
 const signalMax = computed(() => handlerProjection.value?.signalMax ?? 9)
 
-const myHealth = computed(() => projection.value?.myHealth ?? 40)
-const myMaxHealth = computed(() => projection.value?.myMaxHealth ?? 40)
+const condition = computed(() => projectCondition({
+  isHome: handlerProjection.value?.isHome ?? false,
+  raid: projection.value,
+  lastReturnSummary: handlerProjection.value?.lastReturnSummary,
+}))
 const lifetimeStats = computed(() => handlerProjection.value?.stats?.total ?? null)
 const lifetimeCredits = computed(() => {
   const economy = handlerProjection.value?.stats?.economy
@@ -349,10 +354,13 @@ const activeFieldSupplies = computed(() => projection.value?.myFieldSupplies ?? 
 const activeSupplyNames = computed(() => activeFieldSupplies.value
   .map(item => `${item.name} ${item.quantity}`)
   .join(' · '))
-const nearbyRaiders = computed(() => me.value && projection.value?.players
-  .filter(player => arePlayersCoPresent(me.value!, player))
-  .map(player =>
-    `${callsign(player.displayName)} at ${displayLocation(player.location)}`) || [])
+const nearbyRaiders = computed(() => projectPresence({
+  isHome: handlerProjection.value?.isHome ?? false,
+  ownerSlot: handlerProjection.value?.slot ?? session.value?.slot,
+  ownerPlayerId: session.value?.playerId,
+  hubResidents: handlerProjection.value?.hubResidents,
+  raidPlayers: projection.value?.players,
+}))
 
 async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value
@@ -767,6 +775,16 @@ function retryJournalSync() {
   if (session.value) void syncPrivateJournal(session.value)
 }
 
+async function reconcilePollingTransport() {
+  liveGeneration++
+  await stopOwnedConnection(connection, () => {
+    connection = null
+    liveRaidId = null
+    transport.value = 'At home - polling'
+    error.value = clearLiveWarning(error.value)
+  })
+}
+
 function acceptProjection(
   value: HandlerProjection,
   access: HandlerAccess,
@@ -886,7 +904,9 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
   if (gameplayAccessEnabled.value && state.projection) {
     session.value = { ...access, slot: state.projection.slot, playerId: state.projection.playerId }
     acceptProjection(state.projection, access)
-    if (!state.projection.raid && !connection) transport.value = 'At home - polling'
+    if (state.projection.isHome || !state.projection.raid) {
+      await reconcilePollingTransport()
+    }
     if (gameplayEnabled.value && refreshMetadata) {
       try {
         await verifyGameplayRuntime()
@@ -901,7 +921,7 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
         throw cause
       }
       if (!isCurrent() || !gameplayEnabled.value) return
-      if (state.projection.raid) void connectLive()
+      if (state.projection.raid && !state.projection.isHome) void connectLive()
     }
   }
 }
@@ -940,15 +960,9 @@ async function refreshProjection() {
     const value = await request<HandlerProjection>('/api/dev/handler', access)
     if (session.value?.sessionKey !== access.sessionKey || !gameplayEnabled.value) return
     acceptProjection(value, access)
-    if (value.raid && liveRaidId !== value.raid.raidId) void connectLive()
-    if (!value.raid) {
-      liveGeneration++
-      await stopOwnedConnection(connection, () => {
-        connection = null
-        liveRaidId = null
-        transport.value = 'At home - polling'
-        error.value = clearLiveWarning(error.value)
-      })
+    if (value.raid && !value.isHome && liveRaidId !== value.raid.raidId) void connectLive()
+    if (value.isHome || !value.raid) {
+      await reconcilePollingTransport()
     }
   } catch (cause) {
     if (session.value?.sessionKey === access.sessionKey &&
@@ -1274,14 +1288,15 @@ onBeforeUnmount(() => {
 <template>
   <main class="shell">
     <header class="topbar">
-      <a class="brand" href="#" aria-label="AFK Raiders home"><span class="brand-mark">AR</span><span>AFK <strong>RAIDERS</strong></span></a>
+      <a class="brand" href="#" aria-label="AFK Raiders home"
+        data-ui-surface="shell-brand"><span class="brand-mark">AR</span><span>AFK <strong>RAIDERS</strong></span></a>
       <div class="header-status">
         <span v-if="!session" class="environment">DESPERANZA / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'SIGN-IN' }}</span>
         <span v-else class="environment">LIVE AT DESPERANZA</span>
       </div>
     </header>
 
-    <section v-if="!session" class="entry">
+    <section v-if="!session" class="entry" data-ui-surface="auth-signin">
       <div class="entry-heading">
         <div>
           <p class="eyebrow">HANDLER CONSOLE / DESPERANZA</p>
@@ -1298,7 +1313,7 @@ onBeforeUnmount(() => {
       </div>
 
       <div class="entry-dashboard">
-        <section class="panel deploy-panel">
+        <section class="panel deploy-panel" data-ui-surface="auth-state">
           <p class="eyebrow">01 / {{ gameplayEnabled ? 'AUTONOMOUS DUTY' : 'IDENTITY VERIFICATION' }}</p>
           <template v-if="authState === 'capacity-full'">
             <h2>Alpha is full — try again later.</h2>
@@ -1334,7 +1349,7 @@ onBeforeUnmount(() => {
             <p v-else-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. The server will show whether this signed-in account is allowed.</p>
             <p v-else class="panel-note">The alpha live-Raider cap is {{ liveRaiderCap }}. Sign in to verify your own account and session controls.</p>
           </template>
-          <p v-if="error" class="error" role="alert">{{ error }}</p>
+          <p v-if="error" class="error" role="alert" data-ui-surface="app-error">{{ error }}</p>
         </section>
 
         <section v-if="gameplayEnabled" class="panel briefing-panel">
@@ -1371,7 +1386,7 @@ onBeforeUnmount(() => {
         <button class="secondary" @click="endSession('revoke-all')">Sign out all sessions</button>
         <button class="secondary" @click="endSession('delete')">Delete account</button>
       </div>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <p v-if="error" class="error" role="alert" data-ui-surface="app-error">{{ error }}</p>
     </section>
 
     <section v-else class="raid">
@@ -1379,11 +1394,14 @@ onBeforeUnmount(() => {
         <div>
           <p class="eyebrow">Handler console</p>
           <h1>Desperanza</h1>
-          <p class="subhead">{{ handlerProjection?.displayName }} · {{ primaryTrait }}</p>
+          <p class="subhead" data-ui-surface="shell-raider-name">
+            {{ handlerProjection?.displayName }} · {{ primaryTrait }}
+          </p>
         </div>
         <div class="handler-actions">
-          <span class="live-badge" :class="`is-${connectionTone}`" role="status">{{ connectionLabel }}</span>
-          <details class="account-menu">
+          <span class="live-badge" :class="`is-${connectionTone}`" role="status"
+            data-ui-surface="shell-connection">{{ connectionLabel }}</span>
+          <details class="account-menu" data-ui-surface="shell-account-controls">
             <summary>Account</summary>
             <div>
               <button class="secondary duty-toggle" @click="toggleDuty">
@@ -1397,8 +1415,7 @@ onBeforeUnmount(() => {
         </div>
       </header>
       <PinnedTopBar
-        :condition="myHealth"
-        :max-condition="myMaxHealth"
+        :condition="condition"
         :signal="signalCurrent"
         :max-signal="signalMax"
         :next-signal-at="handlerProjection?.nextSignalAt"
@@ -1453,6 +1470,7 @@ onBeforeUnmount(() => {
           :extractions="lifetimeStats?.extractions ?? 0"
           :knockouts="lifetimeStats?.knockOuts ?? 0"
           :credits-earned="lifetimeCredits"
+          :at-home="handlerProjection?.isHome ?? true"
           :nearby="nearbyRaiders"
         />
       </MobileTabPanel>

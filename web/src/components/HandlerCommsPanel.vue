@@ -134,7 +134,8 @@ function displayFor(event: JournalEntry) {
 </script>
 
 <template>
-  <section class="diary-feed" aria-labelledby="diary-heading">
+  <section class="diary-feed" aria-labelledby="diary-heading"
+    data-ui-surface="diary-feed">
     <header class="screen-heading diary-heading">
       <div>
         <span class="eyebrow">Newest first</span>
@@ -151,15 +152,18 @@ function displayFor(event: JournalEntry) {
       </div>
     </header>
 
-    <aside v-if="syncState === 'syncing'" class="sync-notice" role="status">
+    <aside v-if="syncState === 'syncing'" class="sync-notice" role="status"
+      data-ui-surface="diary-sync">
       Catching up…
     </aside>
-    <aside v-else-if="syncState === 'error'" class="sync-notice is-error" role="alert">
+    <aside v-else-if="syncState === 'error'" class="sync-notice is-error" role="alert"
+      data-ui-surface="diary-sync">
       <span>Diary could not sync</span>
       <button type="button" class="text-button" @click="emit('retry')">Retry</button>
     </aside>
 
-    <aside v-if="legendVisible" class="diary-legend">
+    <aside v-if="legendVisible" class="diary-legend"
+      data-ui-surface="diary-category-legend">
       <span><b>◆</b> Loot</span>
       <span><b>★</b> Rare</span>
       <span><b>↗</b> Handler</span>
@@ -173,6 +177,7 @@ function displayFor(event: JournalEntry) {
       <ol class="unified-diary">
         <li v-for="event in visibleEntries" :key="event.sourceEventId"
           class="diary-entry"
+          data-ui-surface="diary-entry"
           :class="[
             `diary-${displayFor(event).category}`,
             `diary-emphasis-${displayFor(event).emphasis}`,
@@ -193,7 +198,8 @@ function displayFor(event: JournalEntry) {
           </div>
         </li>
       </ol>
-      <p v-if="!visibleEntries.length" class="empty">
+      <p v-if="!visibleEntries.length" class="empty"
+        data-ui-surface="diary-empty">
         The diary is quiet. The Raider is not obligated to fill silence.
       </p>
 

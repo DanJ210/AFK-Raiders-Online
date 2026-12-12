@@ -28,14 +28,15 @@ const encounterPercent = (permille: number) => Math.max(
 </script>
 
 <template>
-  <section class="now-strip" aria-label="Current Raider activity">
+  <section class="now-strip" aria-label="Current Raider activity"
+    data-ui-surface="now-current">
     <div class="now-heading">
       <span class="eyebrow">Now</span>
       <button type="button" class="help-button" aria-label="About Now progress"
         :aria-expanded="helpOpen" @click="helpOpen = !helpOpen">?</button>
     </div>
     <p class="now-sentence">{{ view.sentence }}</p>
-    <div class="now-progress-row">
+    <div class="now-progress-row" data-ui-surface="now-progress">
       <span class="now-progress-bar" role="progressbar"
         :aria-label="label" :aria-valuenow="progress"
         aria-valuemin="0" aria-valuemax="100">
@@ -73,9 +74,10 @@ const encounterPercent = (permille: number) => Math.max(
         </span>
       </div>
     </div>
-    <p v-if="helpOpen" class="inline-help">
-      The top bar covers the current phase only. During an encounter, the
-      smaller bars show the robot, Raider Condition and shield as committed.
+    <p v-if="helpOpen" class="inline-help" data-ui-surface="now-help">
+      The top bar shows live Condition during a raid and historical last-raid
+      Condition at Home. During an encounter, the smaller bars show the robot,
+      Raider Condition and shield as committed.
     </p>
   </section>
 </template>

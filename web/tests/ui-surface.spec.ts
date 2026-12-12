@@ -1,0 +1,585 @@
+import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+type FixtureProjection = Record<string, unknown> & {
+  fullJournal: Record<string, unknown>[]
+  lastReturnSummary: Record<string, unknown> | null
+  raid: Record<string, unknown> | null
+  hubResidents: Record<string, unknown>[]
+  now: Record<string, unknown>
+}
+
+type ManifestEntry = {
+  id: string
+  tab: string
+  state: string[]
+  sectionTestId: string
+  sourceField: string
+  mobile: boolean
+  desktop: boolean
+  auditSurface: string
+  classification: string
+  ux2OmissionRule: string | null
+}
+
+type Manifest = {
+  version: number
+  entries: ManifestEntry[]
+  lostSurfaces: string[]
+}
+
+const testsDirectory = path.dirname(fileURLToPath(import.meta.url))
+const repositoryRoot = path.resolve(testsDirectory, '..', '..')
+const fixture = JSON.parse(readFileSync(
+  path.join(testsDirectory, 'fixtures', 'ui-surface-fixture.json'), 'utf8',
+)) as {
+  schemaVersion: number
+  seed: number
+  rulesVersion: string
+  states: Record<string, FixtureProjection>
+}
+const manifest = JSON.parse(readFileSync(
+  path.join(testsDirectory, 'ui-surface-manifest.json'), 'utf8',
+)) as Manifest
+const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-1')
+mkdirSync(screenshotDirectory, { recursive: true })
+
+const tabLabels = {
+  handler: 'Handler',
+  diary: 'Diary',
+  raider: 'Raider',
+  gear: 'Gear',
+  records: 'Records',
+} as const
+
+function projectionFor(state: string): FixtureProjection {
+  const base = state === 'raid'
+    ? fixture.states.raid
+    : fixture.states.home
+  const projection = structuredClone(base)
+
+  if (state === 'home-ko') {
+    const summary = projection.lastReturnSummary!
+    Object.assign(summary, {
+      outcome: 'KnockedOut',
+      terminalCondition: 0,
+      maxCondition: 40,
+      highlights: [
+        'TERMINAL DEFEAT: Combat trauma',
+        'Secret Hidden Pocket salvaged: Oddly Intact Router (Val: 60)',
+      ],
+    })
+    Object.assign(summary.raidResult as Record<string, unknown>, {
+      outcome: 'KnockedOut',
+      highlights: [
+        'Combat trauma',
+        'Secret Hidden Pocket salvaged: Oddly Intact Router',
+      ],
+    })
+    projection.raid!.myHealth = 0
+    projection.fullJournal[0]!.kind = 'KnockedOutReturn'
+    projection.fullJournal[0]!.raidResult = summary.raidResult
+  } else if (state === 'home-legacy-ko') {
+    Object.assign(projection.lastReturnSummary!, {
+      outcome: 'KnockedOut',
+    })
+    delete projection.lastReturnSummary!.terminalCondition
+    delete projection.lastReturnSummary!.maxCondition
+  } else if (state === 'home-full-condition') {
+    Object.assign(projection.lastReturnSummary!, {
+      terminalCondition: 40,
+      maxCondition: 40,
+    })
+    projection.raid!.myHealth = 40
+  } else if (state === 'home-empty') {
+    projection.hubResidents = projection.hubResidents.filter(
+      resident => resident.slot === projection.slot,
+    )
+    projection.now.sentence = 'I am finishing the Coupon Barons errand before the next gate.'
+  } else if (state === 'diary-empty') {
+    projection.fullJournal = []
+  } else if (state === 'records-empty') {
+    projection.lastReturnSummary = null
+    projection.fullJournal = []
+  }
+
+  return projection
+}
+
+async function fulfillJson(route: Route, body: unknown, status = 200) {
+  await route.fulfill({
+    status,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+}
+
+async function mockFixture(page: Page, state: string) {
+  const projection = [
+    'entry',
+    'gate',
+    'error',
+  ].includes(state) ? null : projectionFor(state)
+
+  await page.route('**/*', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+
+    if (url.pathname === '/health') {
+      if (state === 'error') {
+        await fulfillJson(route, { error: 'fixture outage' }, 503)
+      } else {
+        await fulfillJson(route, {
+          rulesVersion: fixture.rulesVersion,
+          environment: 'Development',
+          statePersistence: 'Fixture',
+          liveRaiderCap: 200,
+          gameplayEndpointsEnabled: true,
+          gameplayMode: 'Everyone',
+        })
+      }
+      return
+    }
+    if (url.pathname === '/api/auth/providers') {
+      await fulfillJson(route, {
+        microsoft: true,
+        google: true,
+        development: true,
+      })
+      return
+    }
+    if (url.pathname === '/api/auth/session') {
+      if (state === 'entry' || state === 'error') {
+        await fulfillJson(route, { state: 'anonymous' })
+      } else if (state === 'gate') {
+        await fulfillJson(route, { state: 'age-required' })
+      } else {
+        await fulfillJson(route, {
+          state: 'authenticated',
+          accountId: 'fixture-account',
+          gameplayMode: 'Everyone',
+          gameplayAccessEnabled: true,
+          projection,
+        })
+      }
+      return
+    }
+    if (url.pathname === '/api/auth/csrf') {
+      await fulfillJson(route, { token: 'fixture-csrf' })
+      return
+    }
+    if (url.pathname === '/api/dev/status') {
+      await fulfillJson(route, {
+        rulesVersion: fixture.rulesVersion,
+        ai: { generator: 'fixture', available: false, mode: 'Fixture' },
+      })
+      return
+    }
+    if (url.pathname === '/api/dev/handler/comms') {
+      if (state === 'sync-error') {
+        await fulfillJson(route, { error: 'fixture diary sync failure' }, 500)
+      } else {
+        const lastSequence = Number(
+          (projection?.journalCursor as { lastSequence?: number } | undefined)?.lastSequence ?? 0,
+        )
+        await fulfillJson(route, {
+          entries: projection?.fullJournal.filter(entry =>
+            Number(entry.sequence) > Number(url.searchParams.get('sinceSequence') ?? 0)) ?? [],
+          totalCount: projection?.fullJournal.length ?? 0,
+          nextSequence: lastSequence,
+          hasMore: false,
+          cursor: projection?.journalCursor ?? null,
+          ...(url.searchParams.has('sinceSequence') ? {} : {
+            snapshotReset: 'initial_snapshot',
+            snapshot: projection,
+          }),
+        })
+      }
+      return
+    }
+    if (url.pathname === '/api/dev/handler/support/action') {
+      const payload = JSON.parse(request.postData() ?? '{}') as {
+        commandId?: string
+        actionType?: string
+      }
+      await fulfillJson(route, {
+        commandId: payload.commandId ?? 'fixture-command',
+        actionType: payload.actionType ?? 'Spend',
+        success: true,
+        message: 'Fixture action applied.',
+        remainingSignal: 5,
+        outcome: 'applied',
+      })
+      return
+    }
+    if (url.pathname === '/api/dev/handler') {
+      await fulfillJson(route, projection)
+      return
+    }
+    if (url.pathname.startsWith('/hubs/raid')) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'text/plain',
+        body: 'Live transport intentionally unavailable in the fixture.',
+      })
+      return
+    }
+
+    await route.continue()
+  })
+}
+
+async function openFixture(page: Page, state: string) {
+  await mockFixture(page, state)
+  await page.goto(`/?ui-state=${encodeURIComponent(state)}`)
+  if (['entry', 'gate', 'error'].includes(state)) {
+    await expect(page.locator('[data-ui-surface="auth-signin"]')).toBeVisible()
+    return
+  }
+  await expect(page.locator('[data-ui-surface="shell-raider-name"]')).toBeVisible()
+  await page.getByRole('button', { name: 'About Now progress' }).click()
+  await expect(page.locator('[data-ui-surface="now-help"]')).toBeVisible()
+}
+
+async function selectTab(page: Page, tab: keyof typeof tabLabels) {
+  await page.getByRole('navigation', { name: 'Handler console sections' })
+    .getByRole('button', { name: new RegExp(tabLabels[tab]) }).click()
+  await expect(page.locator('.mobile-tab-panel.is-mobile-active'))
+    .toHaveAttribute('data-mobile-tab', tab)
+  await expect(page.locator('.mobile-tab-panel.is-mobile-active')).toBeVisible()
+}
+
+async function assertNoOverflow(page: Page) {
+  const dimensions = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    activePanels: document.querySelectorAll('.mobile-tab-panel.is-mobile-active').length,
+  }))
+  expect(dimensions.scrollWidth).toBeLessThanOrEqual(dimensions.clientWidth + 1)
+  expect(dimensions.activePanels).toBe(1)
+}
+
+async function assertSurface(locator: Locator) {
+  expect(await locator.count(), 'manifest section is mounted').toBeGreaterThan(0)
+  const visible = locator.first()
+  await expect(visible).toBeVisible()
+  const box = await visible.boundingBox()
+  expect(box, 'manifest section has a positive rendered height').not.toBeNull()
+  expect(box!.height).toBeGreaterThan(0)
+  expect((await visible.innerText()).trim().length).toBeGreaterThan(0)
+}
+
+async function assertAccountControls(page: Page) {
+  const account = page.locator('.account-menu')
+  await expect(account).toHaveCount(1)
+  const summary = account.locator('summary')
+  await summary.click()
+  await expect(account).toHaveAttribute('open', '')
+  for (const label of [
+    'Pause future admissions',
+    'Sign out',
+    'Sign out all sessions',
+    'Delete account',
+  ]) {
+    await expect(account.getByRole('button', { name: label, exact: true }))
+      .toBeVisible()
+  }
+  await summary.click()
+  await expect(account).not.toHaveAttribute('open', '')
+  for (const label of [
+    'Pause future admissions',
+    'Sign out',
+    'Sign out all sessions',
+    'Delete account',
+  ]) {
+    await expect(account.getByRole('button', { name: label, exact: true }))
+      .not.toBeVisible()
+  }
+}
+
+async function assertGearValues(page: Page, state: 'home' | 'raid') {
+  await selectTab(page, 'gear')
+  const equipped = page.locator('[data-ui-surface="gear-equipped"]')
+  await expect(equipped).toBeVisible()
+  await expect(equipped).toContainText('Vernerider')
+  await expect(equipped).toContainText(state === 'raid' ? '80%' : '80%')
+  await expect(equipped).toContainText('Second Opinion Shield')
+  await expect(equipped).toContainText(state === 'raid' ? '44%' : '61%')
+  await expect(equipped).toContainText('Field Dressing')
+  await expect(equipped).toContainText(state === 'raid' ? '2' : '2')
+
+  if (state === 'raid') {
+    const backpack = page.locator('[data-ui-surface="gear-backpack"]')
+    await expect(backpack).toBeVisible()
+    await expect(backpack).toContainText('2 items')
+    await expect(backpack).toContainText('Oddly Intact Router')
+    await expect(backpack).toContainText('Surplus Coupler')
+  } else {
+    const stash = page.locator('[data-ui-surface="gear-stash"]')
+    await expect(stash).toBeVisible()
+    await expect(stash).toContainText('4 / 120 items')
+    await expect(stash).toContainText('Oddly Intact Router')
+  }
+}
+
+function isGlobalSurface(entry: ManifestEntry) {
+  return ['shell', 'account', 'shared'].includes(entry.tab)
+    || /^(?:pinned|now|shell|raid-loadout)-/u.test(entry.sectionTestId)
+}
+
+async function assertManifestTab(
+  page: Page,
+  state: 'home' | 'raid',
+  tab: keyof typeof tabLabels,
+  width: number,
+) {
+  const applicable = manifest.entries.filter(entry =>
+    entry.state.includes(state)
+    && (width <= 640 ? entry.mobile : entry.desktop)
+    && (entry.tab === tab || isGlobalSurface(entry)))
+
+  if (tab === 'handler') {
+    const action = page.locator('.handler-action-card')
+      .filter({ hasText: 'Spend' })
+      .locator('.action-submit')
+    await action.click()
+    await expect(page.locator('[data-ui-surface="handler-action-receipt"]')).toBeVisible()
+  } else if (tab === 'diary'
+      && !(await page.locator('[data-ui-surface="diary-category-legend"]').isVisible())) {
+    await page.getByRole('button', { name: 'What do the marks mean?' }).click()
+  }
+
+  for (const entry of applicable) {
+    const root = isGlobalSurface(entry)
+      ? page
+      : page.locator('.mobile-tab-panel.is-mobile-active')
+    await assertSurface(
+      root.locator(`[data-ui-surface="${entry.sectionTestId}"]`).first(),
+    )
+  }
+}
+
+function collectVueFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+    const fullPath = path.join(directory, entry.name)
+    return entry.isDirectory() ? collectVueFiles(fullPath) : [fullPath]
+  }).filter(file => file.endsWith('.vue'))
+}
+
+test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
+  expect(manifest.version).toBe(1)
+  expect(fixture.schemaVersion).toBe(1)
+  expect(fixture.seed).toBe(101)
+  expect(manifest.entries).toHaveLength(64)
+  expect(manifest.lostSurfaces).toEqual([])
+  expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
+  expect(manifest.entries.map(entry => entry.id)).toEqual([
+    ...Array.from({ length: 62 }, (_, index) => `A3-${String(index + 1).padStart(2, '0')}`),
+    'D-1',
+    'D-2',
+  ])
+  for (const entry of manifest.entries) {
+    expect(entry.sectionTestId).toBeTruthy()
+    expect(entry.sourceField).toBeTruthy()
+    expect(entry.mobile).toBe(true)
+    expect(entry.desktop).toBe(true)
+    expect(entry.state.length).toBeGreaterThan(0)
+    expect(entry.auditSurface).not.toMatch(/\bL-(?:[1-9]|1[01])\b/u)
+  }
+
+  const manifestedSections = new Set(manifest.entries.map(entry => entry.sectionTestId))
+  const renderedSections = new Set<string>()
+  for (const file of collectVueFiles(path.join(repositoryRoot, 'web', 'src'))) {
+    const source = readFileSync(file, 'utf8')
+    for (const match of source.matchAll(/data-ui-surface="([a-z0-9-]+)"/gu)) {
+      renderedSections.add(match[1])
+    }
+  }
+  expect([...renderedSections].sort()).toEqual([...manifestedSections].sort())
+})
+
+test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
+  page,
+}, testInfo) => {
+  const width = page.viewportSize()!.width
+  await openFixture(page, 'home')
+  await assertAccountControls(page)
+
+  const condition = page.locator('[data-ui-surface="pinned-condition"]')
+  await expect(condition).toHaveAttribute('data-condition-mode', 'last-raid')
+  await expect(condition).toContainText('Last raid: 31/40')
+  await expect(condition).not.toContainText('40/40')
+  await expect(condition.locator('.microbar')).toHaveCount(0)
+  await expect(condition).toHaveCSS('animation-name', 'none')
+
+  for (const tab of Object.keys(tabLabels) as (keyof typeof tabLabels)[]) {
+    await selectTab(page, tab)
+    await assertNoOverflow(page)
+    await assertManifestTab(page, 'home', tab, width)
+    if (tab === 'gear') await assertGearValues(page, 'home')
+
+    if (tab === 'records' && width === 390) {
+      const panel = page.locator('.mobile-tab-panel.is-mobile-active')
+      await expect(panel).toContainText('Extracted')
+      await expect(panel).toContainText('17')
+      await expect(panel).toContainText('595 cr')
+    }
+    if (tab === 'raider') {
+      const presence = page.locator('[data-ui-surface="raider-presence"]')
+      await expect(presence).toContainText('In the hub')
+      await expect(presence).toContainText('Wet Socks')
+      await expect(presence).toContainText('Resting by the Last Call Canteen')
+      await expect(presence).not.toContainText('Ghost From Last Raid')
+      await expect(page.locator('[data-ui-surface="now-current"]')).toContainText('Wet Socks')
+      if (width === 390) {
+        await page.screenshot({
+          path: path.join(screenshotDirectory, 'home-hub-roster-populated-390.png'),
+          fullPage: true,
+        })
+      }
+    }
+  }
+
+  await selectTab(page, 'diary')
+  const highlights = page.locator(
+    '.mobile-tab-panel.is-mobile-active .raid-result-card .raid-result-highlights > li',
+  )
+  await expect(highlights).toHaveCount(2)
+  if (width === 390) {
+    const layout = await highlights.evaluateAll(elements => elements.map(element => {
+      const style = getComputedStyle(element)
+      return {
+        display: style.display,
+        gridTemplateColumns: style.gridTemplateColumns,
+        width: element.getBoundingClientRect().width,
+      }
+    }))
+    for (const item of layout) {
+      expect(item.display).toBe('list-item')
+      expect(item.gridTemplateColumns).toBe('none')
+      expect(item.width).toBeGreaterThan(200)
+    }
+    await page.screenshot({
+      path: path.join(screenshotDirectory, 'home-after-extraction-390.png'),
+      fullPage: true,
+    })
+    const settlement = page.locator(
+      '.mobile-tab-panel.is-mobile-active .raid-result-card[data-result-context="diary"]',
+    )
+    await settlement.scrollIntoViewIfNeeded()
+    await settlement.screenshot({
+      path: path.join(screenshotDirectory, 'diary-settlement-390.png'),
+    })
+  }
+})
+
+test('populated raid preserves live Condition and actual co-present callsigns', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  await openFixture(page, 'raid')
+  await assertAccountControls(page)
+
+  const condition = page.locator('[data-ui-surface="pinned-condition"]')
+  await expect(condition).toHaveAttribute('data-condition-mode', 'live')
+  await expect(condition).toContainText('27/40')
+  await expect(condition.locator('.microbar')).toHaveCount(1)
+
+  for (const tab of Object.keys(tabLabels) as (keyof typeof tabLabels)[]) {
+    await selectTab(page, tab)
+    await assertNoOverflow(page)
+    await assertManifestTab(page, 'raid', tab, width)
+    if (tab === 'gear') await assertGearValues(page, 'raid')
+  }
+
+  await selectTab(page, 'raider')
+  const presence = page.locator('[data-ui-surface="raider-presence"]')
+  await expect(presence).toContainText('Wet Socks')
+  await expect(presence).not.toContainText('Passing Through')
+  await expect(presence).not.toContainText('Resting by')
+  await expect(presence.locator('.presence-list span')).toHaveCount(0)
+})
+
+test('Home variants keep KO, full Condition and quiet Hub truthful', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+
+  await openFixture(page, 'home-ko')
+  const knockout = page.locator('[data-ui-surface="pinned-condition"]')
+  await expect(knockout).toContainText('Last raid: Knocked out')
+  await expect(knockout).not.toContainText('40/40')
+  if (width === 390) {
+    await page.screenshot({
+      path: path.join(screenshotDirectory, 'home-after-ko-390.png'),
+      fullPage: true,
+    })
+  }
+
+  await page.unrouteAll()
+  await openFixture(page, 'home-legacy-ko')
+  await expect(page.locator('[data-ui-surface="pinned-condition"]')).toHaveCount(0)
+
+  await page.unrouteAll()
+  await openFixture(page, 'home-full-condition')
+  const full = page.locator('[data-ui-surface="pinned-condition"]')
+  await expect(full).toContainText('Last raid: Extracted')
+  await expect(full).not.toContainText('40/40')
+
+  await page.unrouteAll()
+  await openFixture(page, 'home-empty')
+  await selectTab(page, 'raider')
+  await expect(page.locator('[data-ui-surface="raider-presence"]'))
+    .toContainText('The hub is quiet. Suspiciously quiet.')
+  await expect(page.locator('[data-ui-surface="raider-presence"]'))
+    .not.toContainText('Wet Socks')
+  if (width === 390) {
+    await page.screenshot({
+      path: path.join(screenshotDirectory, 'home-hub-roster-empty-390.png'),
+      fullPage: true,
+    })
+  }
+})
+
+test('conditional and omitted-state manifest surfaces remain guarded', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  const variants = ['entry', 'gate', 'error', 'sync-error', 'diary-empty', 'records-empty']
+
+  for (const variant of variants) {
+    await page.unrouteAll()
+    await openFixture(page, variant)
+    if (variant === 'entry') {
+      await assertSurface(page.locator('[data-ui-surface="auth-signin"]'))
+      await expect(page.getByRole('button', { name: 'Continue with Microsoft' })).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
+    } else if (variant === 'gate') {
+      await assertSurface(page.locator('[data-ui-surface="auth-state"]'))
+      await expect(page.getByRole('heading', { name: 'Age confirmation' })).toBeVisible()
+    } else if (variant === 'error') {
+      await assertSurface(page.locator('[data-ui-surface="app-error"]'))
+    } else if (variant === 'sync-error') {
+      await selectTab(page, 'diary')
+      await assertSurface(page.locator('[data-ui-surface="diary-sync"]'))
+      await expect(page.locator('[data-ui-surface="diary-sync"]'))
+        .toContainText('Diary could not sync')
+    } else if (variant === 'diary-empty') {
+      await selectTab(page, 'diary')
+      await assertSurface(page.locator('[data-ui-surface="diary-empty"]'))
+    } else {
+      await selectTab(page, 'records')
+      await assertSurface(page.locator('[data-ui-surface="records-no-result"]'))
+    }
+    const overflow = await page.evaluate(() =>
+      document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+    )
+    expect(overflow, `${variant} at ${width}px has no horizontal overflow`).toBe(true)
+  }
+})
+
+test.afterAll(() => {
+  expect(existsSync(screenshotDirectory)).toBe(true)
+})
