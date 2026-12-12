@@ -3358,8 +3358,10 @@ public sealed class RaidCoordinator
     {
         if (node is JsonObject obj)
         {
+            var isNarrativeRecord = obj.ContainsKey("narrativeSource");
             foreach (var key in ProductionHiddenJsonFields)
-                obj.Remove(key);
+                if (key != "flavor" || isNarrativeRecord)
+                    obj.Remove(key);
             foreach (var child in obj.ToArray())
                 if (child.Value is not null)
                     RemoveProductionHiddenJson(child.Value);
