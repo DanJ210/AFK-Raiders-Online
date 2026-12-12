@@ -36,7 +36,8 @@ function displayCost(action: ActionAvailabilityView) {
 </script>
 
 <template>
-  <section class="handler-board" aria-labelledby="handler-board-heading">
+  <section class="handler-board" aria-labelledby="handler-board-heading"
+    data-ui-surface="handler-actions">
     <header class="screen-heading">
       <div>
         <span class="eyebrow">Spendable radio budget</span>
@@ -63,6 +64,7 @@ function displayCost(action: ActionAvailabilityView) {
             <span class="action-cost">{{ displayCost(action) }}</span>
           </div>
           <button type="button" class="help-button"
+            data-ui-surface="handler-action-help"
             :aria-label="`About ${actionCopy[action.action]?.name ?? action.action}`"
             :aria-expanded="openHelp === action.action"
             @click="openHelp = openHelp === action.action ? null : action.action">?</button>
@@ -82,6 +84,7 @@ function displayCost(action: ActionAvailabilityView) {
           {{ action.available ? 'Available now.' : action.reasonText }}
         </p>
         <p v-if="receipts[action.action]" class="action-receipt"
+          data-ui-surface="handler-action-receipt"
           :class="`receipt-${receipts[action.action].state}`" role="status">
           <strong>{{ receiptLabels[receipts[action.action].state] }}</strong>
           <span>{{ receipts[action.action].text }}</span>

@@ -40,7 +40,8 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
 </script>
 
 <template>
-  <section id="equipped-gear" class="tab-screen gear-screen" aria-labelledby="gear-heading">
+  <section id="equipped-gear" class="tab-screen gear-screen"
+    aria-labelledby="gear-heading" data-ui-surface="gear-inventory">
     <header class="screen-heading">
       <div>
         <span class="eyebrow">Raider-owned · economy read only</span>
@@ -49,7 +50,7 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
       </div>
     </header>
 
-    <article class="console-card equipped-card">
+    <article class="console-card equipped-card" data-ui-surface="gear-equipped">
       <span class="eyebrow">Equipped now</span>
       <template v-if="loadout">
         <div class="gear-slot">
@@ -94,7 +95,7 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
       </div>
     </article>
 
-    <article v-if="raidActive" class="console-card">
+    <article v-if="raidActive" class="console-card" data-ui-surface="gear-backpack">
       <span class="eyebrow">Backpack · current raid</span>
       <h3>{{ backpack.length }} {{ backpack.length === 1 ? 'item' : 'items' }}</h3>
       <div class="pocket-status">
@@ -127,7 +128,7 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
       <p v-if="!backpack.length" class="empty">Nothing yet. The Raider is handling that.</p>
     </article>
 
-    <article v-else class="console-card">
+    <article v-else class="console-card" data-ui-surface="gear-stash">
       <span class="eyebrow">Stash at Desperanza</span>
       <h3>{{ stashCount }} / {{ stashCapacity }} items</h3>
       <p>{{ stashValue.toLocaleString() }} cr stored value · {{ credits.toLocaleString() }} cr available</p>
@@ -141,7 +142,7 @@ const homeWeaponPermille = computed(() => props.equippedWeapon
       <p v-if="!stashGroups.length" class="empty">The Stash is empty for now.</p>
     </article>
 
-    <article class="console-card">
+    <article class="console-card" data-ui-surface="gear-owned-weapons">
       <span class="eyebrow">Owned weapons</span>
       <div v-for="weapon in ownedWeapons" :key="weapon.instanceId" class="inventory-row">
         <div><strong>{{ weapon.name }}</strong><p>{{ weapon.flavor }}</p></div>

@@ -21,11 +21,11 @@ defineProps<{
       </div>
     </header>
     <RaidResultCard v-if="latestResult" :result="latestResult" :link="false" />
-    <article v-else class="console-card">
+    <article v-else class="console-card" data-ui-surface="records-no-result">
       <h3>No raid result yet</h3>
       <p>The first result appears after the Raider Extracts or is Knocked out.</p>
     </article>
-    <article class="console-card">
+    <article class="console-card" data-ui-surface="records-career">
       <span class="eyebrow">Career summary</span>
       <div class="stat-grid">
         <div><span>Raids</span><strong>{{ raids }}</strong></div>

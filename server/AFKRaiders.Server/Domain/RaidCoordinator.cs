@@ -1673,7 +1673,9 @@ public sealed class RaidCoordinator
                             settledWeapon,
                             deployedShield,
                             shieldWearCenti,
-                            shieldLost)
+                            shieldLost),
+                        projection.MyHealth,
+                        projection.MyMaxHealth
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -1766,7 +1768,9 @@ public sealed class RaidCoordinator
                             settledWeapon,
                             deployedShield,
                             shieldWearCenti,
-                            shieldLost)
+                            shieldLost),
+                        TerminalCondition: projection.MyHealth,
+                        MaxCondition: projection.MyMaxHealth
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -6549,7 +6553,9 @@ public sealed record ReturnSummaryView(
     string? CauseOfDefeat = null,
     int LostHaulValue = 0,
     ItemView? PocketSalvagedItem = null,
-    RaidResultView? RaidResult = null
+    RaidResultView? RaidResult = null,
+    int? TerminalCondition = null,
+    int? MaxCondition = null
 );
 
 public sealed record HandlerJournalEntryView(

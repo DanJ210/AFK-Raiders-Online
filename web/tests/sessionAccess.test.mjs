@@ -7,7 +7,10 @@ import { clearLiveWarning, stopOwnedConnection } from '../src/liveConnection.ts'
 const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
 const source = ts.createSourceFile('App.ts', script, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
-const names = ['isRecord', 'isUnauthorized', 'csrfToken', 'request', 'applySessionState', 'refreshSession', 'refreshProjection', 'restoreHandler']
+const names = [
+  'isRecord', 'isUnauthorized', 'csrfToken', 'request', 'reconcilePollingTransport',
+  'applySessionState', 'refreshSession', 'refreshProjection', 'restoreHandler',
+]
 const functions = source.statements.filter(node => ts.isFunctionDeclaration(node)
   && names.includes(node.name?.text)).map(node => node.getText(source)).join('\n')
 const compiled = ts.transpileModule(functions, {
@@ -231,7 +234,7 @@ test('expired session during gameplay revalidation is cleared', async () => {
 
 const realNames = [
   'isRecord', 'isUnauthorized', 'assertCurrentProjection', 'verifyServerVersion', 'verifyGameplayRuntime',
-  'csrfToken', 'request', 'acceptProjection', 'applySessionState', 'refreshSession',
+  'csrfToken', 'request', 'reconcilePollingTransport', 'acceptProjection', 'applySessionState', 'refreshSession',
   'refreshProjection', 'restoreHandler', 'connectLive', 'clearSession',
 ]
 const realFunctions = source.statements.filter(node => ts.isFunctionDeclaration(node)
@@ -362,6 +365,57 @@ test('real session and health handling transitions Off to live gameplay and back
   assert.equal(h.projection.value, null)
   assert.equal(h.accountId.value, 'account:one')
   assert.ok(h.session.value)
+})
+
+test('a completed Home raid projection never starts a live raid connection', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  const state = identity('Everyone', true, {
+    ...raid,
+    raidId: 'completed-raid',
+  })
+  state.projection.isHome = true
+  h.setState(state)
+
+  await h.restoreHandler()
+
+  assert.equal(h.transport.value, 'At home - polling')
+  assert.equal(h.projection.value.raidId, 'completed-raid')
+  assert.equal(h.connections.length, 0)
+})
+
+test('active live transport stops exactly once through both Home projection paths', async () => {
+  for (const ingress of ['session', 'handler']) {
+    const h = realHarness()
+    h.setMode('Everyone')
+    h.setState(enabledIdentity())
+    await h.restoreHandler()
+    await flush()
+    assert.equal(h.connections.length, 1, ingress)
+    assert.equal(h.connections[0].starts, 1, ingress)
+
+    const homeState = enabledIdentity()
+    homeState.projection.isHome = true
+    homeState.projection.currentRaidId = 'completed-raid'
+    homeState.projection.raid.raidId = 'completed-raid'
+    if (ingress === 'session') {
+      h.setState(homeState)
+      await h.refreshSession(h.session.value)
+    } else {
+      h.setHandlerResponse(() => Response.json(homeState.projection))
+      await h.refreshProjection()
+    }
+
+    assert.equal(h.connections[0].stops, 1, ingress)
+    assert.equal(h.transport.value, 'At home - polling', ingress)
+    if (ingress === 'handler') {
+      await h.refreshProjection()
+    } else {
+      h.setState(homeState)
+      await h.refreshSession(h.session.value)
+    }
+    assert.equal(h.connections[0].stops, 1, `${ingress} repeat`)
+  }
 })
 
 test('an authenticated Raider at home shows polling instead of an artificial offline state', async () => {

@@ -304,7 +304,8 @@ public sealed class DiaryVarietyTests
                 "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
                 "ActivityEvents", "EventPresentation", "SharedRecipients",
                 "RecipientResults", "FinalRound", "CargoRecipients",
-                "MapId", "ZoneId", "ZoneName", "ExactLocation" }) obj.Remove(key);
+                "MapId", "ZoneId", "ZoneName", "ExactLocation",
+                "TerminalCondition", "MaxCondition" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
         }
         else if (node is JsonArray array)

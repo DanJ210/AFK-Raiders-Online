@@ -47,8 +47,8 @@ short plan before editing. The plan must include:
 - commit/push/merge behavior
 - explicit stop conditions
 
-For a read-only review, delegate a bounded mapping task rather than mixing the
-review with implementation. Use the `afk-invariant-reviewer` custom agent when
+As the main agent, delegate a bounded mapping task for a read-only review
+rather than mixing review with implementation. Use the `afk-invariant-reviewer` custom agent when
 the request involves product invariants, rules/version drift, ownership,
 determinism, presentation boundaries or scope authority.
 
@@ -66,15 +66,14 @@ content is reused.
 ## 4. Validate the changed surface
 
 Use the smallest test selection while iterating. Before handoff, commit or PR
-creation, run:
+creation, run the verifier below, or report it to the main agent when reviewing
+with read/search tools only:
 
 ```powershell
 node tools\copilot\verify-change-set.mjs
 ```
 
-The verifier selects the server test project, web production build, custom
-tooling syntax checks and `git diff --check` from the changed files. Escalate
-to the full validation commands in the repository instructions when the
+Escalate to the full validation commands in the repository instructions when the
 changed-file heuristic is not sufficient.
 
 The release hook uses the same verifier with `--fast`, which compiles server

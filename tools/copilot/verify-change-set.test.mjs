@@ -56,6 +56,7 @@ test("classifyChangedFiles selects only relevant validation", () => {
   assert.equal(result.server, true);
   assert.equal(result.web, true);
   assert.equal(result.tooling, true);
+  assert.equal(result.uiSurface, true);
   assert.deepEqual(result.customizations, [".github/skills/afk-slice/SKILL.md"]);
 });
 
@@ -65,6 +66,7 @@ test("classifyChangedFiles does not run application suites for docs only", () =>
   assert.equal(result.server, false);
   assert.equal(result.web, false);
   assert.equal(result.tooling, false);
+  assert.equal(result.uiSurface, false);
   assert.deepEqual(result.customizations, []);
 });
 
@@ -78,6 +80,7 @@ test("classifyChangedFiles keeps deletions eligible for validation", () => {
   assert.equal(result.server, true);
   assert.equal(result.web, true);
   assert.equal(result.tooling, true);
+  assert.equal(result.uiSurface, true);
   assert.deepEqual(result.customizations, [".github/hooks/removed-hook.json"]);
 });
 
@@ -85,9 +88,17 @@ test("staged verification rejects dirty inputs for selected suites", () => {
   const selected = classifyChangedFiles(["tools/copilot/verify-change-set.mjs"]);
   const dirtyDocs = classifyChangedFiles(["docs/notes.md"]);
   const dirtyTooling = classifyChangedFiles(["tools/copilot/other.mjs"]);
+  const stagedServer = classifyChangedFiles([
+    "server/AFKRaiders.Server/Domain/RaidCoordinator.cs",
+  ]);
+  const unstagedWeb = classifyChangedFiles(["web/src/App.vue"]);
 
   assert.equal(stagedSnapshotHazard(selected, dirtyDocs), null);
   assert.match(stagedSnapshotHazard(selected, dirtyTooling), /tooling/u);
+  assert.match(
+    stagedSnapshotHazard(stagedServer, unstagedWeb),
+    /uiSurface/u,
+  );
 });
 
 test("customization validation accepts valid content and rejects broken content", () => {
@@ -102,5 +113,25 @@ test("customization validation accepts valid content and rejects broken content"
   assert.throws(
     () => validateCustomizationContent(".github/skills/example/SKILL.md", "Missing metadata"),
     /frontmatter/u
+  );
+});
+
+test("UI surface guard follows presentation-sensitive source paths", () => {
+  for (const file of [
+    "web/src/App.vue",
+    "web/src/components/RecordsTab.vue",
+    "web/src/components/PinnedTopBar.vue",
+    "web/src/ux3.ts",
+    "web/src/style.css",
+    "web/tests/ui-surface-manifest.json",
+    "server/AFKRaiders.Server/Domain/RaidCoordinator.cs",
+    "server/AFKRaiders.Server/Domain/PresentationViews.cs",
+    "server/AFKRaiders.Server/Domain/RaidSimulation.cs",
+  ]) {
+    assert.equal(classifyChangedFiles([file]).uiSurface, true, file);
+  }
+  assert.equal(
+    classifyChangedFiles(["web/src/journal.ts"]).uiSurface,
+    false,
   );
 });

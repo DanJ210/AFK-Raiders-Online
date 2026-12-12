@@ -76,7 +76,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="raid-loadout-card" data-testid="raid-loadout" aria-label="In-raid loadout">
+  <section class="raid-loadout-card" data-testid="raid-loadout"
+    data-ui-surface="raid-loadout" aria-label="In-raid loadout">
     <div class="loadout-heading">
       <div>
         <span class="eyebrow">In the field</span>

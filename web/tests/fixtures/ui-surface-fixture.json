@@ -1,0 +1,762 @@
+{
+  "schemaVersion": 1,
+  "seed": 101,
+  "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+  "states": {
+    "home": {
+      "slot": "raider-one",
+      "playerId": "fixture-player-one",
+      "displayName": "Mira \"Refund\" Malone",
+      "dutyEnabled": true,
+      "status": "Returned to Desperanza",
+      "homeAvailableAt": "2026-12-11T18:31:00Z",
+      "currentRaidId": "fixture-completed-raid",
+      "raid": {
+        "raidId": "fixture-completed-raid",
+        "revision": 18,
+        "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+        "serverTime": "2026-12-11T18:24:00Z",
+        "status": "Completed",
+        "departsAt": "2026-12-11T18:00:00Z",
+        "nextActivityAt": null,
+        "location": "Entry Tunnel",
+        "players": [
+          {
+            "playerId": "fixture-player-one",
+            "displayName": "Mira \"Refund\" Malone",
+            "primaryTrait": "Cautious",
+            "location": "Entry Tunnel",
+            "activity": "Extracted",
+            "destination": null,
+            "activityEndsAt": null
+          },
+          {
+            "playerId": "fixture-stale-player",
+            "displayName": "Rook \"Ghost From Last Raid\" Vale",
+            "primaryTrait": "Brawler",
+            "location": "Service Depot",
+            "activity": "Extracted",
+            "destination": null,
+            "activityEndsAt": null
+          }
+        ],
+        "locations": [
+          { "name": "Entry Tunnel", "neighbors": ["Service Depot"] },
+          { "name": "Service Depot", "neighbors": ["Entry Tunnel"] }
+        ],
+        "crate": {
+          "crateId": "fixture-crate",
+          "location": "Service Depot",
+          "status": "Completed",
+          "remainingItems": 0
+        },
+        "robot": {
+          "robotId": "fixture-robot",
+          "name": "Anxietick",
+          "location": "Service Depot",
+          "status": "Escaped",
+          "health": 4,
+          "maxHealth": 45,
+          "roundsResolved": 4,
+          "nextRoundAt": null,
+          "participantIds": []
+        },
+        "myHealth": 31,
+        "myMaxHealth": 40,
+        "myShieldCharge": 0,
+        "myShieldMaxCharge": 9,
+        "myShieldDurability": 61,
+        "myShieldTier": "Medium",
+        "myShieldMitigationPermille": 350,
+        "myHiddenPocketInstanceId": null,
+        "myFieldSupplies": [],
+        "myCauseOfDefeat": null,
+        "myLostHaulValue": 0,
+        "myLostHaulCount": 0,
+        "condition": null,
+        "deadlineAt": null,
+        "opportunities": [],
+        "myInventory": [],
+        "myExtractedLoot": [
+          {
+            "instanceId": "fixture-item-home-01",
+            "catalogId": "oddly-intact-router",
+            "name": "Oddly Intact Router",
+            "value": 60,
+            "flavor": "It retained one green light and several opinions."
+          }
+        ],
+        "encounters": [],
+        "robotEncounter": null,
+        "events": [],
+        "currentThread": null,
+        "recentThreads": []
+      },
+      "isHome": true,
+      "canReadyUp": true,
+      "readyUpSignalCost": 2,
+      "hubResidents": [
+        {
+          "slot": "raider-one",
+          "displayName": "Mira \"Refund\" Malone",
+          "status": "At the Coupon Barons",
+          "homeAvailableAt": "2026-12-11T18:31:00Z"
+        },
+        {
+          "slot": "raider-two",
+          "displayName": "Dev \"Wet Socks\" Kowalski",
+          "status": "Resting by the Last Call Canteen",
+          "homeAvailableAt": "2026-12-11T18:29:00Z"
+        }
+      ],
+      "myLastExtractedLoot": [
+        {
+          "instanceId": "fixture-item-home-01",
+          "catalogId": "oddly-intact-router",
+          "name": "Oddly Intact Router",
+          "value": 60,
+          "flavor": "It retained one green light and several opinions."
+        }
+      ],
+      "comms": [],
+      "serverTime": "2026-12-11T18:24:00Z",
+      "lastReturnSummary": {
+        "raidId": "fixture-completed-raid",
+        "extractedAt": "2026-12-11T18:21:00Z",
+        "securedLootCount": 1,
+        "totalValue": 60,
+        "items": [
+          {
+            "instanceId": "fixture-item-home-01",
+            "catalogId": "oddly-intact-router",
+            "name": "Oddly Intact Router",
+            "value": 60,
+            "flavor": "It retained one green light and several opinions."
+          }
+        ],
+        "debriefSummary": "Returned with one committed item.",
+        "highlights": [
+          "Secured Oddly Intact Router (Val: 60)",
+          "Robot Encounter: Escaped (Service Depot)"
+        ],
+        "outcome": "Extracted",
+        "terminalCondition": 31,
+        "maxCondition": 40,
+        "raidResult": {
+          "outcome": "Extracted",
+          "creditsDelta": 60,
+          "securedCount": 1,
+          "highlights": [
+            "Secured Oddly Intact Router (Val: 60)",
+            "The robot preferred scheduling this discussion later."
+          ],
+          "wear": [
+            "Shield condition -1"
+          ],
+          "funnyLineId": "fixture-funny-01",
+          "funnyLine": "I returned with enough networking equipment to start a rumour."
+        }
+      },
+      "fullJournal": [
+        {
+          "sequence": 3,
+          "sourceEventId": "fixture-returned-home",
+          "raidId": "fixture-completed-raid",
+          "at": "2026-12-11T18:21:00Z",
+          "kind": "ReturnedHome",
+          "channel": "Hub",
+          "text": "I return to Desperanza. The Stash can reopen negotiations.",
+          "display": { "category": "settlement", "emphasis": "special" },
+          "raidResult": {
+            "outcome": "Extracted",
+            "creditsDelta": 60,
+            "securedCount": 1,
+            "highlights": [
+              "Secured Oddly Intact Router (Val: 60)",
+              "The robot preferred scheduling this discussion later."
+            ],
+            "wear": [
+              "Shield condition -1"
+            ],
+            "funnyLineId": "fixture-funny-01",
+            "funnyLine": "I returned with enough networking equipment to start a rumour."
+          }
+        },
+        {
+          "sequence": 2,
+          "sourceEventId": "fixture-hub-stock",
+          "raidId": null,
+          "at": "2026-12-11T18:20:00Z",
+          "kind": "PreparationPurchase",
+          "channel": "Hub",
+          "text": "I bought a field dressing after asking whether the box looked trustworthy.",
+          "display": { "category": "routine", "emphasis": "normal" }
+        }
+      ],
+      "coins": 245,
+      "stashValue": 410,
+      "stashCount": 4,
+      "stashCapacity": 120,
+      "stash": [],
+      "stashGroups": [
+        {
+          "catalogId": "oddly-intact-router",
+          "name": "Oddly Intact Router",
+          "unitValue": 60,
+          "quantity": 2,
+          "totalValue": 120,
+          "flavor": "It retained one green light and several opinions.",
+          "instanceIds": []
+        },
+        {
+          "catalogId": "surplus-coupler",
+          "name": "Surplus Coupler",
+          "unitValue": 35,
+          "quantity": 2,
+          "totalValue": 70,
+          "flavor": "Officially discontinued by every sensible department.",
+          "instanceIds": []
+        }
+      ],
+      "equippedWeapon": {
+        "instanceId": "fixture-weapon-home",
+        "catalogId": "vernerider",
+        "name": "Vernerider",
+        "currentDurability": 8,
+        "maxDurability": 10,
+        "repairCost": 25,
+        "rarity": 2,
+        "flavor": "It looks disappointed by every safety inspection."
+      },
+      "ownedWeapons": [
+        {
+          "instanceId": "fixture-weapon-home",
+          "catalogId": "vernerider",
+          "name": "Vernerider",
+          "currentDurability": 8,
+          "maxDurability": 10,
+          "repairCost": 25,
+          "rarity": 2,
+          "flavor": "It looks disappointed by every safety inspection."
+        },
+        {
+          "instanceId": "fixture-kettle-home",
+          "catalogId": "tea-kettle",
+          "name": "Tea Kettle",
+          "currentDurability": 5,
+          "maxDurability": 5,
+          "repairCost": 0,
+          "rarity": 1,
+          "flavor": "Emergency close enough."
+        }
+      ],
+      "supplyStock": [],
+      "stagedSupplies": [
+        {
+          "catalogId": "field-dressing",
+          "name": "Field Dressing",
+          "category": "Medical",
+          "quantity": 2
+        }
+      ],
+      "signalCurrent": 7,
+      "signalMax": 9,
+      "primaryTrait": "Cautious",
+      "latestPreparationDecisions": [
+        {
+          "at": "2026-12-11T18:19:00Z",
+          "kind": "PreparationPurchase",
+          "text": "Purchased one Field Dressing."
+        }
+      ],
+      "hubErrand": "At the Coupon Barons",
+      "stats": {
+        "scope": "fixture",
+        "since": "2026-12-01T00:00:00Z",
+        "total": {
+          "danger": "All",
+          "raids": 17,
+          "extractions": 13,
+          "knockOuts": 4,
+          "hpLostToRobot": 88,
+          "hpLostToHazards": 41,
+          "medicalUsed": 11,
+          "revivesUsed": 2,
+          "shieldRechargersUsed": 3,
+          "medicalCarried": 21,
+          "robotFights": 14,
+          "robotsDefeated": 3,
+          "robotsEscaped": 11,
+          "robotFightsUnresolved": 0,
+          "robotDamageDealt": 172,
+          "sharedRobotFights": 6,
+          "crossedPaths": 9,
+          "sharedSearches": 5,
+          "contestsWon": 4,
+          "contestsLost": 1,
+          "itemsSecured": 31,
+          "valueSecured": 1280,
+          "itemsLost": 18,
+          "valueLost": 640,
+          "weaponsFound": 2,
+          "weaponsLost": 1
+        },
+        "byDanger": [],
+        "economy": {
+          "weaponsBought": 2,
+          "coinsOnWeapons": 280,
+          "repairs": 5,
+          "coinsOnRepairs": 90,
+          "loanerKettles": 1,
+          "suppliesBought": 13,
+          "coinsOnSupplies": 240,
+          "itemsSold": 22,
+          "coinsFromSales": 540,
+          "weaponInstancesLiquidated": 1,
+          "coinsFromWeaponLiquidations": 55
+        }
+      },
+      "shield": {
+        "tier": "Medium",
+        "catalogId": "shield-medium",
+        "name": "Second Opinion Shield",
+        "color": "amber",
+        "durability": 61,
+        "maxDurability": 100,
+        "maxCharge": 9,
+        "mitigationPercent": 35
+      },
+      "currentThread": null,
+      "pendingEconomyNudge": "Save",
+      "technicalJournal": [],
+      "journalCursor": {
+        "raiderId": "fixture-player-one",
+        "lastSequence": 3,
+        "retentionFloorSequence": 1
+      },
+      "now": {
+        "phase": "Returning",
+        "sentence": "I am finishing the Coupon Barons errand. Wet Socks is resting in the Hub.",
+        "progressPermille": 520,
+        "progressKind": "time",
+        "endsAt": "2026-12-11T18:31:00Z",
+        "startedAt": "2026-12-11T18:21:00Z",
+        "encounter": null
+      },
+      "loadout": null,
+      "actionAvailability": [
+        {
+          "action": "ReadyUp",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 2
+        },
+        {
+          "action": "Spend",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 3
+        },
+        {
+          "action": "Save",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 3
+        }
+      ],
+      "nextSignalAt": "2026-12-11T19:24:00Z"
+    },
+    "raid": {
+      "slot": "raider-one",
+      "playerId": "fixture-player-one",
+      "displayName": "Mira \"Refund\" Malone",
+      "dutyEnabled": true,
+      "status": "In Raid",
+      "homeAvailableAt": null,
+      "currentRaidId": "fixture-live-raid",
+      "raid": {
+        "raidId": "fixture-live-raid",
+        "revision": 31,
+        "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+        "serverTime": "2026-12-11T18:24:00Z",
+        "status": "In Progress",
+        "departsAt": "2026-12-11T17:58:00Z",
+        "nextActivityAt": "2026-12-11T18:25:00Z",
+        "location": "Service Depot",
+        "players": [
+          {
+            "playerId": "fixture-player-one",
+            "displayName": "Mira \"Refund\" Malone",
+            "primaryTrait": "Cautious",
+            "location": "Service Depot",
+            "activity": "Searching",
+            "destination": null,
+            "activityEndsAt": "2026-12-11T18:25:00Z"
+          },
+          {
+            "playerId": "fixture-player-two",
+            "displayName": "Dev \"Wet Socks\" Kowalski",
+            "primaryTrait": "Brawler",
+            "location": "Service Depot",
+            "activity": "Searching",
+            "destination": null,
+            "activityEndsAt": "2026-12-11T18:25:00Z"
+          },
+          {
+            "playerId": "fixture-transit-player",
+            "displayName": "Mara \"Passing Through\" Bell",
+            "primaryTrait": "Gadgeteer",
+            "location": "Service Depot",
+            "activity": "Traveling",
+            "destination": "Market",
+            "activityEndsAt": "2026-12-11T18:25:00Z"
+          }
+        ],
+        "locations": [
+          { "name": "Service Depot", "neighbors": ["Market"] },
+          { "name": "Market", "neighbors": ["Service Depot"] }
+        ],
+        "crate": {
+          "crateId": "fixture-live-crate",
+          "location": "Service Depot",
+          "status": "Contested",
+          "remainingItems": 3
+        },
+        "robot": {
+          "robotId": "fixture-live-robot",
+          "name": "Anxietick",
+          "location": "Service Depot",
+          "status": "Idle",
+          "health": 22,
+          "maxHealth": 45,
+          "roundsResolved": 1,
+          "nextRoundAt": null,
+          "participantIds": []
+        },
+        "myHealth": 27,
+        "myMaxHealth": 40,
+        "myShieldCharge": 4,
+        "myShieldMaxCharge": 9,
+        "myShieldDurability": 61,
+        "myShieldTier": "Medium",
+        "myShieldMitigationPermille": 350,
+        "myHiddenPocketInstanceId": "fixture-field-item-01",
+        "myFieldSupplies": [
+          {
+            "catalogId": "field-dressing",
+            "name": "Field Dressing",
+            "category": "Medical",
+            "quantity": 2
+          }
+        ],
+        "myCauseOfDefeat": null,
+        "myLostHaulValue": 0,
+        "myLostHaulCount": 0,
+        "condition": null,
+        "deadlineAt": "2026-12-11T18:43:00Z",
+        "opportunities": [
+          {
+            "opportunityId": "fixture-opportunity",
+            "location": "Service Depot",
+            "activity": "Search",
+            "title": "Abandoned Parts Cage",
+            "status": "Open",
+            "closesAt": "2026-12-11T18:26:00Z",
+            "remainingItems": 3,
+            "participantIds": [
+              "fixture-player-one",
+              "fixture-player-two"
+            ]
+          }
+        ],
+        "myInventory": [
+          {
+            "instanceId": "fixture-field-item-01",
+            "catalogId": "oddly-intact-router",
+            "name": "Oddly Intact Router",
+            "value": 60,
+            "flavor": "It retained one green light and several opinions."
+          },
+          {
+            "instanceId": "fixture-field-item-02",
+            "catalogId": "surplus-coupler",
+            "name": "Surplus Coupler",
+            "value": 35,
+            "flavor": "Officially discontinued by every sensible department."
+          }
+        ],
+        "myExtractedLoot": [],
+        "encounters": [],
+        "robotEncounter": null,
+        "events": [
+          {
+            "sequence": 4,
+            "at": "2026-12-11T18:22:30Z",
+            "kind": "SearchCompleted",
+            "text": "I found a Surplus Coupler without inviting its paperwork."
+          }
+        ],
+        "currentThread": {
+          "threadId": "fixture-thread",
+          "kind": "Search",
+          "title": "Searching the Service Depot",
+          "location": "Service Depot",
+          "status": "Active",
+          "startedAt": "2026-12-11T18:20:00Z",
+          "endsAt": "2026-12-11T18:25:00Z",
+          "totalSeconds": 300,
+          "summary": "I am checking the parts cage while Wet Socks keeps watch.",
+          "logs": [
+            "The cage stopped pretending to be locked."
+          ]
+        },
+        "recentThreads": []
+      },
+      "isHome": false,
+      "canReadyUp": false,
+      "readyUpSignalCost": 2,
+      "hubResidents": [
+        {
+          "slot": "raider-one",
+          "displayName": "Mira \"Refund\" Malone",
+          "status": "At the Hub",
+          "homeAvailableAt": null
+        }
+      ],
+      "myLastExtractedLoot": [],
+      "comms": [],
+      "serverTime": "2026-12-11T18:24:00Z",
+      "lastReturnSummary": {
+        "raidId": "fixture-previous-raid",
+        "extractedAt": "2026-12-11T17:40:00Z",
+        "securedLootCount": 1,
+        "totalValue": 60,
+        "items": [],
+        "debriefSummary": "Previous settled raid.",
+        "highlights": [
+          "Secured Oddly Intact Router (Val: 60)"
+        ],
+        "outcome": "Extracted",
+        "terminalCondition": 34,
+        "maxCondition": 40,
+        "raidResult": {
+          "outcome": "Extracted",
+          "creditsDelta": 60,
+          "securedCount": 1,
+          "highlights": [
+            "Secured Oddly Intact Router (Val: 60)"
+          ],
+          "wear": [],
+          "funnyLineId": "fixture-funny-previous",
+          "funnyLine": "The previous raid still counts as work."
+        }
+      },
+      "fullJournal": [
+        {
+          "sequence": 4,
+          "sourceEventId": "fixture-search-complete",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:22:30Z",
+          "kind": "SearchCompleted",
+          "channel": "Diary",
+          "text": "I found a Surplus Coupler without inviting its paperwork.",
+          "display": { "category": "loot", "emphasis": "strong" }
+        },
+        {
+          "sequence": 3,
+          "sourceEventId": "fixture-raid-start",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T17:58:00Z",
+          "kind": "RaidStarted",
+          "channel": "Diary",
+          "text": "I entered the tunnel with a shield and a carefully limited sense of confidence.",
+          "display": { "category": "routine", "emphasis": "normal" }
+        }
+      ],
+      "coins": 245,
+      "stashValue": 410,
+      "stashCount": 4,
+      "stashCapacity": 120,
+      "stash": [],
+      "stashGroups": [],
+      "equippedWeapon": {
+        "instanceId": "fixture-weapon-live",
+        "catalogId": "vernerider",
+        "name": "Vernerider",
+        "currentDurability": 8,
+        "maxDurability": 10,
+        "repairCost": 25,
+        "rarity": 2,
+        "flavor": "It looks disappointed by every safety inspection."
+      },
+      "ownedWeapons": [
+        {
+          "instanceId": "fixture-weapon-live",
+          "catalogId": "vernerider",
+          "name": "Vernerider",
+          "currentDurability": 8,
+          "maxDurability": 10,
+          "repairCost": 25,
+          "rarity": 2,
+          "flavor": "It looks disappointed by every safety inspection."
+        }
+      ],
+      "supplyStock": [],
+      "stagedSupplies": [
+        {
+          "catalogId": "field-dressing",
+          "name": "Field Dressing",
+          "category": "Medical",
+          "quantity": 2
+        }
+      ],
+      "signalCurrent": 6,
+      "signalMax": 9,
+      "primaryTrait": "Cautious",
+      "latestPreparationDecisions": [],
+      "hubErrand": null,
+      "stats": {
+        "scope": "fixture",
+        "since": "2026-12-01T00:00:00Z",
+        "total": {
+          "danger": "All",
+          "raids": 17,
+          "extractions": 13,
+          "knockOuts": 4,
+          "hpLostToRobot": 88,
+          "hpLostToHazards": 41,
+          "medicalUsed": 11,
+          "revivesUsed": 2,
+          "shieldRechargersUsed": 3,
+          "medicalCarried": 21,
+          "robotFights": 14,
+          "robotsDefeated": 3,
+          "robotsEscaped": 11,
+          "robotFightsUnresolved": 0,
+          "robotDamageDealt": 172,
+          "sharedRobotFights": 6,
+          "crossedPaths": 9,
+          "sharedSearches": 5,
+          "contestsWon": 4,
+          "contestsLost": 1,
+          "itemsSecured": 31,
+          "valueSecured": 1280,
+          "itemsLost": 18,
+          "valueLost": 640,
+          "weaponsFound": 2,
+          "weaponsLost": 1
+        },
+        "byDanger": [],
+        "economy": {
+          "weaponsBought": 2,
+          "coinsOnWeapons": 280,
+          "repairs": 5,
+          "coinsOnRepairs": 90,
+          "loanerKettles": 1,
+          "suppliesBought": 13,
+          "coinsOnSupplies": 240,
+          "itemsSold": 22,
+          "coinsFromSales": 540,
+          "weaponInstancesLiquidated": 1,
+          "coinsFromWeaponLiquidations": 55
+        }
+      },
+      "shield": {
+        "tier": "Medium",
+        "catalogId": "shield-medium",
+        "name": "Second Opinion Shield",
+        "color": "amber",
+        "durability": 61,
+        "maxDurability": 100,
+        "maxCharge": 9,
+        "mitigationPercent": 35
+      },
+      "currentThread": null,
+      "pendingEconomyNudge": null,
+      "technicalJournal": [],
+      "journalCursor": {
+        "raiderId": "fixture-player-one",
+        "lastSequence": 4,
+        "retentionFloorSequence": 1
+      },
+      "now": {
+        "phase": "Searching",
+        "sentence": "I am checking the parts cage while Wet Socks keeps watch.",
+        "progressPermille": 800,
+        "progressKind": "time",
+        "endsAt": "2026-12-11T18:25:00Z",
+        "startedAt": "2026-12-11T18:20:00Z",
+        "encounter": null
+      },
+      "loadout": {
+        "shieldName": "Second Opinion Shield",
+        "chargePermille": 440,
+        "shieldConditionPermille": 610,
+        "weaponName": "Vernerider",
+        "weaponConditionPermille": 800,
+        "supplies": [
+          { "name": "Field Dressing", "count": 2 }
+        ]
+      },
+      "actionAvailability": [
+        {
+          "action": "Calm",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 1
+        },
+        {
+          "action": "Pressure",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 1
+        },
+        {
+          "action": "CallExtract",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 3
+        },
+        {
+          "action": "Spend",
+          "available": true,
+          "reasonCode": "available",
+          "reasonText": "Available now.",
+          "cost": 3
+        },
+        {
+          "action": "Save",
+          "available": false,
+          "reasonCode": "nudge_pending",
+          "reasonText": "A nudge is already pending.",
+          "cost": 3
+        }
+      ],
+      "nextSignalAt": "2026-12-11T19:24:00Z"
+    }
+  },
+  "variants": {
+    "home-ko": {
+      "summaryOutcome": "KnockedOut",
+      "terminalCondition": 0,
+      "maxCondition": 40,
+      "raidHealth": 0
+    },
+    "home-empty": {
+      "hubResidents": [
+        {
+          "slot": "raider-one",
+          "displayName": "Mira \"Refund\" Malone",
+          "status": "Resting by the Last Call Canteen",
+          "homeAvailableAt": "2026-12-11T18:31:00Z"
+        }
+      ]
+    }
+  }
+}

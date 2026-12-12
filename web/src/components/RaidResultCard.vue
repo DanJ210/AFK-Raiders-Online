@@ -10,7 +10,10 @@ const emit = defineEmits<{ openRecords: [] }>()
 </script>
 
 <template>
-  <article class="raid-result-card" :class="{ 'is-knocked-out': result.outcome === 'KnockedOut' }">
+  <article class="raid-result-card"
+    :class="{ 'is-knocked-out': result.outcome === 'KnockedOut' }"
+    data-ui-surface="raid-result-card"
+    :data-result-context="compact ? 'diary' : 'records'">
     <div class="raid-result-heading">
       <div>
         <span class="eyebrow">Raid complete</span>

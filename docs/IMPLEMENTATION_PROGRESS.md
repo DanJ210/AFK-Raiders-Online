@@ -2,7 +2,29 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-11
+Last updated: 2026-12-12
+
+### MAIN-SYNC - Merge latest main into PR #35 (2026-12-12)
+
+- **Status:** Merge conflicts resolved and the combined tree verified locally;
+  commit/push of the merge remains the only local handoff action.
+- **Bounded scope:** merge `origin/main` at `4b60dc2` into
+  `agents/game-systems-alignment-review` after PR #35 commit `17becd4`;
+  preserve UI-FIX-1's historical Home Condition/Hub roster contract while
+  retaining SYSTEMS-ALIGN's Diary/Activities, Production privacy, event,
+  combat-design and world-schema work.
+- **Conflict resolution:** README and checkpoint text combine both verified
+  slices; `HandlerCommsPanel` keeps the Diary/Activities switch plus UI-FIX
+  surface markers; the gameplay fingerprint exclusion list retains both
+  SYSTEMS-ALIGN presentation fields and UI-FIX terminal fields.
+- **Verification (2026-12-12):** changed-set verifier passed for **42 merged
+  files** including unstaged/staged whitespace, Copilot customization syntax,
+  verifier tests, the full server suite, the **10/10** UI surface guard at
+  390/1280 px and the web production build. The incoming Playwright dependency
+  was restored with `npm ci`; no package versions or lock data were changed
+  beyond the already merged main dependency update.
+- **Next action:** commit and push the merge so PR #35 reflects the current
+  verified `main`.
 
 ### SYSTEMS-ALIGN - Final verification and handoff (2026-12-11)
 
@@ -27,7 +49,8 @@ Last updated: 2026-12-11
   rendered; mobile measured `innerWidth=scrollWidth=390`. Thirteen changed
   Markdown files had no broken relative links, and `git diff --check` passed.
 - **Limitations:** COMBAT-ATTACK-1 is not implemented. S6-4b still blocks
-  multi-world/population expansion. No commit, push, PR, migration,
+  multi-world/population expansion. The original slice was committed and
+  opened as PR #35; the later main sync is recorded above. No migration,
   deployment, Production query or service restart occurred. Restore emitted a
   pre-existing Microsoft.Bcl.Cryptography 10.0.2 advisory
   `GHSA-jhxf-6qff-p2jg`; no dependency version was changed.
@@ -172,6 +195,63 @@ Last updated: 2026-12-11
 - **Verification (2026-12-11):** changed Markdown links resolved across 11
   files and `git diff --check` passed. No gameplay or rules behavior changed.
 - **Next action:** OPS-SYS-1 is the separate Production hardening gate.
+
+### UI-FIX-1 - Home truth and UI parity guard (2026-12-11)
+
+- **Status:** Implementation and full local verification complete. The final
+  `afk-invariant-reviewer` verdict is **PASS WITH CAVEATS — Low only**; the
+  only caveat is the separately blocked authenticated live check. The
+  read-only preflight
+  `afk-invariant-reviewer` verdict is **CONDITIONAL**; the required conditions
+  are adopted below before presentation implementation.
+- **Bounded scope:** fix D-1 historical Home Condition, D-2 Home Hub presence,
+  B-1 nested Diary settlement bullets, and pull UI-FIX-6 forward as a
+  versioned manifest/seeded-fixture/390 px + 1280 px Playwright guard wired into
+  `verify-change-set`. Produce the requested before/after, local, and read-only
+  deployed evidence. No LOST L-1...L-11 restoration, UI-FIX-2...UI-FIX-5
+  expansion, commit, push, migration, deployment, service restart or
+  Production mutation is authorized.
+- **Prerequisites:** FIX-1 and FIX-1b are merged to `origin/main`; the working
+  branch was rebased to the merge and the worktree was clean. UI-AUDIT-1
+  supplies the D-1/D-2/B-1 evidence and reviewed option 2: historical Home
+  Condition, never current or recovered Condition.
+- **Frozen behavior:** no server gameplay, rules, RNG, timing, ownership,
+  settlement, economy, Signal, narration or persistence behavior changes.
+  Rules version remains `desperanza-bal-4-arm3-econ3b-v1`; the same-machine
+  gameplay parity hash is expected to remain
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Preflight conditions:** D-1 terminal Condition/max are copied into the
+  existing durable `ReturnSummaryView` inside settlement because a completed
+  raid projection can disappear; legacy summaries without values fail closed
+  rather than defaulting to 40/40. D-2 mirrors FIX-1: Home uses only
+  `hubResidents` and excludes the owner, while in-raid presence retains
+  co-presence/transit filtering and callsigns only.
+- **Decision interpretation:** an actual full-condition extraction must not
+  display the forbidden `40/40`; it will be labelled historically as
+  `Last raid: Extracted` rather than synthesizing a current full meter. KO
+  remains `Last raid: Knocked out`; other terminal values remain exact
+  `Last raid: <condition>/<max>`. There are no unresolved gameplay choices.
+- **Implemented:** Home Condition is a persisted terminal projection rather
+  than the completed raid's live state; Home presence uses only current
+  `hubResidents`, in-raid presence uses actual co-present players, Home stops
+  completed-raid live transport, and nested Diary settlement bullets no longer
+  inherit the outer Diary grid. A 64-entry versioned manifest, seed-101 Home/raid
+  fixture, 390 px/1280 px Playwright guard and change-set/CI wiring cover the
+  reviewable surfaces.
+- **Verification (2026-12-11):** server **806/806 in 18m32s**; web **91 passed,
+  9 expected skips** plus production build; Playwright **10/10** with 5 tests
+  at each width; verifier/tooling **9/9**. The changed-set verifier passed 41
+  files including whitespace, full server, UI guard and web build. Before and
+  after parity are byte-identical at 53,575 bytes and SHA-256
+  `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`.
+- **Limitations:** The Production app passed a cache-disabled 390 px hard
+  reload at the expected rules version, but `/api/auth/session` was anonymous,
+  so Records, a real return and the Hub roster could not be observed. No
+  login, mutation, deployment or restart occurred; no stale-client-only
+  Records blank was observed.
+- **Next action:** stop at the authenticated live/deploy handoff; the final
+  read-only review verdict is recorded above and there is no remaining local
+  implementation.
 
 ### FIX-1b - Orphaned visit recovery (2026-12-11)
 
@@ -1083,8 +1163,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **SYSTEMS-ALIGN complete and verified locally (2026-12-11).** Documentation authority, Production persistence/diagnostic/player privacy, authoritative Activities/Events and shared result truth, coordinated Diary UI, combat-attack design, and explicit world/map/zone/location schema are implemented. The final verifier passed full server tests and web production build; all web cases were 90 passed/9 expected skips, gameplay hashes and narration fingerprints were unchanged, populated desktop/390px checks passed, and the final `afk-invariant-reviewer` verdict is **PASS**. |
-| Active implementation | **None — SYSTEMS-ALIGN verified locally and stopped at review handoff (2026-12-11).** No Production query/write, migration, deployment, service restart, commit, push or PR occurred. COMBAT-ATTACK-1 is intentionally blocked on a separate exact-profile/balance/rules decision. |
+| Last verified step | **Latest `origin/main@4b60dc2` merged into PR #35's SYSTEMS-ALIGN branch and verified locally.** The combined state preserves UI-FIX-1 historical Home Condition/`hubResidents` behavior plus SYSTEMS-ALIGN Diary/Activities, Production privacy, event, combat-design and map contracts. The 42-file changed-set verifier passed full server tests, 10/10 Playwright UI checks and the web production build. |
+| Active implementation | **None after the verified merge; commit/push remains the only handoff action.** No deployment, Production mutation, migration or service restart is involved. COMBAT-ATTACK-1 remains blocked on a separate exact-profile/balance/rules decision. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage; do not add Raider-level or future-stat raw-damage bonuses. Preserve exact same-location shared-event eligibility now and introduce explicit `MapId`/`ZoneId`/`LocationId` semantics later. Approve deterministic seeded robot attack profiles only as future design direction; implementation remains gated on a separate attack-profile design, matched balance evidence and rules-version change. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1104,9 +1184,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Review the verified systems-alignment changes and choose the next independently authorized slice. COMBAT-ATTACK-1 remains gated on exact attack profiles and balance approval; S6-4b remains required before multi-world or wider-population work; FIX-1b deployment verification remains operator-authorized separately. |
+| Next proposed step | Commit and push the verified main sync so PR #35 is current. COMBAT-ATTACK-1 remains gated on exact attack profiles and balance approval; S6-4b remains required before multi-world or wider-population work; UI-FIX and FIX-1b live handoffs remain operator-authorized separately. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review the completed systems-alignment handoff. Do not implement COMBAT-ATTACK-1 or new maps from the design documents alone. FIX-1b deployment/live verification, UI-FIX/Home semantics, UX-3/VOICE-2/S6-5 review and S6-4b remain separately queued and require their own explicit decisions. |
+| Next action | Create the merge commit and update PR #35. Do not implement COMBAT-ATTACK-1/new maps. Authenticated UI-FIX-1 live checks, FIX-1b deployment and other queued reviews remain separately authorized. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

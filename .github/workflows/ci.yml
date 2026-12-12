@@ -74,8 +74,14 @@ jobs:
       - name: Restore web dependencies
         run: npm --prefix web ci
 
+      - name: Install Playwright Chromium
+        run: npm --prefix web exec -- playwright install --with-deps chromium
+
       - name: Run web tests
         run: node --test web/tests/*.test.mjs
+
+      - name: Run UI surface guard
+        run: npm --prefix web run test:ui-surface
 
       - name: Build web
         run: npm --prefix web run build
