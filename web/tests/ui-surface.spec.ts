@@ -185,11 +185,16 @@ async function mockFixture(page: Page, state: string) {
           (projection?.journalCursor as { lastSequence?: number } | undefined)?.lastSequence ?? 0,
         )
         await fulfillJson(route, {
-          entries: [],
+          entries: projection?.fullJournal.filter(entry =>
+            Number(entry.sequence) > Number(url.searchParams.get('sinceSequence') ?? 0)) ?? [],
           totalCount: projection?.fullJournal.length ?? 0,
           nextSequence: lastSequence,
           hasMore: false,
           cursor: projection?.journalCursor ?? null,
+          ...(url.searchParams.has('sinceSequence') ? {} : {
+            snapshotReset: 'initial_snapshot',
+            snapshot: projection,
+          }),
         })
       }
       return
