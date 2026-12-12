@@ -3358,8 +3358,10 @@ public sealed class RaidCoordinator
     {
         if (node is JsonObject obj)
         {
+            var isNarrativeRecord = obj.ContainsKey("narrativeSource");
             foreach (var key in ProductionHiddenJsonFields)
-                obj.Remove(key);
+                if (key != "flavor" || isNarrativeRecord)
+                    obj.Remove(key);
             foreach (var child in obj.ToArray())
                 if (child.Value is not null)
                     RemoveProductionHiddenJson(child.Value);
@@ -3567,6 +3569,11 @@ public sealed class RaidCoordinator
         var main = facts;
         if (entry.Kind is "HandlerAction" or "HandlerSupportAction")
         {
+            if (entry.SourceEventId.EndsWith(":rejected", StringComparison.Ordinal) ||
+                entry.SourceEventId.EndsWith(":insufficient_signal", StringComparison.Ordinal) ||
+                facts.StartsWith("rejected:", StringComparison.Ordinal) ||
+                facts.StartsWith("insufficient_signal:", StringComparison.Ordinal))
+                return string.IsNullOrEmpty(aside) ? facts : $"{facts}\n{aside}";
             var actionText = facts.ToUpperInvariant();
             if (actionText.Contains("CALM", StringComparison.Ordinal))
                 main = "The Handler's Calm Signal is committed.";
