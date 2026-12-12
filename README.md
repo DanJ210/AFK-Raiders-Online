@@ -52,7 +52,8 @@ first-person, short and UI-friendly; combat has no per-round stat report; and
 economy receipts retain one fact plus one joke. VOICE-1 punchlines such as the
 limb count, Gear Weirdos' theoretical shield and the liquid-asset promotion
 are restored. FIX-1 adds the phase-split quiet catalog
-`desperanza-narration-fix1-v1`; raw committed
+`desperanza-narration-fix1-v1`; COMBAT-ATTACK-1A advances the active narrated
+catalog to `desperanza-narration-combat-attack-1a-v1`. Raw committed
 Details, material routing, gameplay, RNG and rules remain unchanged; FIX-1
 changes quiet-pacing cadence and presentation only. See
 [docs/VOICE-2-report.md](docs/VOICE-2-report.md) for the exposure ranking,
@@ -112,6 +113,18 @@ Read these alongside this README before extending the game. The progress ledger 
 This is a clean server-owned implementation. It does not load prototype saves or run the prototype's browser simulation. In Development, each of the two development identities can enroll once for autonomous duty. Raiders hang out in Desperanza for **10 minutes on enrollment and after every return**, then queue automatically for free when duty is enabled. The optional **Ready Up (2 Signal)** button spends 2 Signal to skip the remaining stay and resume paused duty. Queueing does not bypass the 30-second admission pulse, world availability, or two-Raider capacity. Deployment begins in a single-person pod for a 60-second tunnel-to-surface trip.
 
 **BAL-2/BAL-4 danger robots and defeat rewards (experimental):** Low/Medium/High robots use 12/8/3, 22/12/3, and 45/18/4 HP/raw-damage/round profiles at five-second rounds (BAL-4 Arm 1 restored High 45 HP after the first arm's 40 HP measurement). A committed robot defeat replaces the selected Service Depot opportunity's two generic draws with exactly two shared world rewards. Positive capped-damage actual participants are ranked deterministically and allocated the two items round-robin at defeat; the Depot's 10-second search and its +2 greed/+1 mood completion gain no longer occur. No claim is created on escape or without an eligible contributor. High cargo uses experimental weights 25/25/15/35 for item values 35/60/150/900, respectively; the existing 12% slot-B weapon chance and two-slot structure are unchanged. Rewards remain subject to current extraction, KO, and single designated pocket behavior. Raiders retain at most four distinct owned weapons; overflow is deterministically liquidated at **25% of catalog value** (floor; Kettle 0) after securing or before autonomous preparation, with private receipts (BAL-4 Arm 2). During a Raider's first 24 hours (server-owned enrollment age clock), it is not offered or admitted to a High raid unless it deploys with a usable weapon, a carried medical supply, and an unbroken shield; blocked Raiders fall back to the next Low/Medium world and mature Raiders are unaffected (BAL-4 Arm 3). BAL-1 weapon behavior, BAL-1S shield values, once-per-raid weapon wear, trader-only Temptrest, deterministic allocation and once-only settlement remain unchanged. Best healing for solo High is an aspiration only: lesser-loadout wins remain legal, with no mature-play equipment gate or nonlethal floor. These values remain experimental, not balance-certified. See the [BAL-2 proposal](docs/balance/BAL-2-proposal.md), [BAL-4 proposal](docs/balance/BAL-4-proposal.md), [BAL-4 arms](docs/balance/BAL-4-arms.md), and [checkpoint](docs/IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint).
+
+**COMBAT-ATTACK-1A fixed-equivalent profiles:** normal worlds use one
+deterministically selected AFK-original attack name for each shared robot
+round. Anxietick uses 8 raw damage, Passive-Aggressor Drone 12 and Roomba
+Prime 18; the selected name is the only round-level variation, while outgoing
+weapon damage, HP, rounds, shields, supplies, KO, extraction and BAL-2 rewards
+remain unchanged. The durable checkpoint pins the profile and completed
+selections, and killing rounds retain the attack receipt with no retaliation.
+Reviewed names and raw values appear in Activities & Events without exposing
+selection keys or weights. The versioned catalog is documented in
+[COMBAT_ATTACK_PROFILES.md](docs/COMBAT_ATTACK_PROFILES.md). Test-only
+fast-pacing fixtures retain their historical 8/10/10 generic fallback.
 
 The Hub roster shows actual enrolled residents. Every minute at home that is not taken by post-raid errands, including while duty is paused or the Handler is offline, the server commits an owner-private parody activity to Hub and Continuous Comms. These authored activities rotate through gear checks, synth-coffee mishaps, cots and Desperanza bureaucracy; they grant no items, health, mood, coins or other gameplay effects. Reads and browser countdowns do not create them. Ready Up is authenticated and retry-deduplicated, cannot interrupt an active raid, and costs 2 Signal but no coins. The server applies existing Signal regeneration before checking funds, charges once on success, and rejects insufficient Signal without changing duty or queue eligibility. The button shows the cost and is disabled when unaffordable. Waiting for automatic admission never spends Signal. Focused client validation: `node --test web\tests\readyUp.test.mjs`.
 
@@ -565,6 +578,19 @@ C3 imports no additional item definitions or flavor. The existing `scrap_metal_t
 
 C4 relocates existing online authored text without importing new lines. Its source correspondence review used the same original revision above and these clean paths: `src/content/downed_events.json`, `src/content/knocked_out_events.json`, `src/content/raiding-events/robot_encounter_activities.json`, `src/content/raiding-events/ambient_events.json`, `src/content/raiding-events/search_activities.json`, and `src/content/flavor.json`. This records the review revision, not proof that every earlier online adaptation was copied verbatim from that revision. The legacy robot-progress pool is preserved but remains unused by authoritative robot resolution; moving it to JSON does not invent combat events or drops.
 
+COMBAT-ATTACK-1A adds the versioned
+`desperanza-robot-attacks-v1` catalog for the existing Anxietick,
+Passive-Aggressor Drone and Roomba Prime roles. AFK-original identity, tier and
+tone were reviewed from clean `src/content/robots.json` at
+`f62d088a41da951a1fbe9ed7215d2957a933ce50`; the current canon is recorded in
+[robots.md](docs/lore/entities/robots.md). On 2026-12-12, the ARC Raiders
+wiki's ARC index and Tick, Wasp, Snitch, Rocketeer, Bastion and Bombardier
+pages were inspected only for broad role/attack-function intake (movement,
+volley, survey pulse, heavy sweep/strike, and area pressure). No source-machine
+name, copied prose, attack damage, imagery or loot value/table was imported.
+The nine implemented attack names are AFK-original; future per-robot loot
+translation is a separate intake and balance slice.
+
 C5 adds eight ordinary sellable items from the same original revision `f62d088a41da951a1fbe9ed7215d2957a933ce50`, rechecked on 2026-10-14 with no working-tree differences under `src/content/loot-tables/`:
 
 | Source path under `src/content/loot-tables/` | Imported IDs | Online eligibility |
@@ -625,7 +651,7 @@ dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj --filte
 
 [Narration and flavor](server/AFKRaiders.Server/Content/narration-catalog.json) use schema 1. C4 introduced content version `desperanza-narration-v1` with 32 pools and 108 templates; subsequent Hub work added templates. C6 advanced authored content to `desperanza-narration-v2` and added `style.hub`; ECON-1 advanced to `desperanza-narration-v4` and added original Brawler/Gadgeteer voice pools; ECON-2 advanced to `desperanza-narration-v5` with truthful trader-substitution, sold-out, and found-weapon templates. Weapon liquidation advanced to v6. DIARY VARIETY advances to **v7** for narration-only route/selection semantics, with no new lines or templates:
 
-- `pools` contain survival lines, residence tasks, rotating Comms voice lines, phase-split quiet lines and short `style.*` object cues for the existing guarded AI prompt. VOICE-1 introduced the first-person baseline; VOICE-2 advanced exposure-ranked rendering and restored punchlines, and FIX-1 loaded `desperanza-narration-fix1-v1`. Pool order affects deterministic presentation selection. Keep at least two distinct nonblank, single-line entries per pool; duplicates and control characters are rejected.
+- `pools` contain survival lines, residence tasks, rotating Comms voice lines, phase-split quiet lines and short `style.*` object cues for the existing guarded AI prompt. VOICE-1 introduced the first-person baseline; VOICE-2 advanced exposure-ranked rendering and restored punchlines, FIX-1 loaded `desperanza-narration-fix1-v1`, and COMBAT-ATTACK-1A advanced it to `desperanza-narration-combat-attack-1a-v1` for named robot-round narration. Pool order affects deterministic presentation selection. Keep at least two distinct nonblank, single-line entries per pool; duplicates and control characters are rejected.
 - `templates` contain authored narrator messages and simulation presentation, with numbered placeholders such as `{0}`. Keep every declared argument index; do not introduce named tokens, alignment or arbitrary format suffixes. Existing `HH:mm:ss`, `P0` and `F2` formats retain their original argument meaning. The unused `survival.robot-progress` pool alone retains its existing named robot tokens.
 - Required IDs and argument counts live in [NarrationContracts.cs](server/AFKRaiders.Server/Content/NarrationContracts.cs). Wording edits need no C# changes; new keys or argument contracts require reviewed call-site changes. Unknown/duplicate IDs or properties, missing keys/arguments, malformed placeholders, unsupported versions and invalid candidate configuration fail startup explicitly.
 - `style.*` entries must be short lowercase object phrases (40 characters maximum), not instructions. `style.hub` is selected for ambient prompts whose location is Desperanza, including appraisal and post-raid asides. Shape validation is not semantic approval: review cues for tone and suitability before using them in prompts.

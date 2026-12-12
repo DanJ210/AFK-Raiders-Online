@@ -4,10 +4,55 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-12
 
+### COMBAT-ATTACK-1A - Fixed-equivalent robot attack profiles (2026-12-12)
+
+- **Status:** Implemented and fully verified. The user clarified that
+  deterministic robot attack profiles were an approved correction, not merely
+  a future direction.
+- **Bounded scope:** add 2-3 reviewed AFK-original attack names for each existing
+  Anxietick / Passive-Aggressor Drone / Roomba Prime profile; select one attack
+  per shared round with a separate deterministic key; record the name and
+  raw-damage receipt; keep raw damage exactly 8/12/18 and all gameplay,
+  ownership, loot, HP, round, shield, supply, extraction and settlement
+  outcomes byte-identical.
+- **Frozen behavior:** rules version
+  `desperanza-bal-4-arm3-econ3b-v1`; weapon-only outgoing damage; exact
+  same-location participation; one shared attack per active round; killing
+  rounds have no retaliation; BAL-2 two-slot defeat rewards remain unchanged.
+- **Prerequisites:** the combined main/SYSTEMS-ALIGN tree is verified; current
+  AFK robot lore and sibling `robots.json` were inspected at
+  `f62d088a41da951a1fbe9ed7215d2957a933ce50`; ARC wiki pages were treated only
+  as broad attack-function intake and no source names/prose/balance were
+  copied.
+- **Stop conditions:** any change to 8/12/18 incoming values, HP/rounds,
+  weapon damage, defeat reward contents, selection eligibility, RNG streams,
+  active-checkpoint recovery, rules version or owner-private effects.
+- **Implemented:** added the strict
+  `desperanza-robot-attacks-v1` embedded catalog, a separate deterministic
+  raid/robot/round key, pinned profile/completed-selection checkpoint state,
+  legacy checkpoint fallback, killing-round receipts, named attack fields in
+  player-safe Activities/Events and Diary, and UI display for round/final-round
+  facts. Normal worlds keep 8/12/18; test-only fast pacing retains 8/10/10.
+- **Verification (focused, 2026-12-12):** **16/16** robot-attack test cases
+  passed; the combined **135-test** attack/privacy/combat/narration/parity
+  selection passed;
+  all **12/12** frozen eight-hour gameplay hashes remained unchanged; five
+  narration fingerprints changed intentionally for reviewed RobotRound copy;
+  **19/19** journal tests, the production web build and **10/10** populated
+  UI-surface checks at 390/1280 px passed.
+- **Final verification (2026-12-12):**
+  `node tools\copilot\verify-change-set.mjs` passed the unstaged/staged
+  whitespace checks, the full server suite, the UI surface guard and the web
+  production build for the final changed set.
+- **Limitations:** no stronger robots, per-robot loot tables, variable attack
+  damage, status effects, targeting or progression modifiers were added.
+  The rules version remains `desperanza-bal-4-arm3-econ3b-v1`.
+- **Next action:** commit and push the verified correction to PR #35.
+
 ### MAIN-SYNC - Merge latest main into PR #35 (2026-12-12)
 
-- **Status:** Merge conflicts resolved and the combined tree verified locally;
-  commit/push of the merge remains the only local handoff action.
+- **Status:** Complete. Merge commit `38f76b1` was pushed to
+  `agents/game-systems-alignment-review`; PR #35 is the active handoff.
 - **Bounded scope:** merge `origin/main` at `4b60dc2` into
   `agents/game-systems-alignment-review` after PR #35 commit `17becd4`;
   preserve UI-FIX-1's historical Home Condition/Hub roster contract while
@@ -23,14 +68,14 @@ Last updated: 2026-12-12
   390/1280 px and the web production build. The incoming Playwright dependency
   was restored with `npm ci`; no package versions or lock data were changed
   beyond the already merged main dependency update.
-- **Next action:** commit and push the merge so PR #35 reflects the current
-  verified `main`.
+- **Next action:** add the COMBAT-ATTACK-1A correction to the same PR.
 
 ### SYSTEMS-ALIGN - Final verification and handoff (2026-12-11)
 
-- **Status:** Implemented and fully verified locally. The intentionally
-  blocked COMBAT-ATTACK-1 runtime slice remains proposal-only and requires a
-  separate exact-profile/balance/rules decision.
+- **Status:** Implemented and fully verified locally on 2026-12-11. At that
+  checkpoint COMBAT-ATTACK-1 remained proposal-only; the 2026-12-12
+  COMBAT-ATTACK-1A clarification and implementation above supersede that
+  single limitation.
 - **Bounded scope:** run the full server/web/verifier checks, finish the
   documentation evidence, record the pre-existing package advisory and visual
   validation, and stop without commit/push/deployment.
@@ -48,15 +93,17 @@ Last updated: 2026-12-12
   remained unchanged. Populated 1280px and CDP-emulated 390x844 screenshots
   rendered; mobile measured `innerWidth=scrollWidth=390`. Thirteen changed
   Markdown files had no broken relative links, and `git diff --check` passed.
-- **Limitations:** COMBAT-ATTACK-1 is not implemented. S6-4b still blocks
-  multi-world/population expansion. The original slice was committed and
-  opened as PR #35; the later main sync is recorded above. No migration,
-  deployment, Production query or service restart occurred. Restore emitted a
-  pre-existing Microsoft.Bcl.Cryptography 10.0.2 advisory
-  `GHSA-jhxf-6qff-p2jg`; no dependency version was changed.
+- **Limitations:** At this historical checkpoint, COMBAT-ATTACK-1 was not
+  implemented. S6-4b still blocks multi-world/population expansion. The
+  original slice was committed and opened as PR #35; the later main sync and
+  COMBAT-ATTACK-1A correction are recorded above. No migration, deployment,
+  Production query or service restart occurred. Restore emitted a pre-existing
+  Microsoft.Bcl.Cryptography 10.0.2 advisory `GHSA-jhxf-6qff-p2jg`; no
+  dependency version was changed.
 - **Next action:** designer review of the implemented alignment and, only as a
   separate operator/product decision, review deployment of prior FIX-1b work.
-  Robot attacks require their own approved exact profile and balance arm.
+  Value-varying robot attacks, stronger robots and per-robot loot remain
+  separately gated.
 
 ### WORLD-SCHEMA-1 - Map, zone and location contract (2026-12-11)
 
@@ -80,7 +127,8 @@ Last updated: 2026-12-12
 
 ### COMBAT-ATTACK-0 - Seeded robot attack profile design (2026-12-11)
 
-- **Status:** Design and review gate complete. Implementation remains blocked.
+- **Status:** Design and review gate complete; superseded on 2026-12-12 by the
+  approved fixed-equivalent COMBAT-ATTACK-1A implementation.
 - **Bounded scope:** define deterministic named attack profiles, committed event
   receipts, stable replay keys, shield-to-Condition pipeline, data schema,
   one-lever balance arms and stop conditions. No runtime catalog, damage,
@@ -95,8 +143,8 @@ Last updated: 2026-12-12
 - **Verification (2026-12-11):** relevant AFK-original robot identity, copied
   lore, legal guardrails and tone guidance were inspected. No runtime content,
   catalog, damage value, timing, rules version or implementation changed.
-- **Next action:** a separate designer/balance approval is required before
-  COMBAT-ATTACK-1.
+- **Next action:** keep value-varying 1B, stronger robots and per-robot loot
+  separately gated.
 
 ### UI-EVENTS-1 - Coordinated Diary and Activities/Events (2026-12-11)
 
@@ -178,12 +226,13 @@ Last updated: 2026-12-12
   world contract; reconcile stale G6/S6/manual-control status; document the
   exact-location, weapon-only, and future seeded robot-attack decisions; do not
   change gameplay or rules.
-- **Decision authority (systems alignment, 2026-12-11):** use coordinated
+- **Decision authority (systems alignment, 2026-12-11; clarified 2026-12-12):** use coordinated
   ambient Diary and authoritative Activities/Events streams; keep material
   outcome summaries in Diary only when linked to committed facts; retain
   weapon-only outgoing damage; preserve exact same-location participation now;
-  make deterministic per-robot attack profiles the future incoming-damage
-  direction, gated on a separate balance/rules slice.
+  and implement deterministic per-robot attack identity as the fixed-equivalent
+  1A slice at unchanged raw values. The clarification authorizes 1A; any
+  value-varying 1B remains a separate balance/rules slice.
 - **Prerequisites/frozen behavior:** rules version
   `desperanza-bal-4-arm3-econ3b-v1`; one authoritative timeline; one shared
   robot/opportunity state; actual co-present Raiders; unique ownership;
@@ -1163,9 +1212,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **Latest `origin/main@4b60dc2` merged into PR #35's SYSTEMS-ALIGN branch and verified locally.** The combined state preserves UI-FIX-1 historical Home Condition/`hubResidents` behavior plus SYSTEMS-ALIGN Diary/Activities, Production privacy, event, combat-design and map contracts. The 42-file changed-set verifier passed full server tests, 10/10 Playwright UI checks and the web production build. |
-| Active implementation | **None after the verified merge; commit/push remains the only handoff action.** No deployment, Production mutation, migration or service restart is involved. COMBAT-ATTACK-1 remains blocked on a separate exact-profile/balance/rules decision. |
-| Decision authority (SYSTEMS ALIGNMENT, 2026-12-11) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage; do not add Raider-level or future-stat raw-damage bonuses. Preserve exact same-location shared-event eligibility now and introduce explicit `MapId`/`ZoneId`/`LocationId` semantics later. Approve deterministic seeded robot attack profiles only as future design direction; implementation remains gated on a separate attack-profile design, matched balance evidence and rules-version change. |
+| Last verified step | **COMBAT-ATTACK-1A is implemented and fully verified (2026-12-12) after the `origin/main@4b60dc2` merge into PR #35.** The final changed-set verifier passed the full server suite, UI surface guard and web production build. The combined state preserves UI-FIX-1 historical Home Condition/`hubResidents` behavior plus SYSTEMS-ALIGN Diary/Activities, Production privacy, event, combat and map contracts. |
+| Active implementation | **COMBAT-ATTACK-1A verification complete; commit/push remains.** The bounded slice adds deterministic attack identity, terminal/private receipts and validated durable replay for the three existing robots at unchanged 8/12/18 raw damage while keeping BAL-2 loot, rules version, shield/economy/outcome parity and exact-location participation frozen. |
+| Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
 | Decision authority (DIARY VARIETY C3, 2026-11-14) | Draft-only revision: location alone is not concrete; physical objects, fact-supported canon names and actually used committed non-location slots qualify. Target at least 60% strict grounding; rewrite PersonalityChanged and screen change synonyms together (at most three per trait/family set). My and I openers each at most 12% per trait; each of six actual modes 6%-22% per trait; office/record at most 12%. Preserve named strongest lines, add ActivityInterrupted, prioritize about 150 lines for human review and report all before/after set checks. Commit/push only pilot and ledger to main after documentation validation. No loading or runtime authorization. |
@@ -1184,16 +1233,16 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Commit and push the verified main sync so PR #35 is current. COMBAT-ATTACK-1 remains gated on exact attack profiles and balance approval; S6-4b remains required before multi-world or wider-population work; UI-FIX and FIX-1b live handoffs remain operator-authorized separately. |
+| Next proposed step | Commit and push the verified COMBAT-ATTACK-1A correction to PR #35. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Create the merge commit and update PR #35. Do not implement COMBAT-ATTACK-1/new maps. Authenticated UI-FIX-1 live checks, FIX-1b deployment and other queued reviews remain separately authorized. |
+| Next action | Commit and push COMBAT-ATTACK-1A to PR #35. Do not vary damage, alter BAL-2 loot, add stronger robots or implement new maps. Authenticated UI-FIX-1 live checks and FIX-1b deployment remain separate. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
 | Decision authority (BAL-4, 2026-11-04) | Designer decisions: (1) accept 25% overflow sell-back as standing experimental value; a no-cash sink is a possible later arm, not this task; (2) keep High robot HP/raw/rounds 45/18/4 and cap four; (3) mature High KO about 24-25% counts as in band even when the interval straddles the 25% floor; do not tune mature High risk and do not chase differences under ~2 percentage points; (4) [0,8) High KO 55-61% is unacceptable; test the Arm 5 early-High block; (5) run the Arm 4 jackpot re-check as one lever, in independent candidates 4A and 4B; (6) Medium stats, shields and Arm 3 kit gate stay unchanged except Arm 5's explicit age rule; Medium hazard work remains BAL-3; (7) each arm is a separate delta from Arm 3, not stacked. Frozen: trader-only Temptrest, once-per-raid weapon wear, deterministic ownership/allocation, once-only settlement, two shared defeat-reward slots/world, 12% single-weapon slot chance and weapon rules, no Handler economy controls, no PvP/theft, no AI outcome authority, and extraction/KO/pocket semantics. |
 | Decision authority | **2026-11-03 historical decision:** designer set the BAL-4 follow-up contract: (1) KO targets use two experimental bands — mature play (settlement time 48h+): Low <=10%, Medium 15-25%, High 25-40%; onboarding (first 24h, softer): High <=45%, Medium <=30%, Low <=10%; a 20-30% High participant-fight defeat rate over 96h is the accepted provisional target. (2) Medical ranges stay Low 0-1, Medium 1-2, High 2-4 per raid in the mature window. (3) "Value order" means secured loot value per raid (High > Medium > Low) in the mature window, with a report-only guardrail that High mean net asset change must not stay negative in the mature window (report, do not tune to it yet). (4) Medium robot stats are not staged or retuned in BAL-4; Medium's hazard-driven early/late conflict is deferred to BAL-3; Medium stays 22/12/3. (5) Shields held (price 300, 60% curve, wear x1/x1.5/x2). (6) Keep the four-weapon cap and deterministic ranking. (7) Keep High reward weights 25/25/15/35 and re-measure after Arm 1 before judging them. (8) One lever per experiment arm; no bundling. The later 2026-11-06 AI decision supersedes the dated “AI voices but never decides” wording. The later S6-2/S6-3/S6-4 verified entries supersede the historical “S6 remains design-only” statement. Exact numbers remain unvalidated balance; the previously recorded BAL-1/BAL-1S, ownership, settlement, Temptrest, wear, no-PvP/theft and autonomous-economy contracts remain frozen. |
 | Decisions still open | The Production allowlist/private-ingress model, wider gameplay population, S6-5 review and the S6-4b concurrency design remain separate operator/designer gates. Balance/F2 decisions remain unchanged. S6-2/S6-3/S6-4 durable identity/state/ledger recovery is implemented and deployed; Production persistence must still be verified and mechanically required by OPS hardening. |
-| Known technical blockers | The server still enforces one active raid world and a two-Raider cap, so S6-4b blocks wider shared-population claims. Code can expose development-named diagnostics in an enabled Production mode unless the planned projection boundary is implemented. Durable identity/state/recovery no longer waits on the S6 foundation; S6-5 review and multi-world fairness remain open. |
+| Known technical blockers | The server still enforces one active raid world and a two-Raider cap, so S6-4b blocks wider shared-population claims. OPS-SYS-1 implements the Production persistence/diagnostic/player-projection boundary; release configuration and deployed-state verification remain operator work. Durable identity/state/recovery no longer waits on the S6 foundation; S6-5 review and multi-world fairness remain open. |
 | Latest evidence | OPS-1 deployed live-test verification (2026-11-30): 620/620 Release server tests and 28/28 web tests passed; combined artifact and workflow/Bicep checks passed. Azure subscription 1 hosts one 0.5 CPU / 1 GiB Container App replica at `https://afk-raiders-live-test.graysky-c3b9c7e8.eastus2.azurecontainerapps.io`, protected by an exact operator IPv4 `/32` ingress allowlist. Two independent browser sessions enrolled different development identities, joined one actual two-Raider raid, reported `Connected live`, advanced through autonomous revisions, and owner-authenticated snapshot polling returned 200 for the same shared raid. App Service B1/F1 were blocked by zero operational quota in tested subscriptions/US regions, so the live fallback is Container Apps rather than the reviewed App Service Bicep. F2 evidence is unchanged. |
 
 ### OPS-1 private live-test hosting (2026-11-29)

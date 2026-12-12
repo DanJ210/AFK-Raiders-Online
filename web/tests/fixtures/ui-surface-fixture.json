@@ -429,10 +429,10 @@
           "robotId": "fixture-live-robot",
           "name": "Anxietick",
           "location": "Service Depot",
-          "status": "Idle",
-          "health": 22,
+          "status": "Defeated",
+          "health": 0,
           "maxHealth": 45,
-          "roundsResolved": 1,
+          "roundsResolved": 2,
           "nextRoundAt": null,
           "participantIds": []
         },
@@ -490,7 +490,24 @@
         ],
         "myExtractedLoot": [],
         "encounters": [],
-        "robotEncounter": null,
+        "robotEncounter": {
+          "resolution": "Defeated",
+          "finalRound": {
+            "round": 2,
+            "sharedDamageDealt": 6,
+            "remainingHealth": 0,
+            "retaliationRawDamage": 0,
+            "contributions": [
+              {
+                "displayName": "Refund",
+                "damageDealt": 6
+              }
+            ],
+            "attackName": "Leg Bureaucracy Barrage",
+            "attackRawDamage": 8
+          },
+          "cargoRecipients": []
+        },
         "events": [
           {
             "sequence": 4,
@@ -574,6 +591,46 @@
           "channel": "Diary",
           "text": "I entered the tunnel with a shield and a carefully limited sense of confidence.",
           "display": { "category": "routine", "emphasis": "normal" }
+        }
+      ],
+      "activityEvents": [
+        {
+          "sequence": 5,
+          "sourceEventId": "fixture-robot-round",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:23:10Z",
+          "kind": "RobotRound",
+          "channel": "Diary",
+          "text": "Anxietick uses Nervous Lunge for 8 raw damage.",
+          "location": "Service Depot",
+          "robotDamageTaken": 8,
+          "robotRemainingHealth": 6,
+          "robotAttackName": "Nervous Lunge",
+          "robotAttackRawDamage": 8,
+          "eventPresentation": {
+            "eventClass": "Activity",
+            "scope": "Shared",
+            "diarySummaryAllowed": true
+          }
+        },
+        {
+          "sequence": 6,
+          "sourceEventId": "fixture-robot-defeated",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:23:15Z",
+          "kind": "RobotDefeated",
+          "channel": "Diary",
+          "text": "Anxietick is disabled; the Service Depot is open.",
+          "location": "Service Depot",
+          "robotDamageTaken": 0,
+          "robotRemainingHealth": 0,
+          "robotAttackName": "Leg Bureaucracy Barrage",
+          "robotAttackRawDamage": 8,
+          "eventPresentation": {
+            "eventClass": "Outcome",
+            "scope": "Shared",
+            "diarySummaryAllowed": true
+          }
         }
       ],
       "coins": 245,

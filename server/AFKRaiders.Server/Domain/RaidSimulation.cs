@@ -136,6 +136,14 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robot.Name = dangerProfile.RobotName;
             robot.Flavor = dangerProfile.RobotFlavor;
             robot.Health = robot.MaxHealth = dangerProfile.RobotHealth;
+            if (!fastPacing)
+            {
+                var attackProfile =
+                    RobotAttackCatalog.Default.GetProfile(robot.Id);
+                robot.AttackCatalogVersion =
+                    RobotAttackCatalog.Default.ContentVersion;
+                robot.AttackProfile.AddRange(attackProfile.Attacks);
+            }
         }
         var worldOpportunities = this.riskReward && !fastPacing
             ? this.catalog.SelectWorldOpportunities(seed)
@@ -222,7 +230,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         }
         encounters.Clear();
         encounters.AddRange(state.Encounters);
-        state.Robot.RestoreInto(robot);
+        state.Robot.RestoreInto(robot, fastPacing);
         robotEncounter = state.RobotEncounter;
         sharedExtraction = state.SharedExtraction?.Restore();
         departed = state.Departed;
@@ -265,7 +273,16 @@ public sealed class RaidSimulation : ITransactionalAggregate
     {
         var snapshot = JsonSerializer.Deserialize<RaidSimulationSnapshot>(json)
             ?? throw new JsonException($"Raid '{RaidId}' has an empty simulation checkpoint.");
-        ((ITransactionalAggregate)this).RestoreState(snapshot);
+        try
+        {
+            ((ITransactionalAggregate)this).RestoreState(snapshot);
+        }
+        catch (RobotAttackCatalogValidationException exception)
+        {
+            throw new JsonException(
+                $"Raid '{RaidId}' has an invalid robot attack checkpoint.",
+                exception);
+        }
     }
 
     internal IReadOnlyList<DurableItemCustody> CaptureDurableItemCustody()
@@ -861,6 +878,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         }
 
         robot.RoundsResolved++;
+        var selectedAttack = SelectRobotAttack();
         var remainingHealth = robot.Health;
         var roundContributions = new List<RobotRoundContributionView>();
         foreach (var participant in participants)
@@ -885,7 +903,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
                 roundContributions.Sum(contribution => contribution.DamageDealt),
                 0,
                 0,
-                roundContributions);
+                roundContributions,
+                selectedAttack?.Name,
+                selectedAttack?.RawDamage);
             if (riskReward)
             {
                 // BAL-2: eligibility snapshot at committed defeat, before fighters reset to Ready.
@@ -916,8 +936,16 @@ public sealed class RaidSimulation : ITransactionalAggregate
 
         foreach (var participant in participants)
         {
-            var rawDamage = riskReward ? dangerProfile.RobotDamage : RobotDamageToRaider;
-            ApplyDamageToRaider(participant, rawDamage, $"{robot.Name} kinetic swipe", at, threadId: $"robot:{robot.Id}");
+            var rawDamage = selectedAttack?.RawDamage ??
+                (riskReward ? dangerProfile.RobotDamage : RobotDamageToRaider);
+            ApplyDamageToRaider(
+                participant,
+                rawDamage,
+                selectedAttack is null
+                    ? $"{robot.Name} kinetic swipe"
+                    : $"{robot.Name} {selectedAttack.Name}",
+                at,
+                threadId: $"robot:{robot.Id}");
             robot.DamageByPlayer[participant.PlayerId].Taken += rawDamage;
             if (participant.Activity == "Downed")
             {
@@ -930,19 +958,30 @@ public sealed class RaidSimulation : ITransactionalAggregate
         }
 
         var activeFighters = participants.Where(p => p.Activity == "FightingRobot").ToArray();
-        var retaliationRawDamage = riskReward ? dangerProfile.RobotDamage : RobotDamageToRaider;
+        var retaliationRawDamage = selectedAttack?.RawDamage ??
+            (riskReward ? dangerProfile.RobotDamage : RobotDamageToRaider);
         var finalRoundWithRetaliation = new RobotRoundReceiptView(
             robot.RoundsResolved,
             roundContributions.Sum(contribution => contribution.DamageDealt),
             robot.Health,
             retaliationRawDamage,
-            roundContributions);
+            roundContributions,
+            selectedAttack?.Name,
+            selectedAttack?.RawDamage);
 
         Emit(at, "RobotRound", participants.Select(p => p.PlayerId).ToArray(),
-            NarrationContent.Default.Format("simulation.has-health-it-deals-raw", robot.Name, robot.Health, robot.MaxHealth, retaliationRawDamage),
+            NarrationContent.Default.Format(
+                "simulation.has-health-it-deals-raw",
+                robot.Name,
+                robot.Health,
+                robot.MaxHealth,
+                selectedAttack?.Name ?? "Kinetic Swipe",
+                retaliationRawDamage),
             location: robot.Location,
             robotDamageTaken: retaliationRawDamage,
             robotRemainingHealth: robot.Health,
+            robotAttackName: selectedAttack?.Name,
+            robotAttackRawDamage: selectedAttack?.RawDamage,
             threadId: $"robot:{robot.Id}");
 
         if (activeFighters.Length == 0)
@@ -979,6 +1018,27 @@ public sealed class RaidSimulation : ITransactionalAggregate
             SetActivity(participant, "FightingRobot", null, robot.NextRoundAt, at);
     }
 
+    private RobotAttackSelection? SelectRobotAttack()
+    {
+        if (!riskReward || robot.AttackProfile.Count == 0)
+            return null;
+        if (robot.AttackSelections.TryGetValue(
+                robot.RoundsResolved,
+                out var existing))
+            return existing;
+        var profile = new RobotAttackProfileDefinition(
+            robot.Id,
+            robot.AttackProfile.ToArray());
+        var selected = RobotAttackCatalog.Select(
+            seed,
+            RaidId,
+            robot.Id,
+            robot.RoundsResolved,
+            profile);
+        robot.AttackSelections.Add(robot.RoundsResolved, selected);
+        return selected;
+    }
+
     private void FinishRobotEncounter(
         DateTimeOffset at,
         string resolution,
@@ -1007,6 +1067,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robot.Location, resolution, participantIds, damage, reason, finalRound);
         Emit(at, $"Robot{resolution}", participantIds, reason,
             location: robot.Location,
+            robotDamageTaken: finalRound?.RetaliationRawDamage,
+            robotRemainingHealth: finalRound?.RemainingHealth,
+            robotAttackName: finalRound?.AttackName,
+            robotAttackRawDamage: finalRound?.AttackRawDamage,
             threadId: $"robot:{robot.Id}");
     }
 
@@ -1571,6 +1635,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
         int? robotDamageDealt = null,
         int? robotDamageTaken = null,
         int? robotRemainingHealth = null,
+        string? robotAttackName = null,
+        int? robotAttackRawDamage = null,
         string? itemName = null,
         int? itemValue = null,
         string? itemInstanceId = null,
@@ -1584,6 +1650,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         IReadOnlyDictionary<string, string>? details = null;
         var evt = new RaidEvent(sequence, at, kind, participants, location, activity, destination,
             durationSeconds, healthDelta, robotDamageDealt, robotDamageTaken, robotRemainingHealth,
+            robotAttackName, robotAttackRawDamage,
             itemName, itemValue, itemInstanceId, opportunityId, reason, ThreadId: threadId,
             Channel: channel, OriginalText: text);
         if (participant is not null)
@@ -1617,6 +1684,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robotDamageDealt,
             robotDamageTaken,
             robotRemainingHealth,
+            robotAttackName,
+            robotAttackRawDamage,
             itemName,
             itemValue,
             itemInstanceId,
@@ -2145,6 +2214,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
         public int RoundsResolved { get; set; }
         public DateTimeOffset? StartedAt { get; set; }
         public DateTimeOffset? NextRoundAt { get; set; }
+        public string? AttackCatalogVersion { get; set; }
+        public List<RobotAttackDefinition> AttackProfile { get; } = [];
+        public Dictionary<int, RobotAttackSelection> AttackSelections { get; } =
+            new();
         public HashSet<string> ParticipantIds { get; } = new(StringComparer.Ordinal);
         public Dictionary<string, RobotDamage> DamageByPlayer { get; } = new(StringComparer.Ordinal);
     }
@@ -2319,7 +2392,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
         DateTimeOffset? StartedAt,
         DateTimeOffset? NextRoundAt,
         IReadOnlyList<string> ParticipantIds,
-        IReadOnlyDictionary<string, RobotDamageSnapshot> DamageByPlayer)
+        IReadOnlyDictionary<string, RobotDamageSnapshot> DamageByPlayer,
+        string? AttackCatalogVersion = null,
+        IReadOnlyList<RobotAttackDefinition>? AttackProfile = null,
+        IReadOnlyDictionary<int, RobotAttackSelection>? AttackSelections = null)
     {
         public static RobotStateSnapshot Capture(RobotState robot) => new(
             robot.Id,
@@ -2336,10 +2412,35 @@ public sealed class RaidSimulation : ITransactionalAggregate
                 entry => entry.Key,
                 entry => new RobotDamageSnapshot(
                     entry.Value.JoinedAt, entry.Value.Dealt, entry.Value.Taken),
-                StringComparer.Ordinal));
+                StringComparer.Ordinal),
+            robot.AttackCatalogVersion,
+            robot.AttackProfile.ToArray(),
+            new Dictionary<int, RobotAttackSelection>(robot.AttackSelections));
 
-        public void RestoreInto(RobotState robot)
+        public void RestoreInto(RobotState robot, bool fastPacing)
         {
+            RobotAttackProfileDefinition? restoredAttackProfile = null;
+            if (AttackProfile is { Count: > 0 })
+            {
+                if (string.IsNullOrWhiteSpace(AttackCatalogVersion))
+                    throw new RobotAttackCatalogValidationException(
+                        "Pinned robot attack profile is missing its catalog version.");
+                restoredAttackProfile =
+                    RobotAttackCatalog.ValidatePinnedProfile(
+                        Id,
+                        AttackProfile);
+                RobotAttackCatalog.ValidatePinnedSelections(
+                    restoredAttackProfile,
+                    RoundsResolved,
+                    AttackSelections);
+            }
+            else if (!string.IsNullOrWhiteSpace(AttackCatalogVersion) ||
+                AttackSelections is { Count: > 0 })
+            {
+                throw new RobotAttackCatalogValidationException(
+                    $"Robot '{Id}' has incomplete pinned attack state.");
+            }
+
             robot.Id = Id;
             robot.Name = Name;
             robot.Flavor = Flavor;
@@ -2349,6 +2450,25 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robot.RoundsResolved = RoundsResolved;
             robot.StartedAt = StartedAt;
             robot.NextRoundAt = NextRoundAt;
+            robot.AttackCatalogVersion = AttackCatalogVersion;
+            robot.AttackProfile.Clear();
+            if (restoredAttackProfile is not null)
+            {
+                robot.AttackProfile.AddRange(
+                    restoredAttackProfile.Attacks);
+            }
+            else if (!fastPacing &&
+                RobotAttackCatalog.Default.HasProfile(robot.Id))
+            {
+                var defaultProfile = RobotAttackCatalog.Default.GetProfile(robot.Id);
+                robot.AttackCatalogVersion = RobotAttackCatalog.Default.ContentVersion;
+                robot.AttackProfile.AddRange(defaultProfile.Attacks);
+            }
+            robot.AttackSelections.Clear();
+            if (restoredAttackProfile is not null &&
+                AttackSelections is not null)
+                foreach (var selection in AttackSelections)
+                    robot.AttackSelections.Add(selection.Key, selection.Value);
             robot.ParticipantIds.Clear();
             foreach (var participant in ParticipantIds) robot.ParticipantIds.Add(participant);
             robot.DamageByPlayer.Clear();
@@ -2603,7 +2723,9 @@ public sealed record RobotRoundReceiptView(
     int SharedDamageDealt,
     int RemainingHealth,
     int RetaliationRawDamage,
-    IReadOnlyList<RobotRoundContributionView> Contributions);
+    IReadOnlyList<RobotRoundContributionView> Contributions,
+    string? AttackName = null,
+    int? AttackRawDamage = null);
 public sealed record SharedRecipientView(string DisplayName, int ItemCount);
 public sealed record RobotEncounterView(string EncounterId, DateTimeOffset StartedAt, DateTimeOffset ResolvedAt,
     string Location, string Resolution, IReadOnlyList<string> ParticipantIds,
@@ -2626,6 +2748,8 @@ public sealed record RaidEventView(
     int? RobotDamageDealt = null,
     int? RobotDamageTaken = null,
     int? RobotRemainingHealth = null,
+    string? RobotAttackName = null,
+    int? RobotAttackRawDamage = null,
     string? ItemName = null,
     int? ItemValue = null,
     string? ItemInstanceId = null,

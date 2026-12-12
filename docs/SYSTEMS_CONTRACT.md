@@ -218,26 +218,29 @@ and rules-version change.
 
 ### Incoming damage
 
-Current robots use the fixed raw damage in their approved danger profile:
+Current normal-world robots select one reviewed attack from the pinned
+COMBAT-ATTACK-1A profile for each shared round:
 
 ```text
-robot raw damage
+selected attack raw damage
   -> current approved pre-shield modifiers
   -> shield mitigation and charge/durability effects
   -> remaining damage to Condition
   -> autonomous supply/revive/Downed handling
 ```
 
-The fixed values are experimental balance, not permanent robot capability.
+The current 1A names vary at equal weights, but the raw values remain exactly
+8/12/18 and all gameplay outcomes remain fixed-equivalent. The values are
+experimental balance, not permanent robot capability. The selected name/raw
+value is committed once per round and persisted for replay.
 
-The approved future design direction is server-selected, seeded robot attack
-profiles: a robot may choose among named attacks with reviewed raw-damage
-profiles. This is not current behavior. Attack-profile implementation requires:
+Value-varying 1B profiles, stronger robots and special attack effects remain
+future work. Any such implementation requires:
 
 - an explicit catalog and event field;
 - stable selection by world/robot/round;
 - recorded validation/replay;
-- one-lever matched balance evidence;
+- one-lever matched balance evidence and exact value approval;
 - no AI/model authority;
 - the same shield-to-Condition pipeline;
 - a coordinated rules-version/fingerprint update.
@@ -372,9 +375,9 @@ The following remain future work unless separately authorized:
 - AI/learned combat or economy decisions;
 - same-zone expansion beyond exact current locations;
 - new maps/world pools and public population expansion;
-- stronger robots, new attack profiles, progression combat modifiers, and new
-  rewards.
+- stronger robots, value-varying attack arms, progression combat modifiers,
+  and new rewards.
 
 See [COMBAT_ATTACK_PROFILES.md](COMBAT_ATTACK_PROFILES.md) for the
-design-only schema, replay pipeline, fixed-equivalent proof, balance arms and
-test gates for future deterministic robot attacks.
+implemented fixed-equivalent 1A runtime contract, durable replay pipeline,
+receipt/privacy boundary and separately gated value-varying arms.

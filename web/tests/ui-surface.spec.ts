@@ -500,6 +500,16 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
   await expect(presence).not.toContainText('Passing Through')
   await expect(presence).not.toContainText('Resting by')
   await expect(presence.locator('.presence-list span')).toHaveCount(0)
+
+  await selectTab(page, 'diary')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  const events = page.locator('.activities-events-panel')
+  await expect(events).toContainText('Nervous Lunge')
+  await expect(events).toContainText('8 raw damage')
+  await expect(events).toContainText('Shared robot Condition 6')
+  await expect(events).toContainText('Leg Bureaucracy Barrage')
+  await expect(events).toContainText('No final retaliation')
+  await expect(events).toContainText('selected; no retaliation')
 })
 
 test('Home variants keep KO, full Condition and quiet Hub truthful', async ({

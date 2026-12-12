@@ -18,6 +18,8 @@ type ActivityEvent = {
   robotDamageDealt?: number | null
   robotDamageTaken?: number | null
   robotRemainingHealth?: number | null
+  robotAttackName?: string | null
+  robotAttackRawDamage?: number | null
   itemName?: string | null
   itemValue?: number | null
   eventPresentation?: {
@@ -54,6 +56,8 @@ type SharedState = {
       remainingHealth: number
       retaliationRawDamage: number
       contributions: Array<{ displayName: string; damageDealt: number }>
+      attackName?: string | null
+      attackRawDamage?: number | null
     } | null
     cargoRecipients?: SharedRecipient[] | null
   } | null
@@ -115,6 +119,10 @@ function recipientText(recipients: SharedRecipient[]) {
           Final round {{ sharedState.robotEncounter.finalRound.round }}:
           {{ sharedState.robotEncounter.finalRound.sharedDamageDealt }} shared damage,
           {{ sharedState.robotEncounter.finalRound.remainingHealth }} Condition remained.
+          <span v-if="sharedState.robotEncounter.finalRound.attackName">
+            {{ sharedState.robotEncounter.finalRound.attackName }}
+            was selected at {{ sharedState.robotEncounter.finalRound.attackRawDamage }} raw damage.
+          </span>
           <span v-if="sharedState.robotEncounter.finalRound.retaliationRawDamage === 0">
             No final retaliation.
           </span>
@@ -176,6 +184,15 @@ function recipientText(recipients: SharedRecipient[]) {
           </span>
           <span v-if="event.robotRemainingHealth != null">
             Shared robot Condition {{ event.robotRemainingHealth }}
+          </span>
+          <span v-if="event.robotAttackName">
+            {{ event.robotAttackName }}
+            <template v-if="event.robotAttackRawDamage != null">
+              · {{ event.robotAttackRawDamage }} raw damage
+              <template v-if="event.kind === 'RobotDefeated'">
+                selected; no retaliation
+              </template>
+            </template>
           </span>
           <span v-if="event.healthDelta != null">
             Condition {{ event.healthDelta > 0 ? '+' : '' }}{{ event.healthDelta }}

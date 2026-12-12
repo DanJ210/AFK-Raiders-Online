@@ -25,6 +25,23 @@ gate or change BAL-1/BAL-1S values to force it. See the [BAL-2 proposal](../../b
 and [implementation checkpoint](../../IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint)
 for the approved contract and its experimental status.
 
+## Current Runtime Attack Canon
+
+COMBAT-ATTACK-1A uses the following AFK-original names for the three robots
+currently served by normal online worlds. Each profile is fixed-equivalent:
+only the attack identity varies; the existing raw values and combat outcomes
+remain unchanged.
+
+| Robot | Attack names | Raw damage |
+|---|---|---:|
+| Anxietick | Nervous Lunge; Metronome Misstep; Leg Bureaucracy Barrage | 8 |
+| Passive-Aggressor Drone | Disappointed Volley; Performance Review Pulse; Courtesy Warning Burst | 12 |
+| Roomba Prime | Aggressive Cleanup Sweep; Prime Directive Bump; Workplace Grievance Burst | 18 |
+
+The versioned runtime source is
+`server/AFKRaiders.Server/Content/robot-attack-catalog.json`. These are named
+round outcomes, not separate timing, targeting or status-effect systems.
+
 ## Current Roster
 
 | Robot | ID | Tier | Menace | Lore hook |

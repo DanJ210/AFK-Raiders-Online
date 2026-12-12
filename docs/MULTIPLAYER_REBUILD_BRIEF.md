@@ -12,8 +12,9 @@ Systems contract reconciled: 2026-12-11
 Read [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) with this brief. It separates
 the current implemented contract from the proposed future product in this
 document, including coordinated Diary/Activities presentation, exact current
-shared-location eligibility, weapon-only outgoing damage, and the future
-deterministic robot-attack direction.
+shared-location eligibility, weapon-only outgoing damage, and implemented
+fixed-equivalent deterministic attack identity. Value-varying and stronger
+robot attack arms remain future work.
 
 This is a portable handoff for starting a new repository and development conversation. It records the direction reached while evaluating the AFK Raiders prototype, without making that prototype an implementation dependency.
 
@@ -555,5 +556,7 @@ A fresh chat is recommended for a clean workspace and product contract. Continui
 > bounded verified slices; S6-2/S6-3/S6-4 are deployed durable foundations,
 > S6-5 is locally verified for review, and S6-4b is still required before wider
 > population or multi-world claims. M2/M3, public fairness, direct PvP/theft,
-> robot attack profiles, and new maps remain separately gated. Treat S5 timing
-> and capacity as historical experiments, not production policy.
+> value-varying or stronger robot attack profiles, and new maps remain
+> separately gated; fixed-equivalent COMBAT-ATTACK-1A is current runtime
+> behavior. Treat S5 timing and capacity as historical experiments, not
+> production policy.

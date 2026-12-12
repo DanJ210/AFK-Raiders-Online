@@ -177,6 +177,84 @@ public sealed class PresentationProjectionTests
                 raidEvent.GetProperty("text").GetString()!,
                 StringComparison.Ordinal);
         });
+
+        HandlerJournalEntryView? attackEvent = null;
+        for (var tickSecond = 95;
+             tickSecond <= 1500 && attackEvent is null;
+             tickSecond += 5)
+        {
+            clock.Now = Start.AddSeconds(tickSecond);
+            coordinator.AdvanceRaids();
+            attackEvent = coordinator
+                .GetHandlerProjection(first.AccessToken)
+                .ActivityEvents?
+                .FirstOrDefault(entry =>
+                    entry.RobotAttackName is not null);
+        }
+        Assert.NotNull(attackEvent);
+        var attackJson = RaidCoordinator.ProjectHandlerForJsonTransport(
+            coordinator.GetHandlerProjection(first.AccessToken),
+            includeTechnicalDiagnostics: false)
+            .GetProperty("activityEvents")
+            .EnumerateArray()
+            .Single(entry =>
+                entry.GetProperty("sequence").GetInt32() ==
+                attackEvent.Sequence);
+        Assert.Equal(
+            attackEvent.RobotAttackName,
+            attackJson.GetProperty("robotAttackName").GetString());
+        Assert.Equal(
+            attackEvent.RobotAttackRawDamage,
+            attackJson.GetProperty("robotAttackRawDamage").GetInt32());
+        foreach (var hidden in new[]
+        {
+            "attackId", "selectionRoll", "selectionWeight",
+            "profileKey", "seed"
+        })
+            Assert.False(attackJson.TryGetProperty(hidden, out _), hidden);
+    }
+
+    [Fact]
+    public void TerminalAttackReceiptSurvivesTheWorldReturn()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var first = coordinator.EnrollHandler(
+            "raider-one",
+            "terminal-receipt-first");
+        var second = coordinator.EnrollHandler(
+            "raider-two",
+            "terminal-receipt-second");
+        coordinator.SetSignalForTesting(first.AccessToken, 9);
+        coordinator.SetSignalForTesting(second.AccessToken, 9);
+        coordinator.ReadyUp(first.AccessToken, new("terminal-ready-first"));
+        coordinator.ReadyUp(second.AccessToken, new("terminal-ready-second"));
+
+        HandlerJournalEntryView? terminal = null;
+        for (var secondTick = 5;
+             secondTick <= 5000 && terminal is null;
+             secondTick += 5)
+        {
+            clock.Now = Start.AddSeconds(secondTick);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(
+                first.AccessToken);
+            if (projection.CurrentRaidId is not null)
+                continue;
+            terminal = projection.FullJournal?.FirstOrDefault(entry =>
+                entry.Kind is "RobotDefeated" or "RobotEscaped");
+        }
+
+        Assert.NotNull(terminal);
+        Assert.False(string.IsNullOrWhiteSpace(
+            terminal.RobotAttackName));
+        Assert.NotNull(terminal.RobotAttackRawDamage);
+        Assert.NotNull(terminal.RobotRemainingHealth);
+        if (terminal.Kind == "RobotDefeated")
+        {
+            Assert.Equal(0, terminal.RobotDamageTaken);
+            Assert.Equal(0, terminal.RobotRemainingHealth);
+        }
     }
 
     [Fact]

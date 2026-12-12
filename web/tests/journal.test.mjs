@@ -216,6 +216,14 @@ test('exit decisions, travel and activity duration keep their numbers available 
     const text = 'Shield lost 4 charge, 3 HP got through.'
     assert.deepEqual(diaryPresentation({ kind, text }), { main: text, record: text, changed: false })
   }
+  assert.equal(
+    diaryPresentation({
+      kind: 'RobotRound',
+      text: 'Anxietick uses Nervous Lunge for 8 raw damage.',
+      robotAttackName: 'Nervous Lunge',
+    }).main,
+    'I face Nervous Lunge.',
+  )
   for (const [kind, main] of [
     ['ShieldAbsorbed', 'I let the shield take the complaint.'],
     ['UnmitigatedDamage', 'I take the hit.'],

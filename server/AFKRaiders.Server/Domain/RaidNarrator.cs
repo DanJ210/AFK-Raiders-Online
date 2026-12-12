@@ -57,6 +57,8 @@ public sealed record RaidEvent(
     int? RobotDamageDealt = null,
     int? RobotDamageTaken = null,
     int? RobotRemainingHealth = null,
+    string? RobotAttackName = null,
+    int? RobotAttackRawDamage = null,
     string? ItemName = null,
     int? ItemValue = null,
     string? ItemInstanceId = null,

@@ -18,6 +18,11 @@ internal sealed record ShopCatalogDocument(
     IReadOnlyList<SupplyDefinition> Supplies,
     IReadOnlyList<ShieldDefinition> Shields);
 
+internal sealed record RobotAttackCatalogDocument(
+    int SchemaVersion,
+    string ContentVersion,
+    IReadOnlyList<RobotAttackProfileDefinition> Profiles);
+
 internal static class CatalogContent
 {
     private static readonly JsonSerializerOptions Options = CreateOptions();
@@ -55,6 +60,32 @@ internal static class CatalogContent
     {
         using var stream = OpenBundled("shop-catalog.json");
         return ReadShop(stream);
+    }
+
+    internal static RobotAttackCatalog LoadRobotAttacks()
+    {
+        using var stream = OpenBundled("robot-attack-catalog.json");
+        return ReadRobotAttacks(stream);
+    }
+
+    internal static RobotAttackCatalog ReadRobotAttacks(Stream stream)
+    {
+        const string source = "robot-attack-catalog.json";
+        var document = Read<RobotAttackCatalogDocument>(stream, source);
+        Require(document.SchemaVersion == 1, source,
+            "Unsupported schemaVersion; expected 1.");
+        try
+        {
+            return new RobotAttackCatalog(
+                document.ContentVersion,
+                document.Profiles);
+        }
+        catch (RobotAttackCatalogValidationException exception)
+        {
+            throw new InvalidDataException(
+                $"{source}: {exception.Message}",
+                exception);
+        }
     }
 
     internal static LootCatalog ReadLoot(Stream stream)

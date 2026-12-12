@@ -7,8 +7,9 @@ Baseline alignment: [GAME_DESIGN.md](GAME_DESIGN.md), [MULTIPLAYER_REBUILD_BRIEF
 Systems boundary: [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) is authoritative
 for current event, Diary/Activities, ownership, combat, map and production
 classification. AI-generated or AI-selected output is never authoritative
-merely because it was generated. Future seeded robot attack selection is a
-deterministic server rule, not an AI/model decision.
+merely because it was generated. The implemented 1A robot attack selection is
+a deterministic server rule, not an AI/model decision; future value-varying
+arms remain separately gated.
 
 ---
 

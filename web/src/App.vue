@@ -52,6 +52,8 @@ type RobotEncounterView = {
   finalRound?: {
     round: number; sharedDamageDealt: number; remainingHealth: number
     retaliationRawDamage: number; contributions: { displayName: string; damageDealt: number }[]
+    attackName?: string | null
+    attackRawDamage?: number | null
   } | null
   cargoRecipients?: { displayName: string; itemCount: number }[] | null
 }
@@ -127,7 +129,8 @@ type HandlerJournalEntryView = {
   kind: string; channel: string; text: string; location?: string | null
   activity?: string | null; destination?: string | null; durationSeconds?: number | null
   healthDelta?: number | null; robotDamageDealt?: number | null; robotDamageTaken?: number | null
-  robotRemainingHealth?: number | null; itemName?: string | null; itemValue?: number | null
+  robotRemainingHealth?: number | null; robotAttackName?: string | null
+  robotAttackRawDamage?: number | null; itemName?: string | null; itemValue?: number | null
   itemInstanceId?: string | null; opportunityId?: string | null; reason?: string | null
   threadId?: string | null
   factsText?: string | null; flavor?: string | null

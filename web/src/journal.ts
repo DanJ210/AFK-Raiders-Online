@@ -87,6 +87,7 @@ export type DiaryTextEvent = {
   reason?: string | null
   itemName?: string | null
   location?: string | null
+  robotAttackName?: string | null
 }
 
 export type ActivityThreadProgress = {
@@ -132,7 +133,9 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
   } else if (event.kind === 'UnmitigatedDamage') {
     main = 'I take the hit.'
   } else if (event.kind === 'RobotRound') {
-    main = 'I trade another complaint with the A.R.C. unit.'
+    main = event.robotAttackName
+      ? `I face ${event.robotAttackName}.`
+      : 'I trade another complaint with the A.R.C. unit.'
   } else if (event.kind === 'ConditionImpact' || event.kind === 'HazardWarning') {
     main = `I watch for trouble at ${event.location ?? 'the site'}.`
   }

@@ -113,6 +113,7 @@ builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
+_ = RobotAttackCatalog.Default;
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;

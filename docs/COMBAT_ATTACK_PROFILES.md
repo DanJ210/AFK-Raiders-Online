@@ -1,116 +1,99 @@
-# Seeded robot attack profiles — design only
+# Seeded robot attack profiles
 
-Status: **proposal for review; no implementation is authorized**.
+Status: **COMBAT-ATTACK-1A implemented and fixed-equivalent (2026-12-12).**
 
 Current rules version: `desperanza-bal-4-arm3-econ3b-v1`.
 
-The systems-alignment decision (2026-12-11) makes deterministic server-owned
-robot attack selection the target direction for future incoming combat. Current
-robots still use their fixed danger-profile raw damage per round. This
-document defines the contract and measurement plan for a separately approved
-implementation.
+The systems-alignment decision was clarified on 2026-12-12: reviewed
+deterministic attack identity is approved for the three robots currently
+served by the normal online world. This slice changes the selected and
+reported attack name, not its raw damage or combat result.
 
-It does not add robot canon or runtime attacks. Existing AFK-original robot
-identity comes from [robots.md](lore/entities/robots.md) and the reviewed
-legacy `src/content/robots.json` reference. New player-facing attack names must
-follow [LEGAL_GUARDRAILS.md](lore/content-guidelines/LEGAL_GUARDRAILS.md) and
-[TONE_VOICE.md](lore/content-guidelines/TONE_VOICE.md), be added to versioned
-content, and pass human review before loading.
+The runtime catalog is
+[robot-attack-catalog.json](../server/AFKRaiders.Server/Content/robot-attack-catalog.json).
+Robot identity and tone come from [robots.md](lore/entities/robots.md), the
+reviewed AFK-original `src/content/robots.json`, and the online legal/tone
+guides. The ARC wiki was used only as broad attack-function intake; no source
+robot names, prose, exact damage values, or loot balance are runtime content.
 
-## Frozen boundaries
+## Frozen 1A boundaries
 
 - Outgoing damage remains weapon-only:
   weapon roll -> weapon multiplier -> deterministic rounding -> cap to shared
   remaining robot HP.
 - Raider Level and future stats do not add outgoing raw damage.
-- The current fixed incoming damage remains live until a separate rules slice
-  is approved.
-- One attack is selected for the shared robot round and then applied to every
-  currently active participant. A per-participant target-selection, friendly
-  fire, rescue, PvP, or stealth bonus is outside this proposal.
-- Selection is deterministic C# server logic. AI, Handler intent, packet
-  arrival, live model output, and browser time cannot select an attack.
-- Existing shield, supply, Downed/KO, extraction, reward, and ownership rules do
-  not move.
-- The robot still attacks only if it survives the Raiders' current round.
-  Killing damage has no retaliation.
-- Exact one-round attack selection must not consume the gameplay stream in a
-  way that changes other raid rolls.
+- Low, Medium and High incoming raw damage remains exactly 8, 12 and 18.
+- One attack is selected for the shared robot round and applied to every
+  active participant at that due round. Packet order, Handler state and Raider
+  identity do not select it.
+- Selection is deterministic C# server logic. AI, live model output and
+  browser time cannot select an attack.
+- Existing HP, round limits, shields, supplies, Downed/KO, extraction, BAL-2
+  two-slot defeat rewards, ownership and settlement remain unchanged.
+- The robot attacks only if it survives the Raiders' current round. A killing
+  round records its selected attack with zero retaliation.
+- The separate selection key does not advance or alter weapon, loot, condition
+  or narration randomness.
+- Test-only fast-pacing fixtures retain their pre-BAL-2 8/10/10 raw-damage
+  profile and generic fallback. Normal Development and Production worlds use
+  the profiles below.
 
-## Conceptual profile
+## Implemented catalog
 
-```json
-{
-  "schemaVersion": 1,
-  "profileId": "robot-attack-profile-id",
-  "robotId": "anxietick",
-  "contentVersion": "reviewed-content-version",
-  "attacks": [
-    {
-      "attackId": "reviewed-attack-id",
-      "nameKey": "reviewed-narration-key",
-      "weight": 1,
-      "damageMin": 0,
-      "damageMax": 0,
-      "minimumRound": 1,
-      "maximumRound": null,
-      "minimumRemainingHealthPermille": 0,
-      "maximumRemainingHealthPermille": 1000,
-      "cooldownRounds": 0
-    }
-  ]
-}
-```
+Content version: `desperanza-robot-attacks-v1`.
 
-Field semantics:
+| Robot | Robot ID | Runtime attacks | Raw damage |
+|---|---|---|---:|
+| Anxietick | `anxietick` | Nervous Lunge; Metronome Misstep; Leg Bureaucracy Barrage | 8 |
+| Passive-Aggressor Drone | `passive_aggressor` | Disappointed Volley; Performance Review Pulse; Courtesy Warning Burst | 12 |
+| Roomba Prime | `roomba_prime` | Aggressive Cleanup Sweep; Prime Directive Bump; Workplace Grievance Burst | 18 |
 
-- `weight`: an integer relative selection weight, not a public probability.
-- `damageMin`/`damageMax`: authoritative raw damage before the existing
-  defensive pipeline; equal values preserve a fixed attack.
-- round/health filters define only eligibility for the committed shared round.
-- `cooldownRounds` is profile metadata. If omitted from the first implementation,
-  every legal attack remains independently eligible.
-- `nameKey` must resolve through reviewed authored content. A missing key is a
-  startup/validation failure, not a runtime fallback.
+Schema version 1 uses one profile per served robot. Each attack contains:
 
-Zero is shown only to explain the schema. No current or future damage value is
-approved by this document.
+- `id`: stable internal attack identity;
+- `name`: reviewed player-facing AFK-original name;
+- `weight`: positive integer selection weight;
+- `rawDamage`: authoritative fixed-equivalent raw damage before defenses.
+
+Startup rejects missing or duplicate profiles/attacks, unsupported robot IDs,
+empty names/IDs, nonpositive weights and any raw value other than 8/12/18.
 
 ## Selection and replay
 
-For each resolved combat round:
+For each resolved shared combat round:
 
-1. Build the legal attack list from one versioned profile.
-2. Stable-order the list by reviewed catalog order, then `attackId`.
-3. Select by a separate deterministic key:
+1. Use the robot profile pinned into that world's durable robot checkpoint.
+2. Build the stable deterministic key:
 
    ```text
    robot-attack-v1
    + length-delimited RaidId
-   + robot instance ID
+   + length-delimited robot instance ID
    + round number
    ```
 
-4. Roll the inclusive raw-damage value for the selected attack using a separate
-   keyed roll. A weighted attack selection must not reuse or advance the weapon
-   damage roll stream.
-5. Validate the selected attack and record the exact `attackId`, selected
-   weight-stream result, damage roll, raw damage, and profile/content version
-   before mutating any Raider state.
-6. Apply the same selected attack to every active participant at that due
-   round. A retry or replay reads the recorded choice/roll instead of selecting
-   again.
+3. Apply the separate keyed weighted roll to that profile's catalog order.
+4. Record the exact selected `attackId`, reviewed name and raw damage for the
+   round before mutating any Raider.
+5. Apply the same raw damage to every active participant at the due deadline.
+6. On retry or restore, read the stored profile/selection rather than selecting
+   from a later catalog version.
 
-Late Raiders join the existing encounter and use its next due round. Raiders
-Downed, KnockedOut, extracted, outside the location, or no longer in
-`FightingRobot` are not attacked.
+1A has fixed raw damage, so it does not add a second raw-damage roll. A later
+value-varying arm may add that as a separately measured rule change.
 
-## Incoming damage pipeline
+Old checkpoints without attack fields restore with the current fixed-equivalent
+profile for the checkpoint's robot. Checkpoints created after 1A retain their
+profile, content version and completed selections in the durable snapshot.
+Restore rejects incomplete versions, invalid profiles/raw values or selections
+that do not match every completed round.
 
-The selected attack replaces only the current fixed raw-damage source:
+## Incoming damage and receipts
+
+The selected attack replaces only the incoming raw-damage source:
 
 ```text
-selected attack -> rolled raw damage
+selected attack raw damage
   -> currently approved resilience/pre-shield modifiers
   -> shield mitigation, charge consumption and durability wear
   -> remaining damage to Condition
@@ -118,121 +101,79 @@ selected attack -> rolled raw damage
   -> owner-private factual receipts
 ```
 
-The shared world event retains:
+Shared events retain:
 
 - robot/raid/round identity;
-- attack ID and reviewed name;
-- selected raw damage;
+- reviewed attack name and raw damage;
 - actual active participants;
 - shared remaining robot HP;
-- no final retaliation on the killing round.
+- zero retaliation on the killing round.
 
-The owner-private event retains:
+Terminal `RobotDefeated`/`RobotEscaped` events commit the same fields, so the
+selected attack survives the active-world return into owner history and
+subsequent reconnects. Owner-private damage/KO causes use the selected attack
+name rather than a generic kinetic-swipe label.
 
-- charge/durability spent;
-- shielded/raw Condition damage;
-- supply use;
-- revived/Downed/terminal state.
+Owner-private events retain the existing shield/durability, raw-to-Condition,
+supply and Downed/KO facts. Narration follows the committed event and must not
+claim targeting, dodging, a new vulnerability, rescue, defeat or loot that did
+not occur.
 
-Narration must not claim dodging, targeting, a new vulnerability, rescue, or
-an outcome that is not committed.
+Production projections expose the reviewed attack name and actual raw damage.
+They do not expose attack IDs, selection rolls, weights, seeds or profile keys.
 
-## First implementation ordering
+## Implementation evidence
 
-### COMBAT-ATTACK-1A — Fixed-equivalent proof
+Focused coverage verifies:
 
-Use one or more reviewed attack names per existing robot, but set each
-attack's damage profile to the currently served fixed raw value.
+- strict embedded-catalog validation and the three 8/12/18 profiles;
+- deterministic repeat selection across 96 rounds per robot, with all three
+  names reachable;
+- two actual same-location participants receiving one shared named attack;
+- Low/Medium/High values matching the previous robot damage;
+- one-participant killing rounds with a selected attack and no retaliation;
+- terminal journal receipt after world return and owner-private KO cause;
+- owner-private events without a Handler;
+- fixed profile/selection replay and corrupt-checkpoint rejection;
+- old checkpoints without attack fields;
+- Production receipt privacy and normal/final-round UI at 390/1280 px;
+- unchanged frozen eight-hour gameplay hashes;
+- intentional RobotRound narration-fingerprint changes.
 
-Expected:
+Existing combat suites continue to cover weapon-only damage, shield/supply
+behavior, BAL-2 ownership, once-only settlement, ordering, retry and absent
+Handlers. Stronger robots, per-robot loot and variable attack damage remain
+outside 1A.
 
-- combat selection and event receipt are proven;
-- gameplay state, KO, healing, shield wear and outcomes remain byte-identical;
-- narration/content versions may change only if reviewed copy actually changes;
-- current rules version may remain unchanged if there is no gameplay rule or
-  value change.
-
-This arm proves selection/replay/receipt plumbing. It does not establish that
-varied attacks are balanced.
+## Later arms
 
 ### COMBAT-ATTACK-1B — One-lever damage distribution
 
-After 1A:
+Proposed after 1A:
 
 - vary only the approved attack values/weights for one danger tier;
-- record the mean, minimum and maximum raw damage;
-- compare matched seeds and the existing served baseline;
+- report mean, minimum and maximum raw damage;
+- compare matched seeds against the current served baseline;
 - do not simultaneously add stronger robots, new round limits, shields,
-  weapons, supplies, loot/reward changes, or route changes.
+  weapons, supplies, loot/reward changes or routes.
 
 ### COMBAT-ATTACK-2 and later
 
 Additional danger tiers, stronger robots, special attacks, status effects,
-multi-target selection, or altered round limits require their own proposal and
-one-lever evidence.
-
-## Measurement contract
-
-For every profile candidate, report:
-
-- selected attack count and selection by danger/robot/round;
-- mean and distribution of raw damage;
-- KO/Downed rate by onboarding and mature windows;
-- medical and recharger use;
-- shield charge/durability loss;
-- robot defeat/escape rate and rounds;
-- secured/lost loot and credits/assets;
-- normal raid duration and extraction path;
-- repeat/retry/restart equality;
-- source/event/narration validation failures.
-
-Keep the primary matched cohort at the current served Arm 3/ECON-3b baseline.
-Do not silently compare against Arm 4B+Arm 5 candidate reports.
-
-## Deterministic test matrix
-
-The approved implementation must cover:
-
-- one and two actual Raiders;
-- exact same-location participation and late arrival on the next due round;
-- Low/Medium/High robots and every profile attack;
-- zero, positive and capped overkill weapon contribution;
-- killing round with selected attack roll but zero retaliation;
-- every attack at minimum and maximum damage;
-- depleted/broken shield and available charge;
-- autonomous medical/recharger save;
-- all fighters Downed and escape;
-- exact simultaneous extraction interrupt;
-- duplicate tick, reconnect, transaction rollback and restart replay;
-- absent Handler;
-- no extra gameplay randomness or outcome from narration/presentation.
+multi-target selection, or altered round limits require a separate proposal,
+exact content decision and balance evidence.
 
 ## Versioning
 
-Any change to selected attacks, attack damage, timing, eligibility, or
-defensive order is a gameplay change. It requires:
+A change to attack damage, timing, eligibility or defensive order is a gameplay
+change and requires:
 
 1. a dated decision authorizing the exact catalog and balance arm;
 2. a deliberate `RaidSimulation.RulesVersion` advance;
 3. matching README and `web/src/App.vue` expected versions;
-4. synchronized gameplay/narration fingerprints or explained intentional
-   changes;
+4. refreshed gameplay evidence and synchronized narration fingerprints;
 5. an updated progress-ledger scope, evidence and limitation record.
 
-Presentation-only attack names are not a substitute for this process when the
-underlying damage changes.
-
-## Review decisions still required
-
-Before COMBAT-ATTACK-1:
-
-- approve the exact robot/attack catalog and reviewed player text;
-- approve 1A versus jumping directly to a value-changing 1B arm;
-- approve the allowed attack-selection and damage variance per danger;
-- confirm whether named attacks apply identically to every active Raider in a
-  round (recommended for the first slice);
-- approve the KO/healing/shield balance bands and the measurement cohort;
-- choose the stronger robot/content slate for a later slice rather than
-  bundling it into attack-profile infrastructure.
-
-No item in this section is authorized by this design document.
+1A did not advance the rules version because raw damage and gameplay outcomes
+remained byte-identical. Its reviewed narration copy intentionally changed the
+five narration compatibility fingerprints.

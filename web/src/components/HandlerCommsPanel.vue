@@ -38,6 +38,8 @@ type JournalEntry = {
   robotDamageDealt?: number | null
   robotDamageTaken?: number | null
   robotRemainingHealth?: number | null
+  robotAttackName?: string | null
+  robotAttackRawDamage?: number | null
   itemName?: string | null
   itemValue?: number | null
   itemInstanceId?: string | null
@@ -83,6 +85,8 @@ type SharedState = {
       remainingHealth: number
       retaliationRawDamage: number
       contributions: Array<{ displayName: string; damageDealt: number }>
+      attackName?: string | null
+      attackRawDamage?: number | null
     } | null
     cargoRecipients?: JournalEntry['sharedRecipients']
   } | null

@@ -12,6 +12,11 @@ namespace AFKRaiders.Server.Tests;
 public sealed class DiaryVarietyTests
 {
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-11-08T00:00:00Z");
+    private static readonly string[] RobotAttackNames =
+        RobotAttackCatalog.Default.Profiles
+            .SelectMany(profile => profile.Attacks)
+            .Select(attack => attack.Name)
+            .ToArray();
 
     [Fact]
     public void ExhaustionUsesLeastRecentEligibleLineWithStableTies()
@@ -293,17 +298,39 @@ public sealed class DiaryVarietyTests
     {
         if (node is JsonValue value && value.TryGetValue<string>(out var text))
         {
-            var index = text.IndexOf("\nRaider: ", StringComparison.Ordinal);
-            if (index >= 0) node.ReplaceWith(text[..index]);
+            var normalized = text;
+            foreach (var attackName in RobotAttackNames)
+                normalized = normalized.Replace(
+                    attackName,
+                    "kinetic swipe",
+                    StringComparison.Ordinal);
+            normalized = Regex.Replace(
+                normalized,
+                @" It uses .*? for (?<damage>\d+) raw damage ",
+                " It deals ${damage} raw damage ");
+            var index = normalized.IndexOf(
+                "\nRaider: ",
+                StringComparison.Ordinal);
+            if (index >= 0)
+                normalized = normalized[..index];
+            if (normalized != text)
+                node.ReplaceWith(normalized);
         }
         else if (node is JsonObject obj)
         {
+            if (obj["Kind"]?.GetValue<string>() is
+                "RobotDefeated" or "RobotEscaped")
+            {
+                obj["RobotDamageTaken"] = null;
+                obj["RobotRemainingHealth"] = null;
+            }
             foreach (var key in new[] { "Text", "TechnicalJournal", "Flavor", "NarrativeSource", "EnrichmentStatus",
                 "EnrichmentReason", "AccessToken", "DevelopmentAccessToken", "GeneratedAt",
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
                 "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
                 "ActivityEvents", "EventPresentation", "SharedRecipients",
                 "RecipientResults", "FinalRound", "CargoRecipients",
+                "RobotAttackName", "RobotAttackRawDamage",
                 "MapId", "ZoneId", "ZoneName", "ExactLocation",
                 "TerminalCondition", "MaxCondition" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
