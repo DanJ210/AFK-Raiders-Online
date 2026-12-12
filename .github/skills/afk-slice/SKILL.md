@@ -66,7 +66,8 @@ content is reused.
 ## 4. Validate the changed surface
 
 Use the smallest test selection while iterating. Before handoff, commit or PR
-creation, run:
+creation, run the verifier below, or report it to the main agent when reviewing
+with read/search tools only:
 
 ```powershell
 node tools\copilot\verify-change-set.mjs
