@@ -47,8 +47,8 @@ short plan before editing. The plan must include:
 - commit/push/merge behavior
 - explicit stop conditions
 
-For a read-only review, delegate a bounded mapping task rather than mixing the
-review with implementation. Use the `afk-invariant-reviewer` custom agent when
+As the main agent, delegate a bounded mapping task for a read-only review
+rather than mixing review with implementation. Use the `afk-invariant-reviewer` custom agent when
 the request involves product invariants, rules/version drift, ownership,
 determinism, presentation boundaries or scope authority.
 
