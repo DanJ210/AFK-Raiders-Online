@@ -33,6 +33,10 @@ public sealed record ActionAvailabilityView(
     int Cost);
 
 public sealed record DiaryDisplayView(string Category, string Emphasis);
+public sealed record EventPresentationView(
+    string EventClass,
+    string Scope,
+    bool DiarySummaryAllowed);
 
 public sealed record RaidResultView(
     string Outcome,
@@ -45,6 +49,27 @@ public sealed record RaidResultView(
 
 internal static class PlayerPresentation
 {
+    internal static string Callsign(string displayName)
+    {
+        var start = displayName.IndexOf('"');
+        var end = start >= 0
+            ? displayName.IndexOf('"', start + 1)
+            : -1;
+        if (end > start)
+        {
+            var candidate = displayName[(start + 1)..end];
+            if (candidate.Length is > 0 and <= 24
+                && candidate.All(character =>
+                    char.IsLetterOrDigit(character)
+                    || character is ' ' or '-' or '\'' or '.'))
+                return candidate;
+        }
+        if (displayName.StartsWith("Desperanza Raider ", StringComparison.Ordinal)
+            && displayName["Desperanza Raider ".Length..].All(char.IsAsciiDigit))
+            return $"Raider {displayName["Desperanza Raider ".Length..]}";
+        return "Raider";
+    }
+
     internal static bool IsTransitActivity(string activity) =>
         activity is "Preparing" or "Traveling";
 

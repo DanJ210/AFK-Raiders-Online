@@ -271,7 +271,7 @@ function realHarness() {
     })
     if (path === '/api/auth/session') return Response.json(state)
     if (path === '/api/auth/csrf') return csrfResponse ? csrfResponse() : Response.json({ token: 'csrf' })
-    if (path === '/api/dev/status') return runtimeStatus === 200
+    if (path === '/api/gameplay/status') return runtimeStatus === 200
       ? Response.json({ rulesVersion })
       : Response.json({ error: 'Expired' }, { status: runtimeStatus })
     if (path === '/api/dev/handler') {

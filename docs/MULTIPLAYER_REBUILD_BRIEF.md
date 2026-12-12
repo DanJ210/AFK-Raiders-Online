@@ -5,7 +5,15 @@ Product alignment confirmed: 2026-10-11
 Product direction clarified: 2026-10-12
 Autonomous Raider economy confirmed: 2026-10-17
 
+Systems contract reconciled: 2026-12-11
+
 ## Purpose and status
+
+Read [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) with this brief. It separates
+the current implemented contract from the proposed future product in this
+document, including coordinated Diary/Activities presentation, exact current
+shared-location eligibility, weapon-only outgoing damage, and the future
+deterministic robot-attack direction.
 
 This is a portable handoff for starting a new repository and development conversation. It records the direction reached while evaluating the AFK Raiders prototype, without making that prototype an implementation dependency.
 
@@ -95,7 +103,9 @@ This is confirmed product direction, not an experimental proposal. Exact traits,
 - **Historical AI restriction (superseded 2026-11-06):** Earlier direction said no language model could choose actions, prices, or outcomes because of nondeterminism, latency, cost, prompt injection through player-controlled text, and the need to validate every move. That project-wide prohibition was removed by the designer decision in the [implementation ledger](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint). AI decision-making and cloud/paid models are now permitted future design options, not implementation approvals. The current implementation uses AI to enrich the voice of committed events, with authored templates as fallback.
 - **Possible later hybrid (not approved):** At most once per Desperanza visit, a model could select among the top few options that the utility policy already ranked as legal. The selection would be journaled as an event so replay reads it instead of re-asking the model, with the current utility policy's top choice as a proposed failure fallback. This remains an unapproved proposal, but is no longer blocked by the former project-wide AI prohibition.
 
-The implemented G4/OUTFITTER Handler shop, equip, repair, and staging controls are transitional. They are superseded by this direction and will be replaced, not extended. See the [implementation ledger](IMPLEMENTATION_PROGRESS.md) for the proposed replacement step.
+The former G4/OUTFITTER Handler shop, equip, repair, and staging controls were
+retired by ECON-1. The remaining Gear/Loadout & Inventory surfaces are read-only;
+the Raider owns all preparation decisions.
 
 #### Initial economy values (settled 2026-10-17)
 
@@ -124,7 +134,11 @@ These are the starting contract for ECON implementation. They were chosen autono
    - **Scope:** ECON-1 may use the full catalog as unlimited stock; finite rotation is ECON-2.
 5. **Weapons as loot (ECON-2).** Aspperigo and Vernerider join field opportunity pools at about 5% of draws combined. Temptrest AR is trader-only. Found weapons start at 5%-60% durability (user revision 2026-10-22, superseding full-durability finds) and are kept as owned equipment, not sold as loot. Trader purchases still start at full durability. Experimental integer rounding and deterministic condition selection are documented in the progress ledger; repair policy remains unchanged and values remain unvalidated balance.
 6. **Signal nudges (ECON-3/3b; designer rulings 2026-11-30, 2026-12-01 and 2026-12-02).** **Spend** and **Save** each cost 3 Signal and shift the trait-based cash reserve by -/+20 percentage points, clamped to 0-80%, for the next autonomous economy decision pass only. Signal starts at 3, caps at 9, and regenerates 1 per 60 minutes. A request with less than 3 Signal is rejected before charge as `insufficient_signal`, is idempotent per request ID, and does not occupy the pending slot. While a nudge is pending, a different request ID for either type is rejected before charge with `rejected: nudge already pending`; the original pending nudge is unchanged. Same-request-ID retries return the original result idempotently. Admission is the only expiry trigger: if it precedes any decision pass, the nudge expires with `expired: no decision before raid`, and its 3 Signal cost is refunded once, subject to the cap, and journaled. It never carries to the next Hub return. Spend intentionally does not protect repair money; unaffordable repairs remain a possible consequence. Nudges do not name items or bypass validation. ECON-3b advances the served Arm 3 rules version and compatibility fingerprint; no non-Signal balance retuning is included. The primary Spend/Save balance arms use served Arm 3. Identical arms on combined Arm 4B+Arm 5 are measurement-only, alongside that configuration's no-Signal baseline; they do not change served rules. Each policy arm runs matched seeds 1-64, two Raiders per seed, at 24h and 96h. The scripted measurement Handler requests at the first scheduler tick after each Hub entry, before the next decision pass (request first on same-tick entry/pass); it requests at most once per Raider per Hub stay, including when Signal is insufficient, uses deterministic `(seed, raiderId, hubStayIndex)` request IDs, and both Raiders use the same policy: None, Always Spend, Always Save, or odd-stay Spend/even-stay Save. Report applied, expired/refunded and rejected outcomes by reason, applied rate, Signal distribution/cap time, KO by tier, coins, assets and unaffordable repairs. This script is measurement-only, not game code behavior.
-7. **Outfitter retirement (ECON-1).** Remove the Handler purchase, equip, repair, and staging mutation endpoints and buttons in the same step that adds autonomous preparation, so there is no period with both manual and autonomous preparation. Keep a read-only Loadout/Inventory view that shows the Raider's committed decisions. Supplies the Handler already bought stay as Raider-owned stock.
+7. **Outfitter retirement (ECON-1, implemented).** Handler purchase, equip,
+   repair, and staging mutation endpoints and controls are removed. The
+   Loadout/Inventory view is read-only and shows the Raider's committed
+   decisions. Supplies acquired under the retired flow remain Raider-owned
+   stock.
 
 "AFK" means no constant movement, aiming, reflex claiming, or mandatory encounter input. Live social integration connects actual human-owned Raiders; it does not require their Handlers to be continuously present. It also does not mean each browser independently invents a shared multiplayer world. Raiders return to Desperanza and re-enter the autonomous raid cycle; the world does not depend on a friend creating a private session.
 
@@ -185,7 +199,7 @@ Handler absence is distinct from asynchronous opponent simulation: a Raider cont
 
 ## 3. Recommended first playable rules
 
-These are concrete starting proposals, not previously approved balance requirements. Confirm them before implementing dependent mechanics. The product direction is autonomous recurring participation from Desperanza, not private-invite-first entry. S5 verifies one bounded in-memory admission/lifecycle experiment; production account eligibility, population, and outage policy still need design. Any adopted live choices or support actions must remain optional: an encounter must resolve meaningfully when no Handler responds.
+These are concrete starting proposals, not previously approved balance requirements. Confirm them before implementing dependent mechanics. The product direction is autonomous recurring participation from Desperanza, not private-invite-first entry. S5 remains the bounded historical lifecycle experiment; S6-2/S6-3/S6-4 now supply deployed identity, SQL state, ledger, and restart completion. Population, S6-5 review, and the S6-4b concurrency/fairness boundary remain open. Any adopted live choices or support actions must remain optional: an encounter must resolve meaningfully when no Handler responds.
 
 | Area | Proposed baseline |
 |---|---|
@@ -352,7 +366,13 @@ Use the [implementation progress ledger](IMPLEMENTATION_PROGRESS.md) for current
 
 The [main-game coverage map and sequence](IMPLEMENTATION_PROGRESS.md#main-game-design-coverage-map-2026-10-12) maps the full original design to current server/UI evidence, including explicit shared-world conflicts and acceptance gates. S1-S5 supplied bounded engine groundwork, not the complete game.
 
-Recommended proposed delivery order is G1 complete Comms/diary/active threads; G2 reviewed catalog and finite loot tables; G3 cumulative stash/coins/return receipts; G4 preparation and equipment/supply custody; G5 survival and Handler support together; G6 autonomous greed/extraction, world conditions and expanded content; G7 outcome-driven progression. Each slice needs bounded implementation authorization. G1-G3 initially remain Development-only/in-memory; durable assets and recovery remain S6 requirements before external release. S6 can resume once custody and outcome contracts are defined, without waiting for every progression/content feature.
+Historical delivery order was G1 complete Comms/Diary/active threads; G2
+reviewed catalog and finite loot tables; G3 cumulative stash/coins/return
+receipts; G4 preparation and equipment/supply custody; G5 survival and Handler
+support; G6 autonomous greed/extraction, conditions, and content; then G7
+outcome-driven progression. These slices now have bounded verified status in
+the ledger, while G7 remains open. S6-2/S6-3/S6-4 are no longer preconditions
+waiting to start; S6-5 and S6-4b remain separate reviews.
 
 Preserve the original gameplay intent while adapting it: one shared world owns conditions and finite loot; UI stacks retain unique item units; automatic admission is serialized against home preparation; personal extraction/support interrupts only the eligible Raider; Comms describes actual server actions with owner-private effects. The original manual-versus-autonomous controls, loadout selection semantics, Ready Up's admission effect and shared-world timing conflicts require explicit decisions, not silent feature removal. This sequence neither approves theft/public matching nor completes M2-M4.
 
@@ -526,4 +546,14 @@ A fresh chat is recommended for a clean workspace and product contract. Continui
 
 ### Continuation prompt for this implementation
 
-> Read the Live Multiplayer Rebuild Brief, GAME_DESIGN.md, implementation progress ledger, README, and project Copilot instructions as the handoff. This is an autonomous zero-player RPG expanding the original solo concept with live social integration, not a migration of the prototype implementation. Product target: Raiders reside in Desperanza between raids, autonomously join recurring ongoing server-run raids, organically meet actual Raiders, return to the hub, and repeat; the Handler monitors comms and can influence selected aspects without mandatory live input. S5 implements a bounded Development-only, in-memory version of this loop for two identities with experimental 30-second admission pulses, capacity two, solo start, 60-second home interval, and pause for future admissions only. Treat those values as slice-specific, not a public policy or validated balance. Do not represent saved opponent snapshots or NPCs as live Raiders. Preserve server authority, privacy, finite item ownership, deterministic ordering, and exactly-once settlement; import no prototype saves, balance, or runtime behavior by default. S1-S5 verify bounded technical slices only; M2/M3, public population, production accounts/recovery, broader social PvP, and fairness remain incomplete. Before expanding population or implementing PvP/Handler encounter actions, confirm the relevant mechanics and safeguards for absent Handlers and repeat encounters; keep encounters meaningful with no Handler response. Do not build offline replay, extensive progression, or distributed infrastructure first. Update the handoff with verified outcomes, limitations, open decisions, and a concrete resume point.
+> Read the Live Multiplayer Rebuild Brief, SYSTEMS_CONTRACT.md, GAME_DESIGN.md,
+> implementation progress ledger, README, and project Copilot instructions.
+> This is an autonomous zero-player RPG expanding the original solo concept
+> with live social integration, not a migration of the prototype. Preserve
+> server authority, actual current participants, unique ownership, deterministic
+> ordering, exactly-once settlement, and optional Handler Signals. S1-G6 are
+> bounded verified slices; S6-2/S6-3/S6-4 are deployed durable foundations,
+> S6-5 is locally verified for review, and S6-4b is still required before wider
+> population or multi-world claims. M2/M3, public fairness, direct PvP/theft,
+> robot attack profiles, and new maps remain separately gated. Treat S5 timing
+> and capacity as historical experiments, not production policy.

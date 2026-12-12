@@ -480,6 +480,16 @@ public sealed class Bal2RobotDefeatTests(ITestOutputHelper output)
             if (all.Any(e => e.Kind == "RobotDefeated"))
             {
                 sawDefeat = true;
+                var encounter = one.RobotEncounter ??
+                    two.RobotEncounter ??
+                    throw new InvalidOperationException("A committed defeat needs a terminal encounter receipt.");
+                Assert.NotNull(encounter.FinalRound);
+                Assert.Equal(
+                    encounter.FinalRound!.SharedDamageDealt,
+                    encounter.FinalRound.Contributions.Sum(contribution => contribution.DamageDealt));
+                Assert.Equal(0, encounter.FinalRound.RemainingHealth);
+                Assert.Equal(0, encounter.FinalRound.RetaliationRawDamage);
+                Assert.Equal(2, encounter.CargoRecipients!.Sum(recipient => recipient.ItemCount));
                 // The defeat round deals no retaliation: no robot damage event at the defeat timestamp.
                 var defeatAt = all.Single(e => e.Kind == "RobotDefeated").At;
                 Assert.DoesNotContain(all, e => e.Kind is "ShieldAbsorbed" or "UnmitigatedDamage"

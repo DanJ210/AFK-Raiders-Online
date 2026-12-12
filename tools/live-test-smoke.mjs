@@ -84,7 +84,7 @@ async function requestJson(path, access, init = {}, easyAuthCookie = easyAuthCoo
   return text ? JSON.parse(text) : null
 }
 
-const { response: statusResponse, text: statusText } = await fetchText('/api/dev/status')
+const { response: statusResponse, text: statusText } = await fetchText('/api/gameplay/status')
 assert.equal(statusResponse.status, 200)
 assert.equal(JSON.parse(statusText).rulesVersion, expectedRulesVersion)
 

@@ -43,6 +43,22 @@ public sealed class RaidSimulationTests
     }
 
     [Fact]
+    public void RiskRewardOpportunitiesKeepFiniteSlotsAndExactWorldMetadata()
+    {
+        var simulation = new RaidSimulation("test-raid", Start, 101);
+        simulation.AddRaider("one", "raider-one", Start);
+
+        var projection = simulation.Project("one", Start);
+        Assert.NotEmpty(projection.Opportunities);
+        Assert.Equal(RaidConditions.CurrentMapId, projection.MapId);
+        Assert.NotEmpty(projection.ZoneId!);
+        Assert.Equal(projection.Location, projection.ZoneName);
+        Assert.Equal(projection.Players.Single().Location, projection.ExactLocation);
+        Assert.All(projection.Opportunities, opportunity =>
+            Assert.Equal(2, opportunity.RemainingItems));
+    }
+
+    [Fact]
     public void PerRaiderDeadlinesProduceDistinctDestinationsWithoutHandlerInput()
     {
         var simulation = Create(2);
@@ -175,6 +191,13 @@ public sealed class RaidSimulationTests
         Assert.All(twoReceipt.Awards, award => Assert.Equal("two", award.RecipientId));
         Assert.NotEmpty(oneReceipt.Awards);
         Assert.NotEmpty(twoReceipt.Awards);
+        var recipientResults = oneReceipt.RecipientResults
+            ?? throw new InvalidOperationException("Shared recipient results are missing.");
+        Assert.Equal(2, recipientResults.Sum(result => result.ItemCount));
+        Assert.All(recipientResults, result => Assert.Equal(1, result.ItemCount));
+        Assert.Equal(
+            new[] { "Refund", "Wet Socks" },
+            twoReceipt.RecipientResults!.Select(result => result.DisplayName).ToArray());
         Assert.Single(oneReceipt.Factors);
         Assert.Single(twoReceipt.Factors);
         Assert.Equal("one", oneReceipt.Factors[0].PlayerId);

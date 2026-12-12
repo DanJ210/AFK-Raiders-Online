@@ -255,6 +255,7 @@ public sealed class DiaryVarietyTests
         bool normalizeSignalEconomy = false)
     {
         var node = JsonSerializer.SerializeToNode(projection)!;
+        // Preserve the authoritative gameplay hash while excluding new presentation-only surfaces.
         RemovePresentation(node);
         if (normalizeSignalEconomy)
             NormalizeEconomy3SignalMetadata(node);
@@ -300,7 +301,10 @@ public sealed class DiaryVarietyTests
             foreach (var key in new[] { "Text", "TechnicalJournal", "Flavor", "NarrativeSource", "EnrichmentStatus",
                 "EnrichmentReason", "AccessToken", "DevelopmentAccessToken", "GeneratedAt",
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
-                "ActionAvailability", "NextSignalAt", "RaidResult", "Display" }) obj.Remove(key);
+                "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
+                "ActivityEvents", "EventPresentation", "SharedRecipients",
+                "RecipientResults", "FinalRound", "CargoRecipients",
+                "MapId", "ZoneId", "ZoneName", "ExactLocation" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
         }
         else if (node is JsonArray array)

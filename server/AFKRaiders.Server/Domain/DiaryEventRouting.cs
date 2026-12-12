@@ -127,4 +127,65 @@ internal static class DiaryEventRouting
     internal static bool IsSpecialDiaryEvent(string kind) =>
         kind is "ConsumableUsed" or "ItemAllocated" or "FoundWeapon" or
             "HiddenPocketSalvaged";
+
+    internal static EventPresentationView Presentation(
+        string kind,
+        string channel,
+        int participantCount)
+    {
+        var scope = kind == "QuietCap"
+            ? "Presentation"
+            : participantCount > 1 ||
+              kind is "CrossedPaths" or "SharedExtractionCalled" or
+                  "ExtractionJoined" or "RobotDefeatCargoResolved"
+                ? "Shared"
+                : participantCount == 1
+                    ? "Owner"
+                    : "World";
+        var eventClass = kind switch
+        {
+            "AreaDiary" or "HubActivity" or "QuietCap" => "Ambient",
+            "SearchCompleted" or "EncounterResolved" or "ItemAllocated" or
+                "FoundWeapon" or "RobotDefeated" or "RobotEscaped" or
+                "RobotDefeatCargoResolved" or "ConditionImpact" or
+                "ShieldAbsorbed" or "UnmitigatedDamage" or "ConsumableUsed" or
+                "Downed" or "KnockedOut" or "HiddenPocketEmpty" or
+                "HiddenPocketSalvaged" or "Extracted" or "DeadlineExpired" or
+                "ReturnedHome" or "KnockedOutReturn" or "StashOverflow" or
+                "WeaponLost" or "ShieldLost" or "WeaponLiquidated" or
+                "OpportunityExhausted" =>
+                "Outcome",
+            "CrossedPaths" or "RobotParticipantJoined" or
+                "SharedExtractionCalled" or "ExtractionJoined" =>
+                "SharedEvent",
+            "AreaActivityStarted" or "AreaActivityCompleted" or "ActivityInterrupted" or
+                "Travel" or "Arrived" or "Search" or "RecoveryStarted" or
+                "RecoveryCompleted" or "PackingStarted" or "PackingCompleted" or
+                "RobotCombatStarted" or "RobotRound" or "HazardWarning" or
+                "ExtractionDecision" or "ExtractionStarted" or
+                "ExtractionVehicleArrived" or "Deployment" or "DutyAdmission" or
+                "RaidAdmission" or "HubReady" or "HubVisitStarted" or
+                "PreparationReady" or "PreparationRecover" or "PreparationRest" or
+                "PreparationRepair" or "PreparationSale" or
+                "PreparationShieldPurchase" or "PreparationShieldRepair" or
+                "PreparationShieldUnaffordable" or "PreparationSuppliesStaged" or
+                "PreparationSupplyPurchase" or "PreparationWeaponEquipped" or
+                "PreparationWeaponFallback" or "PreparationWeaponPurchase" or
+                "PreparationPurchaseSubstitute" or "PreparationPurchaseUnavailable" or
+                "WorldCondition" or "Departure" =>
+                "Activity",
+            _ => "Details"
+        };
+        var diarySummaryAllowed =
+            RaidDiary.Contains(kind) ||
+            HubDiary.Contains(kind) ||
+            kind is "ItemAllocated" or "Search" or "Travel" or
+                "AreaActivityStarted" or "AreaDiary" or "WorldCondition" or
+                "DutyEnabled" or "DutyPaused" or "PreparationReady" or
+                "HandlerSupportAction";
+        return new(
+            eventClass,
+            scope,
+            diarySummaryAllowed && !channel.Equals("Details", StringComparison.Ordinal));
+    }
 }

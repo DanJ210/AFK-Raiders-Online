@@ -14,6 +14,7 @@ import {
   type RaidResultView,
 } from '../ux3'
 import DiaryEntryText from './DiaryEntryText.vue'
+import ActivitiesEventsPanel from './ActivitiesEventsPanel.vue'
 import RaidResultCard from './RaidResultCard.vue'
 
 type JournalEntry = {
@@ -45,10 +46,52 @@ type JournalEntry = {
   threadId?: string | null
   display?: DiaryDisplayView | null
   raidResult?: RaidResultView | null
+  eventPresentation?: {
+    eventClass: string
+    scope: string
+    diarySummaryAllowed: boolean
+  } | null
+  sharedRecipients?: {
+    displayName: string
+    itemCount: number
+  }[] | null
+}
+
+type SharedState = {
+  opportunities: Array<{
+    opportunityId: string
+    location: string
+    title: string
+    status: string
+    remainingItems: number
+    participantIds: string[]
+    recipientResults?: JournalEntry['sharedRecipients']
+  }>
+  robot: {
+    name: string
+    status: string
+    health: number
+    maxHealth: number
+    roundsResolved: number
+    participantIds: string[]
+  }
+  robotEncounter: {
+    resolution: string
+    finalRound?: {
+      round: number
+      sharedDamageDealt: number
+      remainingHealth: number
+      retaliationRawDamage: number
+      contributions: Array<{ displayName: string; damageDealt: number }>
+    } | null
+    cargoRecipients?: JournalEntry['sharedRecipients']
+  } | null
 }
 
 const props = defineProps<{
   entries: JournalEntry[]
+  activityEntries: JournalEntry[]
+  sharedState: SharedState | null
   technicalEntries: JournalEntry[]
   transport: string
   visible: boolean
@@ -64,6 +107,7 @@ const emit = defineEmits<{
 
 const detailsVisible = ref(false)
 const legendVisible = ref(false)
+const activeView = ref<'diary' | 'events'>('diary')
 const container = ref<HTMLElement | null>(null)
 const userHoldingScroll = ref(false)
 const hasUnread = ref(false)
@@ -138,18 +182,35 @@ function displayFor(event: JournalEntry) {
     <header class="screen-heading diary-heading">
       <div>
         <span class="eyebrow">Newest first</span>
-        <h2 id="diary-heading">Diary</h2>
-        <p>What happened, and what mattered?</p>
+        <h2 id="diary-heading">
+          {{ activeView === 'diary' ? 'Diary' : 'Activities & Events' }}
+        </h2>
+        <p>
+          {{ activeView === 'diary'
+            ? 'What the Raider says about committed moments.'
+            : 'What is actually happening, and who was involved?' }}
+        </p>
       </div>
       <div class="diary-heading-actions">
-        <button type="button" class="text-button" :aria-expanded="legendVisible"
+        <button v-if="activeView === 'diary'" type="button" class="text-button" :aria-expanded="legendVisible"
           @click="legendVisible = !legendVisible">What do the marks mean?</button>
-        <button v-if="development" type="button" class="text-button"
+        <button v-if="development && activeView === 'diary'" type="button" class="text-button"
           :aria-pressed="detailsVisible" @click="detailsVisible = !detailsVisible">
           Development diagnostics {{ detailsVisible ? 'on' : 'off' }}
         </button>
       </div>
     </header>
+
+    <nav class="diary-view-switch" aria-label="Diary view">
+      <button type="button"
+        :class="{ active: activeView === 'diary' }"
+        :aria-pressed="activeView === 'diary'"
+        @click="activeView = 'diary'">Diary</button>
+      <button type="button"
+        :class="{ active: activeView === 'events' }"
+        :aria-pressed="activeView === 'events'"
+        @click="activeView = 'events'">Activities &amp; Events</button>
+    </nav>
 
     <aside v-if="syncState === 'syncing'" class="sync-notice" role="status">
       Catching up…
@@ -159,7 +220,7 @@ function displayFor(event: JournalEntry) {
       <button type="button" class="text-button" @click="emit('retry')">Retry</button>
     </aside>
 
-    <aside v-if="legendVisible" class="diary-legend">
+    <aside v-if="activeView === 'diary' && legendVisible" class="diary-legend">
       <span><b>◆</b> Loot</span>
       <span><b>★</b> Rare</span>
       <span><b>↗</b> Handler</span>
@@ -169,7 +230,14 @@ function displayFor(event: JournalEntry) {
       <span><b>▣</b> Settlement</span>
     </aside>
 
-    <div ref="container" class="comms-scroll diary-scroll" @scroll="onScroll">
+    <ActivitiesEventsPanel
+      v-if="activeView === 'events'"
+      :entries="activityEntries"
+      :shared-state="sharedState"
+    />
+
+    <div v-if="activeView === 'diary'" ref="container"
+      class="comms-scroll diary-scroll" @scroll="onScroll">
       <ol class="unified-diary">
         <li v-for="event in visibleEntries" :key="event.sourceEventId"
           class="diary-entry"
@@ -214,7 +282,7 @@ function displayFor(event: JournalEntry) {
       </section>
     </div>
 
-    <div v-if="hasUnread" class="unread-banner">
+    <div v-if="activeView === 'diary' && hasUnread" class="unread-banner">
       <button class="unread-jump" @click="scrollToTop">
         New entry — jump to latest
       </button>

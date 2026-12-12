@@ -2,6 +2,11 @@
 
 **Status: Proposal, awaiting designer approval. No story-system implementation is active.**
 
+**Reconciled 2026-12-11:** S6-2/S6-3/S6-4 now provide deployed durable
+identity/state/settlement; S6-5 is locally verified and awaiting review.
+S6-4b is still required before wider multi-world population use. This proposal
+does not supersede [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md).
+
 This is a design document only. It does not authorize code, runtime content, gameplay, balance, rules-version, or fingerprint changes. The counts and limits suggested below are proposals, not validated targets. Quantitative runtime evidence is marked **Measured (docs)**; projections are **Estimates**; future choices are **Proposals**.
 
 The former assumptions that AI only narrated and inference had to remain local/offline were removed on 2026-11-06; see the ledger's [decision-authority row](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint) and [Assumptions changed on 2026-11-06](#assumptions-changed-on-2026-11-06). This revision considers the newly allowed options, but the proposal remains unapproved.
@@ -28,7 +33,7 @@ This system should create continuity from a small authored beat library and stru
 | Native CPU samples | The docs record several isolated Phi-3.5 mini runs. | **Measured (docs):** one record reports **70.04 seconds** initialization and a **31-token** response in **13.42 seconds cold / 8.29 seconds warm**. Other isolated runs report **32.58 seconds** initialization with **6/6** accepted samples at **12.60–23.48 seconds**, and **20.22 seconds** initialization with **6/6** accepted at **5.99–9.29 seconds**. These are different small smoke samples, not a concurrency benchmark or a latency guarantee. |
 | Acceptance samples and validators | The current guard accepts a single first-person sentence of **8–400 characters** and at least **4 words**, with punctuation/character checks, actor/outcome denylist terms, and context-allowed proper nouns; it revalidates on delivery. The completion budget is **96 output tokens**. Unknown proper nouns fail. | **Measured (docs):** samples include **0/6**, **1/6**, **6/6**, and an earlier **12/12** isolated prompt set (only **8 distinct** outputs). Small, isolated samples do not establish an acceptance rate, humor quality, or factual safety. The lexical guard can false-positive and is not a complete semantic fact checker. |
 | Traits and current economy implementation | The current four primary traits are **Brawler, Cautious, Gadgeteer, and Hoarder**. The current economy uses deterministic utility scoring. | **Current implementation**, not a permanent constraint on future AI decisions. Traits are not a validated narrative voice model; do not infer hidden motives from a trait. |
-| Shared-world and persistence state | Shared conditions, robots, loot, event ordering, and settlement are server-owned. | **Current limit (docs):** Development identities and the raid/duty state are in-memory, limited to **two hard-coded development identities**, and erased by restart. There are no durable accounts, persistent home assets, restart recovery, or established event-retention policy. S6 is design-only and is a prerequisite for production continuity. |
+| Shared-world and persistence state | Shared conditions, robots, loot, event ordering, and settlement are server-owned. | **Current implementation:** S6-2/S6-3/S6-4 provide durable accounts, home/Raider state, ownership and settlement/checkpoint recovery; the verified S6-5 private journal remains locally stopped for review. The global one-active-world/two-Raider boundary remains, S6-4b is pending, and story-specific retention/privacy is still proposal work. |
 
 The AI design doc's small-model RAM and short-line CPU claims are unmeasured candidate claims, excluded from capacity planning here. **RAM for the installed Phi model is unmeasured**; CPU utilization is also unmeasured. The tables below count model copies, not invented byte budgets.
 

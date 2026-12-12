@@ -85,10 +85,36 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
                 sim.AddAutonomousRaider("one", "raider-one", start);
                 sim.AddAutonomousRaider("two", "raider-two", start);
                 sim.Advance(start.AddHours(1));
-                lines.Add(JsonSerializer.Serialize(sim.Project("one", start.AddHours(1))));
-                lines.Add(JsonSerializer.Serialize(sim.Project("two", start.AddHours(1))));
+                lines.Add(CompatibilityJson(sim.Project("one", start.AddHours(1))));
+                lines.Add(CompatibilityJson(sim.Project("two", start.AddHours(1))));
             }
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("\n", lines))));
         }
+    }
+
+    private static string CompatibilityJson(RaidProjection projection)
+    {
+        // New presentation-only DTO fields must not change the frozen narration baseline.
+        var compatible = projection with
+        {
+            MapId = null,
+            ZoneId = null,
+            ZoneName = null,
+            ExactLocation = null,
+            Opportunities = projection.Opportunities
+                .Select(opportunity => opportunity with { RecipientResults = null })
+                .ToArray(),
+            Encounters = projection.Encounters
+                .Select(encounter => encounter with { RecipientResults = null })
+                .ToArray(),
+            RobotEncounter = projection.RobotEncounter is null
+                ? null
+                : projection.RobotEncounter with
+                {
+                    FinalRound = null,
+                    CargoRecipients = null
+                }
+        };
+        return JsonSerializer.Serialize(compatible);
     }
 }

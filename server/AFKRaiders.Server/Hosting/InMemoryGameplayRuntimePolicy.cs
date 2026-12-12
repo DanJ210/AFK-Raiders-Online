@@ -34,6 +34,10 @@ public sealed class InMemoryGameplayRuntimePolicy
     public bool IsDevelopment { get; }
     public bool IsLiveTesting { get; }
     public bool IsGameplayEnabled { get; }
+    public bool RequiresDurablePersistence =>
+        IsGameplayEnabled && !IsDevelopment && !IsLiveTesting;
+    public bool IncludeTechnicalDiagnostics =>
+        IsDevelopment || IsLiveTesting;
     public GameplayGateMode Mode { get; }
     public GameplayGateMode ConfiguredMode { get; }
 

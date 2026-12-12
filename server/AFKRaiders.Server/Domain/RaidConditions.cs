@@ -5,6 +5,7 @@ using System.Text;
 namespace AFKRaiders.Server.Domain;
 
 public sealed record ZoneConditionView(string Id, string Name, string Description, string Danger);
+public sealed record WorldZoneDefinition(string Id, string Name);
 public sealed record DangerProfile(int MinimumExtractSeconds, double HazardChance, int HazardDamage,
     int RobotHealth, int RobotDamage, int RobotRounds, string RobotId, string RobotName, string RobotFlavor);
 public sealed record RaiderPersonality(int Greed, int Mood);
@@ -14,6 +15,7 @@ public sealed record HazardWarningView(string Location, DateTimeOffset ResolvesA
 
 public static class RaidConditions
 {
+    public const string CurrentMapId = "desperanza-surface-route-v1";
     public const int DeadlineSeconds = 1320;
     public const int LastAdmissionSeconds = 300;
     public static readonly IReadOnlyList<ZoneConditionView> Conditions =
@@ -22,8 +24,12 @@ public static class RaidConditions
         new("apology_weather", "Apology Weather", "The drizzle appears apologetic. The footing is not accepting apologies.", "Medium"),
         new("overtime_red", "Overtime Red", "Even the exit signs look like they stayed past closing and want compensation.", "High")
     ];
-    public static readonly IReadOnlyList<string> Zones =
-        ["Damp Battlegrounds", "Chassis Graveyard", "The Staycation Celebration"];
+    public static readonly IReadOnlyList<WorldZoneDefinition> Zones =
+    [
+        new("damp_battlegrounds", "Damp Battlegrounds"),
+        new("arc_ruins", "Chassis Graveyard"),
+        new("stella", "The Staycation Celebration")
+    ];
 
     // BAL-4 Arm 1 experimental profiles: Low 12 HP / 8 raw / 3 rounds, Medium 22 / 12 / 3,
     // High 45 / 18 / 4 (the first arm's 45 -> 40 HP change is reversed; nothing else moves).

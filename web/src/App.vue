@@ -44,10 +44,16 @@ type EncounterView = {
   factors: { playerId: string; displayName: string; primaryTrait: string; greed: number
     aptitude: number; backpackValue: number; initiative: number; score: number }[]
   awards: { instanceId: string; itemName: string; recipientId: string; recipientName: string }[]
+  recipientResults?: { displayName: string; itemCount: number }[] | null
 }
 type RobotEncounterView = {
   encounterId: string; startedAt: string; resolvedAt: string; location: string; resolution: string
   participantIds: string[]; damage: { playerId: string; damageDealt: number; damageTaken: number }[]; reason: string
+  finalRound?: {
+    round: number; sharedDamageDealt: number; remainingHealth: number
+    retaliationRawDamage: number; contributions: { displayName: string; damageDealt: number }[]
+  } | null
+  cargoRecipients?: { displayName: string; itemCount: number }[] | null
 }
 type ActivityThreadView = {
   threadId: string; kind: string; title: string; location: string; status: string
@@ -126,10 +132,13 @@ type HandlerJournalEntryView = {
   narrativeSource?: string; enrichmentStatus?: string; enrichmentReason?: string | null
   display?: DiaryDisplayView | null
   raidResult?: RaidResultView | null
+  eventPresentation?: { eventClass: string; scope: string; diarySummaryAllowed: boolean } | null
+  sharedRecipients?: { displayName: string; itemCount: number }[] | null
 }
 type Projection = {
   raidId: string; revision: number; rulesVersion: string; serverTime: string; status: string
   departsAt: string; nextActivityAt: string | null; location: string; players: PlayerView[]
+  mapId?: string | null; zoneId?: string | null; zoneName?: string | null; exactLocation?: string | null
   locations: { name: string; neighbors: string[] }[]
   crate: { crateId: string; location: string; status: string; remainingItems: number }
   robot: { robotId: string; name: string; location: string; status: string; health: number; maxHealth: number
@@ -151,10 +160,11 @@ type Projection = {
   myAppetite?: number; exposure?: number
   hazardWarnings?: { location: string; resolvesAt: string; rawDamage: number }[]
   opportunities: { opportunityId: string; location: string; activity: string; title: string
-    status: string; closesAt: string | null; remainingItems: number; participantIds: string[] }[]
+    status: string; closesAt: string | null; remainingItems: number; participantIds: string[]
+    recipientResults?: { displayName: string; itemCount: number }[] | null }[]
   myInventory: ItemView[]; myExtractedLoot: ItemView[]; encounters: EncounterView[]
   robotEncounter: RobotEncounterView | null
-  events: { sequence: number; at: string; kind: string; text: string }[]
+  events?: { sequence: number; at: string; kind: string; text: string }[]
   currentThread: ActivityThreadView | null
   recentThreads: ActivityThreadView[]
 }
@@ -199,6 +209,7 @@ type HandlerProjection = {
   currentThread?: ActivityThreadView | null
   pendingEconomyNudge?: string | null
   technicalJournal?: HandlerJournalEntryView[] | null
+  activityEvents?: HandlerJournalEntryView[] | null
   journalCursor?: { raiderId: string; lastSequence: number; retentionFloorSequence: number } | null
   now?: NowView | null
   loadout?: LoadoutView | null
@@ -587,7 +598,8 @@ function assertCurrentProjection(value: unknown): asserts value is Projection {
     || !isRecord(value.robot) || !Array.isArray(value.opportunities)
     || typeof value.myHealth !== 'number' || typeof value.myMaxHealth !== 'number'
     || !Array.isArray(value.players) || !Array.isArray(value.locations)
-    || !Array.isArray(value.events) || !Array.isArray(value.encounters)
+    || (value.events !== undefined && !Array.isArray(value.events))
+    || !Array.isArray(value.encounters)
     || !Array.isArray(value.myInventory) || !Array.isArray(value.myExtractedLoot)) {
     throw new Error(`The API returned an incompatible raid snapshot. Restart the AFK Raiders server from this repository; the client requires ${expectedRulesVersion}.`)
   }
@@ -619,7 +631,7 @@ async function verifyServerVersion(isCurrent: () => boolean = () => true) {
 }
 
 async function verifyGameplayRuntime() {
-  const runtime = await request<unknown>('/api/dev/status', session.value)
+  const runtime = await request<unknown>('/api/gameplay/status', session.value)
   if (!isRecord(runtime) || runtime.rulesVersion !== expectedRulesVersion) {
     throw new Error('The gameplay endpoint does not match the verified server version.')
   }
@@ -793,15 +805,6 @@ function acceptProjection(
         channel: 'Hub',
         text: e.text
       })),
-      ...(value.raid?.events ?? []).map(e => ({
-        sequence: e.sequence,
-        sourceEventId: `raid:${value.raid?.raidId}:${e.sequence}`,
-        raidId: value.raid?.raidId ?? null,
-        at: e.at,
-        kind: e.kind,
-        channel: 'Diary',
-        text: e.text
-      }))
     ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
     journalEntries.value = mergeJournal(journalEntries.value, fallbackEvents)
   }
@@ -1434,6 +1437,8 @@ onBeforeUnmount(() => {
       <MobileTabPanel tab="diary" :active-tab="activeTab">
         <HandlerCommsPanel
           :entries="journalEntries"
+          :activity-entries="handlerProjection?.activityEvents ?? []"
+          :shared-state="handlerProjection?.raid ?? null"
           :technical-entries="handlerProjection?.technicalJournal ?? []"
           :transport="transport"
           :visible="activeTab === 'diary'"

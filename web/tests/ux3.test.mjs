@@ -140,6 +140,11 @@ test('nearby presence requires both Raiders to remain at a committed location', 
   assert.match(app, /arePlayersCoPresent\(me\.value!, player\)/)
 })
 
+test('public shared displays already use callsigns without exposing full names', () => {
+  assert.equal(callsign('Wet Socks'), 'Wet Socks')
+  assert.equal(callsign('this name is far too long to be public'), 'Raider')
+})
+
 test('raid result omits unavailable optional fields and keeps Records navigation', () => {
   assert.match(result, /result\.creditsDelta !== null/)
   assert.match(result, /result\.wear\.length/)

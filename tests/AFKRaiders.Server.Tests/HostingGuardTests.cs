@@ -1,7 +1,11 @@
+using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Realtime;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using System.Net;
 using System.Net.Http.Json;
@@ -29,6 +33,7 @@ public sealed class HostingGuardTests
         });
 
         var status = await client.GetAsync("/api/dev/status");
+        var gameplayStatus = await client.GetAsync("/api/gameplay/status");
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(client));
         var hubNegotiate = await client.PostAsync("/hubs/raid/negotiate?negotiateVersion=1", content: null);
         var raidClockCount = factory.Services.GetServices<IHostedService>()
@@ -37,12 +42,14 @@ public sealed class HostingGuardTests
         if (expectedEnabled)
         {
             Assert.Equal(HttpStatusCode.OK, status.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, gameplayStatus.StatusCode);
             Assert.NotEqual(HttpStatusCode.NotFound, hubNegotiate.StatusCode);
             Assert.Equal(1, raidClockCount);
         }
         else
         {
             Assert.Equal(HttpStatusCode.NotFound, status.StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, gameplayStatus.StatusCode);
             Assert.Equal(HttpStatusCode.NotFound, hubNegotiate.StatusCode);
             Assert.Equal(0, raidClockCount);
 
@@ -98,18 +105,46 @@ public sealed class HostingGuardTests
     [Theory]
     [InlineData("AllowList")]
     [InlineData("Everyone")]
-    public async Task ProductionEnabledModesMapProtectedGameplayRoutesAndScheduler(string mode)
+    public void ProductionEnabledModesWithoutDurablePersistenceFailAtStartup(string mode)
+    {
+        using var factory = new GuardedApplicationFactory(
+            "Production",
+            liveTestingEnabled: false,
+            gameplayMode: mode);
+
+        var error = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains(
+            "requires a durable ConnectionStrings:AfkRaidersSql configuration",
+            error.Message,
+            StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("AllowList")]
+    [InlineData("Everyone")]
+    public async Task ProductionEnabledModesUseSafeRoutesAndScheduler(
+        string mode)
     {
         await using var factory = new GuardedApplicationFactory(
             "Production",
             liveTestingEnabled: false,
-            gameplayMode: mode);
+            gameplayMode: mode,
+            durablePersistenceConfigured: true);
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             BaseAddress = new Uri("https://localhost")
         });
 
-        Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.Unauthorized,
+            (await client.GetAsync("/api/gameplay/status")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await client.GetAsync("/api/dev/catalog")).StatusCode);
         client.DefaultRequestHeaders.Add("X-CSRF-TOKEN", await CsrfToken(client));
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await client.PostAsync("/hubs/raid/negotiate?negotiateVersion=1", content: null)).StatusCode);
@@ -161,7 +196,8 @@ public sealed class HostingGuardTests
     private sealed class GuardedApplicationFactory(
         string environment,
         bool liveTestingEnabled,
-        string gameplayMode = "Off") : WebApplicationFactory<Program>
+        string gameplayMode = "Off",
+        bool durablePersistenceConfigured = false) : WebApplicationFactory<Program>
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
@@ -169,6 +205,20 @@ public sealed class HostingGuardTests
             builder.UseSetting("LiveTesting:Enabled", liveTestingEnabled.ToString());
             builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
             builder.UseSetting("Gameplay:Mode", gameplayMode);
+            if (durablePersistenceConfigured)
+            {
+                builder.UseSetting(
+                    "ConnectionStrings:AfkRaidersSql",
+                    "Server=(localdb)\\MSSQLLocalDB;Database=AfkRaidersHostingGuard;Trusted_Connection=True;TrustServerCertificate=True");
+                builder.ConfigureServices(services =>
+                {
+                    services.RemoveAll<IGameStateStore>();
+                    services.AddSingleton<IGameStateStore, InMemoryGameStateStore>();
+                    services.RemoveAll<IRevocableTicketStore>();
+                    services.AddSingleton<IRevocableTicketStore, InMemoryTicketStore>();
+                    services.AddDataProtection().UseEphemeralDataProtectionProvider();
+                });
+            }
         }
     }
 
