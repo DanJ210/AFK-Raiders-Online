@@ -4,6 +4,47 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-12
 
+### PR35-REVIEW - Production projection and durable event review fixes (2026-12-12)
+
+- **Status:** Implementation and full local verification complete. The final
+  `afk-invariant-reviewer` verdict is **PASS**, and all nine PR #35 review
+  threads are resolved on GitHub. Commit/push remains a separate action.
+- **Bounded scope:** resolve the seven unresolved PR #35 comments on legacy
+  Production Comms, current/recent thread redaction, completed shared-outcome
+  matching, ActivityEvents restart durability, player-safe action receipt
+  correlation, distinct hazard warning/impact copy and authored Diary asides.
+  No new gameplay, robot profile, map, loot, rule, balance or Handler control
+  change is authorized.
+- **Prerequisites:** the clean branch is fast-forwarded to PR #35 head
+  `622dc9f`; COMBAT-ATTACK-1A remains fully verified and fixed-equivalent at
+  rules version `desperanza-bal-4-arm3-econ3b-v1`.
+- **Frozen behavior:** authoritative event/RNG, ownership, settlement, robot
+  damage, trader/economy decisions, Signal costs, exact-location participation,
+  once-only receipt handling and the three synchronized rules-version surfaces.
+- **Implementation boundary:** all fixes must be projection/copy/persistence
+  receipt work. Retained Activity receipts may be added to the existing
+  durable Handler state JSON, but no SQL migration, settlement replay,
+  browser-side authority or reconstruction of ownership from prose is allowed.
+- **Stop conditions:** stop before any rules/hash/parity change, private
+  recipient/item leak, repeated Signal refund/economy commit, migration,
+  deployment, commit or push, or nondeterministic restart reconstruction.
+- **Implemented:** Production omits legacy Comms and sanitizes current/recent
+  thread summaries/logs by matching raw events to owner-safe committed text;
+  the last 200 committed Activity receipts (including shared-recipient counts)
+  are restored from optional backward-compatible Handler-state JSON; support
+  actions and Ready Up carry player-safe correlation/outcome fields; the client
+  reconciles lost pending/applied/rejected responses by those fields; hazard
+  warning/impact copy is distinct and authored asides retain their structured
+  marker.
+- **Verification (2026-12-12):** focused privacy/restart/receipt selection
+  **89/89** including all **12/12** frozen gameplay hashes; full web unit
+  suite **97 passed, 9 expected skips, 0 failed**; production web build passed;
+  Playwright UI guard **10/10** at 390/1280 through the changed-set verifier.
+  The 12-file `node tools\copilot\verify-change-set.mjs` passed whitespace,
+  full server tests, UI guard and web build. Final invariant review **PASS**.
+- **Next action:** stop before commit/push/deployment. The reviewed local
+  changes and resolved GitHub threads are ready for a separate operator handoff.
+
 ### COMBAT-ATTACK-1A - Fixed-equivalent robot attack profiles (2026-12-12)
 
 - **Status:** Implemented and fully verified. The user clarified that
@@ -1212,8 +1253,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **COMBAT-ATTACK-1A is implemented and fully verified (2026-12-12) after the `origin/main@4b60dc2` merge into PR #35.** The final changed-set verifier passed the full server suite, UI surface guard and web production build. The combined state preserves UI-FIX-1 historical Home Condition/`hubResidents` behavior plus SYSTEMS-ALIGN Diary/Activities, Production privacy, event, combat and map contracts. |
-| Active implementation | **COMBAT-ATTACK-1A verification complete; commit/push remains.** The bounded slice adds deterministic attack identity, terminal/private receipts and validated durable replay for the three existing robots at unchanged 8/12/18 raw damage while keeping BAL-2 loot, rules version, shield/economy/outcome parity and exact-location participation frozen. |
+| Last verified step | **PR35-REVIEW verified and resolved (2026-12-12).** The seven Production privacy, thread, Activity receipt durability/correlation, hazard-copy and authored-aside review comments are remediated, and all nine PR #35 threads are resolved on GitHub. Focused server 89/89 including all 12 frozen hashes; web 97 passed/9 expected skips; UI guard 10/10; final 12-file verifier PASS for whitespace, full server, UI and build. COMBAT-ATTACK-1A remains unchanged. Final `afk-invariant-reviewer` **PASS**. |
+| Active implementation | **None — PR35-REVIEW is locally verified and all review threads are resolved (2026-12-12).** The branch has uncommitted fixes; commit/push remains separate. No commit, push, deployment, migration, rules/version, gameplay, economy, settlement or Handler-control change is authorized. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1233,9 +1274,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Commit and push the verified COMBAT-ATTACK-1A correction to PR #35. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Separately authorize commit/push of the verified PR35-REVIEW changes to PR #35; the review threads are already resolved. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Commit and push COMBAT-ATTACK-1A to PR #35. Do not vary damage, alter BAL-2 loot, add stronger robots or implement new maps. Authenticated UI-FIX-1 live checks and FIX-1b deployment remain separate. |
+| Next action | Stop at the commit/push handoff. PR #35 comments are resolved and local verification passed. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. Authenticated UI-FIX-1 live checks and FIX-1b deployment remain separate. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

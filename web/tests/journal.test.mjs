@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, isJournalDetails, journalCategories, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent, visibleJournalEntries } from '../src/journal.ts'
+import { actionReceiptOutcome, diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, isJournalDetails, journalCategories, latestActionReceiptEntry, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent, visibleJournalEntries } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -163,6 +163,110 @@ test('failure reason updates survive source-id merging without changing facts', 
   assert.deepEqual(mergeJournal([before], [after]), [after])
 })
 
+test('player-safe journal receipts correlate without raw source-id suffixes', () => {
+  const entries = [
+    { sourceEventId: 'private:one', at: '2026-12-12T00:00:00Z', correlationId: 'save-command', actionType: 'Save', receiptOutcome: 'pending' },
+    { sourceEventId: 'private:two', at: '2026-12-12T00:00:01Z', correlationId: 'spend-command', actionType: 'Spend', receiptOutcome: 'applied' },
+    { sourceEventId: 'private:three', at: '2026-12-12T00:00:02Z', correlationId: 'expired-command', actionType: 'Spend', receiptOutcome: 'expired' },
+    { sourceEventId: 'private:four', at: '2026-12-12T00:00:03Z', correlationId: 'rejected-command', actionType: 'Save', receiptOutcome: 'rejected' },
+    { sourceEventId: 'private:five', at: '2026-12-12T00:00:04Z', correlationId: 'insufficient-command', actionType: 'Spend', receiptOutcome: 'insufficient_signal' },
+    { sourceEventId: 'private:six', at: '2026-12-12T00:00:05Z', correlationId: 'board-command', actionType: 'DepartExtraction', receiptOutcome: 'applied' },
+  ]
+
+  for (const [commandId, actionType, expected] of [
+    ['save-command', 'Save', 'pending'],
+    ['spend-command', 'Spend', 'applied'],
+    ['expired-command', 'Spend', 'expired'],
+    ['rejected-command', 'Save', 'rejected'],
+    ['insufficient-command', 'Spend', 'rejected'],
+    ['board-command', 'Board', 'applied'],
+  ]) {
+    const latest = latestActionReceiptEntry(
+      entries,
+      commandId,
+      actionType,
+      false,
+    )
+    assert.ok(latest)
+    assert.equal(actionReceiptOutcome(latest), expected)
+  }
+  assert.equal(
+    latestActionReceiptEntry(entries, 'spend-command', 'Save', false),
+    undefined,
+  )
+  assert.equal(
+    actionReceiptOutcome({
+      sourceEventId: 'legacy:command:applied',
+      at: '2026-12-12T00:00:05Z',
+    }),
+    'applied',
+  )
+  assert.equal(
+    actionReceiptOutcome({
+      sourceEventId: 'hub:support:legacy-support',
+      at: '2026-12-12T00:00:06Z',
+    }),
+    'applied',
+  )
+  assert.equal(
+    actionReceiptOutcome({
+      sourceEventId: 'hub:ready-up:legacy-ready',
+      at: '2026-12-12T00:00:07Z',
+    }),
+    'applied',
+  )
+  assert.equal(
+    latestActionReceiptEntry(
+      [{
+        sourceEventId: 'hub:support:wrong-action',
+        at: '2026-12-12T00:00:08Z',
+        correlationId: 'wrong-action',
+        actionType: 'Calm',
+        receiptOutcome: 'applied',
+      }],
+      'wrong-action',
+      'Pressure',
+      true,
+    ),
+    undefined,
+  )
+  assert.equal(
+    latestActionReceiptEntry(
+      [{
+        sourceEventId: 'hub:support:legacy-support',
+        at: '2026-12-12T00:00:09Z',
+      }],
+      'legacy-support',
+      'Calm',
+      true,
+    )?.sourceEventId,
+    'hub:support:legacy-support',
+  )
+})
+
+test('warning and impact presentation stay factual and preserve the structured aside', () => {
+  const warningText =
+    'Apology Weather forecasts trouble.\nRaider: I prefer hypothetical forecasts.'
+  const impactText =
+    'Apology Weather reaches actual occupants.\nRaider: The forecast followed through.'
+  assert.equal(
+    diaryPresentation({
+      kind: 'HazardWarning',
+      text: warningText,
+      location: 'Market',
+    }).main,
+    'I am warned about trouble at Market.\nI prefer hypothetical forecasts.',
+  )
+  assert.equal(
+    diaryPresentation({
+      kind: 'ConditionImpact',
+      text: impactText,
+      location: 'Market',
+    }).main,
+    'The local condition reaches me at Market.\nThe forecast followed through.',
+  )
+})
+
 test('private journal cursors remain paired with each tab consumer instead of local storage', () => {
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
   assert.match(app, /const consumerKey = `\$\{accountId\.value\}:\$\{access\.sessionKey\}`/)
@@ -205,8 +309,8 @@ test('area diary hides only exact recurring boilerplate and retains actual co-pr
 
 test('exit decisions, travel and activity duration keep their numbers available without altering outcomes', () => {
   for (const [kind, text, main] of [
-    ['ExtractionDecision', 'Greed Check: 12 % exit chance; staying for now. Greed 39.', 'Greed Check: staying for now.'],
-    ['ExtractionDecision', 'Deadline urgency: 100% exit chance; heading for extraction. Greed 99.', 'Deadline urgency: heading for extraction.'],
+    ['ExtractionDecision', 'Greed Check: 12 % exit chance; staying for now. Greed 39.', 'I stay for now.'],
+    ['ExtractionDecision', 'Deadline urgency: 100% exit chance; heading for extraction. Greed 99.', 'I head for extraction.'],
     ['Travel', 'One leaves Market for Salvage Yard. ETA 12s. Navigation by questionable instinct.', 'One leaves Market for Salvage Yard. Navigation by questionable instinct.'],
     ['AreaActivityStarted', 'One begins surveying at Market (65s). Reconnaissance only; no new loot opportunity.', 'One begins surveying at Market. Reconnaissance only; no new loot opportunity.'],
   ]) {

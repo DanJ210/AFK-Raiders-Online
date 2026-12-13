@@ -329,6 +329,7 @@ public sealed class DiaryVarietyTests
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
                 "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
                 "ActivityEvents", "EventPresentation", "SharedRecipients",
+                "CorrelationId", "ActionType", "ReceiptOutcome",
                 "RecipientResults", "FinalRound", "CargoRecipients",
                 "RobotAttackName", "RobotAttackRawDamage",
                 "MapId", "ZoneId", "ZoneName", "ExactLocation",

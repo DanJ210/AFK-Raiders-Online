@@ -44,6 +44,8 @@ public sealed class RaidCoordinator
             "activityEndsAt",
             "durationSeconds",
             "factsText",
+            "comms",
+            "threadId",
             "flavor",
             "narrativeSource",
             "enrichmentStatus",
@@ -52,6 +54,7 @@ public sealed class RaidCoordinator
         };
     private static readonly TimeSpan AdmissionPulse = TimeSpan.FromSeconds(30);
     internal static readonly TimeSpan AdmissionWatchdogLimit = TimeSpan.FromMinutes(30);
+    private const int RetainedCommittedRaidEvents = 200;
     private static readonly TimeSpan HomeInterval = TimeSpan.FromMinutes(10);
     private static readonly TimeSpan HubActivityInterval = TimeSpan.FromMinutes(1);
     private static readonly TimeSpan ErrandRecovery = TimeSpan.FromMinutes(1);
@@ -960,7 +963,12 @@ public sealed class RaidCoordinator
                 state.Events.Add(new HandlerEventView(state.Events.Count + 1, now, "HandlerReadyUp", message));
                 AddJournalEntry(state, null, now, "HandlerReadyUp", "Hub",
                     RaiderCommsContent.HandlerLine("ReadyUp", state.Events.Count),
-                    $"hub:ready-up:{request.CommandId}", location: "Desperanza", factsText: message);
+                    $"hub:ready-up:{request.CommandId}",
+                    location: "Desperanza",
+                    factsText: message,
+                    correlationId: request.CommandId,
+                    actionType: "ReadyUp",
+                    receiptOutcome: "applied");
                 var projection = ProjectHandler(state, now);
                 requestReceipts.Store(
                     state.PlayerId, "ready-up", request.CommandId, projection);
@@ -1984,7 +1992,11 @@ public sealed class RaidCoordinator
                 nameof(outcome), outcome, "Unknown economy nudge outcome.")
         };
         AddJournalEntry(handler, raidId, at, "HandlerSupportAction", "Support", diaryText,
-            $"hub:economy-nudge:{pending.CommandId}:{outcome}", factsText: message);
+            $"hub:economy-nudge:{pending.CommandId}:{outcome}",
+            factsText: message,
+            correlationId: pending.CommandId,
+            actionType: pending.ActionType,
+            receiptOutcome: outcome == "applied" ? "applied" : "expired");
     }
 
     private void CommitShieldDecision(HandlerState handler, DateTimeOffset at, ShieldPreparationPlan decision)
@@ -3255,6 +3267,10 @@ public sealed class RaidCoordinator
         return projection with
         {
             Raid = safeRaid,
+            Comms = includeTechnicalDiagnostics ? projection.Comms : [],
+            CurrentThread = includeTechnicalDiagnostics || projection.CurrentThread is null
+                ? projection.CurrentThread
+                : ProjectPlayerSafeThread(projection.CurrentThread),
             FullJournal = projection.FullJournal is null
                 ? null
                 : SanitizeJournalEntries(
@@ -3573,7 +3589,7 @@ public sealed class RaidCoordinator
                 entry.SourceEventId.EndsWith(":insufficient_signal", StringComparison.Ordinal) ||
                 facts.StartsWith("rejected:", StringComparison.Ordinal) ||
                 facts.StartsWith("insufficient_signal:", StringComparison.Ordinal))
-                return string.IsNullOrEmpty(aside) ? facts : $"{facts}\n{aside}";
+                return CombinePlayerFactAndAside(facts, aside);
             var actionText = facts.ToUpperInvariant();
             if (actionText.Contains("CALM", StringComparison.Ordinal))
                 main = "The Handler's Calm Signal is committed.";
@@ -3601,7 +3617,9 @@ public sealed class RaidCoordinator
                 facts,
                 @"\A(.+): .+ exit chance; (heading for extraction|staying for now)\. Greed -?\d+\.\z");
             if (decision.Success)
-                main = $"{decision.Groups[1].Value}: {decision.Groups[2].Value}.";
+                main = decision.Groups[2].Value == "heading for extraction"
+                    ? "I head for extraction."
+                    : "I stay for now.";
         }
         else if (entry.Kind == "AreaDiary")
         {
@@ -3637,19 +3655,26 @@ public sealed class RaidCoordinator
         {
             main = "I trade another complaint with the A.R.C. unit.";
         }
-        else if (entry.Kind is "ConditionImpact" or "HazardWarning")
+        else if (entry.Kind == "HazardWarning")
         {
-            main = $"I watch for trouble at {entry.Location ?? "the site"}.";
+            main = $"I am warned about trouble at {entry.Location ?? "the site"}.";
+        }
+        else if (entry.Kind == "ConditionImpact")
+        {
+            main = $"The local condition reaches me at {entry.Location ?? "the site"}.";
         }
 
         main = Regex.Replace(
             main,
             @"(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*",
             "$1");
-        if (!string.IsNullOrEmpty(aside))
-            main += $"{(string.IsNullOrEmpty(main) ? string.Empty : "\n")}{aside}";
-        return main;
+        return CombinePlayerFactAndAside(main, aside);
     }
+
+    private static string CombinePlayerFactAndAside(string fact, string aside) =>
+        string.IsNullOrEmpty(aside)
+            ? fact
+            : $"{fact}{(string.IsNullOrEmpty(fact) ? string.Empty : "\nRaider: ")}{aside}";
 
     private static string ReplaceRaiderDisplayNames(
         string text,
@@ -3833,8 +3858,17 @@ public sealed class RaidCoordinator
                     thread,
                     owner,
                     projection.Events,
-                    safeEvents))
-                .ToArray()
+                    safeEvents,
+                    includeTechnicalDiagnostics))
+                .ToArray(),
+            CurrentThread = includeTechnicalDiagnostics || projection.CurrentThread is null
+                ? projection.CurrentThread
+                : ProjectOwnerSafeThread(
+                    projection.CurrentThread,
+                    owner,
+                    projection.Events,
+                    safeEvents,
+                    includeTechnicalDiagnostics)
         };
     }
 
@@ -3916,37 +3950,158 @@ public sealed class RaidCoordinator
         ActivityThreadView thread,
         PlayerView owner,
         IReadOnlyList<RaidEventView> rawEvents,
-        IReadOnlyList<RaidEventView> safeEvents)
+        IReadOnlyList<RaidEventView> safeEvents,
+        bool includeTechnicalDiagnostics)
     {
-        var outcome = safeEvents
-            .LastOrDefault(candidate =>
-                candidate.ThreadId == thread.ThreadId &&
-                candidate.ParticipantIds.Contains(owner.PlayerId) &&
-                candidate.Kind is "SearchCompleted" or "EncounterResolved");
-        var eventReplacements = rawEvents
-            .Zip(
-                safeEvents,
-                (original, safe) => (Original: original, Safe: safe))
-            .Where(pair =>
+        if (includeTechnicalDiagnostics)
+        {
+            var diagnosticOutcome = safeEvents
+                .LastOrDefault(candidate =>
+                    candidate.ThreadId == thread.ThreadId &&
+                    candidate.ParticipantIds.Contains(owner.PlayerId) &&
+                    candidate.Kind is "SearchCompleted" or "EncounterResolved");
+            var diagnosticReplacements = rawEvents
+                .Zip(
+                    safeEvents,
+                    (original, safe) => (Original: original, Safe: safe))
+                .Where(pair =>
+                    pair.Original.ThreadId == thread.ThreadId &&
+                    pair.Original.ParticipantIds.Contains(owner.PlayerId))
+                .GroupBy(pair => pair.Original.Text, StringComparer.Ordinal)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group.Last().Safe.Text,
+                    StringComparer.Ordinal);
+            var diagnosticSummary = diagnosticOutcome?.FactsText ?? thread.Summary;
+            return thread with
+            {
+                Summary = diagnosticSummary,
+                Logs = thread.Logs
+                    .Select(log =>
+                    {
+                        if (diagnosticReplacements.TryGetValue(
+                                log, out var replacement))
+                            return replacement;
+                        return log == thread.Summary ? diagnosticSummary : log;
+                    })
+                    .ToArray()
+            };
+        }
+
+        var pairedEvents = rawEvents
+            .Zip(safeEvents, (original, safe) => (Original: original, Safe: safe))
+            .ToArray();
+        var outcome = pairedEvents
+            .LastOrDefault(pair =>
                 pair.Original.ThreadId == thread.ThreadId &&
-                pair.Original.ParticipantIds.Contains(owner.PlayerId))
-            .GroupBy(pair => pair.Original.Text, StringComparer.Ordinal)
+                pair.Original.ParticipantIds.Contains(owner.PlayerId) &&
+                pair.Original.Kind is "SearchCompleted" or "EncounterResolved");
+        var eventReplacements = pairedEvents
+            .Where(pair => pair.Original.ParticipantIds.Contains(owner.PlayerId))
+            .SelectMany(pair =>
+                new[]
+                    {
+                        pair.Original.Text,
+                        pair.Original.NarrationText,
+                        pair.Original.FactsText
+                    }
+                    .Where(text => !string.IsNullOrWhiteSpace(text))
+                    .Select(text => (
+                        Text: text!,
+                        Replacement: FactsOnly(pair.Safe.Text))))
+            .GroupBy(pair => pair.Text, StringComparer.Ordinal)
             .ToDictionary(
                 group => group.Key,
-                group => group.Last().Safe.Text,
+                group => group.Last().Replacement,
                 StringComparer.Ordinal);
-        var summary = outcome?.FactsText ?? thread.Summary;
+        var summary = outcome.Safe?.FactsText is { Length: > 0 } safeFacts
+            ? safeFacts
+            : outcome.Safe is not null
+                ? FactsOnly(outcome.Safe.Text)
+                : eventReplacements.GetValueOrDefault(thread.Summary);
+        summary ??= PlayerSafeThreadSummary(thread);
+        var logs = thread.Logs
+            .Select(log => eventReplacements.GetValueOrDefault(log))
+            .Where(log => !string.IsNullOrWhiteSpace(log))
+            .Cast<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
         return thread with
         {
+            Title = PlayerSafeThreadTitle(thread),
             Summary = summary,
-            Logs = thread.Logs
-                .Select(log =>
-                {
-                    if (eventReplacements.TryGetValue(log, out var replacement))
-                        return replacement;
-                    return log == thread.Summary ? summary : log;
-                })
-                .ToArray()
+            Logs = logs,
+            EndingLine = thread.EndingLine is null ? null : summary,
+            InterruptedLine = thread.InterruptedLine is null
+                ? null
+                : "The activity stops before completion."
+        };
+    }
+
+    private static ActivityThreadView ProjectPlayerSafeThread(ActivityThreadView thread)
+    {
+        var summary = PlayerSafeThreadSummary(thread);
+        return thread with
+        {
+            Title = PlayerSafeThreadTitle(thread),
+            Summary = summary,
+            Logs = [],
+            EndingLine = thread.EndingLine is null ? null : summary,
+            InterruptedLine = thread.InterruptedLine is null
+                ? null
+                : "The activity stops before completion."
+        };
+    }
+
+    private static string PlayerSafeThreadTitle(ActivityThreadView thread) =>
+        thread.Kind switch
+        {
+            "Travel" => "Travel",
+            "Search" => "Current search",
+            "RobotCombat" => "Robot encounter",
+            "Packing" => "Securing salvage",
+            "Recovery" => "Recovery",
+            "Extraction" => "Extraction",
+            "Survival" => "Survival",
+            "AreaActivity" => "Hub or field activity",
+            _ => "Current activity"
+        };
+
+    private static string PlayerSafeThreadSummary(ActivityThreadView thread)
+    {
+        var location = thread.Location;
+        var completed = thread.Status.Equals(
+            "Completed",
+            StringComparison.OrdinalIgnoreCase);
+        return thread.Kind switch
+        {
+            "Travel" => completed
+                ? $"I finish the route at {location}."
+                : $"I continue the route near {location}.",
+            "Search" => completed
+                ? $"I finish the search at {location}."
+                : $"I continue the search at {location}.",
+            "RobotCombat" => completed
+                ? "The A.R.C. encounter is committed."
+                : "The A.R.C. encounter continues.",
+            "Packing" => completed
+                ? "I finish securing the haul."
+                : "I secure the current haul.",
+            "Recovery" => completed
+                ? "I finish recovering."
+                : "I catch my breath before moving.",
+            "Extraction" => completed
+                ? "I complete the extraction step."
+                : "I continue the extraction plan.",
+            "Survival" => completed
+                ? "The critical recovery phase is over."
+                : "I remain in a critical recovery phase.",
+            "AreaActivity" => completed
+                ? $"I finish the activity at {location}."
+                : $"I continue the activity at {location}.",
+            _ => completed
+                ? $"I finish the current activity at {location}."
+                : $"I continue the current activity at {location}."
         };
     }
 
@@ -4734,7 +4889,11 @@ public sealed class RaidCoordinator
                         state.Events.Count + 1, now, "HandlerSupportAction", rejectionMessage));
                     AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support",
                         NarrationContent.Default.Format("diary.handler-economy-rejected", request.ActionType),
-                        $"hub:economy-nudge:{request.CommandId}:rejected", factsText: rejectionMessage);
+                        $"hub:economy-nudge:{request.CommandId}:rejected",
+                        factsText: rejectionMessage,
+                        correlationId: request.CommandId,
+                        actionType: request.ActionType,
+                        receiptOutcome: "rejected");
                     return rejected;
                 }
 
@@ -4757,7 +4916,10 @@ public sealed class RaidCoordinator
                     AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support",
                         NarrationContent.Default.Format("diary.handler-economy-rejected", request.ActionType),
                         $"hub:economy-nudge:{request.CommandId}:insufficient_signal",
-                        factsText: rejectionMessage);
+                        factsText: rejectionMessage,
+                        correlationId: request.CommandId,
+                        actionType: request.ActionType,
+                        receiptOutcome: "insufficient_signal");
                     return rejected;
                 }
 
@@ -4776,7 +4938,11 @@ public sealed class RaidCoordinator
                 var diaryText = RaiderCommsContent.HandlerLine(
                     request.ActionType, state.Events.Count);
                 AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support", diaryText,
-                    $"hub:economy-nudge:{request.CommandId}:pending", factsText: message);
+                    $"hub:economy-nudge:{request.CommandId}:pending",
+                    factsText: message,
+                    correlationId: request.CommandId,
+                    actionType: request.ActionType,
+                    receiptOutcome: "pending");
                 return accepted;
             }
 
@@ -4851,7 +5017,11 @@ public sealed class RaidCoordinator
             var actionDiaryText = RaiderCommsContent.HandlerLine(
                 request.ActionType, state.Events.Count);
             AddJournalEntry(state, world.Simulation.RaidId, now, "HandlerSupportAction",
-                "Support", actionDiaryText, $"hub:support:{request.CommandId}", factsText: msg);
+                "Support", actionDiaryText, $"hub:support:{request.CommandId}",
+                factsText: msg,
+                correlationId: request.CommandId,
+                actionType: request.ActionType,
+                receiptOutcome: "applied");
 
             return response;
             }, checkpoint: StorageCheckpoint.Balances
@@ -5221,7 +5391,10 @@ public sealed class RaidCoordinator
         bool presentationRelease = false,
         RaidResultView? raidResult = null,
         IReadOnlyList<OwnedJournalAllocation>? ownerAllocations = null,
-        EventPresentationView? eventPresentation = null)
+        EventPresentationView? eventPresentation = null,
+        string? correlationId = null,
+        string? actionType = null,
+        string? receiptOutcome = null)
     {
         if (kind == "RaidAdmission" &&
             pacingEnabled &&
@@ -5297,7 +5470,10 @@ public sealed class RaidCoordinator
             eventPresentation ?? DiaryEventRouting.Presentation(
                 kind,
                 channel,
-                kind == "QuietCap" ? 0 : 1)
+                kind == "QuietCap" ? 0 : 1),
+            CorrelationId: correlationId,
+            ActionType: actionType,
+            ReceiptOutcome: receiptOutcome
         )
         {
             OwnerAllocations = ownerAllocations
@@ -5467,8 +5643,10 @@ public sealed class RaidCoordinator
                 "I catch my breath.",
             "WorldCondition" =>
                 $"I watch the weather change at {location ?? "the site"}.",
-            "HazardWarning" or "ConditionImpact" =>
-                $"I meet the local trouble at {location ?? "the site"}.",
+            "HazardWarning" =>
+                $"I am warned about trouble at {location ?? "the site"}.",
+            "ConditionImpact" =>
+                $"The local condition reaches me at {location ?? "the site"}.",
             "ConsumableUsed" =>
                 $"I use {itemName ?? "a carried supply"}.",
             "Resilience" =>
@@ -6300,7 +6478,8 @@ public sealed class RaidCoordinator
         PendingEconomyNudge? PendingEconomyNudge,
         IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes,
         DateTimeOffset? AdmissionWatchdogWarnedAt = null,
-        DiaryPacingResumeSnapshot? DiaryPacing = null)
+        DiaryPacingResumeSnapshot? DiaryPacing = null,
+        IReadOnlyList<CommittedRaidEvent>? CommittedRaidEvents = null)
     {
         public static HandlerDurableSnapshot Capture(HandlerState state) => new(
             state.Slot,
@@ -6343,7 +6522,14 @@ public sealed class RaidCoordinator
             state.PendingEconomyNudge,
             state.EconomyNudgeOutcomes.ToArray(),
             state.AdmissionWatchdogWarnedAt,
-            state.DiaryPacing?.CaptureResumeState());
+            state.DiaryPacing?.CaptureResumeState(),
+            state.CommittedRaidEvents
+                .OrderBy(pair => pair.Value.Event.At)
+                .ThenBy(pair => pair.Value.RaidId, StringComparer.Ordinal)
+                .ThenBy(pair => pair.Value.Event.Sequence)
+                .TakeLast(RetainedCommittedRaidEvents)
+                .Select(pair => pair.Value)
+                .ToArray());
 
         public HandlerState Restore()
         {
@@ -6386,6 +6572,10 @@ public sealed class RaidCoordinator
             state.Events.AddRange(Events);
             state.Stats.RestoreDurable(Statistics);
             state.EconomyNudgeOutcomes.AddRange(EconomyNudgeOutcomes);
+            foreach (var committed in CommittedRaidEvents ?? [])
+                state.CommittedRaidEvents.TryAdd(
+                    $"raid:{committed.RaidId}:{committed.Event.Sequence}",
+                    committed);
             return state;
         }
     }
@@ -6607,7 +6797,13 @@ public sealed record HandlerJournalEntryView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     EventPresentationView? EventPresentation = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<SharedRecipientView>? SharedRecipients = null
+    IReadOnlyList<SharedRecipientView>? SharedRecipients = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? CorrelationId = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ActionType = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ReceiptOutcome = null
 )
 {
     internal IReadOnlyList<OwnedJournalAllocation>? OwnerAllocations { get; init; }

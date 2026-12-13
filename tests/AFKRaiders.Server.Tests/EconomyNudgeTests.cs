@@ -45,6 +45,9 @@ public sealed class EconomyNudgeTests
         Assert.Contains(projection.FullJournal!, entry =>
             entry.SourceEventId == "hub:economy-nudge:different-request:rejected"
             && entry.FactsText == "rejected: nudge already pending"
+            && entry.CorrelationId == "different-request"
+            && entry.ActionType == secondAction
+            && entry.ReceiptOutcome == "rejected"
             && entry.Text.Contains("did not clear Signal", StringComparison.Ordinal));
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "rejected: nudge already pending");
@@ -78,6 +81,12 @@ public sealed class EconomyNudgeTests
             entry.SourceEventId.EndsWith(":pending", StringComparison.Ordinal));
         var applied = Assert.Single(journalLines, entry =>
             entry.SourceEventId.EndsWith(":applied", StringComparison.Ordinal));
+        Assert.Equal(accepted.CorrelationId, applied.CorrelationId);
+        Assert.Equal("Save", accepted.ActionType);
+        Assert.Equal("pending", accepted.ReceiptOutcome);
+        Assert.Equal(accepted.CorrelationId, applied.CorrelationId);
+        Assert.Equal("Save", applied.ActionType);
+        Assert.Equal("applied", applied.ReceiptOutcome);
         Assert.NotEqual(accepted.Text, applied.Text);
         Assert.True(journalLines.FindIndex(entry =>
                 entry.SourceEventId.EndsWith(":pending", StringComparison.Ordinal))
@@ -109,7 +118,10 @@ public sealed class EconomyNudgeTests
         Assert.Null(admitted.PendingEconomyNudge);
         Assert.Equal(7, admitted.SignalCurrent);
         Assert.Single(admitted.FullJournal!, entry =>
-            entry.FactsText == "expired: no decision before raid. Refunded 3 Signal.");
+            entry.FactsText == "expired: no decision before raid. Refunded 3 Signal." &&
+            entry.CorrelationId == "refund-id" &&
+            entry.ActionType == "Spend" &&
+            entry.ReceiptOutcome == "expired");
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "expired: no decision before raid");
 
@@ -172,6 +184,15 @@ public sealed class EconomyNudgeTests
         Assert.Equal(0, accepted.RemainingSignal);
         Assert.Single(coordinator.GetEconomyNudgeTelemetry(enrolled.AccessToken),
             outcome => outcome.Outcome == "insufficient_signal");
+        var safeComms = RaidCoordinator.ProjectCommsForTransport(
+            coordinator.GetHandlerComms(enrolled.AccessToken),
+            includeTechnicalDiagnostics: false);
+        var insufficient = Assert.Single(
+            safeComms.Entries,
+            entry => entry.CorrelationId == "insufficient-id");
+        Assert.Equal("Spend", insufficient.ActionType);
+        Assert.Equal("insufficient_signal", insufficient.ReceiptOutcome);
+        Assert.DoesNotContain("insufficient-id", insufficient.SourceEventId);
     }
 
     [Fact]

@@ -80,6 +80,63 @@ export function mergeJournal<T extends { sourceEventId: string; sequence: number
   return [...entries.values()].sort((a, b) => a.sequence - b.sequence)
 }
 
+export type ActionReceiptJournalEntry = {
+  sourceEventId: string
+  at: string
+  text?: string
+  correlationId?: string | null
+  actionType?: string | null
+  receiptOutcome?: string | null
+  factsText?: string | null
+}
+
+export function latestActionReceiptEntry(
+  entries: readonly ActionReceiptJournalEntry[],
+  commandId: string,
+  actionType: string,
+  allowLegacySourceId: boolean,
+): ActionReceiptJournalEntry | undefined {
+  const expectedActionType = actionType === 'Board'
+    ? 'DepartExtraction'
+    : actionType
+  return entries
+    .filter(entry =>
+      (entry.correlationId === commandId &&
+        (!entry.actionType || entry.actionType === expectedActionType)) ||
+      (allowLegacySourceId &&
+        !entry.correlationId &&
+        !entry.actionType &&
+        !entry.receiptOutcome &&
+        entry.sourceEventId.includes(commandId)))
+    .sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
+    .at(-1)
+}
+
+export function actionReceiptOutcome(
+  entry: ActionReceiptJournalEntry,
+): 'pending' | 'applied' | 'expired' | 'rejected' | null {
+  if (entry.receiptOutcome) {
+    if (entry.receiptOutcome === 'insufficient_signal')
+      return 'rejected'
+    if (['pending', 'applied', 'expired', 'rejected'].includes(entry.receiptOutcome))
+      return entry.receiptOutcome as 'pending' | 'applied' | 'expired' | 'rejected'
+  }
+  if (entry.sourceEventId.includes(':expired:') ||
+      entry.factsText?.startsWith('expired:'))
+    return 'expired'
+  if (entry.sourceEventId.endsWith(':rejected') ||
+      entry.sourceEventId.endsWith(':insufficient_signal'))
+    return 'rejected'
+  if (entry.sourceEventId.endsWith(':applied'))
+    return 'applied'
+  if (entry.sourceEventId.endsWith(':pending'))
+    return 'pending'
+  if (entry.sourceEventId.startsWith('hub:support:') ||
+      entry.sourceEventId.startsWith('hub:ready-up:'))
+    return 'applied'
+  return null
+}
+
 export type DiaryTextEvent = {
   kind: string
   text: string
@@ -118,7 +175,11 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
     if (delta) main = `${delta[1]}.`
   } else if (event.kind === 'ExtractionDecision') {
     const decision = facts.match(/^(.+): .+ exit chance; (heading for extraction|staying for now)\. Greed -?\d+\.$/)
-    if (decision) main = `${decision[1]}: ${decision[2]}.`
+    if (decision) {
+      main = decision[2] === 'heading for extraction'
+        ? 'I head for extraction.'
+        : 'I stay for now.'
+    }
   } else if (event.kind === 'AreaDiary') {
     main = facts.replace(/ No loot, damage or new actor created\.$/, '')
       .replace(/ [^.]+ is also actually present here\.$/, '')
@@ -136,8 +197,10 @@ export function diaryPresentation(event: DiaryTextEvent): { main: string; record
     main = event.robotAttackName
       ? `I face ${event.robotAttackName}.`
       : 'I trade another complaint with the A.R.C. unit.'
-  } else if (event.kind === 'ConditionImpact' || event.kind === 'HazardWarning') {
-    main = `I watch for trouble at ${event.location ?? 'the site'}.`
+  } else if (event.kind === 'HazardWarning') {
+    main = `I am warned about trouble at ${event.location ?? 'the site'}.`
+  } else if (event.kind === 'ConditionImpact') {
+    main = `The local condition reaches me at ${event.location ?? 'the site'}.`
   }
   main = main.replace(/(^|\n)\[(?:DRAFT|PRESENTATION)\]\s*/g, '$1')
   if (aside) main += `${main ? '\n' : ''}${aside}`
