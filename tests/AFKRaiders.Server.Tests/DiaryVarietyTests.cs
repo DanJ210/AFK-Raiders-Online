@@ -79,6 +79,16 @@ public sealed class DiaryVarietyTests
         var traits = one.Players.ToDictionary(player => player.PlayerId, player => player.PrimaryTrait);
         foreach (var evt in events.Where(evt => evt.ParticipantIds.Count > 0))
         {
+            if (evt.Kind is "DeadlineStage" or "DeadlineExpired")
+            {
+                // Authored deadline lines are stateless, so they never advance a Raider's narration memory.
+                var beats = DeadlineBeatCatalog.Default;
+                var pool = evt.Kind == "DeadlineExpired"
+                    ? beats.LandedLines
+                    : [.. beats.Stage(evt.Reason!).Lines, .. beats.Stage(evt.Reason!).SharedExitLines];
+                Assert.Contains(pool, line => evt.Text == $"{evt.FactsText}\nRaider: {line}");
+                continue;
+            }
             var primaryTrait = evt.ParticipantIds.Count == 1 ? traits[evt.ParticipantIds[0]] : null;
             var selected = NarrationSelectionMemory.Select(
                 RaiderCommsContent.EligibleLines(evt.Kind, evt.Activity, primaryTrait),
@@ -222,7 +232,7 @@ public sealed class DiaryVarietyTests
         using var culture = new FingerprintCulture();
         var actual = Convert.ToHexString(SHA256.HashData(
             Encoding.UTF8.GetBytes(AuthoritativeJson(Run(trait, seed, false, 8),
-                normalizeSignalEconomy: true))));
+                normalizeSignalEconomy: true, normalizeLaterPresentation: true))));
         Assert.Equal(expected, actual);
     }
 
@@ -257,13 +267,17 @@ public sealed class DiaryVarietyTests
     }
 
     internal static string AuthoritativeJson(HandlerProjection projection,
-        bool normalizeSignalEconomy = false)
+        bool normalizeSignalEconomy = false, bool normalizeLaterPresentation = false)
     {
         var node = JsonSerializer.SerializeToNode(projection)!;
         // Preserve the authoritative gameplay hash while excluding new presentation-only surfaces.
         RemovePresentation(node);
         if (normalizeSignalEconomy)
             NormalizeEconomy3SignalMetadata(node);
+        if (normalizeLaterPresentation)
+        {
+            NormalizeDeadlineStageBeats(node);
+        }
         // Only free starter IDs are GUID-derived; retain their reference relationships.
         var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
         return Regex.Replace(node.ToJsonString(), @"wpn_tea_kettle_[a-f0-9]{5}(?![a-z0-9])", match =>
@@ -273,6 +287,64 @@ public sealed class DiaryVarietyTests
             return id;
         });
     }
+
+    // UI-FIX-2 adds presentation-only DeadlineStage beats. They consume raid event sequence numbers, so drop
+    // them and close the gaps they leave; every other committed event is still compared in full.
+    private static void NormalizeDeadlineStageBeats(JsonNode root)
+    {
+        var journal = root["FullJournal"]?.AsArray();
+        var raid = root["Raid"] as JsonObject;
+        var beatsByRaid = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        if (journal is not null)
+        {
+            foreach (var entry in journal.OfType<JsonObject>().Where(IsDeadlineBeat))
+                if (RaidEventId.Match(entry["SourceEventId"]!.GetValue<string>()) is { Success: true } match)
+                {
+                    if (!beatsByRaid.TryGetValue(match.Groups[1].Value, out var list))
+                        beatsByRaid[match.Groups[1].Value] = list = [];
+                    list.Add(int.Parse(match.Groups[2].Value));
+                }
+
+            var removed = 0;
+            foreach (var entry in journal.OfType<JsonObject>().ToArray())
+            {
+                if (IsDeadlineBeat(entry))
+                {
+                    journal.Remove(entry);
+                    removed++;
+                    continue;
+                }
+                entry["Sequence"] = entry["Sequence"]!.GetValue<int>() - removed;
+                if (RaidEventId.Match(entry["SourceEventId"]!.GetValue<string>()) is { Success: true } match
+                    && beatsByRaid.TryGetValue(match.Groups[1].Value, out var beats))
+                {
+                    var sequence = int.Parse(match.Groups[2].Value);
+                    entry["SourceEventId"] =
+                        $"{match.Groups[1].Value}:{sequence - beats.Count(beat => beat < sequence)}";
+                }
+            }
+        }
+
+        if (raid?["Events"] is JsonArray events)
+        {
+            beatsByRaid.TryGetValue($"raid:{raid["RaidId"]!.GetValue<string>()}", out var raidBeats);
+            foreach (var entry in events.OfType<JsonObject>().ToArray())
+            {
+                if (IsDeadlineBeat(entry))
+                {
+                    events.Remove(entry);
+                    continue;
+                }
+                var sequence = entry["Sequence"]!.GetValue<int>();
+                entry["Sequence"] = sequence - (raidBeats?.Count(beat => beat < sequence) ?? 0);
+            }
+        }
+    }
+
+    private static bool IsDeadlineBeat(JsonObject entry) =>
+        entry["Kind"]?.GetValue<string>() == "DeadlineStage";
+
+    private static readonly Regex RaidEventId = new(@"^(raid:.+):(\d+)$", RegexOptions.Compiled);
 
     private static void NormalizeEconomy3SignalMetadata(JsonNode node)
     {
@@ -333,7 +405,7 @@ public sealed class DiaryVarietyTests
                 "RecipientResults", "FinalRound", "CargoRecipients",
                 "RobotAttackName", "RobotAttackRawDamage",
                 "MapId", "ZoneId", "ZoneName", "ExactLocation",
-                "TerminalCondition", "MaxCondition" }) obj.Remove(key);
+                "TerminalCondition", "MaxCondition", "DeadlineStage", "AttackName" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
         }
         else if (node is JsonArray array)

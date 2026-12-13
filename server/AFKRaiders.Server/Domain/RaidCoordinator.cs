@@ -5689,6 +5689,8 @@ public sealed class RaidCoordinator
                 "I am Knocked out; the floor has better lobbyists.",
             "KnockedOutReturn" =>
                 "I return after the knockout; the medbay keeps the receipt.",
+            "DeadlineExpired" =>
+                "The warheads land as the raid deadline expires.",
             "HiddenPocketSalvaged" =>
                 $"I hide {itemName ?? "something"} in the secret pocket.",
             "HiddenPocketEmpty" =>

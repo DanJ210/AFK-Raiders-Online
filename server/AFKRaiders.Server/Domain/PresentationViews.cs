@@ -119,8 +119,9 @@ internal static class PlayerPresentation
             itemValue >= 150 ? new("rare", "special") : new("loot", "strong"),
         "RobotCombatStarted" or "RobotDefeated" or "RobotEscaped" or "RobotParticipantJoined" or
             "HazardWarning" or "ConditionImpact" or "UnmitigatedDamage" or
-            "ShieldLost" or "WeaponLost" =>
+            "ShieldLost" or "WeaponLost" or "DeadlineExpired" =>
             new("danger", "strong"),
+        "DeadlineStage" => new("danger", "normal"),
         _ => new("routine", "normal")
     };
 

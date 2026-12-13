@@ -300,6 +300,276 @@ export function projectPresence(input: {
     .map(player => ({ callsign: callsign(player.displayName), detail: null }))
 }
 
+export type DeadlineStageView = { stage: number; label: string; barPercent: number }
+
+// Stage words come from the server; this only adds a deadpan caption and never reads a clock.
+const deadlineCaptions = [
+  'A.R.C. has scheduled a sky. It is currently clear.',
+  'A.R.C. is testing the siren. Nobody has been told what for.',
+  'A.R.C. says the warheads are warming and the exit is still open.',
+  'A.R.C. says everything still deployed is about to be cleared.',
+]
+
+export type AroundMeRaider = {
+  key: string
+  callsign: string
+  isMe: boolean
+  where: string
+  doing: string | null
+}
+
+export type AroundMePlace = { location: string; callsigns: string[] }
+
+export type AroundMeOpportunity = {
+  key: string
+  title: string
+  location: string
+  status: string
+  participants: string[]
+  participantsText: string
+}
+
+export type AroundMeRobot = {
+  name: string
+  location: string
+  state: 'Fighting' | 'Defeated' | 'Escaped'
+  attackName: string | null
+  conditionPercent: number
+  conditionWord: string
+  participants: string[]
+}
+
+export type AroundMeDeadline = {
+  stage: number
+  label: string
+  barPercent: number
+  caption: string
+}
+
+export type AroundMeView = {
+  raiders: AroundMeRaider[]
+  places: AroundMePlace[]
+  onTheWay: string[]
+  opportunities: AroundMeOpportunity[]
+  robot: AroundMeRobot | null
+  hazards: string[]
+  deadline: AroundMeDeadline | null
+  compact: {
+    together: string
+    withMe: string[]
+    othersDeployed: number
+    hazard: string | null
+    deadline: AroundMeDeadline | null
+  }
+}
+
+export type AroundMeInput = {
+  ownerPlayerId?: string
+  players?: (PresencePlayerView & { displayName: string })[] | null
+  locations?: { name: string }[] | null
+  opportunities?: {
+    title: string
+    location: string
+    status: string
+    participantIds: string[]
+  }[] | null
+  robot?: {
+    name: string
+    location: string
+    status: string
+    health: number
+    maxHealth: number
+    participantIds: string[]
+    attackName?: string | null
+  } | null
+  hazardWarnings?: { location: string }[] | null
+  deadlineStage?: DeadlineStageView | null
+}
+
+export function plainActivity(activity: string): string {
+  switch (activity) {
+    case 'Preparing': return 'Getting ready'
+    case 'Ready': return 'Deciding where to go'
+    case 'Traveling': return 'On the way'
+    case 'Surveying': return 'Looking around'
+    case 'Checking': return 'Checking the area'
+    case 'Rummaging': return 'Rummaging'
+    case 'Searching': return 'Searching'
+    case 'Scavenging': return 'Scavenging'
+    case 'Salvaging': return 'Salvaging'
+    case 'Dismantling': return 'Dismantling'
+    case 'Recovering': return 'Recovering'
+    case 'FightingRobot': return 'Fighting a robot'
+    case 'Packing': return 'Packing up'
+    case 'CallingExtraction':
+    case 'WaitingForVehicle': return 'Waiting for the way out'
+    case 'WaitingToDepart': return 'Boarding'
+    case 'WaitingForExitDecision': return 'Deciding whether to leave'
+    case 'Extracting': return 'Leaving'
+    case 'Extracted': return 'Extracted'
+    case 'Downed': return 'Down'
+    case 'KnockedOut': return 'Knocked out'
+    default: return 'Busy'
+  }
+}
+
+export function plainOpportunityStatus(status: string): string {
+  switch (status) {
+    case 'Unsearched': return 'Untouched'
+    case 'Searching': return 'Being searched'
+    case 'Resolved': return 'Picked clean'
+    default: return 'Unknown'
+  }
+}
+
+function isOutOfRaid(activity: string): boolean {
+  return activity === 'Extracted' || activity === 'KnockedOut'
+}
+
+function robotStateOf(status: string): AroundMeRobot['state'] | null {
+  if (status === 'Active') return 'Fighting'
+  if (status === 'Defeated' || status === 'Escaped') return status
+  return null
+}
+
+export function deadlineCaption(stage: number): string {
+  return deadlineCaptions[Math.max(0, Math.min(deadlineCaptions.length - 1, Math.trunc(stage)))]
+}
+
+export function projectAroundMe(input: AroundMeInput): AroundMeView {
+  const players = input.players ?? []
+  const owner = players.find(player => player.playerId === input.ownerPlayerId)
+  const callsignById = new Map(players.map(player => [
+    player.playerId, callsign(player.displayName),
+  ]))
+  const namesFor = (ids: string[]) => [...new Set(ids
+    .map(id => callsignById.get(id))
+    .filter((name): name is string => !!name))]
+
+  const raiders = players
+    .map((player, index) => ({ player, index }))
+    .sort((left, right) =>
+      Number(right.player.playerId === input.ownerPlayerId)
+        - Number(left.player.playerId === input.ownerPlayerId)
+      || left.index - right.index)
+    .map(({ player, index }): AroundMeRaider => {
+      const out = isOutOfRaid(player.activity)
+      const transit = isPlayerTransit(player.activity)
+      return {
+        key: `raider-${index}`,
+        callsign: callsign(player.displayName),
+        isMe: player.playerId === input.ownerPlayerId,
+        where: out
+          ? 'Out of the raid'
+          : player.activity === 'Preparing'
+            ? 'In the pod'
+            : transit ? 'On the way' : displayLocation(player.location),
+        doing: transit ? null : plainActivity(player.activity),
+      }
+    })
+
+  const present = players.filter(player =>
+    !isOutOfRaid(player.activity) && !isPlayerTransit(player.activity))
+  const places = (input.locations ?? []).map(location => ({
+    location: displayLocation(location.name),
+    callsigns: present
+      .filter(player => player.location === location.name)
+      .map(player => callsign(player.displayName)),
+  }))
+  const onTheWay = players
+    .filter(player => player.activity === 'Traveling')
+    .map(player => callsign(player.displayName))
+
+  const opportunityRank = (status: string) => status === 'Resolved' ? 1 : 0
+  const opportunities = (input.opportunities ?? [])
+    .map((opportunity, index) => ({ opportunity, index }))
+    .sort((left, right) =>
+      opportunityRank(left.opportunity.status) - opportunityRank(right.opportunity.status)
+      || left.index - right.index)
+    .map(({ opportunity, index }): AroundMeOpportunity => {
+      const participants = namesFor(opportunity.participantIds)
+      const resolved = opportunity.status === 'Resolved'
+      return {
+        key: `${index}:${opportunity.title}`,
+        title: opportunity.title,
+        location: displayLocation(opportunity.location),
+        status: plainOpportunityStatus(opportunity.status),
+        participants,
+        participantsText: participants.length
+          ? `${resolved ? 'Took part' : 'Searching together'}: ${participants.join(', ')}`
+          : resolved ? 'Nobody took part' : 'Nobody is on it',
+      }
+    })
+
+  const robotState = input.robot ? robotStateOf(input.robot.status) : null
+  const robot: AroundMeRobot | null = input.robot && robotState
+    ? (() => {
+        const permille = input.robot.maxHealth > 0
+          ? Math.max(0, Math.min(1000,
+            Math.round((input.robot.health / input.robot.maxHealth) * 1000)))
+          : 0
+        return {
+          name: input.robot.name,
+          location: displayLocation(input.robot.location),
+          state: robotState,
+          attackName: robotState === 'Fighting' ? input.robot.attackName ?? null : null,
+          conditionPercent: formatPercent(permille),
+          conditionWord: conditionWord(permille),
+          participants: robotState === 'Fighting'
+            ? namesFor(input.robot.participantIds.filter(id => players.some(player =>
+                player.playerId === id && player.activity === 'FightingRobot'
+                && player.location === input.robot?.location)))
+            : [],
+        }
+      })()
+    : null
+
+  const hazards = [...new Set((input.hazardWarnings ?? [])
+    .map(warning => `${displayLocation(warning.location)} looks hazardous soon.`))]
+  const deadline = input.deadlineStage
+    ? {
+        stage: input.deadlineStage.stage,
+        label: input.deadlineStage.label,
+        barPercent: Math.max(0, Math.min(100, Math.round(input.deadlineStage.barPercent))),
+        caption: deadlineCaption(input.deadlineStage.stage),
+      }
+    : null
+
+  const mySpot = owner && !isPlayerTransit(owner.activity) && !isOutOfRaid(owner.activity)
+    ? displayLocation(owner.location)
+    : null
+  const myHazard = mySpot
+    ? hazards.find(text => text.startsWith(`${mySpot} `)) ?? null
+    : null
+  const withMe = owner
+    ? players.filter(player => arePlayersCoPresent(owner, player))
+      .map(player => callsign(player.displayName))
+    : []
+  const together = !owner ? 'Raid roster unavailable'
+    : isOutOfRaid(owner.activity) ? 'Out of the raid'
+    : owner.activity === 'Preparing' ? 'In the pod'
+    : owner.activity === 'Traveling' ? 'On the way'
+    : withMe.length ? `With me: ${withMe.join(', ')}`
+    : 'Alone here'
+  return {
+    raiders,
+    places,
+    onTheWay,
+    opportunities,
+    robot,
+    hazards,
+    deadline,
+    compact: {
+      together,
+      withMe,
+      othersDeployed: players.filter(player =>
+        player.playerId !== input.ownerPlayerId && !isOutOfRaid(player.activity)).length,
+      hazard: myHazard ? 'My spot looks hazardous soon.' : hazards[0] ?? null,
+      deadline,
+    },
+  }
+}
+
 export function diaryMark(display: DiaryDisplayView | undefined): {
   icon: string
   label: string
@@ -335,9 +605,11 @@ export function diaryDisplayFor(
       : { category: 'loot', emphasis: 'strong' }
   if (event.kind.startsWith('Robot') || [
     'HazardWarning', 'ConditionImpact', 'UnmitigatedDamage',
-    'ShieldLost', 'WeaponLost',
+    'ShieldLost', 'WeaponLost', 'DeadlineExpired',
   ].includes(event.kind))
     return { category: 'danger', emphasis: 'strong' }
+  if (event.kind === 'DeadlineStage')
+    return { category: 'danger', emphasis: 'normal' }
   return { category: 'routine', emphasis: 'normal' }
 }
 

@@ -12,12 +12,24 @@ public sealed record RaiderPersonality(int Greed, int Mood);
 public sealed record RaiderVoiceState(IReadOnlyDictionary<string, long> Counts, string? LastLine,
     IReadOnlyDictionary<string, long>? LineUses = null, long QuoteCount = 0);
 public sealed record HazardWarningView(string Location, DateTimeOffset ResolvesAt, int RawDamage);
+public sealed record DeadlineStageDefinition(string Id, string Label, int StartsAtSeconds);
+public sealed record DeadlineStageView(int Stage, string Label, int BarPercent);
 
 public static class RaidConditions
 {
     public const string CurrentMapId = "desperanza-surface-route-v1";
     public const int DeadlineSeconds = 1320;
     public const int LastAdmissionSeconds = 300;
+
+    // UI-FIX-2 presentation thresholds. Each start is a multiple of the 30 s decision interval,
+    // so a crossing always lands on a simulation iteration. They carry no gameplay effect.
+    public static readonly IReadOnlyList<DeadlineStageDefinition> DeadlineStages =
+    [
+        new("sky_clear", "Sky clear", 0),
+        new("siren_testing", "Siren testing", 720),
+        new("warheads_warming", "Warheads warming", 990),
+        new("inbound", "Inbound", 1140)
+    ];
     public static readonly IReadOnlyList<ZoneConditionView> Conditions =
     [
         new("light_fog", "Light Fog", "A gentle haze. My confidence has requested brighter working conditions.", "Low"),
@@ -51,6 +63,33 @@ public static class RaidConditions
 
     public static double Exposure(DateTimeOffset startsAt, DateTimeOffset at) =>
         Math.Clamp((at - startsAt).TotalSeconds / DeadlineSeconds, 0, 1);
+
+    public static int DeadlineStageIndex(double elapsedSeconds)
+    {
+        var index = 0;
+        for (var candidate = 1; candidate < DeadlineStages.Count; candidate++)
+            if (elapsedSeconds >= DeadlineStages[candidate].StartsAtSeconds)
+                index = candidate;
+        return index;
+    }
+
+    // Words plus a bar quantized to 5% steps; never seconds, a timestamp or the exposure value.
+    public static DeadlineStageView DeadlineStage(DateTimeOffset startsAt, DateTimeOffset at)
+    {
+        var elapsed = Math.Clamp((at - startsAt).TotalSeconds, 0, DeadlineSeconds);
+        var index = DeadlineStageIndex(elapsed);
+        var bar = (int)Math.Floor(elapsed * 20 / DeadlineSeconds) * 5;
+        return new DeadlineStageView(index, DeadlineStages[index].Label, bar);
+    }
+
+    // The stage whose start instant is exactly `at`, or -1 when `at` is not a stage start.
+    public static int DeadlineStageStartingAt(DateTimeOffset startsAt, DateTimeOffset at)
+    {
+        for (var index = 1; index < DeadlineStages.Count; index++)
+            if (at == startsAt.AddSeconds(DeadlineStages[index].StartsAtSeconds))
+                return index;
+        return -1;
+    }
 
     public static double HazardOdds(string danger, double exposure) =>
         Profile(danger).HazardChance * (1 + Math.Clamp(exposure, 0, 1) * 0.5);

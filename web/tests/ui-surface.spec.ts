@@ -44,7 +44,9 @@ const manifest = JSON.parse(readFileSync(
   path.join(testsDirectory, 'ui-surface-manifest.json'), 'utf8',
 )) as Manifest
 const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-1')
+const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-2')
 mkdirSync(screenshotDirectory, { recursive: true })
+mkdirSync(aroundScreenshotDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -54,13 +56,99 @@ const tabLabels = {
   records: 'Records',
 } as const
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Loose = Record<string, any>
+
+const deadlineStages = [
+  { stage: 0, label: 'Sky clear', barPercent: 10 },
+  { stage: 1, label: 'Siren testing', barPercent: 60 },
+  { stage: 2, label: 'Warheads warming', barPercent: 75 },
+  { stage: 3, label: 'Inbound', barPercent: 90 },
+]
+
+const raidVariants = [
+  'raid-solo',
+  'raid-shared',
+  'raid-robot',
+  'raid-stage-1',
+  'raid-stage-2',
+  'raid-stage-3',
+] as const
+
+function applyRaidVariant(projection: FixtureProjection, state: string) {
+  const raid = projection.raid as Loose
+  const [owner, friend] = raid.players as Loose[]
+  const world = ['Entry Tunnel', 'Market', 'Salvage Yard', 'Service Depot', 'Extraction Platform']
+  raid.locations = world.map(name => ({ name, neighbors: [] }))
+  const dormantRobot = {
+    ...raid.robot, status: 'Dormant', health: 45, roundsResolved: 0, participantIds: [],
+  }
+
+  if (state === 'raid-solo') {
+    raid.players = [owner]
+    raid.opportunities = [{ ...raid.opportunities[0], participantIds: [owner.playerId] }]
+    raid.robot = dormantRobot
+    projection.now.sentence = 'I am checking the parts cage on my own.'
+  } else if (state === 'raid-shared') {
+    raid.players = [owner, friend]
+    raid.robot = dormantRobot
+  } else if (state === 'raid-robot') {
+    const crowd = {
+      ...friend,
+      playerId: 'fixture-long-callsign',
+      displayName: 'Ola "Existential Coupon Hoard" Ruiz',
+      activity: 'FightingRobot',
+    }
+    raid.players = [
+      { ...owner, activity: 'FightingRobot' },
+      { ...friend, activity: 'FightingRobot' },
+      crowd,
+    ]
+    raid.opportunities = [{
+      ...raid.opportunities[0],
+      title: 'Unreasonably Abandoned Parts Cage Annex',
+      participantIds: [],
+    }]
+    raid.robot = {
+      ...raid.robot,
+      status: 'Active',
+      health: 24,
+      roundsResolved: 1,
+      participantIds: [owner.playerId, friend.playerId, crowd.playerId],
+      attackName: 'Leg Bureaucracy Barrage',
+    }
+    raid.hazardWarnings = [
+      { location: 'Market', resolvesAt: '2026-12-11T18:30:00Z', rawDamage: 9 },
+    ]
+    projection.now.sentence = 'I am trading blows with Anxietick while Wet Socks keeps it busy.'
+    projection.now.encounter = {
+      robotName: 'Anxietick',
+      robotConditionPermille: 533,
+      raiderConditionPermille: 675,
+      shieldChargePermille: 440,
+    }
+  } else {
+    const stage = deadlineStages[Number(state.slice('raid-stage-'.length))]
+    raid.deadlineStage = stage
+    raid.players = [owner, friend]
+    raid.robot = dormantRobot
+    if (stage.stage >= 2) {
+      raid.hazardWarnings = [
+        { location: 'Service Depot', resolvesAt: '2026-12-11T18:30:00Z', rawDamage: 7 },
+      ]
+    }
+  }
+}
+
 function projectionFor(state: string): FixtureProjection {
-  const base = state === 'raid'
+  const base = state.startsWith('raid')
     ? fixture.states.raid
     : fixture.states.home
   const projection = structuredClone(base)
 
-  if (state === 'home-ko') {
+  if (state.startsWith('raid-')) {
+    applyRaidVariant(projection, state)
+  } else if (state === 'home-ko') {
     const summary = projection.lastReturnSummary!
     Object.assign(summary, {
       outcome: 'KnockedOut',
@@ -369,16 +457,17 @@ function collectVueFiles(directory: string): string[] {
 }
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(1)
+  expect(manifest.version).toBe(2)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(64)
+  expect(manifest.entries).toHaveLength(72)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
     ...Array.from({ length: 62 }, (_, index) => `A3-${String(index + 1).padStart(2, '0')}`),
     'D-1',
     'D-2',
+    ...Array.from({ length: 8 }, (_, index) => `F2-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -500,6 +589,16 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
   await expect(presence).not.toContainText('Passing Through')
   await expect(presence).not.toContainText('Resting by')
   await expect(presence.locator('.presence-list span')).toHaveCount(0)
+  const around = page.locator('[data-ui-surface="raider-around-me"]')
+  await expect(around).toContainText('Passing Through')
+  await expect(around).toContainText('On the way')
+  const places = around.locator('[data-ui-surface="around-places"]')
+  await expect(places.locator('.around-list li').filter({ hasText: 'Passing Through' }))
+    .toHaveCount(0)
+  await expect(places.locator('.around-note')).toContainText('Passing Through')
+  await expect(around.locator('[data-ui-surface="around-robot"]')).toContainText('Defeated')
+  await expect(around.locator('[data-ui-surface="around-deadline"]')).toContainText('Sky clear')
+  assertWordsOnly(await aroundText(page))
 
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
@@ -510,6 +609,120 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
   await expect(events).toContainText('Leg Bureaucracy Barrage')
   await expect(events).toContainText('No final retaliation')
   await expect(events).toContainText('selected; no retaliation')
+})
+
+function assertWordsOnly(text: string) {
+  expect(text).not.toMatch(
+    /\bHP\b|DESIGNER PICK|\bnuke\b|fixture-|nearby:|\bseconds?\b|\bminutes?\b|\d:\d\d|\bdamage\b|\bodds\b/iu,
+  )
+}
+
+async function aroundText(page: Page) {
+  const parts = await Promise.all([
+    page.locator('[data-ui-surface="raider-around-me"]').innerText(),
+    page.locator('[data-ui-surface="now-around-me"]').innerText(),
+  ])
+  return parts.join('\n')
+}
+
+test('Around me shows solo, shared, robot and deadline-stage raids in words only', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+
+  for (const state of raidVariants) {
+    await page.unrouteAll()
+    await openFixture(page, state)
+    await selectTab(page, 'raider')
+    await assertNoOverflow(page)
+    await assertManifestTab(page, 'raid', 'raider', width)
+
+    const card = page.locator('[data-ui-surface="raider-around-me"]')
+    const compact = page.locator('[data-ui-surface="now-around-me"]')
+    const roster = page.locator('[data-ui-surface="around-roster"]')
+    const places = page.locator('[data-ui-surface="around-places"]')
+    const finds = page.locator('[data-ui-surface="around-opportunities"]')
+    const robot = page.locator('[data-ui-surface="around-robot"]')
+    const hazards = page.locator('[data-ui-surface="around-hazards"]')
+    const deadline = page.locator('[data-ui-surface="around-deadline"]')
+    assertWordsOnly(await aroundText(page))
+    await expect(card).not.toContainText('Ghost From Last Raid')
+
+    if (state === 'raid-solo') {
+      await expect(roster.locator('li')).toHaveCount(1)
+      await expect(roster).toContainText('Refund')
+      await expect(roster).toContainText('(my Raider)')
+      await expect(places).toContainText('Service Depot')
+      await expect(places).toContainText('Empty')
+      await expect(finds).toContainText('Abandoned Parts Cage')
+      await expect(finds).toContainText('Being searched')
+      await expect(robot).toContainText('No robot in sight.')
+      await expect(compact).toContainText('Alone here')
+      await expect(compact).toContainText('No other Raiders deployed')
+    } else if (state === 'raid-shared') {
+      await expect(roster.locator('li')).toHaveCount(2)
+      await expect(roster.locator('li').first()).toContainText('Refund')
+      await expect(roster).toContainText('Wet Socks')
+      await expect(places).toContainText('Refund, Wet Socks')
+      await expect(finds).toContainText('Searching together: Refund, Wet Socks')
+      await expect(compact).toContainText('With me: Wet Socks')
+      await expect(compact).toContainText('1 other Raider deployed')
+    } else if (state === 'raid-robot') {
+      await expect(robot).toContainText('Anxietick')
+      await expect(robot).toContainText('Fighting at Service Depot')
+      await expect(robot).toContainText('Latest attack: Leg Bureaucracy Barrage')
+      await expect(robot).toContainText('Existential Coupon Hoard')
+      const bar = robot.getByRole('progressbar', { name: 'Anxietick Condition' })
+      await expect(bar).toHaveAttribute('aria-valuenow', '53')
+      await expect(robot).toContainText('Condition')
+      await expect(hazards).toContainText('Market looks hazardous soon.')
+      await expect(hazards).not.toContainText('9')
+      await expect(compact).toContainText('Market looks hazardous soon.')
+      await expect(page.locator('[data-ui-surface="now-current"]'))
+        .toContainText('Anxietick')
+    } else {
+      const index = Number(state.slice('raid-stage-'.length))
+      const stage = deadlineStages[index]
+      await expect(deadline).toHaveAttribute('data-stage', String(index))
+      await expect(deadline).toContainText(stage.label)
+      await expect(compact).toContainText(stage.label)
+      await expect(deadline.getByRole('progressbar'))
+        .toHaveAttribute('aria-valuenow', String(stage.barPercent))
+      await expect(compact.getByRole('progressbar'))
+        .toHaveAttribute('aria-valuenow', String(stage.barPercent))
+      if (index >= 2) {
+        await expect(hazards).toContainText('Service Depot looks hazardous soon.')
+        await expect(compact).toContainText('My spot looks hazardous soon.')
+      } else {
+        await expect(hazards).toContainText('No hazard warnings.')
+      }
+    }
+
+    await page.screenshot({
+      path: path.join(aroundScreenshotDirectory, `${state}-raider-${width}.png`),
+      fullPage: true,
+    })
+    await page.locator('[data-ui-surface="now-current"]').screenshot({
+      path: path.join(aroundScreenshotDirectory, `${state}-now-${width}.png`),
+    })
+  }
+})
+
+test('Around me leaves Home alone and keeps Hub presence as the only roster', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  await openFixture(page, 'home')
+  await selectTab(page, 'raider')
+  await expect(page.locator('[data-ui-surface="raider-around-me"]')).toHaveCount(0)
+  await expect(page.locator('[data-ui-surface="now-around-me"]')).toHaveCount(0)
+  await expect(page.locator('[data-ui-surface="raider-presence"]')).toContainText('In the hub')
+  await expect(page.locator('body')).not.toContainText('Ghost From Last Raid')
+  await expect(page.locator('body')).not.toContainText('Sky clear')
+  await page.screenshot({
+    path: path.join(aroundScreenshotDirectory, `home-after-raid-raider-${width}.png`),
+    fullPage: true,
+  })
 })
 
 test('Home variants keep KO, full Condition and quiet Hub truthful', async ({

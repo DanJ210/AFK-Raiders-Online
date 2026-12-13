@@ -2,7 +2,115 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-12
+Last updated: 2026-12-14
+
+### UI-FIX-2 / UI-FIX-2b - Shared world, deadline, parity drift and branch split (2026-12-13/14)
+
+- **Status:** **Phase-2b investigation and branch split complete locally;
+  stopped for `pr36-review` review/merge.** UI-FIX-2 is committed locally on
+  `UI-FIX-2`; `pr36-review` is a separate local branch/commit. No push, PR,
+  deploy, migration or restart occurred.
+- **Authority:** the user's UI-FIX-2 brief (restore UI-AUDIT-1 L-2/L-3/L-4;
+  deadline as a parody nuke; UX-2 §1.8 amendment designer-approved).
+  Stage thresholds, line content and layout are **experimental**. The nuke
+  name is a **designer pick**: no placeholder is shown to players.
+- **Bounded scope:** one responsive "Around me" card on the Raider tab (whole
+  raid roster, per-location occupancy list, opportunities, current robot with
+  attack name and condition bar, word-only hazard warnings; Home keeps the
+  Hub-resident roster and empty state) plus a compact version on the Now strip
+  during raids; deadline shown as four stage words plus a coarse bar with no
+  seconds or exposure; at most one Diary beat per stage crossing and a
+  deadline-landing line. Server additions are projection/presentation only
+  (`deadlineStage`, `robot.attackName`, `DeadlineStage` Diary events).
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`,
+  gameplay/RNG, ownership, settlement, scheduling (`NextActivityAt` is not
+  changed), Signal costs and Handler controls. Gameplay parity must stay
+  byte-identical to the same-machine baseline `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`
+  (55,767 bytes). UI-FIX-2b bisection proved that COMBAT-ATTACK-1A commit
+  `349a5c0` changed the parity report from FIX-1b's `7048D6B5…CB98` / 53,575
+  bytes to `52013413…EA74`; all 86 detailed JSON differences are only
+  `KnockOutCause` strings (`kinetic swipe` to selected attack names), with no
+  numeric/gameplay-result drift. The old documented hash is retained until the
+  designer approves updating it.
+- **Deadline investigation:** at `DeadlineAt` every Raider not Extracted or
+  Knocked out is Downed and knocked out in the same instant; the Backpack is
+  cleared and only the Hidden Pocket item survives. This matches "clears
+  everything still deployed"; no GAMEPLAY proposal is needed.
+- **Stop conditions:** any rules/hash/parity drift, hidden-field or private
+  recipient leak, new Handler control, or a need to change deadline behavior.
+  None occurred.
+- **Implemented:** server `deadlineStage` projection (four stages, 5% bar steps,
+  no seconds) and `robot.attackName`; `DeadlineStage` Diary beats (one per
+  stage crossing per deployed Raider, Inbound on the Fast lane) from the new
+  `deadline-beat-catalog.json` (8 own lines and 4 shared-exit lines per stage,
+  10 landing lines); a guard so an already-Downed Raider gets no authored
+  "still deployed" landing line. Web: new `SharedWorldCard.vue` (Raider tab,
+  full) plus a compact Around me on the Now strip, stage word plus bar with
+  `aria-valuetext`, words-only hazards. UX-2 §1.8a amendment added. UI surface
+  manifest is version 2 with 72 entries (F2-01..F2-08 new).
+- **Changed files:** server `Content/CatalogContent.cs`,
+  `Content/deadline-beat-catalog.json` (new), `Domain/DeadlineBeatCatalog.cs`
+  (new), `DiaryEventRouting.cs`, `DiaryPacingState.cs`, `PresentationViews.cs`,
+  `RaidConditions.cs`, `RaidCoordinator.cs`, `RaidSimulation.cs`; tests
+  `DeadlineStageTests.cs` (new), `DiaryVarietyTests.cs`,
+  `NarrationCompatibilityTests.cs`; web `SharedWorldCard.vue` (new),
+  `NowStrip.vue`, `RaiderTab.vue`, `App.vue`, `style.css`, `ux3.ts`,
+  `ux3.test.mjs`, `ui-surface.spec.ts`, `ui-surface-manifest.json`,
+  `fixtures/ui-surface-fixture.json`; docs `UI-FIX-2-report.md` (new),
+  `UX-2-information-design.md`, `README.md`, `START-HERE.md`, 26 PNGs in
+  `docs/screenshots/ui-fix-2/`. Residual PR36 review corrections are now only
+  on local `pr36-review`.
+- **Verification (2026-12-13/14):** gameplay parity byte-identical to the
+  same-machine baseline (`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
+  55,767 bytes; 8 seeds, 24 h). Narration fingerprints changed (the new
+  Diary beats shift `raid:{id}:{seq}` ids): Arm3Baseline
+  `5035D951…7B7`, Arm4A `0B00ABA5…1DF`, Arm4B `40BD6A66…17D`, Arm5
+  `BC491C46…5AD`, Arm4B+Arm5 `DCA55BD3…25D`; full values and old values are in
+  the report. The UI-FIX-2 normalizer only drops deadline presentation and
+  closes sequence gaps; the temporary `Interrupted` -> `Completed` mapping was
+  removed.
+  `DeadlineStageTests` 28 cases, Playwright UI guard 14/14 (390 and 1280 px),
+  `ux3` 16/16, production build, and the full `verify-change-set.mjs` run
+  (whitespace, full server suite, UI guard, build) all passed. Final
+  `afk-invariant-reviewer`: Proceed with changes; fixes applied and recorded in
+  the report. Screenshots: solo, 2-Raider shared, robot mid-HP, each deadline
+  stage, home after raid. The split verifiers passed on both local branches.
+- **Limitations and open designer decisions:** nuke name is still
+  `[DESIGNER PICK]` and never rendered; bar granularity (about 66 s); the
+  authored landing line bypasses the default-off `DeadlineExpired` aside pool;
+  GAMEPLAY proposal (not implemented): preserve the original `CauseOfDefeat` and
+  skip `DeadlineExpired` for already-Downed Raiders; "Extraction Platform" vs
+  "lift" wording; `aria-valuenow` vs `aria-valuetext`. Existing, out of scope:
+  `hazardWarnings[].resolvesAt` and `robotAttackRawDamage` are not in
+  `ProductionHiddenJsonFields`. No Playwright spec covers the owner
+  KO/Extracted Around me state, and Pacing may drop Normal-tier stage beats.
+- **Next action:** designer opens/reviews/merges `pr36-review` first. After the
+  merge is confirmed, rebase `UI-FIX-2` onto `main`, verify its diff is UI-only,
+  re-run the EightHour comparison honestly, then apply the 2b rulings (The
+  Courtesy Flash, keep 5%, retire dead aside content, approved already-Downed
+  GAMEPLAY behavior, approved wording/accessibility choices). Later UI-FIX
+  slices remain separate.
+
+### PR36-REVIEW - Interrupted thread status and visible activity restart fixes (2026-12-13)
+
+- **Status:** Core PR #36 is merged as `edc639a`. The residual review follow-up
+  is locally committed on `pr36-review` as `4583d18` and stopped for review.
+- **Bounded scope:** mark exit-interrupted activity threads `"Interrupted"` only;
+  retain the newest 200 committed `Activity`/`SharedEvent`/`Outcome` receipts
+  in durable Handler state instead of the newest 200 raw raid events.
+- **Prerequisites:** `main` at `edc639a`; UI-FIX-2 remains on its separate branch.
+- **Frozen behavior:** rules version, gameplay/RNG, ownership, settlement,
+  robot damage, trader economy, Signal costs and Handler controls remain
+  unchanged.
+- **Stop conditions:** stop before rules/hash/version changes, private
+  recipient/item leaks, migration, replay, settlement changes or commit/push.
+- **Verification (2026-12-13):** focused regressions passed 15/15 (including
+  the 12 EightHour cases, narration fingerprints, interrupted status and
+  durable receipt retention); the full `verify-change-set.mjs` passed server
+  tests and UI surface guard. Cautious seed 202 now has the honest
+  `F534814C…2CCD` hash because its completed thread is `Interrupted`.
+- **Next action:** designer opens/reviews/merges the `pr36-review` branch before
+  `UI-FIX-2` is rebased.
 
 ### PR35-REVIEW - Production projection and durable event review fixes (2026-12-12)
 
@@ -1253,8 +1361,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **PR35-REVIEW verified and resolved (2026-12-12).** The seven Production privacy, thread, Activity receipt durability/correlation, hazard-copy and authored-aside review comments are remediated, and all nine PR #35 threads are resolved on GitHub. Focused server 89/89 including all 12 frozen hashes; web 97 passed/9 expected skips; UI guard 10/10; final 12-file verifier PASS for whitespace, full server, UI and build. COMBAT-ATTACK-1A remains unchanged. Final `afk-invariant-reviewer` **PASS**. |
-| Active implementation | **None — PR35-REVIEW is locally verified and all review threads are resolved (2026-12-12).** The branch has uncommitted fixes; commit/push remains separate. No commit, push, deployment, migration, rules/version, gameplay, economy, settlement or Handler-control change is authorized. |
+| Last verified step | **UI-FIX-2b phase 1 — parity drift and branch split verified locally (2026-12-13), stopped before `pr36-review` merge.** `349a5c0` is the first parity-hash drift commit: 86 detailed differences are all `KnockOutCause` text, with gameplay values unchanged (`7048…CB98`/53,575 B → `520134…EA74`/55,767 B). `pr36-review` `4583d18` and `UI-FIX-2` `aa66c2e` have separate clean diffs; each full verifier passed. The UI branch has no PR36 status/filter hunks or Interrupted normalizer. `pr36-review` owns the honest Cautious/202 hash update `F534814C…2CCD`. See [UI-FIX-2-report.md](UI-FIX-2-report.md). Earlier UI-FIX-2: Playwright 14/14, full server/UI/build verification, final reviewer Proceed with changes. |
+| Active implementation | **UI-FIX-2b paused for external merge.** Local `pr36-review` is ready for the designer to open/review/merge first. No ruling change has yet been applied. After merge confirmation, rebase `UI-FIX-2` onto `main`, confirm the UI-only diff, then apply The Courtesy Flash, keep 5% bars, merge/delete asides, implement the approved already-Downed deadline behavior, and finish/report verification. No push, PR creation, deployment, migration or restart is authorized in the current step. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1274,9 +1382,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Separately authorize commit/push of the verified PR35-REVIEW changes to PR #35; the review threads are already resolved. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Designer opens/reviews/merges `pr36-review` (`4583d18`). After confirmation, rebase `UI-FIX-2` onto `main`, confirm it contains only UI-FIX-2 changes, then continue UI-FIX-2b rulings and verification. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Stop at the commit/push handoff. PR #35 comments are resolved and local verification passed. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. Authenticated UI-FIX-1 live checks and FIX-1b deployment remain separate. |
+| Next action | Stop for `pr36-review` review/merge. Both local branches are clean and verified; no UI-FIX-2b ruling has been applied yet. After the user confirms the merge, rebase UI-FIX-2 on `main` and resume. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

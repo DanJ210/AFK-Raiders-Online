@@ -17,16 +17,16 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
         foreach (var (arm, fingerprint) in fingerprints)
             output.WriteLine($"{arm} ({BalanceExperimentRules.RulesVersion(arm)}): {fingerprint}");
 
-        // Narration fingerprints change only with designer-approved text slices (latest: COMBAT-ATTACK-1A).
-        Assert.Equal("4FE38B3203DFC376FAF16E9D9B1375EF15FFAC8CB2F2C2A183B921F30B9CAA12",
+        // Narration fingerprints change only with designer-approved text slices (latest: UI-FIX-2 adds the DeadlineStage beats and the authored deadline landing line; previous values are in docs/UI-FIX-2-report.md).
+        Assert.Equal("5035D95189C7B00B655C83FBB17997310BC2D6FFAD61E7B89B2DBB4B4E8287B7",
             fingerprints[BalanceExperimentArm.Arm3Baseline]);
-        Assert.Equal("7BFC42FC431AEA68BFDE100787C0B0B206752BC9921C96D2A96F9A12ECCE984C",
+        Assert.Equal("0B00ABA51434999BF478CC3F4A7CD38C2AF918BE728DAECE722DA2B090FC01DF",
             fingerprints[BalanceExperimentArm.Arm4A]);
-        Assert.Equal("E1B31099DC7D9A86C63EEA35F12A9918699B79D7D4D638E892E96A8F50139BD2",
+        Assert.Equal("40BD6A6686874B00FE5201351396B07DC58991DE1A83C84EA46F71D5540D317D",
             fingerprints[BalanceExperimentArm.Arm4B]);
-        Assert.Equal("3B98F86E86F2EEF172B2DFE3A5DF3065BA0404F6C1C0FA5C8A159E5444B001BF",
+        Assert.Equal("BC491C46633792A995997CA384EC7A5568DAF02EEB7AEDCDBD1511A0ED1A35AD",
             fingerprints[BalanceExperimentArm.Arm5]);
-        Assert.Equal("33C2C06842BC7EC3562B1E11624AD077AF024A2BFB26D62CEBB8322E3B793543",
+        Assert.Equal("DCA55BD3A949FC50D967CA8256BE6F8B9F43167A5B4FD500CBAFC3151D33E25D",
             fingerprints[BalanceExperimentArm.Arm4BPlusArm5Measurement]);
         Assert.Equal(5, fingerprints.Values.Distinct(StringComparer.Ordinal).Count());
 
@@ -101,6 +101,8 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
             ZoneId = null,
             ZoneName = null,
             ExactLocation = null,
+            DeadlineStage = null,
+            Robot = projection.Robot with { AttackName = null },
             Opportunities = projection.Opportunities
                 .Select(opportunity => opportunity with { RecipientResults = null })
                 .ToArray(),

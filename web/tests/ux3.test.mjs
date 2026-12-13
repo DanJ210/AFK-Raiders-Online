@@ -4,12 +4,16 @@ import test from 'node:test'
 import {
   arePlayersCoPresent,
   callsign,
+  deadlineCaption,
   diaryMark,
   diaryDisplayFor,
   displayLocation,
   formatElapsedSince,
   formatRelativeWait,
   hasForbiddenPlayerText,
+  plainActivity,
+  plainOpportunityStatus,
+  projectAroundMe,
   projectCondition,
   projectPresence,
 } from '../src/ux3.ts'
@@ -227,6 +231,166 @@ test('presence switches from hub residents at Home to committed co-presence in a
     hubResidents: [],
   }), [])
   assert.match(app, /projectPresence\(/)
+})
+
+test('Around me lists the whole raid by callsign, owner first, without ids or raw states', () => {
+  const players = [
+    { playerId: 'nearby:1', displayName: 'Dev "Wet Socks" Kowalski', location: 'Service Depot', activity: 'Searching' },
+    { playerId: 'me', displayName: 'Mira "Refund" Malone', location: 'Service Depot', activity: 'Searching' },
+    { playerId: 'nearby:2', displayName: 'Mara "Passing Through" Bell', location: 'Service Depot', activity: 'Traveling' },
+    { playerId: 'nearby:3', displayName: 'Ola "Gone" Ruiz', location: 'Market', activity: 'Extracted' },
+    { playerId: 'nearby:4', displayName: 'Pim "Pod" Hart', location: 'Entry Tunnel', activity: 'Preparing' },
+    { playerId: 'nearby:5', displayName: 'Kit "Market Crowd" Moss', location: 'Market', activity: 'FightingRobot' },
+  ]
+  const view = projectAroundMe({
+    ownerPlayerId: 'me',
+    players,
+    locations: [{ name: 'Entry Tunnel' }, { name: 'Service Depot' }, { name: 'Market' }],
+    opportunities: [
+      { title: 'Picked Over Locker', location: 'Market', status: 'Resolved', participantIds: ['nearby:3'] },
+      { title: 'Abandoned Parts Cage', location: 'Service Depot', status: 'Searching', participantIds: ['me', 'nearby:1', 'nearby:1'] },
+      { title: 'Quiet Crate', location: 'Market', status: 'Unsearched', participantIds: [] },
+    ],
+    robot: {
+      name: 'Anxietick', location: 'Market', status: 'Active', health: 20, maxHealth: 40,
+      participantIds: ['nearby:5', 'unknown-id'], attackName: 'Leg Bureaucracy Barrage',
+    },
+    hazardWarnings: [{ location: 'Service Depot', resolvesAt: '2026-12-11T18:30:00Z' }],
+    deadlineStage: { stage: 2, label: 'Warheads warming', barPercent: 70 },
+  })
+
+  assert.deepEqual(view.raiders.map(raider => raider.callsign),
+    ['Refund', 'Wet Socks', 'Passing Through', 'Gone', 'Pod', 'Market Crowd'])
+  assert.equal(view.raiders[0].isMe, true)
+  assert.deepEqual(view.raiders.map(raider => raider.where),
+    ['Service Depot', 'Service Depot', 'On the way', 'Out of the raid', 'In the pod', 'Market'])
+  assert.equal(view.raiders[2].doing, null)
+  assert.equal(view.raiders[5].doing, 'Fighting a robot')
+  assert.deepEqual(view.places, [
+    { location: 'Entry Tunnel', callsigns: [] },
+    { location: 'Service Depot', callsigns: ['Wet Socks', 'Refund'] },
+    { location: 'Market', callsigns: ['Market Crowd'] },
+  ])
+  assert.deepEqual(view.onTheWay, ['Passing Through'])
+
+  assert.deepEqual(view.opportunities.map(opportunity => [opportunity.title, opportunity.status]), [
+    ['Abandoned Parts Cage', 'Being searched'],
+    ['Quiet Crate', 'Untouched'],
+    ['Picked Over Locker', 'Picked clean'],
+  ])
+  assert.deepEqual(view.opportunities[0].participants, ['Refund', 'Wet Socks'])
+  assert.equal(view.opportunities[1].participantsText, 'Nobody is on it')
+  assert.equal(view.opportunities[2].participantsText, 'Took part: Gone')
+
+  assert.equal(view.robot.state, 'Fighting')
+  assert.equal(view.robot.attackName, 'Leg Bureaucracy Barrage')
+  assert.equal(view.robot.conditionPercent, 50)
+  assert.deepEqual(view.robot.participants, ['Market Crowd'])
+  assert.deepEqual(view.hazards, ['Service Depot looks hazardous soon.'])
+  assert.deepEqual(view.deadline, {
+    stage: 2, label: 'Warheads warming', barPercent: 70, caption: deadlineCaption(2),
+  })
+
+  assert.deepEqual(view.compact.withMe, ['Wet Socks'])
+  assert.equal(view.compact.together, 'With me: Wet Socks')
+  assert.equal(view.compact.othersDeployed, 4)
+  assert.equal(view.compact.hazard, 'My spot looks hazardous soon.')
+
+  const text = JSON.stringify(view)
+  assert.doesNotMatch(text, /nearby:\d|unknown-id|\bme\b"|resolvesAt|rawDamage|18:30/)
+  assert.equal(hasForbiddenPlayerText(text.replaceAll('"', ' ')), false)
+})
+
+test('Around me never shows a Raider in transit at their origin or a stale robot', () => {
+  const players = [
+    { playerId: 'me', displayName: 'Mira "Refund" Malone', location: 'Entry Tunnel', activity: 'Traveling' },
+    { playerId: 'other', displayName: 'Kip "Alone" Vale', location: 'Entry Tunnel', activity: 'Searching' },
+  ]
+  const view = projectAroundMe({
+    ownerPlayerId: 'me',
+    players,
+    locations: [{ name: 'Entry Tunnel' }, { name: 'Market' }],
+    robot: { name: 'Anxietick', location: 'Market', status: 'Dormant', health: 40, maxHealth: 40, participantIds: [] },
+  })
+  assert.deepEqual(view.places, [
+    { location: 'Entry Tunnel', callsigns: ['Alone'] },
+    { location: 'Market', callsigns: [] },
+  ])
+  assert.deepEqual(view.onTheWay, ['Refund'])
+  assert.equal(view.compact.together, 'On the way')
+  assert.equal(view.robot, null)
+  assert.equal(view.hazards.length, 0)
+  assert.equal(view.compact.hazard, null)
+  assert.equal(view.deadline, null)
+
+  for (const [status, state] of [['Defeated', 'Defeated'], ['Escaped', 'Escaped']]) {
+    const finished = projectAroundMe({
+      ownerPlayerId: 'me',
+      players,
+      locations: [],
+      robot: {
+        name: 'Anxietick', location: 'Market', status, health: 0, maxHealth: 40,
+        participantIds: ['other'], attackName: 'Leg Bureaucracy Barrage',
+      },
+    })
+    assert.equal(finished.robot.state, state)
+    assert.equal(finished.robot.attackName, null)
+    assert.deepEqual(finished.robot.participants, [])
+  }
+
+  const alone = projectAroundMe({
+    ownerPlayerId: 'other',
+    players: [players[1]],
+    locations: [{ name: 'Entry Tunnel' }],
+  })
+  assert.equal(alone.compact.together, 'Alone here')
+  assert.equal(alone.compact.othersDeployed, 0)
+})
+
+test('deadline stage copy is words only and keeps the nuke name and real-game terms out', () => {
+  const stages = [
+    [0, 'Sky clear'], [1, 'Siren testing'], [2, 'Warheads warming'], [3, 'Inbound'],
+  ]
+  for (const [stage, label] of stages) {
+    const view = projectAroundMe({
+      players: [],
+      deadlineStage: { stage, label, barPercent: stage * 25 },
+    })
+    const copy = `${view.deadline.label} ${view.deadline.caption}`
+    assert.equal(hasForbiddenPlayerText(copy), false, copy)
+    assert.doesNotMatch(copy, /\d|DESIGNER PICK|\bnuke\b|\bARC\b|\blift\b|\bseconds?\b|\bminutes?\b/i, copy)
+    assert.match(view.deadline.caption, /^A\.R\.C\./)
+  }
+  assert.equal(deadlineCaption(-4), deadlineCaption(0))
+  assert.equal(deadlineCaption(99), deadlineCaption(3))
+  assert.equal(projectAroundMe({
+    players: [], deadlineStage: { stage: 1, label: 'Siren testing', barPercent: 133 },
+  }).deadline.barPercent, 100)
+
+  for (const activity of [
+    'Preparing', 'Ready', 'Traveling', 'Surveying', 'Checking', 'Rummaging', 'Searching',
+    'Scavenging', 'Salvaging', 'Recovering', 'Dismantling', 'FightingRobot', 'Packing',
+    'WaitingForVehicle', 'WaitingToDepart', 'CallingExtraction', 'WaitingForExitDecision',
+    'Extracting', 'Extracted', 'Downed', 'KnockedOut', 'SomethingNew',
+  ]) {
+    const words = plainActivity(activity)
+    assert.equal(hasForbiddenPlayerText(words), false, words)
+    assert.doesNotMatch(words, /[A-Z][a-z]+[A-Z]/, `${activity} leaks a raw state: ${words}`)
+  }
+  for (const status of ['Unsearched', 'Searching', 'Resolved']) {
+    assert.doesNotMatch(plainOpportunityStatus(status), /Unsearched|Resolved/)
+  }
+})
+
+test('Around me surfaces are wired to a live raid and never to Home or a countdown', () => {
+  assert.match(app, /raid\.status === 'Completed'/)
+  assert.match(app, /handlerProjection\.value\?\.isHome \?\? true/)
+  assert.match(app, /:around="aroundMe"/)
+  assert.match(nowStrip, /data-ui-surface="now-around-me"/)
+  const card = readFileSync(new URL('../src/components/SharedWorldCard.vue', import.meta.url), 'utf8')
+  assert.match(card, /data-ui-surface="raider-around-me"/)
+  assert.match(card, /<span>Condition<\/span>/)
+  assert.doesNotMatch(card, /resolvesAt|rawDamage|deadlineAt|formatRelativeWait|clientNow|\bHP\b/)
 })
 
 test('public shared displays already use callsigns without exposing full names', () => {
