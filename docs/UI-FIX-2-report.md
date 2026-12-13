@@ -3,7 +3,9 @@
 Date: 2026-12-14
 Rules version: `desperanza-bal-4-arm3-econ3b-v1` (unchanged in `RaidSimulation.RulesVersion`, `web/src/App.vue` and the README)
 Branch: `agents/game-systems-alignment-review` (PR #35 branch)
-Status: implementation locally verified; uncommitted; stopped for designer review.
+Status: UI-FIX-2 implementation locally verified and committed on
+`UI-FIX-2`; 2b phase 1 (parity drift and branch split) is complete and stopped
+for `pr36-review` merge confirmation.
 
 ## Scope and authority
 
@@ -16,10 +18,50 @@ are **experimental presentation**, not rules.
 
 No gameplay rule, RNG draw, timing, ownership, settlement formula, economy
 decision, Signal cost or Handler control changed, and no Handler economy control
-was added. Nothing was committed, pushed, deployed or restarted.
+was added. The original implementation and the 2b split now have local
+commits on their own branches. Nothing was pushed, merged, deployed or
+restarted by this stop.
 
-The working tree also holds the earlier, unrelated, uncommitted PR36-REVIEW and
-PR35-REVIEW changes (see [Combined change set](#combined-change-set)).
+The residual PR36-REVIEW corrections were moved to local branch `pr36-review`;
+the UI branch's net diff against `main` no longer contains them.
+
+## UI-FIX-2b phase 1 - parity drift and branch split
+
+The read-only bisection ran from FIX-1b merge `bbbd0e7` to the then-current
+`main` in two detached worktrees. The first bad commit is
+`349a5c0a08b747c955b1a7e249d238b262ee63a3`
+(`Implement fixed-equivalent robot attacks`).
+
+The exact 8-seed/24-hour/four-policy report changed from the parent's
+53,575-byte `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98`
+to the child's 55,767-byte
+`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`. The
+detailed JSON comparison found **86 changed leaves, all and only
+`KnockOutCause` strings**: the generic `<robot> kinetic swipe` labels became the
+selected fixed-equivalent attack names. No count, damage, health, round, KO,
+reward, ownership, extraction, settlement, coin or timing value changed.
+
+COMBAT-ATTACK-1A's report disclosed that owner-private KO causes would use the
+selected attack name and that eight-hour gameplay hashes remained unchanged. It
+did not disclose that the S6-1 parity-report hash changed or that the generic
+KO-cause bucket split into attack-name buckets. The documented hash remains
+unchanged pending the designer's approval; this report records the drift
+without "fixing" it.
+
+Branches at the stop:
+
+| Branch | Base | Local commit | Diff from base |
+|---|---|---|---|
+| `pr36-review` | `main` `edc639a` | `4583d18` | 6 files, 34 insertions, 9 deletions; interrupted thread status, visible retained receipts, focused regressions and honest fingerprint/baseline updates |
+| `UI-FIX-2` | `main` after split cleanup | `aa66c2e` plus the earlier UI-FIX-2 commit | UI-FIX-2 only; the PR36 status/filter hunks and temporary `Interrupted` -> `Completed` normalizer are absent |
+
+Both branch verifiers passed after the split. The UI-only narration
+fingerprints are recorded below. The `pr36-review` branch's full server/UI
+verification also passed; Cautious seed 202 moved from its old EightHour hash
+to `F534814C5116F99F164E63FBFBC68750F866FA8F0E05447BD18BA133093C2CCD`
+because the projected thread is now truthfully `Interrupted`, not `Completed`.
+That is a presentation/hash update owned by `pr36-review`, not a gameplay
+change.
 
 ## Investigation: what happens to a Raider still deployed at `deadlineAt`?
 
@@ -233,7 +275,7 @@ Same machine, `AFK_S61_SEEDS=8`, `AFK_S61_HOURS=24`, `WriteS61ParityReportWhenRe
 
 | | Bytes | SHA-256 |
 |---|---:|---|
-| Before (HEAD export and HEAD + PR36 working tree) | 55,767 | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
+| Before UI-FIX-2 (then-HEAD plus the PR36 review tree) | 55,767 | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
 | After | 55,767 | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
 
 `PARITY_BYTE_IDENTICAL=True`. The `7048D6B5…CB98` / 53,575-byte value recorded by
@@ -250,11 +292,11 @@ events and the authored landing line add journal events and shift later
 
 | Arm | Old | New |
 |---|---|---|
-| Arm3Baseline | `4FE38B3203DFC376FAF16E9D9B1375EF15FFAC8CB2F2C2A183B921F30B9CAA12` | `72E02D736F4F16E65BBD8FE1846E292B57896B381556DFCC1F96B4B34909CDDE` |
-| Arm4A | `7BFC42FC431AEA68BFDE100787C0B0B206752BC9921C96D2A96F9A12ECCE984C` | `0588E9EA369000AF68027627C9F69866DAD6031660EAEADA7228FA58CCC494F8` |
-| Arm4B | `E1B31099DC7D9A86C63EEA35F12A9918699B79D7D4D638E892E96A8F50139BD2` | `84DA514B9E36398E29999A7B7A52FA28C5946B82E583C790277A5FDB4E7D674D` |
-| Arm5 | `3B98F86E86F2EEF172B2DFE3A5DF3065BA0404F6C1C0FA5C8A159E5444B001BF` | `4CCE74B5E33CDF680152382F2404F0C10459CED188C9A36B7CA6ED8CF294E321` |
-| Arm4BPlusArm5Measurement | `33C2C06842BC7EC3562B1E11624AD077AF024A2BFB26D62CEBB8322E3B793543` | `7F72FD4002AFCEBBC52546FE63773A88CF9C51A85A1B3C3967F0A1D195DF0235` |
+| Arm3Baseline | `4FE38B3203DFC376FAF16E9D9B1375EF15FFAC8CB2F2C2A183B921F30B9CAA12` | `5035D95189C7B00B655C83FBB17997310BC2D6FFAD61E7B89B2DBB4B4E8287B7` |
+| Arm4A | `7BFC42FC431AEA68BFDE100787C0B0B206752BC9921C96D2A96F9A12ECCE984C` | `0B00ABA51434999BF478CC3F4A7CD38C2AF918BE728DAECE722DA2B090FC01DF` |
+| Arm4B | `E1B31099DC7D9A86C63EEA35F12A9918699B79D7D4D638E892E96A8F50139BD2` | `40BD6A6686874B00FE5201351396B07DC58991DE1A83C84EA46F71D5540D317D` |
+| Arm5 | `3B98F86E86F2EEF172B2DFE3A5DF3065BA0404F6C1C0FA5C8A159E5444B001BF` | `BC491C46633792A995997CA384EC7A5568DAF02EEB7AEDCDBD1511A0ED1A35AD` |
+| Arm4BPlusArm5Measurement | `33C2C06842BC7EC3562B1E11624AD077AF024A2BFB26D62CEBB8322E3B793543` | `DCA55BD3A949FC50D967CA8256BE6F8B9F43167A5B4FD500CBAFC3151D33E25D` |
 
 ### Frozen EightHour gameplay hashes and the normalization
 
@@ -267,19 +309,10 @@ events, so the new beats would otherwise shift sequence numbers and source ids.
 1. drops `DeadlineStage` journal events and their raid-event twins;
 2. closes the resulting sequence/`SourceEventId` gaps;
 3. removes the new presentation-only keys (`DeadlineStage`, `AttackName`);
-4. maps a thread status `Interrupted` back to `Completed`.
 
-Proof (Cautious, seed 202, the baseline `28BEBA7C…4638`): a HEAD export and the
-working tree were each dumped with a temporary test (deleted afterwards). A
-structural diff showed only 19 added `DeadlineStage` events with their
-sequence/source-id shifts, the new `Raid.DeadlineStage` field, and
-`RecentThreads[].Status` `Completed` -> `Interrupted`. After steps 1-4 the dumps
-were exactly equal. The real run over all 12 combinations confirms the rest.
-
-The `Interrupted` mapping is **not caused by UI-FIX-2**. It comes from the
-unrelated uncommitted PR36-REVIEW change `CompleteThread(..., "Interrupted")`
-that is in the same working tree. It should be removed from the normalizer once
-PR36-REVIEW is committed and its own hashes are reviewed.
+The UI-FIX-2 branch no longer maps `Interrupted` to `Completed`. That temporary
+mapping was needed only while the PR36 change was mixed into the same tree.
+PR36 owns its honest fingerprint/hash update on `pr36-review`.
 
 `OrderedCommittedStreamReplaysExactlyIncludingSharedEvents` (seeds 101/202) now
 asserts `Text == FactsText + "\nRaider: " + line` for the authored stage and
@@ -322,14 +355,12 @@ because authored lines are stateless and do not advance narration memory.
 The post-review fixes were verified by the tests above, not by a second
 reviewer pass.
 
-## Combined change set
+## Branch split
 
-The working tree contains UI-FIX-2 plus unrelated uncommitted PR36-REVIEW and
-PR35-REVIEW changes (`RaidCoordinator.cs` `PlayerSafeThreadSummary`/retained
-events, `RaidSimulation.cs` `CompleteThread` status parameter,
-`DiaryPacingTests.cs`, `G6RiskRewardTests.cs`). The verifier and full server run
-above cover the combined set. Nothing was committed, so the two slices can still
-be split by file hunks.
+The residual PR36-REVIEW source and test hunks are no longer part of the
+UI-FIX-2 net diff. `pr36-review` contains those corrections and the associated
+honest baseline updates; `UI-FIX-2` contains the Around me/deadline work only.
+Neither branch has been pushed during this stop.
 
 ## Open designer decisions and limitations
 
@@ -357,5 +388,7 @@ be split by file hunks.
 
 ## Next action
 
-Designer review of the screenshots, the nuke name and the open decisions above.
-No commit, push, deployment or restart is authorized by this slice.
+Stop for review of local branch `pr36-review`. Open and merge that branch
+first. After the merge is confirmed, rebase `UI-FIX-2` onto `main` and resume
+the remaining 2b rulings. No push, merge, deployment or restart has been
+performed by this task.
