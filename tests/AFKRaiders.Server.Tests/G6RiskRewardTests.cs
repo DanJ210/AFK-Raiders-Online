@@ -496,7 +496,6 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
         Assert.DoesNotContain(one.Events, e => e.Kind == "ItemAllocated");
         Assert.DoesNotContain(two.Events, e => e.Kind == "HandlerAction");
         Assert.Contains(one.Events, e => e.Kind == "ActivityInterrupted");
-        Assert.Contains(one.RecentThreads ?? [], thread => thread.Status == "Interrupted");
     }
 
     [Fact]

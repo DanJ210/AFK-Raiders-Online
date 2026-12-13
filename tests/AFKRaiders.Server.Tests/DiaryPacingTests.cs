@@ -886,12 +886,6 @@ public sealed class DiaryPacingTests
         var before = coordinator.GetCommittedRaidEvents(first.AccessToken)
             .OrderBy(receipt => receipt.Event.At)
             .ThenBy(receipt => receipt.Event.Sequence)
-            .Where(receipt =>
-                DiaryEventRouting.Presentation(
-                    receipt.Event.Kind,
-                    receipt.Event.Channel,
-                    receipt.Event.ParticipantIds.Count).EventClass is
-                    "Activity" or "SharedEvent" or "Outcome")
             .TakeLast(200)
             .Select(receipt => new
             {

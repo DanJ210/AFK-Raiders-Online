@@ -1626,11 +1626,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             raider.Route.Enqueue(node);
         if (raider.Activity == "Traveling") return;
         if (BuildActiveThread(raider, at) is { } thread)
-            CompleteThread(
-                raider,
-                thread.ThreadId,
-                NarrationContent.Default.Format("simulation.interrupted-by-extraction-decision-no"),
-                "Interrupted");
+            CompleteThread(raider, thread.ThreadId, NarrationContent.Default.Format("simulation.interrupted-by-extraction-decision-no"));
         Emit(at, "ActivityInterrupted", [raider.PlayerId],
             NarrationContent.Default.Format("simulation.interrupted-for-extraction-shared-deadlines", raider.Activity),
             location: raider.Location, activity: raider.Activity);
@@ -1944,11 +1940,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         return null;
     }
 
-    private void CompleteThread(
-        SimRaider raider,
-        string threadId,
-        string outcomeSummary,
-        string status = "Completed")
+    private void CompleteThread(SimRaider raider, string threadId, string outcomeSummary)
     {
         var existing = raider.CompletedThreads.FirstOrDefault(t => t.ThreadId == threadId);
         if (existing is not null) return;
@@ -1980,7 +1972,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             _ => threadId
         };
         raider.CompletedThreads.Add(new ActivityThreadView(threadId, kind, title, raider.Location,
-            status, raider.ActivityStartedAt, raider.ActivityEndsAt, 0, outcomeSummary, threadLogs));
+            "Completed", raider.ActivityStartedAt, raider.ActivityEndsAt, 0, outcomeSummary, threadLogs));
     }
 
     private int Factor(string slot, string factor) =>

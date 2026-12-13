@@ -277,7 +277,6 @@ public sealed class DiaryVarietyTests
         if (normalizeLaterPresentation)
         {
             NormalizeDeadlineStageBeats(node);
-            NormalizeInterruptedThreadStatus(node);
         }
         // Only free starter IDs are GUID-derived; retain their reference relationships.
         var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -346,23 +345,6 @@ public sealed class DiaryVarietyTests
         entry["Kind"]?.GetValue<string>() == "DeadlineStage";
 
     private static readonly Regex RaidEventId = new(@"^(raid:.+):(\d+)$", RegexOptions.Compiled);
-
-    // PR36-REVIEW labels exit-interrupted threads "Interrupted"; the pre-slice baseline recorded "Completed".
-    private static void NormalizeInterruptedThreadStatus(JsonNode node)
-    {
-        if (node is JsonObject obj)
-        {
-            if (obj.ContainsKey("ThreadId") && obj["Status"]?.GetValue<string>() == "Interrupted")
-                obj["Status"] = "Completed";
-            foreach (var child in obj.ToArray())
-                if (child.Value is not null)
-                    NormalizeInterruptedThreadStatus(child.Value);
-        }
-        else if (node is JsonArray array)
-            foreach (var child in array.ToArray())
-                if (child is not null)
-                    NormalizeInterruptedThreadStatus(child);
-    }
 
     private static void NormalizeEconomy3SignalMetadata(JsonNode node)
     {
