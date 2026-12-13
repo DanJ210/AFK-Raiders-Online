@@ -1,8 +1,8 @@
 # UI-FIX-1 - Home truth, mobile Diary bullets and UI parity guard
 
-Date: 2026-12-11  
-Rules version: `desperanza-bal-4-arm3-econ3b-v1`  
-Base: `origin/main` at `bbbd0e7dfc15491039164083355a75f9b1b3896e`  
+Date: 2026-12-11
+Rules version: `desperanza-bal-4-arm3-econ3b-v1`
+Base: `origin/main` at `bbbd0e7dfc15491039164083355a75f9b1b3896e`
 Status: implementation locally verified; uncommitted. Authenticated Production
 checks were blocked by the operator session being signed out.
 

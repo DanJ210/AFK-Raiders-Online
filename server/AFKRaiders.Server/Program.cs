@@ -57,6 +57,11 @@ builder.Services.AddSingleton(TimeProvider.System);
 var connectionStringName = builder.Configuration["Persistence:ConnectionStringName"] ?? "AfkRaidersSql";
 var persistenceConnectionString = builder.Configuration.GetConnectionString(connectionStringName);
 var sqlPersistenceEnabled = !string.IsNullOrWhiteSpace(persistenceConnectionString);
+if (gameplayRuntime.RequiresDurablePersistence && !sqlPersistenceEnabled)
+{
+    throw new InvalidOperationException(
+        $"Gameplay mode {gameplayRuntime.Mode} requires a durable ConnectionStrings:{connectionStringName} configuration outside Development and LiveTesting.");
+}
 if (sqlPersistenceEnabled)
 {
     builder.Services.AddDbContextFactory<AfkDbContext>(options =>
@@ -108,6 +113,7 @@ builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
+_ = RobotAttackCatalog.Default;
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
@@ -269,31 +275,53 @@ identity.Map(app);
 
 if (gameplayRuntime.IsGameplayEnabled)
 {
-    app.MapGet("/api/dev/status", (INarrativeGenerator generator) => Results.Ok(new
+    app.MapGet("/api/gameplay/status", (INarrativeGenerator generator) =>
     {
-        rulesVersion = RaidSimulation.RulesVersion,
-        narrationVersion = AFKRaiders.Server.Content.NarrationContent.Default.ContentVersion,
-        ai = new
+        var ai = gameplayRuntime.IncludeTechnicalDiagnostics
+            ? new
+            {
+                generator = generator.Name,
+                available = generator.IsAvailable,
+                mode = generator.IsAvailable ? "Live SLM (ONNX GenAI)" : "Offline (Template Fallback)"
+            }
+            : null;
+        return Results.Ok(new
         {
-            generator = generator.Name,
-            available = generator.IsAvailable,
-            mode = generator.IsAvailable ? "Live SLM (ONNX GenAI)" : "Offline (Template Fallback)"
-        }
-    })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
-    app.MapGet("/api/dev/catalog", (ILootCatalog catalog) => Results.Ok(new
+            rulesVersion = RaidSimulation.RulesVersion,
+            narrationVersion = AFKRaiders.Server.Content.NarrationContent.Default.ContentVersion,
+            ai
+        });
+    }).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
+    if (gameplayRuntime.IncludeTechnicalDiagnostics)
     {
-        version = catalog.ContentVersion,
-        items = catalog.Items,
-        pool = catalog.Pool,
-        opportunities = catalog.Opportunities
-    })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
+        app.MapGet("/api/dev/status", (INarrativeGenerator generator) => Results.Ok(new
+        {
+            rulesVersion = RaidSimulation.RulesVersion,
+            narrationVersion = AFKRaiders.Server.Content.NarrationContent.Default.ContentVersion,
+            ai = new
+            {
+                generator = generator.Name,
+                available = generator.IsAvailable,
+                mode = generator.IsAvailable ? "Live SLM (ONNX GenAI)" : "Offline (Template Fallback)"
+            }
+        })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
+        app.MapGet("/api/dev/catalog", (ILootCatalog catalog) => Results.Ok(new
+        {
+            version = catalog.ContentVersion,
+            items = catalog.Items,
+            pool = catalog.Pool,
+            opportunities = catalog.Opportunities
+        })).RequireAuthorization(InMemoryGameplayRuntimePolicy.GameplayPolicy);
+    }
     app.MapGet("/api/dev/handler", (HttpRequest request, RaidCoordinator raids) =>
     {
         try
         {
             var projection = ExecuteForIdentity(
                 request, raids, raids.GetHandlerProjection);
-            return Results.Ok(RaidCoordinator.ProjectHandlerForTransport(projection));
+            return Results.Ok(RaidCoordinator.ProjectHandlerForJsonTransport(
+                projection,
+                gameplayRuntime.IncludeTechnicalDiagnostics));
         }
         catch (RaidAccessException)
         {
@@ -311,7 +339,9 @@ if (gameplayRuntime.IsGameplayEnabled)
                 raids,
                 token => raids.GetHandlerComms(
                     token, sinceSequence, limit ?? 200));
-            return Results.Ok(RaidCoordinator.ProjectCommsForTransport(response));
+            return Results.Ok(RaidCoordinator.ProjectCommsForJsonTransport(
+                response,
+                gameplayRuntime.IncludeTechnicalDiagnostics));
         }
         catch (RaidAccessException)
         {
@@ -329,7 +359,9 @@ if (gameplayRuntime.IsGameplayEnabled)
                 raids,
                 token => raids.SetDuty(token, request.Enabled));
             return Results.Ok(
-                RaidCoordinator.ProjectHandlerForTransport(projection));
+                RaidCoordinator.ProjectHandlerForJsonTransport(
+                    projection,
+                    gameplayRuntime.IncludeTechnicalDiagnostics));
         }
         catch (RaidAccessException)
         {
@@ -347,7 +379,9 @@ if (gameplayRuntime.IsGameplayEnabled)
                 raids,
                 token => raids.ReadyUp(token, request));
             return Results.Ok(
-                RaidCoordinator.ProjectHandlerForTransport(projection));
+                RaidCoordinator.ProjectHandlerForJsonTransport(
+                    projection,
+                    gameplayRuntime.IncludeTechnicalDiagnostics));
         }
         catch (RaidAccessException)
         {
@@ -416,7 +450,13 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         try
         {
-            return Results.Ok(ExecuteForIdentity(request, raids, token => raids.GetProjection(raidId, token)));
+            return Results.Ok(ExecuteForIdentity(
+                request,
+                raids,
+                token => raids.GetProjectionForJsonTransport(
+                    raidId,
+                    token,
+                    gameplayRuntime.IncludeTechnicalDiagnostics)));
         }
         catch (RaidAccessException)
         {

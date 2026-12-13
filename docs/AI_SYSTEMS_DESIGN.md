@@ -4,6 +4,13 @@ Date: 2026-10-12
 Status: Architecture roadmap with bounded runtime status below (2026-10-14)  
 Baseline alignment: [GAME_DESIGN.md](GAME_DESIGN.md), [MULTIPLAYER_REBUILD_BRIEF.md](MULTIPLAYER_REBUILD_BRIEF.md), [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md)
 
+Systems boundary: [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) is authoritative
+for current event, Diary/Activities, ownership, combat, map and production
+classification. AI-generated or AI-selected output is never authoritative
+merely because it was generated. The implemented 1A robot attack selection is
+a deterministic server rule, not an AI/model decision; future value-varying
+arms remain separately gated.
+
 ---
 
 ## Current bounded implementation (G6, 2026-10-14)

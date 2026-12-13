@@ -264,11 +264,12 @@ internal sealed class IdentityConfiguration
                         accountId,
                         gameplayMode = gameplayRuntime.Mode.ToString(),
                         gameplayAccessEnabled,
-                        projection = coordinator.ExecuteForIdentity<HandlerProjection?>(
+                        projection = coordinator.ExecuteForIdentity<System.Text.Json.JsonElement?>(
                             accountId, generation.Value,
                             token => gameplayAccessEnabled
-                                ? RaidCoordinator.ProjectHandlerForTransport(
-                                    coordinator.GetHandlerProjection(token))
+                                ? RaidCoordinator.ProjectHandlerForJsonTransport(
+                                    coordinator.GetHandlerProjection(token),
+                                    gameplayRuntime.IncludeTechnicalDiagnostics)
                                 : null)
                     });
                 }

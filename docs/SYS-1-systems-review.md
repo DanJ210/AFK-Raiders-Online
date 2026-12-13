@@ -3,6 +3,15 @@
 **Status:** Design review only. Stopped for designer review. No code, config,
 rules, fixtures, tests or runtime content changed.
 
+**Systems-alignment update (2026-12-11):** the presentation/combat direction is
+now recorded in [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md): coordinated Diary
+and Activities/Events, weapon-only outgoing damage, exact current same-location
+eligibility, and the 2026-12-12 fixed-equivalent robot attack implementation.
+Value-varying and stronger profiles remain future work. This does not approve
+SYS-2 through SYS-6 implementation; each remains a separately
+authorized slice, with gameplay proposals still gated by matching balance and
+rules-version review.
+
 **Baseline capture:** Source, reports and seed-101 examples were captured from
 the clean task-start `main` worktree. Later unrelated in-progress changes in
 the shared workspace are not incorporated into this frozen review.

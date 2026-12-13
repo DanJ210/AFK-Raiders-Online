@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "desperanza-robot-attacks-v1",
+  "profiles": [
+    {
+      "robotId": "anxietick",
+      "attacks": [
+        { "id": "nervous_lunge", "name": "Nervous Lunge", "weight": 1, "rawDamage": 8 },
+        { "id": "metronome_misstep", "name": "Metronome Misstep", "weight": 1, "rawDamage": 8 },
+        { "id": "leg_bureaucracy_barrage", "name": "Leg Bureaucracy Barrage", "weight": 1, "rawDamage": 8 }
+      ]
+    },
+    {
+      "robotId": "passive_aggressor",
+      "attacks": [
+        { "id": "disappointed_volley", "name": "Disappointed Volley", "weight": 1, "rawDamage": 12 },
+        { "id": "performance_review_pulse", "name": "Performance Review Pulse", "weight": 1, "rawDamage": 12 },
+        { "id": "courtesy_warning_burst", "name": "Courtesy Warning Burst", "weight": 1, "rawDamage": 12 }
+      ]
+    },
+    {
+      "robotId": "roomba_prime",
+      "attacks": [
+        { "id": "aggressive_cleanup_sweep", "name": "Aggressive Cleanup Sweep", "weight": 1, "rawDamage": 18 },
+        { "id": "prime_directive_bump", "name": "Prime Directive Bump", "weight": 1, "rawDamage": 18 },
+        { "id": "workplace_grievance_burst", "name": "Workplace Grievance Burst", "weight": 1, "rawDamage": 18 }
+      ]
+    }
+  ]
+}

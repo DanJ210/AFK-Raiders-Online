@@ -151,7 +151,7 @@ internal static partial class NarrationContracts
         ["simulation.is-disabled-the-service-depot"] = 1,
         ["simulation.is-disabled-defeat-cargo-claimed"] = 1,
         ["simulation.is-disabled-no-eligible-claimant"] = 1,
-        ["simulation.has-health-it-deals-raw"] = 4,
+        ["simulation.has-health-it-deals-raw"] = 5,
         ["simulation.overran-all-fighters-the-service"] = 1,
         ["simulation.escapes-after-rounds-the-service"] = 2,
         ["simulation.search-completed"] = 2,

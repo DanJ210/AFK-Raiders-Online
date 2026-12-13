@@ -2,9 +2,15 @@
 
 **Status: Proposal, awaiting designer approval. Documentation only; no implementation is active.**
 
+**Reconciled 2026-12-11:** This document remains proposal-only. The current
+served rules are `desperanza-bal-4-arm3-econ3b-v1`; S6-2/S6-3/S6-4 are deployed
+and S6-5 is locally verified for review. Exact same-location participation is
+the current shared-event rule. S6-4b is still required before multi-world
+population claims. See [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md).
+
 This proposal does not authorize code, runtime content, tests, balance changes, rules-version or fingerprint changes, a backend restart, or a change to any frozen rule. It does not add canon: every sample line is a proposal, not approved runtime content. Numbers are labeled **Measured (docs)**, **Estimate**, or **Proposed**; no aim below is validated.
 
-The 2026-11-06 decision allows AI to direct systems and act as an agent, and allows cloud models and paid APIs. That is permission to design options, not implementation approval. Current experimental balance remains at the Arm 4B + Arm 5 candidates; this proposal makes no balance recommendation.
+The 2026-11-06 decision allows AI to direct systems and act as an agent, and allows cloud models and paid APIs. That is permission to design options, not implementation approval. This proposal makes no balance recommendation and does not reconfigure the currently served Arm 3/ECON-3b rules.
 
 ## 1. Summary and recommendation
 
@@ -244,7 +250,7 @@ An agent is not a human participant. An AI controlled entity must be labeled in 
 | Order | Prerequisite or work | Why / status |
 |---:|---|---|
 | 1 | **Approval of this proposal's decisions** | No implementation or gameplay change is authorized by this document. Keep the current experimental balance candidate and frozen rules unchanged. |
-| 2 | **S6 durable identity, persistence, and recovery design/implementation** | Current Development identities, worlds, and event state are in memory and disappear on restart. Durable identity and safe recovery are needed for persistent human presence, reliable multi-map admission, agent identity, and cross-raid memory. S6 is design-only in the current ledger. |
+| 2 | **Durable identity, persistence, recovery, and S6-4b concurrency boundary** | S6-2/S6-3/S6-4 now provide deployed identity, SQL state, ledger/checkpoint and restart completion; S6-5 adds durable private journal behavior and awaits review. S6-4b remains required for bounded multi-world concurrency. |
 | 3 | **Event retention, privacy, and deletion policy** | All three metrics depend on event-level history; story memory and AI inputs increase sensitivity. Define retention and privacy before durable logs or provider calls. |
 | 4 | **Crossing instrumentation** | Instrument raids, world/location occupancy at committed events, shared outcomes, story beat IDs, and entity provenance before tuning an aim. Do not infer the metric from shared robot fight counts. |
 | 5 | **Small deterministic population harness** | The existing balance harness has two Raiders per seed. A separate population/overlap harness is needed to explore 2/4/8/16/64, varied raid durations, world capacities, and route overlap without altering the balance cohort. |
@@ -256,7 +262,7 @@ An agent is not a human participant. An AI controlled entity must be labeled in 
 
 ## 10. Measurement plan
 
-Every target and cadence below is experimental until measured and approved. Use current harness inputs where applicable, but keep the existing two-Raider Arm 4B + Arm 5 balance cohort unchanged as a control.
+Every target and cadence below is experimental until measured and approved. Use current harness inputs where applicable, but keep the served two-Raider Arm 3/ECON-3b cohort unchanged as the control.
 
 | Measure | Definition and report | Method |
 |---|---|---|

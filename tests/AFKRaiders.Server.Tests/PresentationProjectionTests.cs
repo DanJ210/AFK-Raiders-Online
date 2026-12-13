@@ -117,6 +117,147 @@ public sealed class PresentationProjectionTests
     }
 
     [Fact]
+    public void ProductionJsonProjectionHidesSimulationModifiersAndOtherRaiderTiming()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var first = coordinator.EnrollHandler("raider-one", "production-projection-first");
+        var second = coordinator.EnrollHandler("raider-two", "production-projection-second");
+        var homeJson = RaidCoordinator.ProjectHandlerForJsonTransport(
+            coordinator.GetHandlerProjection(first.AccessToken),
+            includeTechnicalDiagnostics: false);
+        var otherResident = homeJson.GetProperty("hubResidents").EnumerateArray()
+            .Single(resident => resident.GetProperty("slot").GetString() != "raider-one");
+        Assert.StartsWith("nearby:", otherResident.GetProperty("slot").GetString());
+        Assert.Equal("Wet Socks", otherResident.GetProperty("displayName").GetString());
+        Assert.Equal(JsonValueKind.Null, otherResident.GetProperty("homeAvailableAt").ValueKind);
+        coordinator.SetSignalForTesting(first.AccessToken, 9);
+        coordinator.SetSignalForTesting(second.AccessToken, 9);
+        coordinator.ReadyUp(first.AccessToken, new("production-ready-first"));
+        coordinator.ReadyUp(second.AccessToken, new("production-ready-second"));
+        clock.Now = Start.AddSeconds(30);
+        coordinator.AdvanceRaids();
+        clock.Now = Start.AddSeconds(90);
+        coordinator.AdvanceRaids();
+
+        var projection = coordinator.GetHandlerProjection(first.AccessToken);
+        var json = RaidCoordinator.ProjectHandlerForJsonTransport(
+            projection,
+            includeTechnicalDiagnostics: false);
+        var raid = json.GetProperty("raid");
+
+        foreach (var hidden in new[]
+        {
+            "myGreed", "myMood", "myResilience", "myExtractChance",
+            "myAppetite", "exposure", "myShieldMitigationPermille",
+            "deadlineAt", "departsAt", "nextActivityAt"
+        })
+            Assert.False(raid.TryGetProperty(hidden, out _), hidden);
+
+        var other = raid.GetProperty("players").EnumerateArray()
+            .Single(player => player.GetProperty("playerId").GetString() != projection.PlayerId);
+        Assert.StartsWith("nearby:", other.GetProperty("playerId").GetString());
+        Assert.Equal("Wet Socks", other.GetProperty("displayName").GetString());
+        Assert.Equal("Undisclosed", other.GetProperty("primaryTrait").GetString());
+        Assert.False(other.TryGetProperty("activityEndsAt", out _));
+        Assert.False(other.TryGetProperty("destination", out _));
+        Assert.False(raid.GetProperty("robot").TryGetProperty("nextRoundAt", out _));
+        Assert.Empty(raid.GetProperty("encounters").EnumerateArray()
+            .SelectMany(encounter => encounter.GetProperty("factors").EnumerateArray()));
+        Assert.False(raid.TryGetProperty("events", out _));
+        Assert.All(json.GetProperty("activityEvents").EnumerateArray(), raidEvent =>
+        {
+            Assert.False(raidEvent.TryGetProperty("factsText", out _));
+            Assert.False(raidEvent.TryGetProperty("reason", out _));
+            Assert.False(raidEvent.TryGetProperty("enrichmentStatus", out _));
+            Assert.DoesNotContain("Mira \"Refund\" Malone",
+                raidEvent.GetProperty("text").GetString()!,
+                StringComparison.Ordinal);
+            Assert.DoesNotContain("Dev \"Wet Socks\" Kowalski",
+                raidEvent.GetProperty("text").GetString()!,
+                StringComparison.Ordinal);
+        });
+
+        HandlerJournalEntryView? attackEvent = null;
+        for (var tickSecond = 95;
+             tickSecond <= 1500 && attackEvent is null;
+             tickSecond += 5)
+        {
+            clock.Now = Start.AddSeconds(tickSecond);
+            coordinator.AdvanceRaids();
+            attackEvent = coordinator
+                .GetHandlerProjection(first.AccessToken)
+                .ActivityEvents?
+                .FirstOrDefault(entry =>
+                    entry.RobotAttackName is not null);
+        }
+        Assert.NotNull(attackEvent);
+        var attackJson = RaidCoordinator.ProjectHandlerForJsonTransport(
+            coordinator.GetHandlerProjection(first.AccessToken),
+            includeTechnicalDiagnostics: false)
+            .GetProperty("activityEvents")
+            .EnumerateArray()
+            .Single(entry =>
+                entry.GetProperty("sequence").GetInt32() ==
+                attackEvent.Sequence);
+        Assert.Equal(
+            attackEvent.RobotAttackName,
+            attackJson.GetProperty("robotAttackName").GetString());
+        Assert.Equal(
+            attackEvent.RobotAttackRawDamage,
+            attackJson.GetProperty("robotAttackRawDamage").GetInt32());
+        foreach (var hidden in new[]
+        {
+            "attackId", "selectionRoll", "selectionWeight",
+            "profileKey", "seed"
+        })
+            Assert.False(attackJson.TryGetProperty(hidden, out _), hidden);
+    }
+
+    [Fact]
+    public void TerminalAttackReceiptSurvivesTheWorldReturn()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var first = coordinator.EnrollHandler(
+            "raider-one",
+            "terminal-receipt-first");
+        var second = coordinator.EnrollHandler(
+            "raider-two",
+            "terminal-receipt-second");
+        coordinator.SetSignalForTesting(first.AccessToken, 9);
+        coordinator.SetSignalForTesting(second.AccessToken, 9);
+        coordinator.ReadyUp(first.AccessToken, new("terminal-ready-first"));
+        coordinator.ReadyUp(second.AccessToken, new("terminal-ready-second"));
+
+        HandlerJournalEntryView? terminal = null;
+        for (var secondTick = 5;
+             secondTick <= 5000 && terminal is null;
+             secondTick += 5)
+        {
+            clock.Now = Start.AddSeconds(secondTick);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(
+                first.AccessToken);
+            if (projection.CurrentRaidId is not null)
+                continue;
+            terminal = projection.FullJournal?.FirstOrDefault(entry =>
+                entry.Kind is "RobotDefeated" or "RobotEscaped");
+        }
+
+        Assert.NotNull(terminal);
+        Assert.False(string.IsNullOrWhiteSpace(
+            terminal.RobotAttackName));
+        Assert.NotNull(terminal.RobotAttackRawDamage);
+        Assert.NotNull(terminal.RobotRemainingHealth);
+        if (terminal.Kind == "RobotDefeated")
+        {
+            Assert.Equal(0, terminal.RobotDamageTaken);
+            Assert.Equal(0, terminal.RobotRemainingHealth);
+        }
+    }
+
+    [Fact]
     public void InRaidProjectionSurvivesReconnectAndUsesRoundsForFights()
     {
         var clock = new ManualClock();

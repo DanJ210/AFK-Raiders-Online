@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-narration-fix1-v1",
+  "contentVersion": "desperanza-narration-combat-attack-1a-v1",
   "pools": [
     {
       "id": "survival.downed",
@@ -1230,7 +1230,7 @@
     },
     {
       "id": "simulation.has-health-it-deals-raw",
-      "text": "{0} has {1}/{2} health. It deals {3} raw damage to each fighter before resilience/shields."
+      "text": "{0} has {1}/{2} health. It uses {3} for {4} raw damage to each fighter before resilience/shields."
     },
     {
       "id": "simulation.overran-all-fighters-the-service",

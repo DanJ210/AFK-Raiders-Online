@@ -169,7 +169,10 @@ export function callsign(displayName: string): string {
       && /^[\p{L}\p{N} .'-]+$/u.test(quoted[1]))
     return quoted[1]
   const generated = displayName.match(/^Desperanza Raider (\d+)$/)
-  return generated ? `Raider ${generated[1]}` : 'Raider'
+  if (generated) return `Raider ${generated[1]}`
+  return displayName.length <= 24 && /^[\p{L}\p{N} .'-]+$/u.test(displayName)
+    ? displayName
+    : 'Raider'
 }
 
 export function projectCondition(input: {

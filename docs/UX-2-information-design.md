@@ -9,6 +9,7 @@ Design target: the UX-1 five-tab shell after its merge on `main`.
 | Question | Recommendation | Why |
 |---|---|---|
 | Are the five tab names final? | **Keep `Handler`, `Diary`, `Raider`, `Gear`, `Records`.** | They are short, action-oriented and already established by UX-1. |
+| Are Diary and authoritative events the same stream? | **No. Use coordinated streams inside the Diary tab: `Diary` for ambient/personality and `Activities & Events` for committed progress/results.** | The server already owns both; material Diary summaries may link to an authoritative event without replacing it. |
 | What does the top bar call the Raider's health resource? | **`Condition`**, with a bar and a short state word. | It avoids pretending the UI is a shooter HUD and supports jokes without hiding urgency. |
 | What is the player-facing currency name? | **`Credits`**, abbreviated `cr`, everywhere. | “Coins,” “scrap,” and “value” currently describe the same or overlapping ideas. |
 | Should technical Details exist in the normal player UI? | **No. Keep a separate Development diagnostic mode only.** | The reference requirement is “nothing technical”; source IDs, DTO names, cursor data, enums and model status do not serve a player question. |
@@ -175,7 +176,7 @@ question instead of copying DTO syntax into the proposal.
 | Pinned top bar | **“How is my Raider doing right now, at a glance?”** |
 | Now strip | **“What is my Raider doing, and how far through that phase are they?”** |
 | Handler | **“What can I do right now, and why is anything unavailable?”** |
-| Diary | **“What happened, what mattered, and what did the Raider say about it?”** |
+| Diary | **“What did the Raider say, and which committed events matter?”** |
 | Raider | **“Who is this Raider, what are they trying to do, and how has that Raider behaved over time?”** |
 | Gear | **“What are they carrying, what condition is it in, and what made it home?”** |
 | Records | **“What is worth remembering, and is the Raider getting better?”** |
@@ -253,12 +254,15 @@ Availability rules:
 Ordered elements:
 
 1. **Diary header** — `Diary` + compact Details menu.
-2. **Sync/reconnect notice** only when needed — `Catching up…`, `Diary refreshed
+2. **View switch** — `Diary` and `Activities & Events`. `Diary` is the default;
+   `Activities & Events` owns current/recent authoritative progress and
+   outcomes.
+3. **Sync/reconnect notice** only when needed — `Catching up…`, `Diary refreshed
    from the latest snapshot`, or `Diary could not sync — Retry`.
-3. **Priority legend** hidden behind `What do the marks mean?`
-4. **Newest-first entries** — timestamp, semantic icon and text; no textual
+4. **Priority legend** hidden behind `What do the marks mean?`
+5. **Newest-first entries** — timestamp, semantic icon and text; no textual
    category prefix.
-5. **End-of-raid summary card** — inserted at the settled result, not as a
+6. **End-of-raid summary card** — inserted at the settled result, not as a
    normal chat line.
 
 Entry hierarchy:

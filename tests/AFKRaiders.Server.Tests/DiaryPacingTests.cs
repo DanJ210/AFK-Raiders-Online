@@ -46,6 +46,38 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void ProjectionSeparatesActivityEventsFromAmbientDiary()
+    {
+        var run = Run(RaiderPrimaryTrait.Cautious, 101, false, true, 2);
+        var activityEvents = run.Projection.ActivityEvents
+            ?? throw new InvalidOperationException("Activity events were not projected.");
+
+        Assert.NotEmpty(run.Projection.FullJournal!);
+        Assert.NotEmpty(activityEvents);
+        Assert.All(activityEvents, entry =>
+            Assert.NotNull(entry.EventPresentation));
+        Assert.Contains(activityEvents, entry =>
+            entry.EventPresentation!.EventClass == "Activity");
+        Assert.Contains(activityEvents, entry =>
+            entry.EventPresentation!.EventClass == "Outcome");
+        Assert.DoesNotContain(activityEvents, entry =>
+            entry.EventPresentation!.EventClass == "Ambient");
+
+        var playerSafe = RaidCoordinator.ProjectHandlerForTransport(
+            run.Projection,
+            includeTechnicalDiagnostics: false);
+        Assert.Null(playerSafe.TechnicalJournal);
+        Assert.All(playerSafe.ActivityEvents ?? [], entry =>
+        {
+            Assert.StartsWith("private:", entry.SourceEventId);
+            Assert.Null(entry.FactsText);
+            Assert.Null(entry.ItemInstanceId);
+            Assert.Null(entry.OpportunityId);
+            Assert.Null(entry.ThreadId);
+        });
+    }
+
+    [Fact]
     public void BurstCapAllowsAtMostOneOrdinaryReactionPerFortyFiveSeconds()
     {
         var run = Run(RaiderPrimaryTrait.Brawler, 101, false, true, 8);
@@ -329,6 +361,92 @@ public sealed class DiaryPacingTests
             "OwnerAllocations",
             JsonSerializer.Serialize(response),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PlayerJournalTransportOmitsTechnicalIdentifiersAndHiddenModifiers()
+    {
+        var raw = new HandlerJournalEntryView(
+            18,
+            "raid:internal-raid:18",
+            "internal-raid",
+            Start,
+            "PersonalityChanged",
+            "Diary",
+            "I reconsider the plan: Greed 20 -> 30; Mood 1 -> 2; resilience 0 -> 1.\n" +
+            "Raider: This is an accounting decision.",
+            Location: "Market",
+            ItemInstanceId: "private-instance",
+            OpportunityId: "private-opportunity",
+            ThreadId: "private-thread",
+            FactsText: "Greed +10; hidden modifier detail.",
+            Flavor: "private model flavor",
+            NarrativeSource: "Generated",
+            EnrichmentStatus: "Ready",
+            EnrichmentReason: "private-model-reason");
+
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse([raw], 1, 18, false),
+            includeTechnicalDiagnostics: false);
+
+        var safe = Assert.Single(response.Entries);
+        Assert.StartsWith("private:18:PersonalityChanged:", safe.SourceEventId);
+        Assert.Null(safe.RaidId);
+        Assert.Null(safe.ItemInstanceId);
+        Assert.Null(safe.OpportunityId);
+        Assert.Null(safe.ThreadId);
+        Assert.Null(safe.FactsText);
+        Assert.Null(safe.Flavor);
+        Assert.Null(safe.EnrichmentReason);
+        Assert.Equal("CanonFallback", safe.NarrativeSource);
+        Assert.Equal("NotRequested", safe.EnrichmentStatus);
+        Assert.DoesNotContain("Greed", safe.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("resilience", safe.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("I reconsider the plan.", safe.Text, StringComparison.Ordinal);
+        Assert.Contains("This is an accounting decision.", safe.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PlayerJournalTransportRedactsHandlerModifierMath()
+    {
+        var raw = new HandlerJournalEntryView(
+            19,
+            "handler:calm:19",
+            null,
+            Start,
+            "HandlerSupportAction",
+            "Handler",
+            "Handler broadcast CALM radio transmission. Greed 30 -> 18; " +
+            "Mood 2; resilience 1 raw damage trim; exit chance 48%.");
+
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse([raw], 1, 19, false),
+            includeTechnicalDiagnostics: false);
+
+        var safe = Assert.Single(response.Entries);
+        Assert.Equal("The Handler's Calm Signal is committed.", safe.Text);
+        Assert.DoesNotContain("Greed", safe.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("exit chance", safe.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PlayerJournalTransportRedactsHistoricalSharedNamesWithoutALiveWorld()
+    {
+        var raw = new HandlerJournalEntryView(
+            20,
+            "raid:closed-world:20",
+            "closed-world",
+            Start,
+            "CrossedPaths",
+            "Diary",
+            "Mira \"Refund\" Malone and Dev \"Wet Socks\" Kowalski are present at Market.");
+
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse([raw], 1, 20, false),
+            includeTechnicalDiagnostics: false);
+
+        var safe = Assert.Single(response.Entries);
+        Assert.Equal("Refund and Wet Socks are present at Market.", safe.Text);
     }
 
     private static HandlerJournalEntryView JournalEntry(
@@ -1474,7 +1592,8 @@ public sealed class DiaryPacingTests
             {
                 "GeneratedAt", "AccessToken", "DevelopmentAccessToken", "DebriefSummary",
                 "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
-                "ActionAvailability", "NextSignalAt", "RaidResult", "Display"
+                "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
+                "EventPresentation"
             })
                 obj.Remove(key);
             foreach (var child in obj.ToArray())
@@ -1495,7 +1614,7 @@ public sealed class DiaryPacingTests
         {
             foreach (var key in new[]
             {
-                "FullJournal", "TechnicalJournal", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
+                "FullJournal", "TechnicalJournal", "ActivityEvents", "CurrentThread", "RecentThreads", "Flavor", "NarrativeSource",
                 "EnrichmentStatus", "EnrichmentReason", "Comms", "Now", "Loadout",
                 "ActionAvailability", "NextSignalAt", "RaidResult", "Display"
             })

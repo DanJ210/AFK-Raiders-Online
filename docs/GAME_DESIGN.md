@@ -1,5 +1,11 @@
 # AFK Raiders — Game Design Document (Original Draft of Previous Offline Implementation)
 
+> **Online contract note (2026-12-11):** Read [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md)
+> for the reconciled implementation boundary. The original design remains the
+> main-game baseline, while online-specific economy, event presentation,
+> persistence, combat, and shared-world supersession notes below control the
+> server rebuild.
+
 > An autonomous extraction comedy game where you, the Handler, prepare a Raider, manage emerging danger, and help them bring home increasingly valuable loot. Their encounters and terrible decisions create the story.
 
 - **Genre:** Autonomous / idle / text-driven extraction comedy — inspired by [Godville](https://wiki.godvillegame.com/Main_Page), with meaningful Handler intervention
@@ -11,7 +17,7 @@
 ---
 
 ## 1. The Pitch
-You are **not** the raider. You are their Handler back in the underground hub. The Raider deploys, searches, and fights autonomously; you prepare their equipment, monitor danger, spend limited support resources, and decide when a growing haul is worth protecting with an extraction call. Left alone, they keep raiding and fail more often. Good handling should visibly improve survival and the loot that actually makes it home.
+You are **not** the raider. You are their Handler back in the underground hub. The Raider prepares, deploys, searches, and fights autonomously; you monitor danger and spend limited Signal support. Left alone, they keep raiding and can still succeed or fail. Good handling should visibly change the outcome without becoming direct item control or mandatory moment-to-moment play.
 
 The core tension is: **"The backpack is getting valuable. Can I keep this idiot alive long enough to extract?"** Comedy gives the Raider personality and makes consequences memorable; it does not replace satisfying gameplay.
 
@@ -73,7 +79,7 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
 ## 2. Core Loop
 **Current prototype:** The lifecycle and mechanics below are the foundation to evaluate against the design pillars, not proof that the intended intervention loop already feels rewarding.
 
-1. **Prep phase (hub):** *(Online: the Raider performs this autonomously; Handler purchase/equip/stage controls are superseded, see the 2026-10-17 economy clarification above.)* Raider sells loot, buys questionable gear, equips one usable weapon, and stages consumable stock before deployment. Preparation is HUB-only. Deployment transfers staged quantities out of persistent stock into the raid and clears the selection. Using supplies consumes them permanently; unused purchased supplies return to storage on extraction and are lost on failure. Unselected stock stays safe. Stage the next loadout in HUB. Purchase/equip/repair actions use confirmations so accidental spend is less likely.
+1. **Prep phase (hub):** *(Online: the Raider performs this autonomously; Handler purchase/equip/stage controls are superseded, see the 2026-10-17 economy clarification above.)* The Raider sells loot, buys questionable gear, equips one usable weapon, and stages consumable stock before deployment. Preparation is HUB-only. Deployment transfers staged quantities out of persistent stock into the raid. Used supplies are consumed; unused carried supplies return on extraction and are lost on terminal failure. Each autonomous trade or equipment move commits once through the server and never overdraws stock or coins.
 2. **Deploy:** Raider autonomously picks a zone and a seeded **zone condition** (for example Light Fog, Acid Rain, Robot Surge). Greed carried over from the last raid nudges whether the next condition comes from the minor or major condition pool.
 3. **Raid diary and active threads:** Ambient raid diary lines cover loot finds, weather, suspicious noises, Raider commentary, and manual shield-recharger use/progress. Multi-tick active threads cover searches, extraction drama, DOWNED recovery, and robot fights. The selected condition sets a `dangerLevel` (Low/Medium/High), which then drives the danger-level profile for both upside (loot value/rarity) and risk (ambient downed pressure, robot pressure, extraction danger).
    - Raider **mood** now provides a tiny secondary bias to loot quality: positive mood slightly improves higher-rarity odds, while negative mood slightly favors lower-rarity outcomes. Greed adds a second small loot-appetite bias toward higher-rarity finds.
@@ -161,8 +167,18 @@ High is a balance aspiration, while lesser-loadout wins remain legal. The
 approved BAL-2 section above supersedes the earlier danger profiles and
 rewards. The [BAL-1 ledger](IMPLEMENTATION_PROGRESS.md#bal-1---weapons-matter-2026-11-01)
 records those historical measurements. BAL-1 itself changed no shield, reward
-or trader rules; BAL-1S followed, and BAL-2 now supersedes the earlier robot
-profile. BAL-3/4 remain proposed and unimplemented.
+or trader rules; BAL-1S followed, and BAL-2 superseded the earlier robot
+profile. The served experimental rules now include the BAL-4 Arm 3/ECON-3b
+follow-up; Medium hazard work assigned to the separate BAL-3 gate remains open.
+
+**Systems-alignment decision (2026-12-11):** outgoing damage remains
+weapon-only; Raider Level and future stats do not add raw damage under the
+current contract. The approved future direction for incoming combat is a
+deterministic, server-selected attack profile per robot/round, followed by the
+existing pre-shield modifiers, shield mitigation, and remaining Condition
+damage. Attack names, values, selection conditions, event receipts, and balance
+remain proposal/design work until a separately measured rules slice is
+approved.
 
 ### Weapon maintenance
 - Successful extraction costs one durability point on the equipped weapon; failed recovery loses that weapon instead. Combat-based wear is not implemented.
@@ -196,7 +212,7 @@ Because the rolls are independent, the same loot event can award both bonus cons
 Completed search activities also have a chance to uncover a current-raid healing item, while dedicated medical searches remain the high-confidence source for field meds.
 
 ## 3. The Handler (player) — support and survival
-**Current Signal actions:** Signal is the regenerating radio-support budget, not the Handler's only resource or input. It regenerates ~1 per 10 minutes, capped at 5.
+**Current Signal actions:** Signal is the regenerating radio-support budget. Current ECON-3b rules start at 3, cap at 9, and regenerate 1 per 60 minutes.
 - **Ready Up! (2 Signal):** HUB-only action that immediately starts DEPLOYING.
 - **Calm (1 Signal):** Radio a motivational cliché ("You miss 100% of the loot you don't grab"). Calms the raider and lowers immediate greed before the next check, reducing rare-loot appetite and future major-condition momentum.
 - **Pressure (1 Signal):** Revoke snack privileges. Rattles the raider and raises immediate greed before the next check, increasing rare-loot appetite and future major-condition momentum.
@@ -205,7 +221,7 @@ Completed search activities also have a chance to uncover a current-raid healing
 - On successful returns to HUB, raid pressure cools down: greed decays instead of resetting to 0, extraction state is cleared, and pending handler actions are consumed/cleared before the next raid. KNOCKED_OUT recovery outcomes reset greed to 0.
 - Possible later: ping a loot stash, bless a piece of gear.
 
-Other existing Handler decisions include HUB purchases/equipment/loadout staging, manual field-med and shield-recharger use, and choosing the Secret Hidden Pocket item. Any proposed change to manual-versus-automatic support responsibilities needs an explicit design decision; autonomy is not a reason to remove these controls.
+Current Handler decisions do not include HUB purchases, equipment, repair, loadout staging, field-med use, or shield-recharger use; those are autonomous Raider actions. The one-item Secret Hidden Pocket designation remains the narrow item-related exception. Any wider direct item control needs a separate design decision and cannot be inferred from autonomy or older offline UI text.
 
 ### Intended intervention experience (target, not yet validated)
 - The Handler can read the current threat, HP/shield condition, available support, and haul at risk before making a survival decision.
@@ -221,14 +237,16 @@ Mood therefore matters beyond flavor text: keeping the raider in a better mood g
 ## 4. The Comms Log — diary plus active thread
 **Online experience requirement:** The Handler observes their Raider from Desperanza through this log. Every gameplay action, activity transition, encounter, resource change, and outcome must be observable, alongside the Raider's parody actions and ambient commentary. This does not mean logging scheduler polls or internal bookkeeping, exposing other Raiders' private state, or requiring the Handler to read/respond to every line. Narration must describe actual server-resolved events; flavor must not invent loot, damage, social participants, or outcomes.
 
-The UI has two coordinated text streams:
+The UI has two coordinated readable streams backed by one committed event log:
 
-- **Diary / comms feed:** the broad autoscrolling story feed for ambient jokes, loot observations, phase transitions, Handler feedback, Raider personality, and shield-recharger use/progress.
-- **Active thread:** a compact second feed for the thing currently taking multiple ticks: searching Medical, waiting for extraction, lying DOWNED, or fighting a robot. Timed activities show a progress bar, while robot fights show robot HP.
+- **Diary / Comms:** ambient jokes, Raider personality, Handler feedback, and concise summaries linked to material committed outcomes.
+- **Activities/Events plus `Now`:** the authoritative current/recent surface for searches, hazards, shared events, extraction, Downed, and robot fighting. Timed activities show progress; robot fights show shared HP and the committed turning points.
 
-Damage and fighting should live in the active thread, not in one-off diary events. A diary line can announce that a robot appeared or that Medical is being searched, and safe activity-scoped ambient lines can fire during an active thread, but the active thread owns the progress ticks, HP/shield changes, combat outcome, and completion/failure text.
+Damage and fighting live in Activities/Events, not as an undifferentiated sequence of Diary jokes. A Diary line may summarize an actual robot approach or outcome and safe activity-scoped commentary may run alongside it, but the event/thread owns the progress ticks, HP/shield changes, shared participants, terminal outcome, and owner-private consequence.
 
-The implementation-level rules for this split, including `processTick()` sequencing and log priority behavior, are documented in [docs/ARCHITECTURE.md](ARCHITECTURE.md) and tracked during implementation in [ACTIVE_RAID_ACTIVITY_PLAN.md](ACTIVE_RAID_ACTIVITY_PLAN.md).
+The reconciled event taxonomy and privacy boundary are defined in
+[SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md). Domain events remain authoritative;
+Diary routing and pacing are presentation behavior.
 
 Diary examples:
 
@@ -291,7 +309,9 @@ Progression should reinforce the survival-and-loot loop: a player should be able
 - **Shield Layer** — owned shield tier and current-raid charge/durability state
 - **EventLog** — the diary/comms feed entries
 - **ActivityLog** — active-thread entries for multi-tick tasks, damage, fighting, extraction, and DOWNED progress
-- **ActiveRaidActivity** — current-raid task state for searches, robot encounters, and other multi-tick actions; see [ACTIVE_RAID_ACTIVITY_PLAN.md](ACTIVE_RAID_ACTIVITY_PLAN.md)
+- **ActiveRaidActivity** — current-raid task state for searches, robot
+  encounters, and other multi-tick actions; the current cross-system contract
+  is in [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md)
 - **Inventory / Gear** — hub stash, equipped items
 - **Quest** — planned parody fetch-quest concept; narrative arcs are a separate existing story system
 - *(Planned multiplayer: shared encounters and player relationships; schema not yet selected)*
@@ -317,7 +337,11 @@ Progression should reinforce the survival-and-loot loop: a player should be able
 | Shared resolution | Authoritative state, action ordering, encounter identity, retries, disconnects, and reward settlement |
 | Relationships and communication | Which cooperative/rivalry actions exist; whether communication is preset or freeform and what moderation is needed |
 
-The current offline client is not a multiplayer authority. [SERVER_STORAGE_AND_ACCOUNTS.md](SERVER_STORAGE_AND_ACCOUNTS.md) describes a narrow account/save foundation, not a PvP backend. Shared encounter ownership and reconciliation with local catch-up require a separate design before adding real-player rewards or losses.
+The original offline client is not a multiplayer authority. Its historical
+storage proposal described a narrow account/save foundation, not a PvP
+backend. The current online account, ownership, settlement, recovery, and
+privacy contracts are recorded in the S6 entries and
+[SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md).
 
 ## 9. Roadmap and Verification
 These are delivery priorities, not claims that earlier phases are complete. Narrative enrichment supports each phase rather than blocking survival improvements or real-player experiments.
@@ -343,7 +367,12 @@ Before balance changes, define a reproducible seed cohort, starting equipment, r
 
 ### Survival audit baseline — 2026-10-08
 
-This is the historical **pre-tuning** descriptive baseline, **not an approved balance target or a playtest**. Recording this baseline did not change runtime balance; the later approved tuning is measured separately below. The reproducible audit lives in [survivalAudit.test.ts](../tests/composables/survivalAudit.test.ts) and exercises `processTick` plus the real `useHandlerActions` boundary, including Signal spending, amplifiers, skill practice, and action guards.
+This is the historical **pre-tuning** descriptive baseline, **not an approved
+balance target or a playtest**. Recording this baseline did not change runtime
+balance; the later online tuning is measured separately. The cited prototype
+survival audit exercised the original `processTick` and `useHandlerActions`
+boundary, including Signal spending, amplifiers, skill practice, and action
+guards; it is not an online test path.
 
 #### Method and limits
 - Single-raid cohort: seeds **1–120** for each danger level, Tea Kettle, full starter shield, 100 HP, neutral mood, no traits, zero progression, full initial Signal, no banked amplifiers. Start in RAIDING in Damp Battlegrounds with no zone condition; stop at successful HUB return or failed-recovery bookkeeping. These runs isolate danger profiles and do not represent every zone/condition.
@@ -410,7 +439,7 @@ To reproduce the complete JSON report in PowerShell:
 
 ```powershell
 $env:SURVIVAL_AUDIT_REPORT = '1'
-npm test -- tests\composables\survivalAudit.test.ts --disableConsoleIntercept --reporter=verbose
+Historical prototype command; not available in this online repository.
 Remove-Item Env:SURVIVAL_AUDIT_REPORT
 ```
 
@@ -449,7 +478,10 @@ The full-tick starter cohort also requires at least 95% of successful Raiders at
 
 **Historical pre-consumption baseline:** This measurement used reusable purchased supplies. The 2026-10-10 rerun below supersedes its current-economy interpretation; retain these results for comparison.
 
-The [survival audit](../tests/composables/survivalAudit.test.ts) now compares **24 matched seeds, eight hours each**, for five exit policies with and without paid preparation. These results reflect the current elapsed-time/urgency tuning, not the earlier pre-tuning baseline.
+The historical prototype survival audit compared **24 matched seeds, eight
+hours each**, for five exit policies with and without paid preparation. Those
+results are evidence from the prior offline implementation, not an online
+acceptance command.
 
 All profiles start in HUB with the same **500-coin experimental capital**, Tea Kettle, full Signal, and no progression or stock. No capital is added later. This tests a funded strategy, not first-session affordability. Natural zones/conditions, progression, Signal scarcity, HUB/deployment/recovery time, and incomplete final raids remain in the simulation.
 
@@ -488,7 +520,7 @@ To reproduce this measurement independently of the original JSON report:
 
 ```powershell
 $env:SURVIVAL_ECONOMY_REPORT = '1'
-npm test -- tests\composables\survivalAudit.test.ts --disableConsoleIntercept --reporter=verbose
+Historical prototype command; not available in this online repository.
 Remove-Item Env:SURVIVAL_ECONOMY_REPORT
 ```
 

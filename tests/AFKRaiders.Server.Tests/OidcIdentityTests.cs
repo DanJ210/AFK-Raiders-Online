@@ -8,6 +8,8 @@ using System.Text;
 using System.Text.Json;
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Identity;
+using AFKRaiders.Server.Persistence;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Builder;
@@ -15,6 +17,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
@@ -207,11 +210,18 @@ public sealed class OidcIdentityTests
         using var client = factory.CreateClient(ClientOptions());
         await CompleteSignIn(factory, client, "Microsoft");
 
-        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/status")).StatusCode);
+        var gameplayStatus = await client.GetFromJsonAsync<JsonElement>("/api/gameplay/status");
+        Assert.Equal("desperanza-bal-4-arm3-econ3b-v1",
+            gameplayStatus.GetProperty("rulesVersion").GetString());
+        Assert.Equal(JsonValueKind.Null, gameplayStatus.GetProperty("ai").ValueKind);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/catalog")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/dev/handler")).StatusCode);
         var session = await client.GetFromJsonAsync<JsonElement>("/api/auth/session");
         Assert.True(session.GetProperty("gameplayAccessEnabled").GetBoolean());
         Assert.Equal(JsonValueKind.Object, session.GetProperty("projection").ValueKind);
+        Assert.False(session.GetProperty("projection")
+            .TryGetProperty("technicalJournal", out _));
     }
 
     [Fact]
@@ -250,11 +260,15 @@ public sealed class OidcIdentityTests
         Assert.DoesNotContain(accountId, healthBody);
         Assert.Contains("\"gameplayMode\":\"AllowList\"", healthBody);
 
-        Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/gameplay/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await allowed.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await allowed.GetAsync("/api/dev/catalog")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await allowed.GetAsync("/api/dev/handler")).StatusCode);
         var enabledSession = await allowed.GetFromJsonAsync<JsonElement>("/api/auth/session");
         Assert.True(enabledSession.GetProperty("gameplayAccessEnabled").GetBoolean());
         Assert.Equal(JsonValueKind.Object, enabledSession.GetProperty("projection").ValueKind);
+        Assert.False(enabledSession.GetProperty("projection")
+            .TryGetProperty("technicalJournal", out _));
         Assert.Equal(HttpStatusCode.OK, (await SendAsync(
             allowed, "/api/dev/handler/ready-up", new { commandId = "allowlist-ready" })).StatusCode);
 
@@ -265,11 +279,16 @@ public sealed class OidcIdentityTests
         Assert.StartsWith("account:", deniedSession.GetProperty("accountId").GetString());
         Assert.NotEqual(accountId, deniedSession.GetProperty("accountId").GetString());
         AssertIdentityOnlySession(deniedSession, deniedSession.GetProperty("accountId").GetString(), "AllowList");
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await denied.GetAsync("/api/dev/status")).StatusCode);
+        Assert.Equal(
+            HttpStatusCode.NotFound,
+            (await denied.GetAsync("/api/dev/catalog")).StatusCode);
 
         var deniedRequests = new (HttpMethod Method, string Path, object? Body)[]
         {
-            (HttpMethod.Get, "/api/dev/status", null),
-            (HttpMethod.Get, "/api/dev/catalog", null),
+            (HttpMethod.Get, "/api/gameplay/status", null),
             (HttpMethod.Get, "/api/dev/handler", null),
             (HttpMethod.Get, "/api/dev/handler/comms", null),
             (HttpMethod.Put, "/api/dev/handler/duty", new { enabled = false }),
@@ -323,11 +342,16 @@ public sealed class OidcIdentityTests
         var second = await secondClient.GetFromJsonAsync<JsonElement>(
             "/api/dev/handler/comms?sinceSequence=0&limit=200");
 
-        Assert.Contains(first.GetProperty("entries").EnumerateArray()
-            .Select(entry => entry.GetProperty("sourceEventId").GetString() ?? string.Empty),
-            source => source.Contains(privateText, StringComparison.Ordinal));
-        Assert.DoesNotContain(second.GetProperty("entries").EnumerateArray()
-            .Select(entry => entry.GetProperty("sourceEventId").GetString() ?? string.Empty),
+        Assert.Contains(
+            first.GetProperty("entries").EnumerateArray(),
+            entry => entry.GetProperty("kind").GetString() == "HandlerSupportAction");
+        Assert.DoesNotContain(
+            second.GetProperty("entries").EnumerateArray(),
+            entry => entry.GetProperty("kind").GetString() == "HandlerSupportAction");
+        Assert.DoesNotContain(
+            first.GetProperty("entries").EnumerateArray()
+                .Concat(second.GetProperty("entries").EnumerateArray())
+                .Select(entry => entry.GetProperty("sourceEventId").GetString() ?? string.Empty),
             source => source.Contains(privateText, StringComparison.Ordinal));
         Assert.DoesNotContain(
             second.GetProperty("entries").EnumerateArray(),
@@ -548,6 +572,12 @@ public sealed class OidcIdentityTests
             builder.UseSetting("Alpha:LiveRaiderCap", liveRaiderCap.ToString());
             builder.UseSetting("Gameplay:Mode", gameplayMode);
             builder.UseSetting("Identity:DevelopmentSignInEnabled", "true");
+            var productionGameplayEnabled =
+                environment == "Production" && gameplayMode != "Off";
+            if (productionGameplayEnabled)
+                builder.UseSetting(
+                    "ConnectionStrings:AfkRaidersSql",
+                    "Server=(localdb)\\MSSQLLocalDB;Database=AfkRaidersOidcTests;Trusted_Connection=True;TrustServerCertificate=True");
             if (azureIngressPeer is null) builder.UseSetting("Identity:PublicOrigin", "https://localhost");
             if (webRoot is not null) builder.UseWebRoot(webRoot);
             foreach (var name in new[] { "Microsoft", "Google" })
@@ -559,6 +589,14 @@ public sealed class OidcIdentityTests
 
             builder.ConfigureServices(services =>
             {
+                if (productionGameplayEnabled)
+                {
+                    services.RemoveAll<IGameStateStore>();
+                    services.AddSingleton<IGameStateStore, InMemoryGameStateStore>();
+                    services.RemoveAll<IRevocableTicketStore>();
+                    services.AddSingleton<IRevocableTicketStore, InMemoryTicketStore>();
+                    services.AddDataProtection().UseEphemeralDataProtectionProvider();
+                }
                 services.AddSingleton<ILoggerProvider>(IngressLogs);
                 if (azureIngressPeer is not null)
                     services.AddSingleton<IStartupFilter>(new IngressFilter(IPAddress.Parse(azureIngressPeer)));

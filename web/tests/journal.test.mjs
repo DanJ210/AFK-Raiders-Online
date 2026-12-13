@@ -131,6 +131,32 @@ test('the unified diary tracks scroll position and unread jumps from the newest-
   assert.match(component, /New entry — jump to latest/)
 })
 
+test('the Diary surface exposes coordinated ambient and authoritative event views', () => {
+  const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const comms = readFileSync(
+    new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
+    'utf8',
+  )
+  const events = readFileSync(
+    new URL('../src/components/ActivitiesEventsPanel.vue', import.meta.url),
+    'utf8',
+  )
+
+  assert.match(app, /:activity-entries="handlerProjection\?\.activityEvents/)
+  assert.match(app, /:shared-state="handlerProjection\?\.raid/)
+  assert.doesNotMatch(app, /value\.raid\?\.events/)
+  assert.match(comms, /@click="activeView = 'diary'">Diary/)
+  assert.match(comms, /@click="activeView = 'events'">Activities &amp; Events/)
+  assert.match(comms, /<ActivitiesEventsPanel/)
+  assert.match(events, /Shared event/)
+  assert.match(events, /sharedRecipients/)
+  assert.match(events, /Date\.parse\(right\.at\) - Date\.parse\(left\.at\)/)
+  assert.match(events, /:key="event\.sourceEventId"/)
+  assert.doesNotMatch(events, /itemInstanceId/)
+  assert.doesNotMatch(events, /playerId/)
+  assert.doesNotMatch(events, /{{[^}]*(?:sourceEventId|opportunityId)/)
+})
+
 test('failure reason updates survive source-id merging without changing facts', () => {
   const before = { sourceEventId: 'event:1', sequence: 1, text: 'facts', enrichmentStatus: 'Pending' }
   const after = { ...before, enrichmentStatus: 'Fallback', enrichmentReason: 'InferenceDeadlineExceeded' }
@@ -190,6 +216,14 @@ test('exit decisions, travel and activity duration keep their numbers available 
     const text = 'Shield lost 4 charge, 3 HP got through.'
     assert.deepEqual(diaryPresentation({ kind, text }), { main: text, record: text, changed: false })
   }
+  assert.equal(
+    diaryPresentation({
+      kind: 'RobotRound',
+      text: 'Anxietick uses Nervous Lunge for 8 raw damage.',
+      robotAttackName: 'Nervous Lunge',
+    }).main,
+    'I face Nervous Lunge.',
+  )
   for (const [kind, main] of [
     ['ShieldAbsorbed', 'I let the shield take the complaint.'],
     ['UnmitigatedDamage', 'I take the hit.'],
