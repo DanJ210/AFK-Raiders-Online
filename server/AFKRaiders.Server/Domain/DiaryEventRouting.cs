@@ -22,6 +22,7 @@ internal static class DiaryEventRouting
         "HiddenPocketEmpty",
         "ExtractionStarted",
         "DeadlineExpired",
+        "DeadlineStage",
         "FoundWeapon"
     };
 
@@ -60,7 +61,7 @@ internal static class DiaryEventRouting
     [
         "ActivityInterrupted", "AreaActivityCompleted", "AreaActivityStarted", "AreaDiary",
         "Arrived", "ConditionImpact", "ConsumableUsed", "CrossedPaths", "DeadlineExpired",
-        "Departure", "Deployment", "Downed", "DutyAdmission", "EncounterResolved",
+        "DeadlineStage", "Departure", "Deployment", "Downed", "DutyAdmission", "EncounterResolved",
         "ExtractionDecision", "ExtractionJoined", "ExtractionStarted",
         "ExtractionVehicleArrived", "Extracted", "FoundWeapon", "HandlerAction",
         "HazardWarning", "HiddenPocketEmpty", "HiddenPocketSalvaged", "ItemAllocated",
@@ -172,7 +173,7 @@ internal static class DiaryEventRouting
                 "PreparationSupplyPurchase" or "PreparationWeaponEquipped" or
                 "PreparationWeaponFallback" or "PreparationWeaponPurchase" or
                 "PreparationPurchaseSubstitute" or "PreparationPurchaseUnavailable" or
-                "WorldCondition" or "Departure" =>
+                "WorldCondition" or "Departure" or "DeadlineStage" =>
                 "Activity",
             _ => "Details"
         };

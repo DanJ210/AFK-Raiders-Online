@@ -29,12 +29,13 @@ import { type MobileTabId, useMobileTabs } from './mobileTabs'
 import type {
   ActionAvailabilityView,
   ActionReceipt,
+  DeadlineStageView,
   DiaryDisplayView,
   LoadoutView,
   NowView,
   RaidResultView,
 } from './ux3'
-import { projectCondition, projectPresence } from './ux3'
+import { projectAroundMe, projectCondition, projectPresence } from './ux3'
 
 type PlayerView = {
   playerId: string; displayName: string; primaryTrait: string; location: string
@@ -152,7 +153,7 @@ type Projection = {
   locations: { name: string; neighbors: string[] }[]
   crate: { crateId: string; location: string; status: string; remainingItems: number }
   robot: { robotId: string; name: string; location: string; status: string; health: number; maxHealth: number
-    roundsResolved: number; nextRoundAt: string | null; participantIds: string[] }
+    roundsResolved: number; nextRoundAt: string | null; participantIds: string[]; attackName?: string | null }
   myHealth: number; myMaxHealth: number
   myShieldCharge?: number
   myShieldMaxCharge?: number
@@ -166,6 +167,7 @@ type Projection = {
   myLostHaulCount?: number
   condition?: { id: string; name: string; description: string; danger: string } | null
   deadlineAt?: string | null
+  deadlineStage?: DeadlineStageView | null
   myGreed?: number; myMood?: number; myResilience?: number; myExtractChance?: number
   myAppetite?: number; exposure?: number
   hazardWarnings?: { location: string; resolvesAt: string; rawDamage: number }[]
@@ -381,6 +383,20 @@ const nearbyRaiders = computed(() => projectPresence({
   hubResidents: handlerProjection.value?.hubResidents,
   raidPlayers: projection.value?.players,
 }))
+// Only a live raid has a shared world; at Home the stale raid projection is never read.
+const aroundMe = computed(() => {
+  const raid = projection.value
+  if (!raid || (handlerProjection.value?.isHome ?? true) || raid.status === 'Completed') return null
+  return projectAroundMe({
+    ownerPlayerId: session.value?.playerId,
+    players: raid.players,
+    locations: raid.locations,
+    opportunities: raid.opportunities,
+    robot: raid.robot,
+    hazardWarnings: raid.hazardWarnings,
+    deadlineStage: raid.deadlineStage,
+  })
+})
 
 async function triggerSupportAction(actionType: 'CallExtract' | 'DepartExtraction' | 'Calm' | 'Pressure' | 'Spend' | 'Save') {
   const access = session.value
@@ -1439,7 +1455,8 @@ onBeforeUnmount(() => {
         :client-now="now"
         :server-offset="serverOffset"
       />
-      <NowStrip :view="currentNow" :client-now="now" :server-offset="serverOffset" />
+      <NowStrip :view="currentNow" :client-now="now" :server-offset="serverOffset"
+        :around="aroundMe?.compact ?? null" />
       <RaidLoadoutCard v-if="handlerProjection?.loadout"
         :loadout="handlerProjection.loadout" @open-gear="openGear" />
       <MobileTabNav
@@ -1488,6 +1505,7 @@ onBeforeUnmount(() => {
           :credits-earned="lifetimeCredits"
           :at-home="handlerProjection?.isHome ?? true"
           :nearby="nearbyRaiders"
+          :around="aroundMe"
         />
       </MobileTabPanel>
       <MobileTabPanel tab="gear" :active-tab="activeTab">

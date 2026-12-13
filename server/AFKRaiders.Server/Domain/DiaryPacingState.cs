@@ -648,7 +648,7 @@ internal sealed partial class DiaryPacingState(
         "PreparationRecover" or "PreparationRest" or "HubActivity" or "Preparation" => 0.30,
         "PersonalityChanged" or "ExtractionDecision" => 0.60,
         "ItemAllocated" or "SearchCompleted" => 1.20,
-        "ShieldAbsorbed" or "Resilience" or "ConsumableUsed" => 1.40,
+        "ShieldAbsorbed" or "Resilience" or "ConsumableUsed" or "DeadlineStage" => 1.40,
         "RobotCombatStarted" or "RobotParticipantJoined" or "RobotRound" => 1.20,
         "RobotDefeated" or "RobotEscaped" or "RobotDefeatCargoResolved" => 2.40,
         "HazardWarning" or "ConditionImpact" => 1.80,
@@ -666,7 +666,8 @@ internal sealed partial class DiaryPacingState(
             return DiaryPriorityTier.Immediate;
         if (evt.Kind is "Downed" or "RobotDefeated" or
             "RobotEscaped" or "DutyAdmission" or
-            "SearchCompleted" or "EncounterResolved")
+            "SearchCompleted" or "EncounterResolved" ||
+            evt.Kind == "DeadlineStage" && evt.Reason == "inbound")
             return DiaryPriorityTier.Fast;
         return DiaryPriorityTier.Normal;
     }

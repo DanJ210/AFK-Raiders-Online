@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { PresenceRow } from '../ux3'
+import type { AroundMeView, PresenceRow } from '../ux3'
+import SharedWorldCard from './SharedWorldCard.vue'
 
 defineProps<{
   displayName: string
@@ -11,6 +12,7 @@ defineProps<{
   creditsEarned: number
   atHome: boolean
   nearby: PresenceRow[]
+  around?: AroundMeView | null
 }>()
 </script>
 
@@ -36,6 +38,7 @@ defineProps<{
       <h3>{{ nowSentence }}</h3>
       <p>The Raider chooses the route and keeps moving without waiting for the Handler.</p>
     </article>
+    <SharedWorldCard v-if="around" :view="around" />
     <article class="console-card" data-ui-surface="raider-career">
       <span class="eyebrow">Career at a glance</span>
       <div class="stat-grid">

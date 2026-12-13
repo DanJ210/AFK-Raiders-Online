@@ -4070,6 +4070,10 @@ public sealed class RaidCoordinator
     private static string PlayerSafeThreadSummary(ActivityThreadView thread)
     {
         var location = thread.Location;
+        if (thread.Status.Equals(
+            "Interrupted",
+            StringComparison.OrdinalIgnoreCase))
+            return "The activity stops before completion.";
         if (thread.Summary == NarrationContent.Default.Format(
                 "simulation.interrupted-by-extraction-decision-no"))
             return "The activity stops before completion.";
@@ -5689,6 +5693,8 @@ public sealed class RaidCoordinator
                 "I am Knocked out; the floor has better lobbyists.",
             "KnockedOutReturn" =>
                 "I return after the knockout; the medbay keeps the receipt.",
+            "DeadlineExpired" =>
+                "The warheads land while I am still deployed.",
             "HiddenPocketSalvaged" =>
                 $"I hide {itemName ?? "something"} in the secret pocket.",
             "HiddenPocketEmpty" =>
@@ -6530,6 +6536,12 @@ public sealed class RaidCoordinator
                 .OrderBy(pair => pair.Value.Event.At)
                 .ThenBy(pair => pair.Value.RaidId, StringComparer.Ordinal)
                 .ThenBy(pair => pair.Value.Event.Sequence)
+                .Where(pair =>
+                    DiaryEventRouting.Presentation(
+                        pair.Value.Event.Kind,
+                        pair.Value.Event.Channel,
+                        pair.Value.Event.ParticipantIds.Count).EventClass is
+                        "Activity" or "SharedEvent" or "Outcome")
                 .TakeLast(RetainedCommittedRaidEvents)
                 .Select(pair => pair.Value)
                 .ToArray());

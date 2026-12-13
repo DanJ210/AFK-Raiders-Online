@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "desperanza-deadline-beats-ui-fix-2-v1",
+  "stages": [
+    {
+      "id": "siren_testing",
+      "fact": "I hear the raid siren begin its test.",
+      "lines": [
+        "A.R.C. says the sirens are routine and has attached no explanation, so I am treating it as art.",
+        "A siren clears its throat, and the sky begins reading from a prepared statement I was not copied on.",
+        "A.R.C. posted the deadline notice in a font that implies I agreed to it.",
+        "The siren tested itself twice; I am choosing to hear that as a courtesy.",
+        "Nobody explained the siren to me, so I am filing it under weather with excellent branding.",
+        "The siren is warming up its one note, and I suspect it is about me.",
+        "I was promised an alarm drill; nobody mentioned that I would be the drill.",
+        "A.R.C. has taped 'Please Hurry' over the old 'Please Wait', and I miss the old one."
+      ],
+      "sharedExitLines": [
+        "Someone else is already at the Extraction Platform; my exit now has company and no paperwork.",
+        "There is company at the Extraction Platform, and the siren makes everyone, me included, look like they planned it.",
+        "I notice someone else at the Extraction Platform, and the siren test has made me very interested in doors.",
+        "Someone else is at the Extraction Platform; A.R.C. will call this coordination and take my credit."
+      ]
+    },
+    {
+      "id": "warheads_warming",
+      "fact": "I hear the warheads begin to warm.",
+      "lines": [
+        "A.R.C. calls the warming 'scheduled enthusiasm' and offers me no refund.",
+        "The warheads are warming, and the sky has stopped making small talk with me.",
+        "A.R.C. describes the incoming hardware as 'ceremonial', which is the least comforting word I know.",
+        "It sounds like a very large kettle with a very large complaint, and I am standing under it.",
+        "Every shadow around me has started to resemble a closing notice.",
+        "Somewhere above me a schedule is running, and I resent not being copied on it.",
+        "A.R.C. recommends calm, which it has never once demonstrated to me.",
+        "My list now has two items: the haul, and not being here when the warheads finish warming."
+      ],
+      "sharedExitLines": [
+        "Someone else is at the Extraction Platform while the warheads warm; I am pretending the doorway is big enough.",
+        "Another set of boots is at the Extraction Platform, and I am being very polite about the schedule.",
+        "The Extraction Platform has company and the warheads are warming; shared doorways do wonders for my nerves.",
+        "Someone else is at the Extraction Platform; A.R.C. would call this a group agreement, and I would call it a coincidence."
+      ]
+    },
+    {
+      "id": "inbound",
+      "fact": "I hear the warheads are inbound.",
+      "lines": [
+        "A.R.C. has described this as a scheduling update, and I have questions.",
+        "Inbound, they say; I would like it noted that I asked for a longer lease.",
+        "The sky has stopped warming up and started delivering, which feels personal to me.",
+        "The polite part of the deadline is over, and A.R.C. has already filed the apology for me.",
+        "A.R.C. says anything still deployed gets cleared when the warheads land, so I am trying very hard to stop being deployed.",
+        "I would call that rude, but A.R.C. has already filed it as punctual.",
+        "Inbound is a strong word for a deadline this polite, but I will allow it.",
+        "My to-do list has narrowed to one item, which is the exit."
+      ],
+      "sharedExitLines": [
+        "Someone else is at the Extraction Platform and the warheads are inbound; I am very focused on the door.",
+        "Someone else is at the Extraction Platform, the warheads are inbound, and the platform will not tell me whose deadline is firmer.",
+        "Somebody else is at the Extraction Platform; the warheads are inbound, so my politeness is on hold.",
+        "One Extraction Platform, one very punctual sky, and company I did not choose."
+      ]
+    }
+  ],
+  "landedLines": [
+    "The warheads landed on schedule; A.R.C. has filed my absence under 'cleared as planned'.",
+    "I asked for a longer lease, and the sky wanted its building back.",
+    "That was the deadline, and it was punctual in a way nothing else here has been for me.",
+    "The sky kept its appointment, and I kept mine with the floor.",
+    "A.R.C. calls this end-of-shift housekeeping, and I appear to be the dust.",
+    "The warheads arrived exactly as announced, which is the nicest thing this place has done for me.",
+    "Nobody can say the siren did not warn me; I only wish it had warned me differently.",
+    "The deadline landed, and my plans stayed plans, which A.R.C. will call a learning opportunity.",
+    "Everything still deployed got cleared, and today that included me.",
+    "A.R.C. sent the warheads on time and the apology late, which I can only call consistent."
+  ]
+}

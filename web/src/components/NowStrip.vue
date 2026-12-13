@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { formatElapsedSince, formatRelativeWait, type NowView } from '../ux3'
+import {
+  formatElapsedSince, formatRelativeWait, type AroundMeView, type NowView,
+} from '../ux3'
 
 const props = defineProps<{
   view: NowView
   clientNow: number
   serverOffset: number
+  around?: AroundMeView['compact'] | null
 }>()
 
 const helpOpen = ref(false)
@@ -71,6 +74,29 @@ const encounterPercent = (permille: number) => Math.max(
           :aria-valuenow="encounterPercent(encounter.shieldChargePermille)"
           aria-valuemin="0" aria-valuemax="100">
           <i :style="{ width: `${encounterPercent(encounter.shieldChargePermille)}%` }" />
+        </span>
+      </div>
+    </div>
+    <div v-if="around" class="now-around" data-ui-surface="now-around-me"
+      :data-stage="around.deadline?.stage ?? 0">
+      <span class="eyebrow">Around me</span>
+      <p class="now-around-line">
+        <span>{{ around.together }}</span>
+        <span>{{ around.othersDeployed === 0
+          ? 'No other Raiders deployed'
+          : around.othersDeployed === 1
+            ? '1 other Raider deployed'
+            : `${around.othersDeployed} other Raiders deployed` }}</span>
+      </p>
+      <p v-if="around.hazard" class="now-around-hazard">{{ around.hazard }}</p>
+      <div v-if="around.deadline" class="now-around-deadline">
+        <span>{{ around.deadline.label }}</span>
+        <span class="now-progress-bar now-deadline-bar" role="progressbar"
+          :aria-label="`Raid deadline: ${around.deadline.label}`"
+          :aria-valuenow="around.deadline.barPercent"
+          :aria-valuetext="around.deadline.label"
+          aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: `${around.deadline.barPercent}%` }" />
         </span>
       </div>
     </div>

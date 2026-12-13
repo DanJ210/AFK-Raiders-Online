@@ -750,7 +750,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
             new CrateView(salvageOpportunity.Id, salvageOpportunity.Location, OpportunityStatus(salvageOpportunity),
                 RemainingItemCount(salvageOpportunity)),
             new RobotView(robot.Id, robot.Name, robot.Location, robot.Status, robot.Health, robot.MaxHealth,
-                robot.RoundsResolved, robot.NextRoundAt, robot.ParticipantIds.Order(StringComparer.Ordinal).ToArray()),
+                robot.RoundsResolved, robot.NextRoundAt, robot.ParticipantIds.Order(StringComparer.Ordinal).ToArray(),
+                CurrentRobotAttackName()),
             me.Health, me.MaxHealth,
             me.Backpack.ToArray(), me.Extracted.ToArray(),
             encounters.Where(encounter => encounter.ParticipantIds.Contains(playerId)).ToArray(),
@@ -782,8 +783,16 @@ public sealed class RaidSimulation : ITransactionalAggregate
             MapId: RaidConditions.CurrentMapId,
             ZoneId: riskReward ? ZoneId : null,
             ZoneName: riskReward ? Zone : null,
-            ExactLocation: me.Location);
+            ExactLocation: me.Location,
+            DeadlineStage: riskReward ? RaidConditions.DeadlineStage(StartsAt, serverTime) : null);
     }
+
+    // The attack the active robot used in its latest resolved round; null before the first round or once the fight ends.
+    private string? CurrentRobotAttackName() =>
+        riskReward && robot.Status == "Active" && robot.RoundsResolved > 0 &&
+        robot.AttackSelections.TryGetValue(robot.RoundsResolved, out var selection)
+            ? selection.Name
+            : null;
 
     private static string OpportunityStatus(Opportunity opportunity) =>
         opportunity.Resolved ? "Resolved" : opportunity.ClosesAt.HasValue ? "Searching" : "Unsearched";
@@ -1502,17 +1511,42 @@ public sealed class RaidSimulation : ITransactionalAggregate
             location: raider.Location, reason: reason);
     }
 
+    private void ProcessDeadlineStage(DateTimeOffset at)
+    {
+        var stageIndex = RaidConditions.DeadlineStageStartingAt(StartsAt, at);
+        if (stageIndex < 1) return;
+        var stage = RaidConditions.DeadlineStages[stageIndex];
+        // A second same-instant pass must not repeat the beat; the journal is part of the snapshot.
+        if (events.Any(e => e.Kind == "DeadlineStage" && e.At == at && e.Reason == stage.Id)) return;
+        var beats = DeadlineBeatCatalog.Default;
+        foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut" or "Downed")))
+            Emit(at, "DeadlineStage", [raider.PlayerId], beats.Stage(stage.Id).Fact,
+                location: raider.Location, reason: stage.Id,
+                authoredLine: beats.Line(stage.Id, RaidId, raider.PlayerId, SharesExtractionDoorway(raider)));
+    }
+
+    // Owner state plus public presence only: never another Raider's route, destination or intent.
+    private bool SharesExtractionDoorway(SimRaider raider) =>
+        (raider.EmergencyExtract || raider.Location == "Extraction Platform" || raider.Destination == "Extraction Platform") &&
+        OrderedRaiders().Any(other => other.PlayerId != raider.PlayerId &&
+            other.Location == "Extraction Platform" &&
+            other.Activity is not ("Extracted" or "KnockedOut" or "Downed" or "Preparing" or "Traveling"));
+
     private void ProcessWorldTime(DateTimeOffset at)
     {
+        ProcessDeadlineStage(at);
         if (!deadlineResolved && at == DeadlineAt)
         {
             deadlineResolved = true;
             foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut")))
             {
+                // A Raider already Downed was not caught "still deployed" by the landing, so no authored line.
+                var wasDowned = raider.Activity == "Downed";
                 LeaveSearch(raider);
                 raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
                 SetActivity(raider, "Downed", null, at, at);
-                Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location);
+                Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
+                    authoredLine: wasDowned ? null : DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
             }
         }
         if (nextForecastAt == at)
@@ -1592,7 +1626,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
             raider.Route.Enqueue(node);
         if (raider.Activity == "Traveling") return;
         if (BuildActiveThread(raider, at) is { } thread)
-            CompleteThread(raider, thread.ThreadId, NarrationContent.Default.Format("simulation.interrupted-by-extraction-decision-no"));
+            CompleteThread(
+                raider,
+                thread.ThreadId,
+                NarrationContent.Default.Format("simulation.interrupted-by-extraction-decision-no"),
+                "Interrupted");
         Emit(at, "ActivityInterrupted", [raider.PlayerId],
             NarrationContent.Default.Format("simulation.interrupted-for-extraction-shared-deadlines", raider.Activity),
             location: raider.Location, activity: raider.Activity);
@@ -1643,7 +1681,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
         string? opportunityId = null,
         string? reason = null,
         string? threadId = null,
-        string channel = "Diary")
+        string channel = "Diary",
+        string? authoredLine = null)
     {
         var sequence = events.Count + 1;
         var participant = raiders.FirstOrDefault(r => r.PlayerId == participants.FirstOrDefault());
@@ -1653,7 +1692,12 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robotAttackName, robotAttackRawDamage,
             itemName, itemValue, itemInstanceId, opportunityId, reason, ThreadId: threadId,
             Channel: channel, OriginalText: text);
-        if (participant is not null)
+        if (participant is not null && authoredLine is not null)
+        {
+            // Authored deadline lines are stateless, so they skip aside selection and narration memory.
+            details = new Dictionary<string, string> { ["SelectedLine"] = authoredLine };
+        }
+        else if (participant is not null)
         {
             var recipients = raiders.Where(r => participants.Contains(r.PlayerId)).ToArray();
             var primaryTrait = participants.Length == 1 ? participant.PrimaryTrait : null;
@@ -1900,7 +1944,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
         return null;
     }
 
-    private void CompleteThread(SimRaider raider, string threadId, string outcomeSummary)
+    private void CompleteThread(
+        SimRaider raider,
+        string threadId,
+        string outcomeSummary,
+        string status = "Completed")
     {
         var existing = raider.CompletedThreads.FirstOrDefault(t => t.ThreadId == threadId);
         if (existing is not null) return;
@@ -1932,7 +1980,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             _ => threadId
         };
         raider.CompletedThreads.Add(new ActivityThreadView(threadId, kind, title, raider.Location,
-            "Completed", raider.ActivityStartedAt, raider.ActivityEndsAt, 0, outcomeSummary, threadLogs));
+            status, raider.ActivityStartedAt, raider.ActivityEndsAt, 0, outcomeSummary, threadLogs));
     }
 
     private int Factor(string slot, string factor) =>
@@ -2696,7 +2744,9 @@ public sealed record RaidProjection(string RaidId, int Revision, string RulesVer
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? ZoneName = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ExactLocation = null);
+    string? ExactLocation = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    DeadlineStageView? DeadlineStage = null);
 public sealed record OpportunityView(string OpportunityId, string Location, string Activity, string Title,
     string Status, DateTimeOffset? ClosesAt, int RemainingItems, IReadOnlyList<string> ParticipantIds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -2715,7 +2765,9 @@ public sealed record EncounterView(string EncounterId, DateTimeOffset ResolvedAt
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     IReadOnlyList<SharedRecipientView>? RecipientResults = null);
 public sealed record RobotView(string RobotId, string Name, string Location, string Status, int Health, int MaxHealth,
-    int RoundsResolved, DateTimeOffset? NextRoundAt, IReadOnlyList<string> ParticipantIds);
+    int RoundsResolved, DateTimeOffset? NextRoundAt, IReadOnlyList<string> ParticipantIds,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? AttackName = null);
 public sealed record RobotDamageView(string PlayerId, DateTimeOffset JoinedAt, int DamageDealt, int DamageTaken);
 public sealed record RobotRoundContributionView(string DisplayName, int DamageDealt);
 public sealed record RobotRoundReceiptView(

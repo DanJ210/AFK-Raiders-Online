@@ -457,13 +457,14 @@
         "myLostHaulCount": 0,
         "condition": null,
         "deadlineAt": "2026-12-11T18:43:00Z",
+        "deadlineStage": { "stage": 0, "label": "Sky clear", "barPercent": 10 },
         "opportunities": [
           {
             "opportunityId": "fixture-opportunity",
             "location": "Service Depot",
             "activity": "Search",
             "title": "Abandoned Parts Cage",
-            "status": "Open",
+            "status": "Searching",
             "closesAt": "2026-12-11T18:26:00Z",
             "remainingItems": 3,
             "participantIds": [

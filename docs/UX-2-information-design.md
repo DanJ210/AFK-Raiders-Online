@@ -103,9 +103,9 @@ Design target: the UX-1 five-tab shell after its merge on `main`.
 | Health/shield condition and activity in raid | Yes, but duplicated and over-detailed. | **KEEP / MERGE** into one condition card. |
 | Total raids, extractions, KOs, “credits earned” | Understandable core stats. | **KEEP / REWORD**; use `Knocked out`, not `KOs`. |
 | Greed, Mood, Resilience, extract chance, appetite, exposure | Internal modifiers/hidden future behavior. | **REMOVE** from normal view. |
-| Raw condition/danger, hazard location/time/raw damage | Need-to-know danger is useful; raw values are not. | **REWORD**: `Red warning: hazardous at Market, about 2 min`. |
+| Raw condition/danger, hazard location/time/raw damage | Need-to-know danger is useful; raw values are not. | **REWORD** (UI-FIX-2, words only): `Market is hazardous soon`. No minutes, no countdown, no damage numbers. |
 | Shared-world player list, exact location/activity/timers | Useful with real participants; raw IDs and “actual Raider” copy are not. | **KEEP / REWORD** |
-| Location graph/neighbors/opportunity status/participants | Useful, but reads like a map debugger. | **MERGE** into `Around the Raider` with plain labels. |
+| Location graph/neighbors/opportunity status/participants | Useful, but reads like a map debugger. | **MERGE** into `Around me` with plain labels (UI-FIX-2: the Raider tab card, plus a compact Now-strip line during raids). |
 | Robot health, participant IDs, round timing | Fight state can be useful; IDs and revision/rules state are not. | **KEEP outcome/progress / MOVE exact facts to Details.** |
 
 ### 1.6 Gear
@@ -152,6 +152,52 @@ They may remain in Development diagnostics for authorized debugging. They are
 not harmless “more information”: precise modifiers and probabilities could
 reveal hidden resolution state and change Handler decisions beyond the frozen
 game contract.
+
+#### 1.8a Amendment (UI-FIX-2, designer-approved 2026-12-14): the raid deadline
+
+`deadlineAt` was an intentional omission (UI-AUDIT-1 row "World deadline/
+exposure", class `I`). The designer approved showing it as a **parody nuke**.
+Everything else in 1.8 is unchanged; **exposure stays forbidden**.
+
+- **Lore.** The raid end timer is an incoming nuke that clears everything still
+  deployed. A.R.C. treats it as scheduling, not as a threat. Player-facing copy
+  never uses the real game's terms and never states a number.
+- **Name.** The designer pick is still open (`[DESIGNER PICK]`). The marker is a
+  placeholder for review only and is **never rendered**. Lines and the card say
+  "the siren", "the warheads" and "Raid deadline". Candidates for the pick:
+  *Final Notice*, *The Closing Bell*, *Scheduled Sky Audit*, *The Courtesy
+  Flash*, *Termination of Tenancy*.
+- **Surface.** One server-derived `deadlineStage` object: a stage **label** and
+  a bar. It carries no seconds, no timestamp and no exposure.
+
+| Stage | Label | Starts at (elapsed) |
+|---:|---|---|
+| 0 | Sky clear | raid start |
+| 1 | Siren testing | 720 s (about 55%) |
+| 2 | Warheads warming | 990 s (75%) |
+| 3 | Inbound | 1140 s (about 86%), until the deadline |
+
+- The bar is the elapsed share of the raid, quantized to 5% steps.
+- Stage times are **experimental presentation thresholds**, not gameplay rules.
+  They are multiples of the 30 s decision interval, so each crossing falls on a
+  simulation iteration. Inbound begins at the same 180 s mark as the existing
+  extraction "urgent" margin.
+- **Limit of "no exact seconds".** Stage boundaries and bar steps are public,
+  so a determined client could recover elapsed time to within about 66 s (one
+  5% bar step of the 1,320 s raid), which is finer than "within a stage". The
+  amendment forbids *displaying* seconds and *sending* the deadline timestamp or
+  exposure; it does not claim the stage or the bar hides elapsed time. If the
+  designer wants the bar to hide more, it can be coarsened to the stage
+  boundaries or to 25% steps without touching the simulation (open decision in
+  the UI-FIX-2 report). Development
+  diagnostics still show the `WorldCondition` fact that carries the close time,
+  which Production strips.
+- **Diary.** At most one beat per Raider per stage crossing (stages 1-3). The
+  Inbound beat uses the Fast lane. When the deadline lands on a Raider who is
+  still deployed, the existing `DeadlineExpired` event carries one extra line; no
+  extra beat is added.
+- **Hazard warnings** are words only: where, and "hazardous soon". Never raw
+  damage and never a countdown.
 
 ### 1.9 Current response contracts, summarized
 

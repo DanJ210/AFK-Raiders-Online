@@ -1176,6 +1176,39 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .presence-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .presence-list strong { color: var(--text); }
 .presence-list span { color: var(--muted); font-size: 13px; text-align: right; }
+.around-me .around-heading h3 { margin: 4px 0 10px; }
+.around-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 22px; }
+.around-section { min-width: 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.around-section.around-wide { grid-column: 1 / -1; }
+.around-section h4 { margin: 0 0 8px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.around-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.around-list li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+.around-list strong { color: var(--text); overflow-wrap: anywhere; }
+.around-list li > span { color: var(--muted); font-size: 13px; text-align: right; overflow-wrap: anywhere; }
+.around-list.around-stack li { display: grid; justify-content: stretch; }
+.around-list.around-stack li > span { text-align: left; }
+.console-card .around-note { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.around-robot-name { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; margin: 0; }
+.console-card .around-robot-name span { font-size: 13px; }
+.around-bar-row { display: grid; grid-template-columns: auto minmax(80px, 1fr) auto; align-items: center; gap: 10px; margin-top: 8px; font-size: 13px; }
+.around-bar-row > span:first-child, .around-bar-row > strong:first-child { color: var(--text); }
+.around-bar-row small { color: var(--muted); }
+.around-bar { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: #29344f; }
+.around-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--action), var(--good)); transition: width 260ms ease; }
+.around-hazards { margin-top: 0; }
+.around-hazards strong { color: #ffb86b; }
+.around-deadline-bar i, .now-deadline-bar i { background: linear-gradient(90deg, #4d88ff, #4fd1b5); }
+.around-section[data-stage="1"] .around-deadline-bar i, .now-around[data-stage="1"] .now-deadline-bar i { background: linear-gradient(90deg, #4d88ff, #f4c95d); }
+.around-section[data-stage="2"] .around-deadline-bar i, .now-around[data-stage="2"] .now-deadline-bar i { background: linear-gradient(90deg, #f4c95d, #ff9f43); }
+.around-section[data-stage="3"] .around-deadline-bar i, .now-around[data-stage="3"] .now-deadline-bar i { background: linear-gradient(90deg, #ff9f43, #ff5d5d); }
+.around-section[data-stage="3"] .around-bar-row > strong, .now-around[data-stage="3"] .now-around-deadline > span:first-child { color: #ff8a8a; }
+.now-around { display: grid; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
+.now-around .eyebrow { margin: 0; }
+.now-around p { margin: 0; }
+.now-around-line { display: flex; flex-wrap: wrap; gap: 2px 14px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.now-around-line span:last-child { color: var(--muted); }
+.now-around-hazard { color: #ffb86b; font-size: 13px; line-height: 1.45; }
+.now-around-deadline { display: grid; grid-template-columns: auto minmax(80px, 1fr); align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
 .identity-card { display: flex; align-items: center; gap: 16px; }
 .avatar-large {
   display: grid;
@@ -1263,6 +1296,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .now-strip { padding: 14px; }
   .now-progress-row { grid-template-columns: 1fr; gap: 7px; }
   .encounter-vital { grid-template-columns: 1fr; gap: 5px; }
+  .around-grid { grid-template-columns: 1fr; }
+  .around-bar-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .around-bar-row > .around-bar { grid-column: 1 / -1; grid-row: 2; }
+  .now-around-deadline { grid-template-columns: 1fr; gap: 5px; }
   .raid-loadout-card { padding: 14px; }
   .loadout-deltas { position: static; margin-top: 8px; justify-content: flex-start; }
   .screen-heading { align-items: start; }

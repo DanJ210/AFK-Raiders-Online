@@ -23,6 +23,12 @@ internal sealed record RobotAttackCatalogDocument(
     string ContentVersion,
     IReadOnlyList<RobotAttackProfileDefinition> Profiles);
 
+internal sealed record DeadlineBeatCatalogDocument(
+    int SchemaVersion,
+    string ContentVersion,
+    IReadOnlyList<DeadlineBeatStageContent> Stages,
+    IReadOnlyList<string> LandedLines);
+
 internal static class CatalogContent
 {
     private static readonly JsonSerializerOptions Options = CreateOptions();
@@ -61,6 +67,55 @@ internal static class CatalogContent
         using var stream = OpenBundled("shop-catalog.json");
         return ReadShop(stream);
     }
+
+    internal static DeadlineBeatCatalog LoadDeadlineBeats()
+    {
+        using var stream = OpenBundled("deadline-beat-catalog.json");
+        return ReadDeadlineBeats(stream);
+    }
+
+    internal const int MinimumDeadlineStageLines = 8;
+    internal const int MinimumDeadlineSharedExitLines = 4;
+    internal const int MinimumDeadlineLandedLines = 8;
+
+    internal static DeadlineBeatCatalog ReadDeadlineBeats(Stream stream)
+    {
+        const string source = "deadline-beat-catalog.json";
+        var document = Read<DeadlineBeatCatalogDocument>(stream, source);
+        Require(document.SchemaVersion == 1, source, "Unsupported schemaVersion; expected 1.");
+        Require(!string.IsNullOrWhiteSpace(document.ContentVersion), source, "ContentVersion cannot be empty.");
+        Require(document.Stages is not null, source, "Stages cannot be null.");
+        var expectedIds = RaidConditions.DeadlineStages.Skip(1).Select(stage => stage.Id).ToArray();
+        Require(document.Stages.Select(stage => stage?.Id).SequenceEqual(expectedIds), source,
+            $"Stages must be exactly: {string.Join(", ", expectedIds)}.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var stage in document.Stages)
+        {
+            Require(!string.IsNullOrWhiteSpace(stage.Fact) && IsSingleLine(stage.Fact), source,
+                $"Stage '{stage.Id}' requires a single-line fact.");
+            Require(seen.Add(stage.Fact), source, $"Duplicate deadline text '{stage.Fact}'.");
+            ValidateDeadlineLines(stage.Lines, MinimumDeadlineStageLines, $"Stage '{stage.Id}' lines", seen, source);
+            ValidateDeadlineLines(
+                stage.SharedExitLines, MinimumDeadlineSharedExitLines, $"Stage '{stage.Id}' sharedExitLines", seen, source);
+        }
+        ValidateDeadlineLines(document.LandedLines, MinimumDeadlineLandedLines, "landedLines", seen, source);
+        return new DeadlineBeatCatalog(document.ContentVersion, document.Stages, document.LandedLines);
+    }
+
+    private static void ValidateDeadlineLines(
+        IReadOnlyList<string>? lines, int minimum, string label, HashSet<string> seen, string source)
+    {
+        Require(lines is not null && lines.Count >= minimum, source, $"{label} requires at least {minimum} entries.");
+        foreach (var line in lines)
+        {
+            Require(!string.IsNullOrWhiteSpace(line) && IsSingleLine(line), source,
+                $"{label} cannot contain blank or multiline entries.");
+            Require(line.IndexOfAny(['{', '}']) < 0, source, $"{label} cannot contain placeholders.");
+            Require(seen.Add(line), source, $"Duplicate deadline text '{line}'.");
+        }
+    }
+
+    private static bool IsSingleLine(string text) => text.IndexOfAny(['\r', '\n']) < 0;
 
     internal static RobotAttackCatalog LoadRobotAttacks()
     {
