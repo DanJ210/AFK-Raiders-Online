@@ -515,7 +515,11 @@ export function projectAroundMe(input: AroundMeInput): AroundMeView {
           attackName: robotState === 'Fighting' ? input.robot.attackName ?? null : null,
           conditionPercent: formatPercent(permille),
           conditionWord: conditionWord(permille),
-          participants: robotState === 'Fighting' ? namesFor(input.robot.participantIds) : [],
+          participants: robotState === 'Fighting'
+            ? namesFor(input.robot.participantIds.filter(id => players.some(player =>
+                player.playerId === id && player.activity === 'FightingRobot'
+                && player.location === input.robot?.location)))
+            : [],
         }
       })()
     : null
