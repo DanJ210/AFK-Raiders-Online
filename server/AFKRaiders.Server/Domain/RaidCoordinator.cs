@@ -4070,6 +4070,9 @@ public sealed class RaidCoordinator
     private static string PlayerSafeThreadSummary(ActivityThreadView thread)
     {
         var location = thread.Location;
+        if (thread.Summary == NarrationContent.Default.Format(
+                "simulation.interrupted-by-extraction-decision-no"))
+            return "The activity stops before completion.";
         var completed = thread.Status.Equals(
             "Completed",
             StringComparison.OrdinalIgnoreCase);
