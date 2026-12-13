@@ -5690,7 +5690,7 @@ public sealed class RaidCoordinator
             "KnockedOutReturn" =>
                 "I return after the knockout; the medbay keeps the receipt.",
             "DeadlineExpired" =>
-                "The warheads land while I am still deployed.",
+                "The warheads land as the raid deadline expires.",
             "HiddenPocketSalvaged" =>
                 $"I hide {itemName ?? "something"} in the secret pocket.",
             "HiddenPocketEmpty" =>
