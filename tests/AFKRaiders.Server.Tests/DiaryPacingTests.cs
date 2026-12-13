@@ -407,6 +407,45 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void PlayerJournalTransportKeepsHazardFactsAndAsideStructureDistinct()
+    {
+        var warning = new HandlerJournalEntryView(
+            21,
+            "raid:private:21",
+            "raid-private",
+            Start,
+            "HazardWarning",
+            "Diary",
+            "Apology Weather warning at Market. Impact in 10s; 12 raw damage.\n" +
+            "Raider: I prefer forecasts that remain hypothetical.",
+            Location: "Market",
+            FactsText: "Apology Weather warning at Market. Impact in 10s; 12 raw damage.");
+        var impact = warning with
+        {
+            Sequence = 22,
+            SourceEventId = "raid:private:22",
+            Kind = "ConditionImpact",
+            Text = "Apology Weather reaches actual occupants at Market; 12 raw damage.\n" +
+                "Raider: The forecast followed through.",
+            FactsText = "Apology Weather reaches actual occupants at Market; 12 raw damage."
+        };
+
+        var response = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse([warning, impact], 2, 22, false),
+            includeTechnicalDiagnostics: false);
+
+        var safeWarning = response.Entries.Single(entry => entry.Sequence == 21);
+        var safeImpact = response.Entries.Single(entry => entry.Sequence == 22);
+        Assert.StartsWith("I am warned about trouble at Market.", safeWarning.Text);
+        Assert.StartsWith("The local condition reaches me at Market.", safeImpact.Text);
+        Assert.NotEqual(safeWarning.Text, safeImpact.Text);
+        Assert.Contains("\nRaider: I prefer forecasts", safeWarning.Text);
+        Assert.Contains("\nRaider: The forecast followed", safeImpact.Text);
+        Assert.DoesNotContain("12 raw damage", safeWarning.Text);
+        Assert.DoesNotContain("12 raw damage", safeImpact.Text);
+    }
+
+    [Fact]
     public void PlayerJournalTransportRedactsHandlerModifierMath()
     {
         var raw = new HandlerJournalEntryView(
@@ -750,6 +789,26 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void LegacyDurableRaiderSnapshotWithoutActivityReceiptsRestores()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 211, true, store);
+        var enrolled = coordinator.EnrollHandler(
+            "raider-one",
+            "legacy-activity-receipts");
+
+        RoundTripRaidersWithoutActivityReceipts(store);
+        coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 211, true, store);
+
+        var restored = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(restored.ActivityEvents);
+        Assert.Empty(coordinator.GetCommittedRaidEvents(enrolled.AccessToken));
+    }
+
+    [Fact]
     public void DurableRestartRetainsQuietRecencyAndSixMinuteCadence()
     {
         var clock = new FixedClock(Start);
@@ -791,6 +850,72 @@ public sealed class DiaryPacingTests
         Assert.DoesNotContain(
             after.Take(before.Length).Select(entry => entry.Text),
             line => line == after.Last().Text);
+    }
+
+    [Fact]
+    public void DurableRestartRetainsCommittedActivityReceiptsAndSharedRecipients()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 101, true, store);
+        var first = coordinator.EnrollHandler(
+            "raider-one", "activity-restart-first");
+        var second = coordinator.EnrollHandler(
+            "raider-two", "activity-restart-second");
+        coordinator.SetSignalForTesting(first.AccessToken, 9);
+        coordinator.SetSignalForTesting(second.AccessToken, 9);
+        coordinator.ReadyUp(first.AccessToken, new("activity-ready-first"));
+        coordinator.ReadyUp(second.AccessToken, new("activity-ready-second"));
+
+        HandlerProjection? settled = null;
+        for (var seconds = 30; seconds <= 90 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var candidate = coordinator.GetHandlerProjection(first.AccessToken);
+            if (candidate.LastReturnSummary is not null &&
+                candidate.ActivityEvents is { Count: > 0 })
+            {
+                settled = candidate;
+                break;
+            }
+        }
+
+        Assert.NotNull(settled);
+        var before = coordinator.GetCommittedRaidEvents(first.AccessToken)
+            .OrderBy(receipt => receipt.Event.At)
+            .ThenBy(receipt => receipt.Event.Sequence)
+            .TakeLast(200)
+            .Select(receipt => new
+            {
+                receipt.RaidId,
+                receipt.Event,
+                SharedRecipients = receipt.SharedRecipients ?? []
+            })
+            .ToArray();
+        Assert.NotEmpty(before);
+        Assert.Contains(before, receipt => receipt.SharedRecipients.Count > 0);
+
+        RoundTripRaiders(store);
+        coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 101, true, store);
+
+        var after = coordinator.GetCommittedRaidEvents(first.AccessToken)
+            .OrderBy(receipt => receipt.Event.At)
+            .ThenBy(receipt => receipt.Event.Sequence)
+            .Select(receipt => new
+            {
+                receipt.RaidId,
+                receipt.Event,
+                SharedRecipients = receipt.SharedRecipients ?? []
+            })
+            .ToArray();
+        Assert.Equal(
+            JsonSerializer.Serialize(before),
+            JsonSerializer.Serialize(after));
+        Assert.NotEmpty(
+            coordinator.GetHandlerProjection(first.AccessToken).ActivityEvents!);
     }
 
     [Fact]
@@ -1549,6 +1674,32 @@ public sealed class DiaryPacingTests
                     entry.Value.GetType(), entry.Value, out var json));
                 Assert.True(RaidCoordinator.TryDeserializeDurableRaiderState(
                     entry.Value.GetType(), json, out var restored));
+                storeValue.GetType().GetMethod("Remove")!.Invoke(
+                    storeValue, [entry.Key]);
+                storeValue.GetType().GetMethod("Add")!.Invoke(
+                    storeValue, [entry.Key, restored]);
+            }
+        }
+    }
+
+    private static void RoundTripRaidersWithoutActivityReceipts(
+        InMemoryGameStateStore store)
+    {
+        var field = typeof(InMemoryGameStateStore).GetField(
+            "raiderStores", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var stores = (System.Collections.IDictionary)field.GetValue(store)!;
+        foreach (System.Collections.DictionaryEntry pair in stores)
+        {
+            var storeValue = pair.Value!;
+            var persistent = (IPersistentStateStore)storeValue;
+            foreach (var entry in persistent.PersistentEntries().ToArray())
+            {
+                Assert.True(RaidCoordinator.TrySerializeDurableRaiderState(
+                    entry.Value.GetType(), entry.Value, out var json));
+                var legacy = JsonNode.Parse(json)!.AsObject();
+                legacy.Remove("CommittedRaidEvents");
+                Assert.True(RaidCoordinator.TryDeserializeDurableRaiderState(
+                    entry.Value.GetType(), legacy.ToJsonString(), out var restored));
                 storeValue.GetType().GetMethod("Remove")!.Invoke(
                     storeValue, [entry.Key]);
                 storeValue.GetType().GetMethod("Add")!.Invoke(

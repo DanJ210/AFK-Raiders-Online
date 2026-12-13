@@ -83,7 +83,10 @@ public sealed class PrivateJournalReconnectTests
             ItemInstanceId: "item-signal-fan",
             OpportunityId: "market-locker",
             ThreadId: "market:one",
-            FactsText: "Mira recovered Signal Fan. Tess recovered Forbidden Tape.")
+            FactsText: "Mira recovered Signal Fan. Tess recovered Forbidden Tape.",
+            CorrelationId: "support:legacy",
+            ActionType: "Spend",
+            ReceiptOutcome: "applied")
         {
             OwnerAllocations =
             [
@@ -110,10 +113,16 @@ public sealed class PrivateJournalReconnectTests
         Assert.DoesNotContain("Forbidden Tape", safe.FactsText);
         Assert.Contains("reception improved", safe.Text);
         Assert.Single(restored.OwnerAllocations!);
+        Assert.Equal("support:legacy", restored.CorrelationId);
+        Assert.Equal("Spend", restored.ActionType);
+        Assert.Equal("applied", restored.ReceiptOutcome);
 
         var legacyJson = JsonSerializer.SerializeToUtf8Bytes(entry with
         {
-            OwnerAllocations = null
+            OwnerAllocations = null,
+            CorrelationId = null,
+            ActionType = null,
+            ReceiptOutcome = null
         });
         using var legacyOutput = new MemoryStream();
         using (var compressor = new BrotliStream(
@@ -124,6 +133,9 @@ public sealed class PrivateJournalReconnectTests
         var legacy = PrivateEventJournalPayload.Deserialize(legacyOutput.ToArray());
 
         Assert.Null(legacy.OwnerAllocations);
+        Assert.Null(legacy.CorrelationId);
+        Assert.Null(legacy.ActionType);
+        Assert.Null(legacy.ReceiptOutcome);
         Assert.Equal(entry.Text, legacy.Text);
     }
 

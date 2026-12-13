@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { clearLiveWarning, stopOwnedConnection } from '../src/liveConnection.ts'
+import {
+  actionReceiptOutcome,
+  latestActionReceiptEntry,
+} from '../src/journal.ts'
 
 const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
 const script = app.split('<script setup lang="ts">')[1].split('</script>')[0]
@@ -20,6 +24,12 @@ const reviewCleanupFunctions = source.statements.filter(node => ts.isFunctionDec
   && ['endSession', 'designatePocket', 'isUnauthorized'].includes(node.name?.text))
   .map(node => node.getText(source)).join('\n')
 const reviewCleanupCompiled = ts.transpileModule(reviewCleanupFunctions, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+}).outputText
+const receiptFunctions = source.statements.filter(node => ts.isFunctionDeclaration(node)
+  && ['syncActionReceipts', 'acceptedActionText'].includes(node.name?.text))
+  .map(node => node.getText(source)).join('\n')
+const receiptCompiled = ts.transpileModule(receiptFunctions, {
   compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 }).outputText
 
@@ -432,6 +442,97 @@ test('an authenticated Raider at home shows polling instead of an artificial off
   await h.restoreHandler()
   assert.equal(h.transport.value, 'At home - polling')
   assert.equal(h.connections.length, 0)
+})
+
+test('legacy Comms is never replayed by the durable projection fallback', async () => {
+  const h = realHarness()
+  h.setMode('Everyone')
+  h.setState({
+    ...identity('Everyone', true),
+    projection: {
+      ...identity('Everyone', true).projection,
+      serverTime: new Date().toISOString(),
+      comms: [{
+        sequence: 1,
+        at: new Date().toISOString(),
+        kind: 'HandlerSupportAction',
+        text: 'Greed 40; reserve shifted 20 percentage points.',
+      }],
+      fullJournal: null,
+    },
+  })
+
+  await h.restoreHandler()
+
+  assert.deepEqual(h.journalEntries.value, [])
+})
+
+test('authoritative receipts replace false local rejections for pending and applied actions', () => {
+  const actionReceipts = { value: {
+    Spend: {
+      state: 'rejected',
+      text: 'The request failed before a response arrived.',
+      commandId: 'lost-response',
+    },
+    ReadyUp: {
+      state: 'rejected',
+      text: 'The Ready Up response was lost.',
+      commandId: 'lost-ready-up-response',
+    },
+  } }
+  const journalEntries = { value: [{
+    sequence: 4,
+    sourceEventId: 'private:4:HandlerSupportAction:0',
+    at: '2026-12-12T21:00:00Z',
+    kind: 'HandlerSupportAction',
+    channel: 'Support',
+    text: 'The Spend request was accepted.',
+    correlationId: 'lost-response',
+    actionType: 'Spend',
+    receiptOutcome: 'pending',
+  }, {
+    sequence: 5,
+    sourceEventId: 'private:5:HandlerReadyUp:0',
+    at: '2026-12-12T21:00:01Z',
+    kind: 'HandlerReadyUp',
+    channel: 'Hub',
+    text: 'Ready Up is committed.',
+    correlationId: 'lost-ready-up-response',
+    actionType: 'ReadyUp',
+    receiptOutcome: 'applied',
+  }] }
+  const sync = new Function(
+    'actionReceipts',
+    'journalEntries',
+    'handlerProjection',
+    'rejectedActionText',
+    'isDevelopment',
+    'latestActionReceiptEntry',
+    'actionReceiptOutcome',
+    `${receiptCompiled}\nreturn syncActionReceipts;`,
+  )(
+    actionReceipts,
+    journalEntries,
+    { value: null },
+    message => message,
+    { value: false },
+    latestActionReceiptEntry,
+    actionReceiptOutcome,
+  )
+
+  sync()
+
+  assert.equal(actionReceipts.value.Spend.state, 'pending')
+  assert.match(actionReceipts.value.Spend.text, /waiting for the next autonomous economy decision/)
+  assert.equal(actionReceipts.value.ReadyUp.state, 'applied')
+  assert.equal(
+    actionReceipts.value.ReadyUp.text,
+    'Ready Up applied. The Raider is queued for the next eligible admission.',
+  )
+  assert.doesNotMatch(
+    actionReceipts.value.ReadyUp.text,
+    /Save|Spend|economy decision/,
+  )
 })
 
 test('runtime verification 401 clears the newly accepted private session', async () => {

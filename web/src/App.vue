@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {
+  actionReceiptOutcome,
+  latestActionReceiptEntry,
   mergeJournal,
 } from './journal'
 import {
@@ -139,6 +141,9 @@ type HandlerJournalEntryView = {
   raidResult?: RaidResultView | null
   eventPresentation?: { eventClass: string; scope: string; diarySummaryAllowed: boolean } | null
   sharedRecipients?: { displayName: string; itemCount: number }[] | null
+  correlationId?: string | null
+  actionType?: string | null
+  receiptOutcome?: string | null
 }
 type Projection = {
   raidId: string; revision: number; rulesVersion: string; serverTime: string; status: string
@@ -186,7 +191,8 @@ type HandlerProjection = {
     status: string
     homeAvailableAt: string | null
   }[] | null
-  myLastExtractedLoot: ItemView[]; comms: { sequence: number; at: string; kind: string; text: string }[]
+  myLastExtractedLoot: ItemView[]
+  comms?: { sequence: number; at: string; kind: string; text: string }[]
   serverTime: string
   lastReturnSummary?: ReturnSummaryView | null
   fullJournal?: HandlerJournalEntryView[] | null
@@ -519,17 +525,19 @@ function openRecords() {
 }
 
 function acceptedActionText(action: string) {
-  return action === 'CallExtract'
-    ? 'The vehicle request was applied. Safe arrival is still not guaranteed.'
-    : action === 'Board'
-      ? 'Boarding was applied. The Raider is leaving the field.'
-      : action === 'Calm'
-        ? 'Calm was applied. The next decision may favor leaving.'
-        : action === 'Pressure'
-          ? 'Pressure was applied. The next decision may favor another find.'
-          : action === 'Spend'
-            ? 'Spend was applied at the next autonomous economy decision.'
-            : 'Save was applied at the next autonomous economy decision.'
+  return action === 'ReadyUp'
+    ? 'Ready Up applied. The Raider is queued for the next eligible admission.'
+    : action === 'CallExtract'
+      ? 'The vehicle request was applied. Safe arrival is still not guaranteed.'
+      : action === 'Board'
+        ? 'Boarding was applied. The Raider is leaving the field.'
+        : action === 'Calm'
+          ? 'Calm was applied. The next decision may favor leaving.'
+          : action === 'Pressure'
+            ? 'Pressure was applied. The next decision may favor another find.'
+            : action === 'Spend'
+              ? 'Spend was applied at the next autonomous economy decision.'
+              : 'Save was applied at the next autonomous economy decision.'
 }
 
 function rejectedActionText(message: string) {
@@ -756,26 +764,39 @@ async function syncPrivateJournal(access: HandlerAccess) {
 function syncActionReceipts() {
   for (const [action, receipt] of Object.entries(actionReceipts.value)) {
     if (!receipt.commandId) continue
-    const related = journalEntries.value
-      .filter(entry => entry.sourceEventId.includes(receipt.commandId!))
-      .sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
-    const latest = related.at(-1)
+    const latest = latestActionReceiptEntry(
+      journalEntries.value,
+      receipt.commandId,
+      action,
+      isDevelopment.value,
+    )
     if (!latest) continue
-    if (latest.sourceEventId.includes(':expired:') ||
-        latest.factsText?.startsWith('expired:')) {
+    const outcome = actionReceiptOutcome(latest)
+    if (outcome === 'pending') {
+      actionReceipts.value[action] = {
+        ...receipt,
+        state: 'pending',
+        text: action === 'ReadyUp'
+          ? 'Ready Up is committed and waiting for the next eligible admission.'
+          : 'Accepted. It is waiting for the next autonomous economy decision.',
+      }
+    } else if (outcome === 'expired') {
       actionReceipts.value[action] = {
         ...receipt,
         state: 'expired',
         text: 'The Signal expired before it could apply. Any credited Signal is shown in the top bar.',
       }
-    } else if (latest.sourceEventId.endsWith(':rejected') ||
-        latest.sourceEventId.endsWith(':insufficient_signal')) {
+    } else if (outcome === 'rejected') {
       actionReceipts.value[action] = {
         ...receipt,
         state: 'rejected',
-        text: rejectedActionText(latest.factsText ?? latest.sourceEventId),
+        text: latest.receiptOutcome === 'insufficient_signal'
+          ? 'Not enough Signal. Wait for the next point.'
+          : rejectedActionText(
+              latest.factsText ?? latest.text ?? latest.sourceEventId,
+            ),
       }
-    } else if (latest.sourceEventId.endsWith(':applied')) {
+    } else if (outcome === 'applied') {
       actionReceipts.value[action] = {
         ...receipt,
         state: 'applied',
@@ -815,19 +836,6 @@ function acceptProjection(
 
   if (value.fullJournal && value.fullJournal.length > 0) {
     journalEntries.value = mergeJournal(journalEntries.value, value.fullJournal)
-  } else if (journalEntries.value.length === 0) {
-    const fallbackEvents = [
-      ...(value.comms ?? []).map((e, idx) => ({
-        sequence: idx + 1,
-        sourceEventId: `comms:${e.sequence}`,
-        raidId: null,
-        at: e.at,
-        kind: e.kind,
-        channel: 'Hub',
-        text: e.text
-      })),
-    ].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
-    journalEntries.value = mergeJournal(journalEntries.value, fallbackEvents)
   }
   const latestResult = value.lastReturnSummary
   if (latestResult?.raidResult) {

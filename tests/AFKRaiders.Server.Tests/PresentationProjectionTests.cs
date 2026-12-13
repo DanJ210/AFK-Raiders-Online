@@ -144,6 +144,7 @@ public sealed class PresentationProjectionTests
         var json = RaidCoordinator.ProjectHandlerForJsonTransport(
             projection,
             includeTechnicalDiagnostics: false);
+        Assert.False(json.TryGetProperty("comms", out _));
         var raid = json.GetProperty("raid");
 
         foreach (var hidden in new[]
@@ -212,6 +213,226 @@ public sealed class PresentationProjectionTests
             "profileKey", "seed"
         })
             Assert.False(attackJson.TryGetProperty(hidden, out _), hidden);
+    }
+
+    [Fact]
+    public void ProductionTransportSanitizesCurrentAndRecentThreadOutcomeBeforeMetadataRemoval()
+    {
+        var owner = new PlayerView(
+            "owner",
+            "Mira \"Refund\" Malone",
+            "Cautious",
+            "Service Depot",
+            "Searching",
+            null,
+            null);
+        var other = new PlayerView(
+            "other",
+            "Dev \"Wet Socks\" Kowalski",
+            "Hoarder",
+            "Service Depot",
+            "Searching",
+            null,
+            null);
+        const string rawFacts =
+            "Search complete at Service Depot. Contest: Mira \"Refund\" Malone recovered " +
+            "Owner Router; Dev \"Wet Socks\" Kowalski recovered Forbidden Tape. " +
+            "Greed 48; exit chance 31%.";
+        var outcome = new RaidEventView(
+            7,
+            Start.AddMinutes(2),
+            "EncounterResolved",
+            ["owner", "other"],
+            $"{rawFacts}\nRaider: The locker requested less paperwork.",
+            Location: "Service Depot",
+            ItemName: "Owner Router",
+            OpportunityId: "depot-locker",
+            Reason: "Contest",
+            ThreadId: "search:depot:one",
+            FactsText: rawFacts);
+        var allocation = new RaidEventView(
+            8,
+            Start.AddMinutes(2).AddSeconds(1),
+            "ItemAllocated",
+            ["owner"],
+            "Mira \"Refund\" Malone recovers Owner Router.",
+            Location: "Service Depot",
+            ItemName: "Owner Router",
+            ItemValue: 60,
+            ItemInstanceId: "owner-router",
+            OpportunityId: "depot-locker",
+            ThreadId: "search:depot:one",
+            FactsText: "Mira \"Refund\" Malone recovers Owner Router.");
+        var completed = new ActivityThreadView(
+            "search:depot:one",
+            "Search",
+            "Search: depot-locker",
+            "Service Depot",
+            "Completed",
+            Start,
+            Start.AddMinutes(2),
+            120,
+            rawFacts,
+            [$"{rawFacts}\nRaider: The locker requested less paperwork."]);
+        var currentRaw =
+            "Greed check: 31% exit chance; staying for now. Greed 48.";
+        var current = completed with
+        {
+            ThreadId = "extract:owner",
+            Kind = "Extraction",
+            Title = "Extract: owner",
+            Status = "Active",
+            Summary = currentRaw,
+            Logs = [currentRaw],
+            ExpectedEndsAt = Start.AddMinutes(5),
+            ProgressTicks = 2,
+            TotalTicks = 5
+        };
+        var decision = new RaidEventView(
+            9,
+            Start.AddMinutes(3),
+            "ExtractionDecision",
+            ["owner"],
+            $"{currentRaw}\nRaider: I prefer to review the exits.",
+            Location: "Service Depot",
+            ThreadId: "extract:owner",
+            FactsText: currentRaw);
+        var raid = new RaidProjection(
+            "raid-private-thread",
+            9,
+            RaidSimulation.RulesVersion,
+            Start.AddMinutes(3),
+            "Active",
+            Start,
+            Start.AddMinutes(4),
+            "Service Depot",
+            [owner, other],
+            [new LocationView("Service Depot", [])],
+            new CrateView("crate", "Service Depot", "Open", 1),
+            new RobotView(
+                "robot", "Roomba Prime", "Service Depot", "Idle",
+                22, 22, 0, null, []),
+            31,
+            40,
+            [],
+            [],
+            [
+                new EncounterView(
+                    "encounter",
+                    Start.AddMinutes(2),
+                    "Service Depot",
+                    "Contest",
+                    ["owner", "other"],
+                    [],
+                    [
+                        new ItemAwardView(
+                            "owner-router",
+                            "Owner Router",
+                            "owner",
+                            owner.DisplayName),
+                        new ItemAwardView(
+                            "forbidden-tape",
+                            "Forbidden Tape",
+                            "other",
+                            other.DisplayName)
+                    ],
+                    rawFacts)
+            ],
+            null,
+            [outcome, allocation, decision],
+            [
+                new OpportunityView(
+                    "depot-locker",
+                    "Service Depot",
+                    "Search",
+                    "Parts locker",
+                    "Resolved",
+                    null,
+                    0,
+                    ["owner", "other"])
+            ],
+            current,
+            [completed]);
+        var projection = new HandlerProjection(
+            "raider-one",
+            "owner",
+            owner.DisplayName,
+            true,
+            "In Raid",
+            null,
+            raid.RaidId,
+            raid,
+            [],
+            [],
+            Start.AddMinutes(3),
+            CurrentThread: current);
+
+        var json = RaidCoordinator.ProjectHandlerForJsonTransport(
+            projection,
+            includeTechnicalDiagnostics: false);
+        var safeRaid = json.GetProperty("raid");
+        var safeCurrent = safeRaid.GetProperty("currentThread");
+        var safeRecent = safeRaid.GetProperty("recentThreads")
+            .EnumerateArray()
+            .Single();
+        var safeHandlerCurrent = json.GetProperty("currentThread");
+
+        foreach (var thread in new[] { safeCurrent, safeRecent, safeHandlerCurrent })
+        {
+            Assert.False(thread.TryGetProperty("threadId", out _));
+            Assert.DoesNotContain(
+                "Mira \"Refund\" Malone",
+                thread.GetRawText(),
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "Dev \"Wet Socks\" Kowalski",
+                thread.GetRawText(),
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "Forbidden Tape",
+                thread.GetRawText(),
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "Greed",
+                thread.GetRawText(),
+                StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                "exit chance",
+                thread.GetRawText(),
+                StringComparison.Ordinal);
+        }
+        Assert.Contains(
+            "Owner Router",
+            safeRecent.GetProperty("summary").GetString(),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "Owner Router",
+            safeRecent.GetProperty("logs")
+                .EnumerateArray()
+                .Select(log => log.GetString())
+                .SingleOrDefault()!,
+            StringComparison.Ordinal);
+        Assert.Empty(safeHandlerCurrent.GetProperty("logs").EnumerateArray());
+        Assert.Equal(
+            "I stay for now.",
+            safeCurrent.GetProperty("logs")
+                .EnumerateArray()
+                .Single()
+                .GetString());
+        Assert.Equal(
+            current.ExpectedEndsAt,
+            DateTimeOffset.Parse(
+                safeCurrent.GetProperty("expectedEndsAt").GetString()!));
+        Assert.Equal(2, safeCurrent.GetProperty("progressTicks").GetInt32());
+        Assert.Equal(5, safeCurrent.GetProperty("totalTicks").GetInt32());
+        Assert.Equal(
+            current.StartedAt,
+            DateTimeOffset.Parse(
+                safeCurrent.GetProperty("startedAt").GetString()!));
+        Assert.Equal(
+            current.EndsAt,
+            DateTimeOffset.Parse(
+                safeCurrent.GetProperty("endsAt").GetString()!));
     }
 
     [Fact]
@@ -474,6 +695,45 @@ public sealed class PresentationProjectionTests
             .Single(action => action.Action == "Calm");
         Assert.False(calm.Available);
         Assert.Equal("insufficient_signal", calm.ReasonCode);
+    }
+
+    [Fact]
+    public void ReadyUpJournalCarriesPlayerSafeReceiptCorrelation()
+    {
+        var clock = new ManualClock();
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => 0);
+        var handler = coordinator.EnrollHandler(
+            "raider-one",
+            "ready-up-correlation");
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
+
+        coordinator.ReadyUp(
+            handler.AccessToken,
+            new("ready-up-lost-response"));
+        var raw = coordinator.GetHandlerComms(
+            handler.AccessToken,
+            sinceSequence: 0,
+            limit: 200);
+        var entry = Assert.Single(
+            raw.Entries,
+            journalEntry => journalEntry.CorrelationId ==
+                "ready-up-lost-response");
+        Assert.Equal("ReadyUp", entry.ActionType);
+        Assert.Equal("applied", entry.ReceiptOutcome);
+
+        var safe = RaidCoordinator.ProjectCommsForTransport(
+            raw,
+            includeTechnicalDiagnostics: false);
+        var safeEntry = Assert.Single(
+            safe.Entries,
+            journalEntry => journalEntry.CorrelationId ==
+                "ready-up-lost-response");
+        Assert.Equal("ReadyUp", safeEntry.ActionType);
+        Assert.Equal("applied", safeEntry.ReceiptOutcome);
+        Assert.DoesNotContain(
+            "ready-up-lost-response",
+            safeEntry.SourceEventId,
+            StringComparison.Ordinal);
     }
 
     [Fact]

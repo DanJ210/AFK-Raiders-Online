@@ -143,7 +143,12 @@ S6-5 stores private journal rows in Azure SQL in the same transaction as the
 state they describe. Each account has a monotonic cursor; the Vue client pages
 missed entries after reconnect and receives an explicit snapshot reset when a
 cursor is older than the 30-day retention window. SignalR sends invalidations,
-not private journal payloads. Pre-S6-5 process-local history is not backfilled.
+not private journal payloads. Recent owner-filtered Activities/Events receipts
+and shared-recipient metadata are also retained in the durable Handler state,
+so a restart does not erase the current event history or require replaying
+loot, economy or settlement effects. Production projections do not use the
+legacy `Comms` collection as a fallback; the paged private journal is the
+player-safe source. Pre-S6-5 process-local history is not backfilled.
 
 Diary pacing and the unified raid/Hub presentation are controlled by
 `DiaryVariety:PacingEnabled`, default `true`. Its release threshold and jitter
