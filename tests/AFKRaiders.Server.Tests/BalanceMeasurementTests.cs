@@ -434,6 +434,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
     }
 
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void WriteS61ParityReportWhenRequested()
     {
         var path = Environment.GetEnvironmentVariable(S61ParityReportPathVariable);
@@ -461,13 +462,20 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         var detailRuns = Environment.GetEnvironmentVariable("AFK_S61_DETAIL_PATH") is null
             ? null
             : new List<object>();
-        foreach (var policy in policies)
+        var policyList = policies.ToArray();
+        // All policy x seed cohorts are independent, so one ordered parallel batch replaces the
+        // per-policy batches; the report is still assembled in the original policy and seed order.
+        var allCohorts = ParallelRuns.Map(
+            policyList.SelectMany(policy => Enumerable.Range(1, seeds).Select(seed => (Policy: policy, Seed: seed)))
+                .ToArray(),
+            key => RunRecurringCohort(
+                key.Seed, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: key.Policy),
+            // Scheduling hint only: two Raiders for the requested hours.
+            _ => hours * 0.75);
+        for (var policyIndex = 0; policyIndex < policyList.Length; policyIndex++)
         {
-            var cohorts = Enumerable.Range(1, seeds)
-                .AsParallel().AsOrdered()
-                .Select(seed => RunRecurringCohort(
-                    seed, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: policy))
-                .ToArray();
+            var policy = policyList[policyIndex];
+            var cohorts = allCohorts.Skip(policyIndex * seeds).Take(seeds).ToArray();
             var rulesVersion = BalanceExperimentRules.RulesVersion(arm);
             var rewardVersion = RobotDefeatRewards.RewardsVersionFor(arm);
             report.AppendLine($"## Served Arm 3 / {policy} / {hours}h\n");

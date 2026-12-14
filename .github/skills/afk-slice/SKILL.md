@@ -76,9 +76,11 @@ node tools\copilot\verify-change-set.mjs
 Escalate to the full validation commands in the repository instructions when the
 changed-file heuristic is not sufficient.
 
-The release hook uses the same verifier with `--fast`, which compiles server
-code instead of running the full test project. Do not treat a passing release
-hook as a substitute for the full tests required by the slice.
+The release hook uses the same verifier with the **Fast** server test tier
+(everything except tests tagged `Category=Full`). The manual verifier picks
+Full automatically for gameplay, rules, narration and Full-tier test changes
+(see `docs/COPILOT_WORKFLOW.md`). Do not treat a passing release hook as a
+substitute for the Full tier when a slice touches server gameplay or narration.
 
 For gameplay or timing changes, add deterministic coverage for the relevant
 absent-Handler, ownership, ordering/tie, authorization and repeat-settlement
