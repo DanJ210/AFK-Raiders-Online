@@ -11,7 +11,7 @@ components below carry process-specific detail only when relevant.
 | --- | --- |
 | `/afk-slice` | Start a bounded design, implementation, review or handoff slice from the authoritative ledger. |
 | `afk-invariant-reviewer` | Read-only preflight of a proposed multi-file change against product, ownership, determinism, privacy and progress invariants. |
-| `tools\copilot\verify-change-set.mjs` | Select server tests, the web build, tooling checks and whitespace checks from the current changed files. |
+| `tools\copilot\verify-change-set.mjs` | Select server tests (Fast or Full tier), the web build, tooling checks and whitespace checks from the current changed files. |
 | `.github\hooks\release-quality-gates.json` | Block a shell-based `git commit` or `gh pr create` when the changed-file quality gate fails. |
 
 The skill and agent are repository resources. After adding or changing them in
@@ -66,25 +66,80 @@ node tools\copilot\verify-change-set.mjs
 
 The verifier inspects staged, unstaged and untracked files:
 
-- server or test changes run the server test project;
+- server or test changes run the server test project in Release (the tier is
+  described below);
 - web changes run the production build;
 - skill, agent, hook or verifier changes validate customization syntax and
   run the verifier's focused tests;
 - all changes run whitespace checks.
 
-For a bounded preflight that compiles server code instead of running the full
-server suite, add `--fast`:
+### Server test tiers (TEST-SPEED)
+
+Long measurement, parity and frozen-hash matrices carry
+`[Trait("Category", "Full")]` (`TestTier.Full`). The tiers are:
+
+| Tier | Command run by the verifier | Contents |
+|---|---|---|
+| Fast | `dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release --filter "Category!=Full"` | Every test that is not tagged Full. |
+| Full | `dotnet test ... -c Release`, with `AFK_S61_PARITY_PATH` set to a temporary file. The verifier strips every inherited test report switch (`AFK_S61_*`, `AFK_BALANCE_*`, `AFK_ECON3*`, `AFK_FIX1_*`) from both tiers. | Every test, including the G6 first-raid and eight-hour cohorts, the High Readiness 26-30 h cohorts, the Diary 24 h byte-identity and EightHour hashes, and the default S6-1 parity matrix. The verifier then requires the parity report SHA-256 to equal `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`. The hash uses Windows line endings, so Full fails its parity check on other platforms. |
+
+With no flag, the verifier selects **Full** when a changed path matches any of
+these:
+
+- `server/AFKRaiders.Server/Domain/**`. This covers RaidSimulation,
+  RaidCoordinator, balance and rules (`BalanceExperimentRules`), RaidNarrator,
+  DiaryEventRouting and Diary pacing.
+- `server/AFKRaiders.Server/Content/**`, which holds the narration, aside-pool,
+  loot, shop, robot and deadline catalogs and the selectors.
+- `server/AFKRaiders.Server/AI/**`, because template narration feeds the
+  narration fingerprints.
+- The server or test `.csproj`, any `Directory.Build`/`Directory.Packages`
+  `.props` or `.targets` file at any depth, `global.json` or `*.slnx`.
+- These Full-tier test files and their helpers: `G6RiskRewardTests`,
+  `HighReadinessGateTests`, `DiaryVarietyTests`, `BalanceMeasurementTests`,
+  `NarrationCompatibilityTests`, `FingerprintCulture` and `TestTier`.
+- Any other changed test file whose content contains `TestTier.Full`, and any
+  deleted test `.cs` file, because it may have held Full-tier tests.
+
+Any other server or test change runs **Fast**. That includes hosting,
+identity, persistence, realtime, `Program.cs`, appsettings and ordinary test
+files. Override the automatic choice with one flag:
 
 ```powershell
-node tools\copilot\verify-change-set.mjs --fast
+node tools\copilot\verify-change-set.mjs --full        # force Full
+node tools\copilot\verify-change-set.mjs --fast        # force Fast
+node tools\copilot\verify-change-set.mjs --build-only  # compile only (old --fast behavior)
 ```
 
+Any other argument is rejected, so a mistyped flag cannot silently fall back
+to the automatic choice.
+
+Run Full (automatically or with `--full`) before merging any slice that
+touches server gameplay, rules, balance or narration. To reproduce a tier
+outside the verifier, run the `dotnet test` command from the table. A plain
+Debug `dotnet test` still runs every test except the env-gated parity matrix,
+but it is several times slower. Full-tier matrices run their independent
+seeded simulations on one shared, longest-first worker pool
+(`ParallelRuns` in `TestTier.cs`, sized to the processor count; override with
+`AFK_TEST_WORKERS`). Worker count only affects scheduling, never results.
+A run must not start nested `ParallelRuns` work; the pool rejects it.
+
+Full-tier tests in G6RiskReward, HighReadinessGate and DiaryVariety share one
+cached batch per class. As a result, running a single Full test with
+`--filter` runs that class's whole batch: about 2-6 minutes on the reference
+laptop instead of the one case. This trades focused-run latency for one
+simulation per seed in the full suite. To iterate on one case, temporarily
+narrow the batch inputs locally, but do not commit the narrowed inputs.
+
 The repository hook uses staged files for `git commit` and branch plus current
-worktree files for `gh pr create`. It automatically uses the fast gate so
-release operations remain bounded. Run the command without `--fast` before the
-final handoff when the full server suite is in scope. The hook is deliberately
-a guard, not an auto-approval mechanism: a failing check denies the tool call,
-while a passing check leaves the normal Copilot approval policy unchanged.
+worktree files for `gh pr create`. It always runs the **Fast** tier so
+release operations remain bounded. Its `timeoutSec` is 300: Fast measured
+63 seconds on the reference laptop, and the budget also covers a cold Release
+build and the web build. It does not run Full, even for gameplay
+paths, so run the verifier yourself before the final handoff when Full is
+selected. The hook is deliberately a guard, not an auto-approval mechanism: a
+failing check denies the tool call, while a passing check leaves the normal
+Copilot approval policy unchanged.
 
 The hook recognizes direct `git commit` and `gh pr create` commands. It rejects
 compound shell commands, `git commit -a`/`-am`, and path-specific commits:

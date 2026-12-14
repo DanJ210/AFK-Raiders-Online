@@ -63,13 +63,49 @@ public sealed class HighReadinessGateTests
         return (telemetry, telemetry.Sum(raider => raider.Run.Records.Count));
     }
 
+    private sealed record CohortKey(
+        int Seed, int Hours, int PollSeconds, BalanceExperimentArm Arm, int Replica = 0);
+
+    private static readonly int[] YoungSeeds = [1, 2, 3, 5, 8];
+
+    // Every long cohort the Full-tier tests read. They are independent coordinators, so one parallel batch
+    // replaces the former serial chain; each determinism replica remains a separately executed run.
+    private static readonly CohortKey[] FullTierCohorts =
+    [
+        .. YoungSeeds.Select(seed => new CohortKey(seed, 30, int.MaxValue, BalanceExperimentArm.Arm3Baseline)),
+        new(2, 8, int.MaxValue, BalanceExperimentArm.Arm5),
+        new(3, 30, int.MaxValue, BalanceExperimentArm.Arm5),
+        new(3, 26, int.MaxValue, BalanceExperimentArm.Arm3Baseline),
+        new(3, 26, 30, BalanceExperimentArm.Arm3Baseline),
+        new(3, 26, int.MaxValue, BalanceExperimentArm.Arm3Baseline, Replica: 1),
+        new(3, 26, int.MaxValue, BalanceExperimentArm.Arm5),
+        new(3, 26, 30, BalanceExperimentArm.Arm5),
+        new(3, 26, int.MaxValue, BalanceExperimentArm.Arm5, Replica: 1)
+    ];
+
+    private static readonly Lazy<Task<IReadOnlyDictionary<CohortKey, (RaiderTelemetry[] Telemetry, int Settled)>>> Cohorts =
+        new(async () =>
+        {
+            // Scheduling hint only: cost grows with simulated hours and with 30s projection polling.
+            var results = await ParallelRuns.Start(FullTierCohorts,
+                key => RunCohort(key.Seed, key.Hours, key.PollSeconds, key.Arm),
+                key => key.Hours * (key.PollSeconds == int.MaxValue ? 3.0 : 4.0)).ConfigureAwait(false);
+            return FullTierCohorts.Zip(results).ToDictionary(pair => pair.First, pair => pair.Second);
+        });
+
+    private static (RaiderTelemetry[] Telemetry, int Settled) Cohort(
+        int seed, int hours, int pollSeconds, BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline,
+        int replica = 0) =>
+        Cohorts.Value.GetAwaiter().GetResult()[new(seed, hours, pollSeconds, arm, replica)];
+
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void YoungRaidersNeverDeployToHighWithoutTheReadinessKit()
     {
         var sawYoungHigh = false;
-        foreach (var seed in new[] { 1, 2, 3, 5, 8 })
+        foreach (var seed in YoungSeeds)
         {
-            var (telemetry, settled) = RunCohort(seed, hours: 30, pollSeconds: int.MaxValue);
+            var (telemetry, settled) = Cohort(seed, hours: 30, pollSeconds: int.MaxValue);
             Assert.True(settled > 0, $"Seed {seed} settled no raids.");
             foreach (var raider in telemetry)
             {
@@ -145,9 +181,10 @@ public sealed class HighReadinessGateTests
     }
 
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void Arm5ClampsYoungHighWorldsAndStillSettlesEveryRaider()
     {
-        var (telemetry, settled) = RunCohort(
+        var (telemetry, settled) = Cohort(
             seed: 2, hours: 8, pollSeconds: int.MaxValue, arm: BalanceExperimentArm.Arm5);
         Assert.True(settled > 0);
         foreach (var raider in telemetry)
@@ -167,9 +204,10 @@ public sealed class HighReadinessGateTests
     }
 
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void Arm5BlockedRaidersReachAnEligibleAdmissionWithoutStarvation()
     {
-        var (telemetry, _) = RunCohort(
+        var (telemetry, _) = Cohort(
             seed: 3, hours: 30, pollSeconds: int.MaxValue, arm: BalanceExperimentArm.Arm5);
         foreach (var raider in telemetry)
         {
@@ -186,23 +224,25 @@ public sealed class HighReadinessGateTests
     }
 
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void GateOutcomesAreDeterministicAndIdenticalForAbsentAndPolledHandlers()
     {
-        var absent = RunCohort(seed: 3, hours: 26, pollSeconds: int.MaxValue);
-        var polled = RunCohort(seed: 3, hours: 26, pollSeconds: 30);
-        var repeat = RunCohort(seed: 3, hours: 26, pollSeconds: int.MaxValue);
+        var absent = Cohort(seed: 3, hours: 26, pollSeconds: int.MaxValue);
+        var polled = Cohort(seed: 3, hours: 26, pollSeconds: 30);
+        var repeat = Cohort(seed: 3, hours: 26, pollSeconds: int.MaxValue, replica: 1);
         Assert.Equal(JsonSerializer.Serialize(absent.Telemetry), JsonSerializer.Serialize(repeat.Telemetry));
         Assert.Equal(JsonSerializer.Serialize(absent.Telemetry), JsonSerializer.Serialize(polled.Telemetry));
     }
 
     [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
     public void Arm5OutcomesAreDeterministicAndIdenticalForAbsentAndPolledHandlers()
     {
-        var absent = RunCohort(seed: 3, hours: 26, pollSeconds: int.MaxValue,
+        var absent = Cohort(seed: 3, hours: 26, pollSeconds: int.MaxValue,
             arm: BalanceExperimentArm.Arm5);
-        var polled = RunCohort(seed: 3, hours: 26, pollSeconds: 30, arm: BalanceExperimentArm.Arm5);
-        var repeat = RunCohort(seed: 3, hours: 26, pollSeconds: int.MaxValue,
-            arm: BalanceExperimentArm.Arm5);
+        var polled = Cohort(seed: 3, hours: 26, pollSeconds: 30, arm: BalanceExperimentArm.Arm5);
+        var repeat = Cohort(seed: 3, hours: 26, pollSeconds: int.MaxValue,
+            arm: BalanceExperimentArm.Arm5, replica: 1);
         Assert.Equal(JsonSerializer.Serialize(absent.Telemetry), JsonSerializer.Serialize(repeat.Telemetry));
         Assert.Equal(JsonSerializer.Serialize(absent.Telemetry), JsonSerializer.Serialize(polled.Telemetry));
     }

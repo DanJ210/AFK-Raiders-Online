@@ -4,6 +4,65 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-14
 
+### TEST-SPEED - Server test suite under 12 minutes (2026-12-14)
+
+- **Status:** **Implemented locally; stopped for review** on local branch
+  `TEST-SPEED` (from merged `main` `b4c0cf2`), uncommitted. No commit, push or
+  PR. Test infrastructure only; no product code changes.
+- **Authority:** the user's TEST-SPEED brief: Fast/Full tiers, shared or
+  parallel deterministic runs, xUnit parallelism tuning; no test deleted or
+  weakened without a listed reason.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`,
+  gameplay/RNG, S6-1 parity hash `520134135BB0…EA74`, the five narration
+  fingerprints and the twelve EightHour hashes.
+- **Baseline (2026-12-14, Debug, 12 cores):** 864 passed, 23m14s wall.
+- **Implemented:**
+  - Fast/Full trait tiers via `TestTier.Full`.
+  - A shared longest-first `ParallelRuns` pool in
+    [TestTier.cs](../tests/AFKRaiders.Server.Tests/TestTier.cs).
+  - Class-level `Lazy<Task>` batches in the G6, High Readiness and Diary
+    Variety classes; the S6-1 parity matrix runs as one flattened batch.
+  - Server GC; the verifier runs tests in Release.
+  - Automatic Fast/Full selection in `verify-change-set.mjs`, with a parity
+    SHA-256 check and the `--full`/`--fast`/`--build-only` flags. The hook
+    runs Fast with `timeoutSec` 300.
+  - Docs: [COPILOT_WORKFLOW.md](COPILOT_WORKFLOW.md), the afk-slice skill,
+    README and START-HERE.
+  - No seed, hour, policy or assertion was removed. The reasons for each
+    change are in [TEST-SPEED-report.md](TEST-SPEED-report.md).
+- **Verification (2026-12-14, i7-1255U laptop):**
+  - Fast: 831 passed in 1m03s; after review fixes, 834 passed (with 3 new
+    `ParallelRunsTests`) in 1m05s.
+  - Full like-for-like (parity body env-gated off, as in the baseline): 864
+    passed in 7m04s.
+  - Full with the S6-1 parity matrix: 12m18s (measurement run), then 10m35s
+    and 9m45s through `node tools\copilot\verify-change-set.mjs`. Both
+    verifier runs auto-selected Full, passed every check and matched the
+    parity hash `520134…EA74` (55,767 B, unchanged). Final Full count: 867
+    (864 + 3 new; `--list-tests`).
+  - Narration fingerprints and the EightHour hashes passed.
+  - TRX stdout matches the baseline except for the pre-existing
+    nondeterministic G6 eight-hour line.
+  - `node --test tools\copilot\verify-change-set.test.mjs`: 14/14 passed.
+  - `git diff --stat b4c0cf2 -- server web .github/workflows` is empty.
+  - Final `afk-invariant-reviewer`: **Approve with nits**. M1 is documented;
+    L1-L3 and L5-L7 are fixed; L4 is partly covered. Dispositions are in the
+    report.
+- **Limitations:**
+  - Full with parity is about 10-12 minutes on this laptop, depending on
+    thermal state; one of three runs missed 12 minutes by 18 s. The parity
+    matrix is about 5 minutes of CPU-bound simulation that cannot be cut.
+  - Running one Full test runs its class's whole cached batch.
+  - The parity hash check is Windows-only (CRLF).
+  - Hook behavior on timeout is unverified.
+- **Deferred follow-up:** `G6RiskRewardTests.RecurringCohort` uses the default
+  `Guid.NewGuid()` IDs of `RaidCoordinator`, so its printed eight-hour
+  aggregates vary between runs. This predates the slice, and the test asserts
+  only order-independent invariants. Pinning `nextId` changes what the test
+  measures, so it needs its own decision.
+- **Next action:** reviewer and user review of the uncommitted change set; then
+  commit and open a PR if approved.
+
 ### UI-FIX-2 / UI-FIX-2b - Shared world, deadline, parity drift and branch split (2026-12-13/14)
 
 - **Status:** **Phase-2b investigation and branch split complete locally;
@@ -1362,7 +1421,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **UI-FIX-2b phase 1 — parity drift and branch split verified locally (2026-12-13), stopped before `pr36-review` merge.** `349a5c0` is the first parity-hash drift commit: 86 detailed differences are all `KnockOutCause` text, with gameplay values unchanged (`7048…CB98`/53,575 B → `520134…EA74`/55,767 B). `pr36-review` `4583d18` and `UI-FIX-2` `aa66c2e` have separate clean diffs; each full verifier passed. The UI branch has no PR36 status/filter hunks or Interrupted normalizer. `pr36-review` owns the honest Cautious/202 hash update `F534814C…2CCD`. See [UI-FIX-2-report.md](UI-FIX-2-report.md). Earlier UI-FIX-2: Playwright 14/14, full server/UI/build verification, final reviewer Proceed with changes. |
-| Active implementation | **UI-FIX-2b paused for external merge.** Local `pr36-review` is ready for the designer to open/review/merge first. No ruling change has yet been applied. After merge confirmation, rebase `UI-FIX-2` onto `main`, confirm the UI-only diff, then apply The Courtesy Flash, keep 5% bars, merge/delete asides, implement the approved already-Downed deadline behavior, and finish/report verification. No push, PR creation, deployment, migration or restart is authorized in the current step. |
+| Active implementation | **TEST-SPEED implemented locally; stopped for review** on local branch `TEST-SPEED` from `main` `b4c0cf2`, uncommitted (PR #36 and PR #37 both merged, so the UI-FIX-2b merge wait is resolved). Test infrastructure only: Fast/Full tiers, a shared parallel run pool and verifier tier selection. Fast takes 1m05s (834 tests). Full with parity takes 9m45s-12m18s depending on thermal state (867 tests; final verifier run 9m45s), or 7m04s like-for-like. Final review: Approve with nits, all addressed or documented. Product code, rules version, the S6-1 parity hash, fingerprints and EightHour hashes are unchanged. Next: user review, then commit/PR if approved. Deferred: deterministic IDs for the G6 eight-hour cohort. See the TEST-SPEED section at the top of this file and [TEST-SPEED-report.md](TEST-SPEED-report.md). This slice has not re-checked whether the UI-FIX-2b ruling follow-ups (Courtesy Flash, aside merge, already-Downed deadline) shipped in PR #37; confirm before scheduling them. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

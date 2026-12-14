@@ -1,5 +1,7 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -18,8 +20,9 @@ function run(command, args, options = {}) {
     cwd: options.cwd ?? repositoryRoot,
     encoding: "utf8",
     shell: options.shell ?? false,
+    env: options.env ?? process.env,
     windowsHide: true,
-    maxBuffer: 20 * 1024 * 1024,
+    maxBuffer: 64 * 1024 * 1024,
   });
 
   if (result.error) {
@@ -302,7 +305,54 @@ function collectUnstagedFiles() {
   ]);
 }
 
-export function classifyChangedFiles(files) {
+// Server test tiers (docs/COPILOT_WORKFLOW.md). Full adds the long measurement, parity and frozen-hash
+// matrices tagged [Trait("Category", "Full")] plus the S6-1 parity hash; Fast excludes them.
+export const S61_PARITY_SHA256 =
+  "520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74";
+const fullTierTrait = "TestTier.Full";
+const fullTierPathPatterns = [
+  // Gameplay, rules/balance, narration, Diary routing/pacing and authored content.
+  /^server\/AFKRaiders\.Server\/(?:Domain|AI|Content)\//u,
+  /^server\/AFKRaiders\.Server\/AFKRaiders\.Server\.csproj$/u,
+  // Full-tier matrices, their shared helpers and the test project.
+  /^tests\/AFKRaiders\.Server\.Tests\/(?:G6RiskRewardTests|HighReadinessGateTests|DiaryVarietyTests|BalanceMeasurementTests|NarrationCompatibilityTests|FingerprintCulture|TestTier)\.cs$/u,
+  /^tests\/AFKRaiders\.Server\.Tests\/[^/]+\.csproj$/u,
+  /^(?:[^/]+\.slnx|global\.json)$/u,
+  /(?:^|\/)Directory\.(?:Build|Packages)\.(?:props|targets)$/u,
+];
+
+// content: the changed test file's text, null when it was deleted, or undefined when not read.
+// A deleted test file may have carried Full-tier tests, so it selects Full conservatively.
+export function requiresFullServerTier(file, content = undefined) {
+  if (fullTierPathPatterns.some((pattern) => pattern.test(file))) {
+    return true;
+  }
+
+  if (!/^tests\/.*\.cs$/u.test(file)) {
+    return false;
+  }
+
+  return content === null || (typeof content === "string" && content.includes(fullTierTrait));
+}
+
+// tier: "auto" (default), "fast", "full" or "build" (compile only).
+export function serverTestTier(categories, tier = "auto") {
+  if (!categories.server) {
+    return null;
+  }
+
+  if (tier === "auto") {
+    return categories.fullServerTier ? "full" : "fast";
+  }
+
+  if (!["fast", "full", "build"].includes(tier)) {
+    throw new Error(`unknown server test tier: ${tier}`);
+  }
+
+  return tier;
+}
+
+export function classifyChangedFiles(files, readContent = () => undefined) {
   const normalized = mergeUnique(files);
   const presentationDtoFiles = new Set([
     "server/AFKRaiders.Server/Domain/Equipment.cs",
@@ -329,8 +379,12 @@ export function classifyChangedFiles(files) {
     files: normalized,
     server: normalized.some((file) =>
       /^(server|tests)\//u.test(file) ||
-      /^(?:[^/]+\.slnx|Directory\.(?:Build|Packages)\.props)$/u.test(file) ||
+      /^[^/]+\.slnx$/u.test(file) ||
+      /(?:^|\/)Directory\.(?:Build|Packages)\.(?:props|targets)$/u.test(file) ||
       /\.csproj$/u.test(file)
+    ),
+    fullServerTier: normalized.some((file) =>
+      requiresFullServerTier(file, /^tests\/.*\.cs$/u.test(file) ? readContent(file) : null)
     ),
     web: normalized.some((file) => /^web\//u.test(file)),
     tooling: normalized.some((file) =>
@@ -390,7 +444,7 @@ export function validateCustomizationContent(file, content) {
   }
 }
 
-function readCustomizationContent(file, mode) {
+function readChangedContent(file, mode) {
   if (mode === "staged") {
     const result = run("git", ["show", `:${file}`]);
     return result.code === 0 ? result.stdout : null;
@@ -408,7 +462,7 @@ function readCustomizationContent(file, mode) {
 
 function validateCustomizations(files, mode) {
   for (const file of files) {
-    const content = readCustomizationContent(file, mode);
+    const content = readChangedContent(file, mode);
     if (content !== null) {
       validateCustomizationContent(file, content);
     }
@@ -452,9 +506,9 @@ function diffChecks(mode) {
 }
 
 export function verifyChangeSet(mode = "all", options = {}) {
-  const fast = options.fast === true;
+  const requestedTier = options.tier ?? "auto";
   const files = collectChangedFiles(mode);
-  const categories = classifyChangedFiles(files);
+  const categories = classifyChangedFiles(files, (file) => readChangedContent(file, mode));
   const checks = diffChecks(mode);
 
   if (!categories.files.length) {
@@ -491,17 +545,9 @@ export function verifyChangeSet(mode = "all", options = {}) {
     );
   }
 
-  if (categories.server) {
-    const project = path.join(
-      "tests",
-      "AFKRaiders.Server.Tests",
-      "AFKRaiders.Server.Tests.csproj"
-    );
-    checks.push(
-      fast
-        ? check("server build", "dotnet", ["build", project, "--nologo"])
-        : check("server tests", "dotnet", ["test", project])
-    );
+  const serverTier = serverTestTier(categories, requestedTier);
+  if (serverTier) {
+    checks.push(...serverChecks(serverTier));
   }
 
   if (categories.uiSurface) {
@@ -539,13 +585,115 @@ function resultFailure(result) {
   return result.checks.find((item) => item.code !== 0);
 }
 
-function runManual(fast) {
-  const result = verifyChangeSet("all", { fast });
+const serverTestProject = path.join("tests", "AFKRaiders.Server.Tests", "AFKRaiders.Server.Tests.csproj");
+// Opt-in report and measurement switches read by the server tests. The verifier strips all of them so
+// an inherited shell setting cannot change which matrices run or what they write.
+const testReportVariablePrefixes = ["AFK_S61_", "AFK_BALANCE_", "AFK_ECON3", "AFK_FIX1_"];
+
+export function isolatedTestEnvironment(source = process.env) {
+  return Object.fromEntries(
+    Object.entries(source).filter(
+      ([name]) => !testReportVariablePrefixes.some((prefix) => name.toUpperCase().startsWith(prefix))
+    )
+  );
+}
+
+function hashFile(file) {
+  return createHash("sha256").update(fs.readFileSync(file)).digest("hex").toUpperCase();
+}
+
+export function serverTestArguments(tier) {
+  if (tier === "build") {
+    return ["build", serverTestProject, "--nologo"];
+  }
+
+  // Release enables JIT optimization; no server or test code depends on the build configuration.
+  return tier === "full"
+    ? ["test", serverTestProject, "--nologo", "-c", "Release"]
+    : ["test", serverTestProject, "--nologo", "-c", "Release", "--filter", "Category!=Full"];
+}
+
+function serverChecks(tier) {
+  if (tier === "build") {
+    return [check("server build", "dotnet", serverTestArguments(tier))];
+  }
+
+  if (tier === "fast") {
+    return [
+      check("server tests (Fast tier)", "dotnet", serverTestArguments(tier), { env: isolatedTestEnvironment() }),
+    ];
+  }
+
+  // Full runs every test once, with the default S6-1 parity matrix enabled in the same run.
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "afk-s61-"));
+  const parityPath = path.join(directory, "s61-parity.md");
+  const env = isolatedTestEnvironment();
+  env.AFK_S61_PARITY_PATH = parityPath;
+
+  try {
+    const tests = check("server tests (Full tier)", "dotnet", serverTestArguments(tier), { env });
+    if (tests.code !== 0) {
+      return [tests];
+    }
+
+    if (process.platform !== "win32") {
+      return [
+        tests,
+        {
+          label: "S6-1 parity hash",
+          code: 1,
+          detail: "The frozen parity hash covers Windows line endings; run the Full tier on Windows.",
+        },
+      ];
+    }
+
+    const actual = fs.existsSync(parityPath) ? hashFile(parityPath) : "missing report";
+    return [
+      tests,
+      {
+        label: "S6-1 parity hash",
+        code: actual === S61_PARITY_SHA256 ? 0 : 1,
+        detail:
+          actual === S61_PARITY_SHA256
+            ? ""
+            : `Expected ${S61_PARITY_SHA256}, got ${actual}. Parity drift needs an explained designer review.`,
+      },
+    ];
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+export function parseServerTier(argv) {
+  const known = new Set(["--full", "--fast", "--build-only"]);
+  const unknown = argv.slice(2).filter((argument) => !known.has(argument));
+  if (unknown.length) {
+    throw new Error(`unknown argument ${unknown.join(", ")}; use --full, --fast or --build-only`);
+  }
+
+  const flags = [
+    ["--full", "full"],
+    ["--fast", "fast"],
+    ["--build-only", "build"],
+  ].filter(([flag]) => argv.includes(flag));
+  if (flags.length > 1) {
+    throw new Error(`choose one of ${flags.map(([flag]) => flag).join(", ")}`);
+  }
+
+  return flags.length ? flags[0][1] : "auto";
+}
+
+function runManual(tier) {
+  const result = verifyChangeSet("all", { tier });
   console.log(
     result.files.length
       ? `Changed files: ${result.files.length}`
       : "No changed files; running whitespace checks only."
   );
+  const serverTier = serverTestTier(result.categories, tier);
+  if (serverTier) {
+    console.log(`Server test tier: ${serverTier}${tier === "auto" ? " (selected from changed files)" : ""}`);
+  }
 
   for (const item of result.checks) {
     if (item.code === 0) {
@@ -591,7 +739,7 @@ function runHook() {
   }
 
   try {
-    const result = verifyChangeSet(analysis.mode, { fast: true });
+    const result = verifyChangeSet(analysis.mode, { tier: "fast" });
     const failure = resultFailure(result);
     if (!failure) {
       process.stdout.write("{}\n");
@@ -621,5 +769,16 @@ function runHook() {
 
 const mainModule = process.argv[1] && pathToFileURL(path.resolve(process.argv[1])).href === import.meta.url;
 if (mainModule) {
-  process.argv.includes("--hook") ? runHook() : runManual(process.argv.includes("--fast"));
+  if (process.argv.includes("--hook")) {
+    runHook();
+  } else {
+    let tier;
+    try {
+      tier = parseServerTier(process.argv);
+    } catch (error) {
+      console.error(`COPILOT VERIFY: ${error instanceof Error ? error.message : String(error)}`);
+      process.exit(2);
+    }
+    runManual(tier);
+  }
 }

@@ -80,17 +80,53 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             }));
     }
 
+    // Full-tier batches. Either Full test starts both, so the first-raid cohort (2 staging x 3 dangers x
+    // 2 attendance x 120 seeds x 2 slots) and the 48 recurring cohorts overlap instead of running serially.
+    // Every run is an independent simulation or coordinator; Fast-tier tests never touch these.
+    private static readonly Lazy<Task<IReadOnlyDictionary<(bool Staged, string Danger, bool Attended), Run[]>>> FirstRaidRuns =
+        new(async () =>
+        {
+            var groups = new[] { false, true }
+                .SelectMany(staged => Dangers.SelectMany(danger => new[] { false, true }
+                    .Select(attended => (Staged: staged, Danger: danger, Attended: attended))))
+                .ToArray();
+            var runs = groups.SelectMany(group => Enumerable.Range(1, 120)
+                    .SelectMany(seed => Slots.Select(slot => (Group: group, Seed: seed, Slot: slot))))
+                .ToArray();
+            var results = await ParallelRuns.Start(runs, run =>
+                FirstRaid(run.Seed, run.Slot, run.Group.Danger, run.Group.Attended, run.Group.Staged)).ConfigureAwait(false);
+            return groups
+                .Select((group, index) => (Group: group, Runs: results.Skip(index * 240).Take(240).ToArray()))
+                .ToDictionary(pair => pair.Group, pair => pair.Runs);
+        });
+
+    private static readonly Lazy<Task<RecurringCohortResult[]>> RecurringCohorts = new(() =>
+        ParallelRuns.Start(
+            new[] { false, true }.SelectMany(attended =>
+                Enumerable.Range(1, 24).Select(seed => (Attended: attended, Seed: seed))),
+            run => RecurringCohort(run.Seed, run.Attended),
+            // Scheduling hint only: attended cohorts poll every 5s instead of every 30s.
+            run => run.Attended ? 35 : 22));
+
+    private static void StartFullTierBatches()
+    {
+        _ = FirstRaidRuns.Value;
+        _ = RecurringCohorts.Value;
+    }
+
     [Theory]
+    [Trait(TestTier.Category, TestTier.Full)]
     [InlineData(false)]
     [InlineData(true)]
-    public void FrozenFirstRaidCohortMeetsDangerSupportAndNetThresholds(bool staged)
+    public async Task FrozenFirstRaidCohortMeetsDangerSupportAndNetThresholds(bool staged)
     {
+        StartFullTierBatches();
+        var batch = await FirstRaidRuns.Value;
         var results = new Dictionary<(string Danger, bool Attended), Run[]>();
         foreach (var danger in Dangers)
             foreach (var attended in new[] { false, true })
             {
-                var runs = Enumerable.Range(1, 120).SelectMany(seed => Slots.Select(slot =>
-                    FirstRaid(seed, slot, danger, attended, staged))).ToArray();
+                var runs = batch[(staged, danger, attended)];
                 results[(danger, attended)] = runs;
                 var ordinary = runs.Where(r => r.Extracted && !r.Early).OrderBy(r => r.Seconds).ToArray();
                 output.WriteLine($"{(staged ? "Staged" : "Starter")} {danger} {(attended ? "attended" : "unattended")}: " +
@@ -370,71 +406,86 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
         Assert.Equal(Play(false), Play(true));
     }
 
-    [Fact]
-    public void FrozenEightHourRecurringCohortMeasuresSettlementsAndNonnegativeBalances()
+    private sealed record RecurringCohortResult(
+        bool Attended, int Extracted, int KnockedOut, int Net, IReadOnlySet<string> Conditions);
+
+    private static RecurringCohortResult RecurringCohort(int seed, bool attended)
     {
-        foreach (var attended in new[] { false, true })
+        var extracted = 0;
+        var knockedOut = 0;
+        var net = 0;
+        var conditions = new HashSet<string>();
+        var clock = new Clock();
+        var nextSeed = seed;
+        var coordinator = new RaidCoordinator(clock, nextSeed: () => nextSeed++, traderSeed: seed);
+        var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
+        var settlements = new HashSet<string>();
+        var lastCalm = new Dictionary<string, DateTimeOffset>();
+        var calledWorlds = new HashSet<string>();
+        for (var t = 0; t <= 8 * 3600; t += 5)
         {
-            var extracted = 0;
-            var knockedOut = 0;
-            var net = 0;
-            var conditions = new HashSet<string>();
-            foreach (var seed in Enumerable.Range(1, 24))
+            clock.Now = Start.AddSeconds(t);
+            coordinator.AdvanceRaids();
+            if (!attended && t % 30 != 0) continue;
+            foreach (var handler in enrolled)
             {
-                var clock = new Clock();
-                var nextSeed = seed;
-                var coordinator = new RaidCoordinator(clock, nextSeed: () => nextSeed++, traderSeed: seed);
-                var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
-                var settlements = new HashSet<string>();
-                var lastCalm = new Dictionary<string, DateTimeOffset>();
-                var calledWorlds = new HashSet<string>();
-                for (var t = 0; t <= 8 * 3600; t += 5)
+                var p = coordinator.GetHandlerProjection(handler.AccessToken);
+                if (p.LastReturnSummary is { Payoff: { } payoff } summary && settlements.Add(payoff.SettlementId))
                 {
-                    clock.Now = Start.AddSeconds(t);
-                    coordinator.AdvanceRaids();
-                    if (!attended && t % 30 != 0) continue;
-                    foreach (var handler in enrolled)
-                    {
-                        var p = coordinator.GetHandlerProjection(handler.AccessToken);
-                        if (p.LastReturnSummary is { Payoff: { } payoff } summary && settlements.Add(payoff.SettlementId))
-                        {
-                            if (summary.Outcome == "Extracted") extracted++; else knockedOut++;
-                            net += payoff.GrossSecuredValue;
-                        }
-                        if (p.IsHome || p.Raid is not { } raid) continue;
-                        conditions.Add(raid.Condition!.Danger);
-                        if (!attended) continue;
-                        var key = $"{p.Slot}:{raid.RaidId}";
-                        if (!calledWorlds.Contains(key) && p.SignalCurrent >= 3 && raid.MyInventory.Count > 0 &&
-                            (raid.MyHealth <= 18 || (clock.Now - raid.Events.First(e => e.Kind == "DutyAdmission").At).TotalSeconds >= 1080))
-                        {
-                            try
-                            {
-                                coordinator.ExecuteSupportAction(handler.AccessToken, new($"exit:{t}", "CallExtract"));
-                            }
-                            catch (RaidCommandException exception) when (exception.Message == "ExtractionAlreadyInProgress")
-                            {
-                                // The autonomous exit decision can win the same-tick race.
-                            }
-                            calledWorlds.Add(key);
-                        }
-                        else if (!calledWorlds.Contains(key) && p.SignalCurrent >= 1 && raid.MyGreed >= 35 &&
-                            (!lastCalm.TryGetValue(p.Slot, out var last) || clock.Now - last >= TimeSpan.FromSeconds(60)))
-                        {
-                            coordinator.ExecuteSupportAction(handler.AccessToken, new($"calm:{t}", "Calm"));
-                            lastCalm[p.Slot] = clock.Now;
-                        }
-                    }
+                    if (summary.Outcome == "Extracted") extracted++; else knockedOut++;
+                    net += payoff.GrossSecuredValue;
                 }
-                foreach (var handler in enrolled)
+                if (p.IsHome || p.Raid is not { } raid) continue;
+                conditions.Add(raid.Condition!.Danger);
+                if (!attended) continue;
+                var key = $"{p.Slot}:{raid.RaidId}";
+                if (!calledWorlds.Contains(key) && p.SignalCurrent >= 3 && raid.MyInventory.Count > 0 &&
+                    (raid.MyHealth <= 18 || (clock.Now - raid.Events.First(e => e.Kind == "DutyAdmission").At).TotalSeconds >= 1080))
                 {
-                    var p = coordinator.GetHandlerProjection(handler.AccessToken);
-                    Assert.Equal(p.FullJournal!.Count, p.FullJournal.Select(e => e.SourceEventId).Distinct().Count());
-                    Assert.Equal(p.Stash!.Count, p.Stash.Select(i => i.InstanceId).Distinct().Count());
-                    Assert.True(p.Coins >= 0);
-                    Assert.All(p.SupplyStock!, supply => Assert.True(supply.Quantity >= 0));
+                    try
+                    {
+                        coordinator.ExecuteSupportAction(handler.AccessToken, new($"exit:{t}", "CallExtract"));
+                    }
+                    catch (RaidCommandException exception) when (exception.Message == "ExtractionAlreadyInProgress")
+                    {
+                        // The autonomous exit decision can win the same-tick race.
+                    }
+                    calledWorlds.Add(key);
+                }
+                else if (!calledWorlds.Contains(key) && p.SignalCurrent >= 1 && raid.MyGreed >= 35 &&
+                    (!lastCalm.TryGetValue(p.Slot, out var last) || clock.Now - last >= TimeSpan.FromSeconds(60)))
+                {
+                    coordinator.ExecuteSupportAction(handler.AccessToken, new($"calm:{t}", "Calm"));
+                    lastCalm[p.Slot] = clock.Now;
                 }
             }
+        }
+        foreach (var handler in enrolled)
+        {
+            var p = coordinator.GetHandlerProjection(handler.AccessToken);
+            Assert.Equal(p.FullJournal!.Count, p.FullJournal.Select(e => e.SourceEventId).Distinct().Count());
+            Assert.Equal(p.Stash!.Count, p.Stash.Select(i => i.InstanceId).Distinct().Count());
+            Assert.True(p.Coins >= 0);
+            Assert.All(p.SupplyStock!, supply => Assert.True(supply.Quantity >= 0));
+        }
+        return new(attended, extracted, knockedOut, net, conditions);
+    }
+
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public async Task FrozenEightHourRecurringCohortMeasuresSettlementsAndNonnegativeBalances()
+    {
+        // The 48 seeded cohorts are independent coordinators; only order-independent sums are aggregated.
+        StartFullTierBatches();
+        var policies = new[] { false, true };
+        var cohorts = await RecurringCohorts.Value;
+        foreach (var attended in policies)
+        {
+            var group = cohorts.Where(cohort => cohort.Attended == attended).ToArray();
+            var extracted = group.Sum(cohort => cohort.Extracted);
+            var knockedOut = group.Sum(cohort => cohort.KnockedOut);
+            var net = group.Sum(cohort => cohort.Net);
+            var conditions = group.SelectMany(cohort => cohort.Conditions).ToHashSet();
             output.WriteLine($"8h recurring {(attended ? "attended" : "unattended")}: " +
                 $"returns={extracted + knockedOut}, extracts={extracted}, KO={knockedOut}, " +
                 $"net secured={net}, mean per return={net / (double)(extracted + knockedOut):F2}, " +
