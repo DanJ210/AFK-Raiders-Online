@@ -142,7 +142,7 @@ function definitionFor(weapon: Weapon) {
 
 function damageCopy(definition?: WeaponDefinition) {
   if (!definition) return 'Damage detail unavailable'
-  return `${weaponDamageWord(definition.damageMin, definition.damageMax)} · ${definition.damageMin}-${definition.damageMax} damage`
+  return `${weaponDamageWord(definition.damageMin, definition.damageMax)} · ${definition.damageMin}-${definition.damageMax} base damage`
 }
 
 function supplyRows(category: string) {
