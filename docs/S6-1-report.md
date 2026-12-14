@@ -107,6 +107,14 @@ retries.
 
 ### Results
 
+> Supersession note (2026-12-13): this report's
+> `7048D6B5E826FDB8C87160053913C902643F947A0A3A53F728BAB25A434BCB98` value
+> is the pre-COMBAT-ATTACK-1A report hash. Designer-approved current S6-1
+> gameplay parity is
+> `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`
+> (55,767 bytes). COMBAT-ATTACK-1A changed only `KnockOutCause` strings;
+> no gameplay outcomes changed.s
+
 - PR review rollback hardening (2026-12-04): focused storage/coordinator
   coverage passed 34/34; the full server suite passed 678/678; the
   deployment-gate regression passed 1/1 with two expected Windows skips;

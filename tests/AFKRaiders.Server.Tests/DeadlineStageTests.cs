@@ -192,6 +192,40 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void DeadlineLandingCatalogIncludesTheRetiredApprovedAsideText()
+    {
+        var lines = DeadlineBeatCatalog.Default.LandedLines;
+        Assert.Contains("That expired deadline earned the stopwatch in my head a glare.", lines);
+        Assert.Contains("The deadline arrived. I let Medbay inherit the remaining paperwork.", lines);
+        Assert.DoesNotContain(lines, line => line.Contains("empty-handed", StringComparison.OrdinalIgnoreCase));
+        Assert.True(lines.Count >= 15);
+    }
+
+    [Fact]
+    public void LoadedRaiderNeverReceivesAnEmptyHandedLandingLine()
+    {
+        var deadline = Start.AddSeconds(RaidConditions.DeadlineSeconds);
+        var sim = NewWorld(1, "one");
+        sim.Advance(deadline.AddSeconds(-1));
+
+        var roster = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField("raiders", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(sim)!;
+        var raider = roster[0]!;
+        var backpack = raider.GetType().GetProperty("Backpack")!.GetValue(raider)!;
+        var backpackItems = (System.Collections.IList)backpack;
+        backpackItems.Add(new ItemView("loaded-item", "loaded-catalog", "Loaded Mug", 35, "Loaded cargo"));
+
+        sim.Advance(deadline.AddSeconds(60));
+        var projection = sim.Project("one", deadline.AddSeconds(60));
+        var expired = projection.Events.SingleOrDefault(e => e.Kind == "DeadlineExpired");
+        if (expired is null) return;
+        Assert.DoesNotContain(expired.Text, "empty-handed");
+        Assert.DoesNotContain(DeadlineBeatCatalog.Default.LandedLines,
+            line => line.Contains("empty-handed", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
     public void ARaiderAlreadyDownedWhenTheDeadlineLandsIsNotToldItWasStillDeployed()
     {
         var deadline = Start.AddSeconds(RaidConditions.DeadlineSeconds);
@@ -209,10 +243,12 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
             var raider = roster[0]!;
             raider.GetType().GetProperty("Activity")!.SetValue(raider, "Downed");
             raider.GetType().GetProperty("ActivityEndsAt")!.SetValue(raider, (DateTimeOffset?)deadline.AddSeconds(30));
+            raider.GetType().GetProperty("CauseOfDefeat")!.SetValue(raider, "Combat trauma");
 
             sim.Advance(deadline.AddSeconds(60));
-            var expired = sim.Project("one", deadline.AddSeconds(60)).Events.Single(e => e.Kind == "DeadlineExpired");
-            Assert.DoesNotContain(expired.Text.Split("\nRaider: ").Last(), DeadlineBeatCatalog.Default.LandedLines);
+            var projection = sim.Project("one", deadline.AddSeconds(60));
+            Assert.DoesNotContain(projection.Events, e => e.Kind == "DeadlineExpired");
+            Assert.Contains("Combat trauma", projection.MyCauseOfDefeat);
             covered++;
         }
         Assert.True(covered > 0, "No seed had a Raider still deployed at the deadline.");

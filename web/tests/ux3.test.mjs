@@ -347,7 +347,7 @@ test('Around me never shows a Raider in transit at their origin or a stale robot
   assert.equal(alone.compact.othersDeployed, 0)
 })
 
-test('deadline stage copy is words only and keeps the nuke name and real-game terms out', () => {
+test('deadline stage copy is words only and uses the approved nuke name', () => {
   const stages = [
     [0, 'Sky clear'], [1, 'Siren testing'], [2, 'Warheads warming'], [3, 'Inbound'],
   ]
@@ -359,7 +359,7 @@ test('deadline stage copy is words only and keeps the nuke name and real-game te
     const copy = `${view.deadline.label} ${view.deadline.caption}`
     assert.equal(hasForbiddenPlayerText(copy), false, copy)
     assert.doesNotMatch(copy, /\d|DESIGNER PICK|\bnuke\b|\bARC\b|\blift\b|\bseconds?\b|\bminutes?\b/i, copy)
-    assert.match(view.deadline.caption, /^A\.R\.C\./)
+    assert.match(view.deadline.caption, /^The Courtesy Flash: A\.R\.C\./)
   }
   assert.equal(deadlineCaption(-4), deadlineCaption(0))
   assert.equal(deadlineCaption(99), deadlineCaption(3))

@@ -335,68 +335,6 @@
       "text": "The path to {location} has inflated my expectations beyond the evidence."
     },
     {
-      "id": "DL-B-03",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Brawler",
-      "shape": "O",
-      "requiredSlots": {},
-      "mode": "Gear obsession",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Human review 2026-11-29",
-      "approvalDate": "2026-11-29",
-      "text": "That expired deadline earned the stopwatch in my head a glare."
-    },
-    {
-      "id": "DL-C-02",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Cautious",
-      "shape": "M",
-      "requiredSlots": {
-        "location": "exact"
-      },
-      "mode": "Gear obsession",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Human review 2026-11-29",
-      "approvalDate": "2026-11-29",
-      "text": "My imaginary timer at {location} has delivered an unhelpful final reading."
-    },
-    {
-      "id": "DL-G-01",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Gadgeteer",
-      "shape": "M",
-      "requiredSlots": {
-        "location": "exact"
-      },
-      "mode": "Gear obsession",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Human review 2026-11-29",
-      "approvalDate": "2026-11-29",
-      "text": "The deadline arrived at {location} before my calculations did."
-    },
-    {
-      "id": "DL-H-01",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Hoarder",
-      "shape": "J",
-      "requiredSlots": {
-        "location": "exact"
-      },
-      "mode": "Loot greed",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Human review 2026-11-29",
-      "approvalDate": "2026-11-29",
-      "text": "The deadline's clock ran out before my desire for more at {location}."
-    },
-    {
       "id": "DN-B-04",
       "eventKind": "Downed",
       "subFamily": "default",
@@ -3531,22 +3469,6 @@
       "text": "The condition hit as advertised. I have opened a complaint on the weather."
     },
     {
-      "id": "VOICE1-DeadlineExpired-03",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Hoarder",
-      "shape": "O",
-      "requiredSlots": {},
-      "gate": null,
-      "mode": "Genre tension",
-      "rarity": "common",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Designer authorization 2026-12-09",
-      "approvalDate": "2026-12-09",
-      "text": "I reached the deadline empty-handed. The floor inherited the argument."
-    },
-    {
       "id": "VOICE1-Departure-04",
       "eventKind": "Departure",
       "subFamily": "default",
@@ -3737,22 +3659,6 @@
       "reviewer": "Designer authorization 2026-12-09",
       "approvalDate": "2026-12-09",
       "text": "The hit got through. My objections remain documented."
-    },
-    {
-      "id": "VOICE1-DeadlineExpired-16",
-      "eventKind": "DeadlineExpired",
-      "subFamily": "default",
-      "trait": "Cautious",
-      "shape": "O",
-      "requiredSlots": {},
-      "gate": null,
-      "mode": "False optimism",
-      "rarity": "common",
-      "status": "approved",
-      "selectionReady": true,
-      "reviewer": "Designer authorization 2026-12-09",
-      "approvalDate": "2026-12-09",
-      "text": "The deadline arrived. I let Medbay inherit the remaining paperwork."
     },
     {
       "id": "VOICE1-HiddenPocketEmpty-17",

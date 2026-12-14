@@ -3,9 +3,9 @@
 Date: 2026-12-14
 Rules version: `desperanza-bal-4-arm3-econ3b-v1` (unchanged in `RaidSimulation.RulesVersion`, `web/src/App.vue` and the README)
 Branch: `agents/game-systems-alignment-review` (PR #35 branch)
-Status: UI-FIX-2 implementation locally verified and committed on
-`UI-FIX-2`; 2b phase 1 (parity drift and branch split) is complete and stopped
-for `pr36-review` merge confirmation.
+Status: UI-FIX-2 is merged to `main` through PR #37 and rebased locally.
+UI-FIX-2b is complete and verified: The Courtesy Flash, 5% deadline bars,
+merged/retired landing asides, and the already-Downed CauseOfDefeat fix are applied.
 
 ## Scope and authority
 
@@ -44,9 +44,9 @@ reward, ownership, extraction, settlement, coin or timing value changed.
 COMBAT-ATTACK-1A's report disclosed that owner-private KO causes would use the
 selected attack name and that eight-hour gameplay hashes remained unchanged. It
 did not disclose that the S6-1 parity-report hash changed or that the generic
-KO-cause bucket split into attack-name buckets. The documented hash remains
-unchanged pending the designer's approval; this report records the drift
-without "fixing" it.
+KO-cause bucket split into attack-name buckets. Designer approval on
+2026-12-13 documents `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`
+as the current S6-1 gameplay parity hash (55,767 bytes).
 
 Branches at the stop:
 
@@ -81,12 +81,15 @@ if (!deadlineResolved && at == DeadlineAt)
     deadlineResolved = true;
     foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut")))
     {
-        var wasDowned = raider.Activity == "Downed";   // added by UI-FIX-2 (presentation only)
+        var wasDowned = raider.Activity == "Downed";
         LeaveSearch(raider);
-        raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
         SetActivity(raider, "Downed", null, at, at);
-        Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
-            authoredLine: wasDowned ? null : DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+        if (!wasDowned)
+        {
+            raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
+            Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
+                authoredLine: DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+        }
     }
 }
 ```
@@ -114,11 +117,9 @@ Caveats (all existing behavior, unchanged):
 - Raiders mid-boarding (`WaitingToDepart`) or `Extracting` that have not
   completed by `at` are also cleared.
 - The panic-paddle/revive path is bypassed.
-- A Raider that was **already Downed** when the deadline lands is also given a
-  `DeadlineExpired` event and has its original `CauseOfDefeat` overwritten by the
-  deadline text. That is a data/narration quirk, not a clearing difference.
-  UI-FIX-2 only avoids telling that Raider the authored "you were still deployed"
-  landing line; it does not change the overwrite.
+- A Raider that was **already Downed** when the deadline lands preserves its
+  original `CauseOfDefeat` and is not given a second `DeadlineExpired` event.
+  The UI-FIX-2b guard does not change clearing or KO settlement.
 - Raider "deadline urgency" (existing extraction margin) begins about 290 s
   before the deadline, so the Inbound stage (starts 180 s before) is later than
   the Raider's own urgency window.
@@ -202,11 +203,8 @@ and needs a designer decision and a rules-version/fingerprint plan.
 ### Nuke lore (B2)
 
 The raid end timer is an incoming nuke that clears everything still deployed.
-The designer-owned name is still `[DESIGNER PICK]`. No placeholder is rendered:
-tests assert the string never reaches player text. The words "nuke" and "lift"
-are not used in player copy. Candidates (UX-2 section 1.8a): *Final Notice*,
-*The Closing Bell*, *Scheduled Sky Audit*, *The Courtesy Flash*, *Termination of
-Tenancy*.
+The approved name is **The Courtesy Flash**. It is rendered on the deadline
+surface. The words "nuke" and "lift" are not used in player copy.
 
 ## Screenshots
 
@@ -260,6 +258,7 @@ and `odds` in Around me text; the `ux3` unit tests additionally forbid digits an
 
 | Check | Result |
 |---|---|
+| Already-Downed deadline before/after parity | 55,767 bytes, SHA-256 unchanged `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
 | `DeadlineStageTests` | 28 test cases passed (14 facts plus two theories with 14 data rows), including the Downed-at-deadline regression (mutation-checked: removing the `wasDowned` guard fails it) and non-vacuous Handler Diary coverage |
 | Narration compatibility (5 arm fingerprints) | passed with the new values below |
 | `DiaryVarietyTests` frozen EightHour gameplay hashes (12) and replay (3) | passed inside the full verifier run; hashes unchanged |
@@ -267,7 +266,8 @@ and `odds` in Around me text; the `ux3` unit tests additionally forbid digits an
 | Playwright UI guard | **14/14 passed** (7 per width at 390 px and 1280 px) |
 | Production web build | passed |
 | Gameplay parity (8 seeds, 24 h, all four nudge policies) | byte-identical |
-| Full changed-set verifier (`node tools\copilot\verify-change-set.mjs`, 54 changed files, 2026-12-13, about 44 min wall time including the full Debug server suite) | **PASS** for unstaged and staged diff whitespace, full server tests (includes the 12 frozen EightHour hashes, replay and the five compatibility fingerprints), UI surface guard and web production build. The verifier prints pass/fail only, not per-test counts. |
+| Final full server suite | 865/865 passed in 28m17.0527770s (3 slowest classes: G6RiskRewardTests 1,689.594s; HighReadinessGateTests 1,283.429s; DiaryVarietyTests 945.683s) |
+| Full changed-set verifier (`node tools\copilot\verify-change-set.mjs`, 26 changed files, 2026-12-14) | **PASS** for unstaged and staged diff whitespace, Copilot customization syntax, Copilot verifier tests, full server tests, UI surface guard and web production build. |
 
 ### Gameplay parity
 
@@ -278,10 +278,11 @@ Same machine, `AFK_S61_SEEDS=8`, `AFK_S61_HOURS=24`, `WriteS61ParityReportWhenRe
 | Before UI-FIX-2 (then-HEAD plus the PR36 review tree) | 55,767 | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
 | After | 55,767 | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` |
 
-`PARITY_BYTE_IDENTICAL=True`. The `7048D6B5…CB98` / 53,575-byte value recorded by
-FIX-1/UI-FIX-1 was already stale at the start of this slice: a HEAD-only run on
-this machine produced the 55,767-byte value above, so the baseline here is the
-same-machine pair, not the older documented one.
+`PARITY_BYTE_IDENTICAL=True`. Designer approval on 2026-12-13 documents
+`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` /
+55,767 bytes as the current S6-1 gameplay parity hash. The
+`7048D6B5…CB98` / 53,575-byte value recorded by FIX-1/UI-FIX-1 is historical
+and pre-dates COMBAT-ATTACK-1A.
 
 ### Narration fingerprints (en-US, inside `FingerprintCulture`)
 
@@ -364,17 +365,18 @@ Neither branch has been pushed during this stop.
 
 ## Open designer decisions and limitations
 
-1. **Nuke name** is still `[DESIGNER PICK]`; nothing renders it.
-2. **Bar granularity:** keep 5% steps (about 66 s resolution), or coarsen to
-   stage boundaries or 25% steps. Presentation only.
-3. **Replaced approved asides:** the authored landing line bypasses the
-   default-off `DeadlineExpired`/`VOICE1-DeadlineExpired` pool asides, which are
-   dead content for that event. Keep both paths or retire the pool entries.
-4. **Already-Downed Raider at the deadline:** the GAMEPLAY proposal above.
-5. **"Extraction Platform" vs "lift":** beats avoid "lift" because the vehicle
-   varies; a designer may want vehicle-specific wording.
-6. **Accessibility:** `aria-valuetext` carries the stage label; review whether
-   `aria-valuenow` percent should remain.
+1. ~~**Nuke name:** resolved as The Courtesy Flash.~~
+2. ~~**Bar granularity:** resolved at 5% steps (about 66 s resolution).~~
+3. ~~**Replaced approved asides:** resolved for UI-FIX-2b. The approved
+   DeadlineExpired landing copy was merged into the deadline landing catalog,
+   and the retired pool entries were removed.~~
+4. ~~**Already-Downed Raider at the deadline:** approved for UI-FIX-2b.
+   Already-Downed Raiders preserve their original CauseOfDefeat and emit no
+   second DeadlineExpired event.~~
+5. ~~**"Extraction Platform" vs "lift":** resolved to keep vehicle-neutral
+   "Extraction Platform" wording.~~
+6. ~~**Accessibility:** resolved to keep both `aria-valuenow` and
+   `aria-valuetext`.~~
 7. Authored beats are original content (no legacy import), so no source
    revision is recorded; lines are experimental until reviewed line by line.
 8. Not covered by a surface spec: an owner KO / Extracted state of Around me,
@@ -388,7 +390,6 @@ Neither branch has been pushed during this stop.
 
 ## Next action
 
-Stop for review of local branch `pr36-review`. Open and merge that branch
-first. After the merge is confirmed, rebase `UI-FIX-2` onto `main` and resume
-the remaining 2b rulings. No push, merge, deployment or restart has been
-performed by this task.
+Stop for designer review of local `UI-FIX-2`. PR #36 and PR #37 are merged;
+the branch has UI-FIX-2b changes, but no commit/push/PR/merge, deployment or
+restart is performed by this task.
