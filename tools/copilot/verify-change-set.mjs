@@ -379,7 +379,7 @@ export function classifyChangedFiles(files, readContent = () => undefined) {
     files: normalized,
     server: normalized.some((file) =>
       /^(server|tests)\//u.test(file) ||
-      /^[^/]+\.slnx$/u.test(file) ||
+      /^(?:[^/]+\.slnx|global\.json)$/u.test(file) ||
       /(?:^|\/)Directory\.(?:Build|Packages)\.(?:props|targets)$/u.test(file) ||
       /\.csproj$/u.test(file)
     ),
