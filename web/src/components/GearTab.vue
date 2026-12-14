@@ -288,7 +288,9 @@ function preparationThought(decision: PreparationDecision) {
           </div>
         </section>
       </div>
-      <p v-if="supplyNames && !supplyStock.length" class="subtle">Currently committed: {{ supplyNames }}</p>
+      <p v-if="raidActive || supplyNames" class="subtle">
+        {{ raidActive ? 'Currently carried' : 'Taking into the next raid' }}: {{ supplyNames || 'No supplies' }}
+      </p>
     </article>
 
     <article v-if="!raidActive && traderStock" class="console-card trader-card"
