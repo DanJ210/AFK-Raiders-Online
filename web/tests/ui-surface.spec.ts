@@ -253,6 +253,19 @@ async function mockFixture(page: Page, state: string) {
     'error',
   ].includes(state) ? null : projectionFor(state)
   let delayedAppraisalStarted = false
+  let releaseDelayedAppraisal = () => {}
+  let finishDelayedAppraisalResponse = () => {}
+  let delayedAppraisalGate: Promise<void> | null = null
+  let delayedAppraisalResponse: Promise<void> | null = null
+
+  if (state === 'home-appraise-delayed') {
+    delayedAppraisalGate = new Promise<void>(resolve => {
+      releaseDelayedAppraisal = resolve
+    })
+    delayedAppraisalResponse = new Promise<void>(resolve => {
+      finishDelayedAppraisalResponse = resolve
+    })
+  }
 
   await page.route('**/*', async route => {
     const request = route.request()
@@ -348,7 +361,7 @@ async function mockFixture(page: Page, state: string) {
     if (url.pathname === '/api/dev/handler/item/appraise') {
       if (state === 'home-appraise-delayed') {
         delayedAppraisalStarted = true
-        await new Promise(resolve => setTimeout(resolve, 600))
+        await delayedAppraisalGate
       }
       const payload = JSON.parse(request.postData() ?? '{}') as { catalogId?: string }
       const item = [
@@ -377,6 +390,7 @@ async function mockFixture(page: Page, state: string) {
         source: 'fixture-authored',
         generatedAt: '2026-12-11T18:24:00Z',
       })
+      finishDelayedAppraisalResponse()
       return
     }
     if (url.pathname === '/api/dev/handler') {
@@ -396,18 +410,24 @@ async function mockFixture(page: Page, state: string) {
 
     await route.continue()
   })
+
+  return {
+    releaseDelayedAppraisal,
+    waitForDelayedAppraisalResponse: () => delayedAppraisalResponse ?? Promise.resolve(),
+  }
 }
 
 async function openFixture(page: Page, state: string) {
-  await mockFixture(page, state)
+  const fixtureControls = await mockFixture(page, state)
   await page.goto(`/?ui-state=${encodeURIComponent(state)}`)
   if (['entry', 'gate', 'error'].includes(state)) {
     await expect(page.locator('[data-ui-surface="auth-signin"]')).toBeVisible()
-    return
+    return fixtureControls
   }
   await expect(page.locator('[data-ui-surface="shell-raider-name"]')).toBeVisible()
   await page.getByRole('button', { name: 'About Now progress' }).click()
   await expect(page.locator('[data-ui-surface="now-help"]')).toBeVisible()
+  return fixtureControls
 }
 
 async function selectTab(page: Page, tab: keyof typeof tabLabels) {
@@ -916,7 +936,7 @@ test('Appraise ignores a stale result after the Gear view changes worlds', async
   page,
 }) => {
   test.slow()
-  await openFixture(page, 'home-appraise-delayed')
+  const fixtureControls = await openFixture(page, 'home-appraise-delayed')
   await selectTab(page, 'gear')
   const homeGear = page.locator('.mobile-tab-panel.is-mobile-active .gear-screen')
   await homeGear.locator('[data-ui-surface="gear-stash"]')
@@ -924,7 +944,10 @@ test('Appraise ignores a stale result after the Gear view changes worlds', async
 
   await expect(page.locator('[data-ui-surface="gear-backpack"]'))
     .toBeVisible({ timeout: 5_000 })
-  await page.waitForTimeout(800)
+  fixtureControls.releaseDelayedAppraisal()
+  await fixtureControls.waitForDelayedAppraisalResponse()
+  await expect(page.locator('[data-ui-surface="gear-backpack"]')
+    .getByRole('button', { name: 'Appraise' }).first()).toBeEnabled({ timeout: 5_000 })
 
   await expect(page.locator('[data-ui-surface="gear-appraise-result"]')).toHaveCount(0)
   await assertNoOverflow(page)
