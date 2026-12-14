@@ -7,9 +7,9 @@ Last updated: 2026-12-14
 ### UI-FIX-2 / UI-FIX-2b - Shared world, deadline, parity drift and branch split (2026-12-13/14)
 
 - **Status:** **Phase-2b investigation and branch split complete locally;
-  stopped for `pr36-review` review/merge.** UI-FIX-2 is committed locally on
-  `UI-FIX-2`; `pr36-review` is a separate local branch/commit. No push, PR,
-  deploy, migration or restart occurred.
+  stopped for PR #38 review.** UI-FIX-2b is implemented locally and the
+  review findings for cargo-neutral landing copy and handoff/report consistency
+  are addressed. No push, PR update, deploy, migration or restart occurred.
 - **Authority:** the user's UI-FIX-2 brief (restore UI-AUDIT-1 L-2/L-3/L-4;
   deadline as a parody nuke; UX-2 §1.8 amendment designer-approved).
   Stage thresholds, line content and layout are **experimental**. The nuke
@@ -76,20 +76,18 @@ Last updated: 2026-12-14
   `afk-invariant-reviewer`: Proceed with changes; fixes applied and recorded in
   the report. Screenshots: solo, 2-Raider shared, robot mid-HP, each deadline
   stage, home after raid. The split verifiers passed on both local branches.
-- **Limitations and open designer decisions:** nuke name is still
+- **Limitations and open designer decisions:** nuke name is
   `[DESIGNER PICK]` and never rendered; bar granularity (about 66 s); the
   authored landing line bypasses the default-off `DeadlineExpired` aside pool;
-  GAMEPLAY proposal (not implemented): preserve the original `CauseOfDefeat` and
-  skip `DeadlineExpired` for already-Downed Raiders; "Extraction Platform" vs
-  "lift" wording; `aria-valuenow` vs `aria-valuetext`. Existing, out of scope:
+  already-Downed Raiders preserve `CauseOfDefeat` and emit no second
+  `DeadlineExpired` event; "Extraction Platform" vs "lift" wording and
+  `aria-valuenow` vs `aria-valuetext` are resolved experimentally. Existing,
+  out of scope:
   `hazardWarnings[].resolvesAt` and `robotAttackRawDamage` are not in
   `ProductionHiddenJsonFields`. No Playwright spec covers the owner
   KO/Extracted Around me state, and Pacing may drop Normal-tier stage beats.
-- **Next action:** designer opens/reviews/merges `pr36-review` first. After the
-  merge is confirmed, rebase `UI-FIX-2` onto `main`, verify its diff is UI-only,
-  re-run the EightHour comparison honestly, then apply the 2b rulings (The
-  Courtesy Flash, keep 5%, retire dead aside content, approved already-Downed
-  GAMEPLAY behavior, approved wording/accessibility choices). Later UI-FIX
+- **Next action:** run the changed-set verifier, address any remaining PR #38
+  threads, and stop before commit/push/PR/merge/deploy/restart. Later UI-FIX
   slices remain separate.
 
 ### PR36-REVIEW - Interrupted thread status and visible activity restart fixes (2026-12-13)
@@ -1383,9 +1381,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer opens/reviews/merges `pr36-review` (`4583d18`). After confirmation, rebase `UI-FIX-2` onto `main`, confirm it contains only UI-FIX-2 changes, then continue UI-FIX-2b rulings and verification. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Complete the PR #38 review remediation and verification, then stop for designer review. UI-FIX-2 and UI-FIX-2b remain presentation-only; COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Stop for `pr36-review` review/merge. Both local branches are clean and verified; no UI-FIX-2b ruling has been applied yet. After the user confirms the merge, rebase UI-FIX-2 on `main` and resume. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Stop for PR #38 review/merge. Addressed review corrections must pass the changed-set verifier before any commit, push, PR update, merge, deployment or restart. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

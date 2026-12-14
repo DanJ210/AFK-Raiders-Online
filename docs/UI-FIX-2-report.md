@@ -81,12 +81,15 @@ if (!deadlineResolved && at == DeadlineAt)
     deadlineResolved = true;
     foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut")))
     {
-        var wasDowned = raider.Activity == "Downed";   // added by UI-FIX-2 (presentation only)
+        var wasDowned = raider.Activity == "Downed";
         LeaveSearch(raider);
-        raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
         SetActivity(raider, "Downed", null, at, at);
-        Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
-            authoredLine: wasDowned ? null : DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+        if (!wasDowned)
+        {
+            raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
+            Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
+                authoredLine: DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+        }
     }
 }
 ```
@@ -114,11 +117,9 @@ Caveats (all existing behavior, unchanged):
 - Raiders mid-boarding (`WaitingToDepart`) or `Extracting` that have not
   completed by `at` are also cleared.
 - The panic-paddle/revive path is bypassed.
-- A Raider that was **already Downed** when the deadline lands is also given a
-  `DeadlineExpired` event and has its original `CauseOfDefeat` overwritten by the
-  deadline text. That is a data/narration quirk, not a clearing difference.
-  UI-FIX-2 only avoids telling that Raider the authored "you were still deployed"
-  landing line; it does not change the overwrite.
+- A Raider that was **already Downed** when the deadline lands preserves its
+  original `CauseOfDefeat` and is not given a second `DeadlineExpired` event.
+  The UI-FIX-2b guard does not change clearing or KO settlement.
 - Raider "deadline urgency" (existing extraction margin) begins about 290 s
   before the deadline, so the Inbound stage (starts 180 s before) is later than
   the Raider's own urgency window.
