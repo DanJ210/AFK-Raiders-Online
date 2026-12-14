@@ -97,6 +97,9 @@ After implementation:
 4. Do not change the rules version unless the product slice changes rules, and
    then update all three required surfaces together.
 5. Never mark a step verified on code presence alone.
+6. If the slice changes the S6-1 gameplay parity hash, disclose the old and new
+   hash, byte size, cause, and before/after outcome in the slice report; this
+   applies to report-text-only hash updates as well as gameplay changes.
 
 When the user did not authorize a commit, push, PR, merge or service restart,
 stop before those actions.

@@ -1540,13 +1540,15 @@ public sealed class RaidSimulation : ITransactionalAggregate
             deadlineResolved = true;
             foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut")))
             {
-                // A Raider already Downed was not caught "still deployed" by the landing, so no authored line.
                 var wasDowned = raider.Activity == "Downed";
                 LeaveSearch(raider);
-                raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
                 SetActivity(raider, "Downed", null, at, at);
-                Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
-                    authoredLine: wasDowned ? null : DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+                if (!wasDowned)
+                {
+                    raider.CauseOfDefeat = NarrationContent.Default.Format("simulation.world-deadline-expired-before-extraction");
+                    Emit(at, "DeadlineExpired", [raider.PlayerId], raider.CauseOfDefeat, location: raider.Location,
+                        authoredLine: DeadlineBeatCatalog.Default.LandedLine(RaidId, raider.PlayerId));
+                }
             }
         }
         if (nextForecastAt == at)

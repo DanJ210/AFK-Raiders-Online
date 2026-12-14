@@ -192,6 +192,16 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void DeadlineLandingCatalogIncludesTheRetiredApprovedAsideText()
+    {
+        var lines = DeadlineBeatCatalog.Default.LandedLines;
+        Assert.Contains("That expired deadline earned the stopwatch in my head a glare.", lines);
+        Assert.Contains("I reached the deadline empty-handed. The floor inherited the argument.", lines);
+        Assert.Contains("The deadline arrived. I let Medbay inherit the remaining paperwork.", lines);
+        Assert.True(lines.Count >= 16);
+    }
+
+    [Fact]
     public void ARaiderAlreadyDownedWhenTheDeadlineLandsIsNotToldItWasStillDeployed()
     {
         var deadline = Start.AddSeconds(RaidConditions.DeadlineSeconds);
@@ -209,10 +219,12 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
             var raider = roster[0]!;
             raider.GetType().GetProperty("Activity")!.SetValue(raider, "Downed");
             raider.GetType().GetProperty("ActivityEndsAt")!.SetValue(raider, (DateTimeOffset?)deadline.AddSeconds(30));
+            raider.GetType().GetProperty("CauseOfDefeat")!.SetValue(raider, "Combat trauma");
 
             sim.Advance(deadline.AddSeconds(60));
-            var expired = sim.Project("one", deadline.AddSeconds(60)).Events.Single(e => e.Kind == "DeadlineExpired");
-            Assert.DoesNotContain(expired.Text.Split("\nRaider: ").Last(), DeadlineBeatCatalog.Default.LandedLines);
+            var projection = sim.Project("one", deadline.AddSeconds(60));
+            Assert.DoesNotContain(projection.Events, e => e.Kind == "DeadlineExpired");
+            Assert.Contains("Combat trauma", projection.MyCauseOfDefeat);
             covered++;
         }
         Assert.True(covered > 0, "No seed had a Raider still deployed at the deadline.");
