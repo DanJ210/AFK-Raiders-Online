@@ -13,6 +13,7 @@ import {
   hasForbiddenPlayerText,
   plainActivity,
   plainOpportunityStatus,
+  preparationThought,
   projectAroundMe,
   projectCondition,
   projectPresence,
@@ -44,6 +45,38 @@ test('Gear qualifies weapon, shield, supply, trader and preparation facts', () =
   assert.match(gear, /preparationLines/)
   assert.match(gear, /Charge refills when the Raider is admitted/)
   assert.doesNotMatch(gear, /damageMultiplier|mitigationPermille|instanceId\s*}}\s*$/m)
+})
+
+test('Gear preparation voice preserves committed facts with grammar-only changes', () => {
+  assert.equal(preparationThought({
+    kind: 'PreparationPurchase',
+    text: 'Purchased one Field Dressing.',
+  }), 'I bought one Field Dressing.')
+  assert.equal(preparationThought({
+    kind: 'PreparationSale',
+    text: 'Sold 3 Home Stash items at the Pawn Desk for 42 coins. Balance: 120.',
+  }), 'I sold 3 Home Stash items at the Pawn Desk for 42 coins. Balance: 120.')
+  assert.equal(preparationThought({
+    kind: 'PreparationReady',
+    text: 'Preparation is complete.',
+  }), 'I finished preparing.')
+  assert.equal(preparationThought({
+    kind: 'PreparationPurchaseUnavailable',
+    text: 'The Temptrest AR was gone. I left; the shelf was notified of my disappointment.',
+  }), 'I found the Temptrest AR gone. I left; the shelf was notified of my disappointment.')
+  assert.equal(preparationThought({
+    kind: 'WeaponLiquidated',
+    text: 'Temptrest AR (8/10 Condition) was liquidated from owned overflow at '
+      + '25% of catalog value 340 for 85 coins. Owned stock: 4; balance: 500.',
+  }), 'I liquidated excess Temptrest AR for 85 cr.')
+  assert.equal(preparationThought({
+    kind: 'PreparationPurchaseSubstitute',
+    text: 'I asked for Field Dressing; I bought Bravado Battery. The receipt calls that a plan.',
+  }), 'I asked for Field Dressing; I bought Bravado Battery. The receipt calls that a plan.')
+  assert.equal(preparationThought({
+    kind: 'FuturePreparationDecision',
+    text: 'The committed desk receipt remains available.',
+  }), 'The committed desk receipt remains available.')
 })
 
 test('Gear Appraise stays owner-visible, read-only in the economy and request-safe', () => {

@@ -2,9 +2,11 @@
 
 ## Status and authority
 
-Implemented on the local `ui-fix-3` branch on 2026-12-14. The user explicitly
-authorized implementation and PR creation. The scope restores L-5, L-6, L-7 and
-D-4 from [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md).
+Implemented on the `ui-fix-3` branch on 2026-12-14 and originally merged through
+PR #41. The user explicitly authorized implementation and PR creation. The
+post-review correction on the branch keeps the preparation-thought mapping
+grammar-only and publishes as a follow-up PR. The scope restores L-5, L-6, L-7
+and D-4 from [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md).
 
 ## Frozen behavior
 
@@ -39,7 +41,10 @@ D-4 from [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md).
 - The latest two-to-four committed preparation decisions are rendered through
   a bounded first-person presentation mapping. The mapping changes grammar
   only; it never adds an item, amount or decision not present in the committed
-  event.
+  event. Technical liquidation receipts retain their committed item and
+  proceeds while omitting Condition, stock, balance and other hidden details.
+- Unsupported future decision text is preserved verbatim rather than replaced
+  with client-authored assumptions.
 
 ### Appraise
 
@@ -61,8 +66,8 @@ provenance are omitted.
 
 ## Validation
 
-- `node --test web/tests/ux3.test.mjs web/tests/rarity.test.mjs`: 21 passed.
-- `node --test web/tests/*.test.mjs`: 103 passed, 9 expected skips.
+- `node --test web/tests/ux3.test.mjs web/tests/rarity.test.mjs`: 23 passed.
+- `node --test web/tests/*.test.mjs`: 105 passed, 9 expected skips.
 - Focused server Appraise ownership and presentation tests: 18 passed.
 - `npm --prefix web run build`: passed.
 - `npm --prefix web run test:ui-surface`: 20/20 combined UI-FIX-3/UI-FIX-4
@@ -72,7 +77,9 @@ provenance are omitted.
 - Manifest version 3 with 78 entries, including F3-01 through F3-06.
 - Playwright verified Home and raid Gear, trader stock, preparation voice,
   Stash and Backpack Appraise, forbidden-field omission and no horizontal
-  overflow.
+  overflow. The corrected screenshots include purchase, overflow liquidation,
+  unavailable stock and ready-state thoughts; assertions reject raw catalog
+  value and owned-stock receipt fields.
 
 Screenshots:
 
@@ -91,7 +98,8 @@ Screenshots:
   this slice prevents rapid client duplicates but does not claim exactly-once
   appraisal journal events.
 - Existing preparation fact rows are grammatically mapped in the client rather
-  than changing the handler projection. No server parity hash changed.
+  than changing the handler projection. Unsupported source text remains
+  unchanged until an explicit mapping is added. No server parity hash changed.
 - Home does not show a charge bar because no authoritative persistent Home
   charge exists; live charge remains in-raid-only.
 

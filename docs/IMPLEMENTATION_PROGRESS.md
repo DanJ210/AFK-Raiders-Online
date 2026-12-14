@@ -6,7 +6,13 @@ Last updated: 2026-12-14
 
 ### UI-FIX-3 - Gear detail, trader and Appraise (2026-12-14)
 
-- **Status:** **Implemented and verified on PR #41** from branch `ui-fix-3`;
+- **Status:** **Post-review correction implemented and verified locally** from
+  branch `ui-fix-3`; the original UI-FIX-3 scope was merged through PR #41 and
+  verified before this follow-up.
+  - **Review correction:** replace synthetic preparation fallbacks with
+    grammar-only first-person mappings that retain each committed item's
+    factual detail.
+  - **Original status:** **Implemented and verified on PR #41** from branch `ui-fix-3`;
   created after the separate UI-FIX-4 PR #40 was merged.
 - **Authority:** the user's implementation request restoring UI-AUDIT-1 L-5,
   L-6, L-7 and D-4, with PR creation explicitly authorized.
@@ -37,8 +43,14 @@ Last updated: 2026-12-14
   build passed; combined Playwright guard **20/20** at 390/1280, including a delayed
   Home→raid Appraise response; final changed-set verifier passed. Four Home/raid,
   two trader and two appraisal captures were reviewed.
-- **Next action:** complete PR #41 review. No merge, deploy, migration or
-  restart is authorized by this slice.
+- **Post-review verification (2026-12-14):** focused Gear preparation unit
+  tests **23/23**; full web tests **105 passed, 9 expected skips**; combined
+  Playwright guard **20/20** at 390/1280; production build and changed-set
+  verifier passed. Home/raid, trader and appraisal captures were regenerated
+  and reviewed. Rules and parity remain unchanged.
+- **Next action:** publish the follow-up PR for the committed preparation
+  truthfulness correction. No merge, deploy, migration or restart is
+  authorized by this slice.
 
 ### UI-FIX-4 - Records and settlement depth (2026-12-14)
 
@@ -1489,8 +1501,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **UI-FIX-3 implemented and verified on PR #41 (2026-12-14), with UI-FIX-4 already merged through PR #40.** Gear restores weapon/shield/supply detail, read-only Temptrest stock, committed first-person preparation copy and owner-validated Appraise. The client invalidates stale Home/raid inventory responses. Full server 870/870 and S6-1 parity passed; web units 103 passed with 9 expected skips; combined Playwright 20/20 at 390/1280; production build and changed-set verifier passed. See [UI-FIX-3-report.md](UI-FIX-3-report.md). |
-| Active implementation | **None after UI-FIX-3 verification.** PR #41 is open for review. TEST-SPEED is merged through PR #39; UI-FIX-2/UI-FIX-2b is merged through PR #38; UI-FIX-4 is merged through PR #40. |
+| Last verified step | **UI-FIX-3 implemented and verified through PR #41, with a local post-review correction verified 2026-12-14.** Gear restores weapon/shield/supply detail, read-only Temptrest stock, committed first-person preparation copy and owner-validated Appraise. The correction keeps preparation output grammar-only, preserves committed item/proceeds facts, rejects synthetic fallbacks and hides technical receipt fields. The client invalidates stale Home/raid inventory responses. Original full server 870/870 and S6-1 parity passed; corrected web units passed 105 with 9 expected skips; combined Playwright passed 20/20 at 390/1280; production build and changed-set verifier passed. See [UI-FIX-3-report.md](UI-FIX-3-report.md). |
+| Active implementation | **None after the UI-FIX-3 post-review correction verification.** PR #41 is merged; the corrected `ui-fix-3` branch is ready for its authorized follow-up PR. Frozen rules, economy and parity scope remain unchanged. TEST-SPEED is merged through PR #39; UI-FIX-2/UI-FIX-2b is merged through PR #38; UI-FIX-4 is merged through PR #40. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

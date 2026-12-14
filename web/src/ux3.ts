@@ -24,6 +24,38 @@ export type LoadoutView = {
   supplies: LoadoutSupplyView[]
 }
 
+export type PreparationDecisionView = { at: string; kind: string; text: string }
+
+export function preparationThought(decision: PreparationDecisionView): string {
+  if (/^(I|My)\b/.test(decision.text)) return decision.text
+
+  const replacements: Array<[RegExp, string]> = [
+    [/^Purchased /, 'I bought '],
+    [/^Sold /, 'I sold '],
+    [/^Repaired /, 'I repaired '],
+    [/^Equipped /, 'I equipped '],
+    [/^Staged /, 'I packed '],
+    [/^Restocked /, 'I restocked '],
+    [/^Kept /, 'I kept '],
+    [/^Preparation is complete\.$/, 'I finished preparing.'],
+    [/^The (.+) was gone\./, 'I found the $1 gone.'],
+  ]
+  for (const [pattern, replacement] of replacements) {
+    if (pattern.test(decision.text))
+      return decision.text.replace(pattern, replacement)
+  }
+
+  if (decision.kind === 'WeaponLiquidated') {
+    const liquidation = decision.text.match(
+      /^(.+?) \(\d+\/\d+ Condition\) was liquidated from owned overflow.*? for (\d+) coins\./,
+    )
+    if (liquidation)
+      return `I liquidated excess ${liquidation[1]} for ${liquidation[2]} cr.`
+  }
+
+  return decision.text
+}
+
 export function weaponDamageWord(_damageMin: number, damageMax: number): string {
   if (damageMax <= 4) return 'Hits like a firm suggestion'
   if (damageMax <= 7) return 'Hits with purpose'

@@ -4,6 +4,7 @@ import { rarityName } from '../rarity'
 import {
   conditionWord,
   formatPercent,
+  preparationThought,
   shieldMitigationWord,
   type LoadoutView,
   weaponDamageWord,
@@ -165,31 +166,6 @@ function stockText(quantity: number | null) {
   return `${quantity} in stock`
 }
 
-function preparationThought(decision: PreparationDecision) {
-  if (/^(I|My)\b/.test(decision.text)) return decision.text
-  const replacements: Array<[RegExp, string]> = [
-    [/^Purchased /, 'I bought '],
-    [/^Sold /, 'I sold '],
-    [/^Repaired /, 'I repaired '],
-    [/^Equipped /, 'I equipped '],
-    [/^Staged /, 'I packed '],
-    [/^Restocked /, 'I restocked '],
-    [/^Kept /, 'I kept '],
-  ]
-  for (const [pattern, replacement] of replacements) {
-    if (pattern.test(decision.text))
-      return decision.text.replace(pattern, replacement)
-  }
-  if (decision.kind === 'WeaponLiquidated')
-    return 'I let the extra weapon go. The Stash has an occupancy policy now.'
-  if (decision.kind === 'PreparationReady')
-    return 'I finished getting ready. The next departure has fewer surprises.'
-  if (decision.kind.startsWith('PreparationSale'))
-    return 'I sold the Stash goods that were already marked for departure.'
-  if (decision.kind.startsWith('PreparationSupply'))
-    return 'I handled the supply stop. The next raid can complain later.'
-  return decision.text
-}
 </script>
 
 <template>
