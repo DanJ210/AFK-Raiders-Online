@@ -304,10 +304,10 @@ export type DeadlineStageView = { stage: number; label: string; barPercent: numb
 
 // Stage words come from the server; this only adds a deadpan caption and never reads a clock.
 const deadlineCaptions = [
-  'A.R.C. has scheduled a sky. It is currently clear.',
-  'A.R.C. is testing the siren. Nobody has been told what for.',
-  'A.R.C. says the warheads are warming and the exit is still open.',
-  'A.R.C. says everything still deployed is about to be cleared.',
+  'The Courtesy Flash: A.R.C. has scheduled a sky. It is currently clear.',
+  'The Courtesy Flash: A.R.C. is testing the siren. Nobody has been told what for.',
+  'The Courtesy Flash: A.R.C. says the warheads are warming and the exit is still open.',
+  'The Courtesy Flash: A.R.C. says everything still deployed is about to be cleared.',
 ]
 
 export type AroundMeRaider = {

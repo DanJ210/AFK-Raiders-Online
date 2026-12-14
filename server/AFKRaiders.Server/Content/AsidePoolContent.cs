@@ -121,7 +121,7 @@ internal static partial class NarrationContracts
         ["RobotDefeated"] = ["default"], ["RobotEscaped"] = ["default"],
         ["RobotDefeatCargoResolved"] = ["default"], ["RecoveryStarted"] = ["started"],
         ["RecoveryCompleted"] = ["completed"], ["Downed"] = ["default"], ["KnockedOut"] = ["default"],
-        ["DeadlineExpired"] = ["default"], ["HiddenPocketSalvaged"] = ["default"],
+        ["HiddenPocketSalvaged"] = ["default"],
         ["HiddenPocketEmpty"] = ["default"], ["AreaDiary"] = ["default"],
         ["AreaActivityStarted"] = ["default"], ["AreaActivityCompleted"] = ["default"]
     };
