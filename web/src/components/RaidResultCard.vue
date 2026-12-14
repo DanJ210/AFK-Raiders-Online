@@ -13,7 +13,11 @@ const emit = defineEmits<{ openRecords: [] }>()
 const payoff = computed(() => props.settlement?.payoff ?? null)
 const manifest = computed(() => props.settlement?.items ?? [])
 const appraisal = computed(() => props.settlement?.topItemAppraisal ?? null)
-const raidNotes = computed(() => props.settlement?.aarDebrief?.bullets ?? [])
+const raidNotes = computed(() => (props.settlement?.aarDebrief?.bullets ?? [])
+  // Legacy AAR templates expose hidden modifiers and hard-code encounter facts.
+  .filter(note => !note.startsWith('Greed factor peaked at ')
+    && !note.startsWith('Roomba Prime was disabled at Service Depot.')
+    && !note.startsWith('Roomba Prime escaped after 3 rounds.')))
 </script>
 
 <template>
