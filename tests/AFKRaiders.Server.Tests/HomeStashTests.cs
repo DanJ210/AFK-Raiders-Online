@@ -277,6 +277,26 @@ public sealed class HomeStashTests
     }
 
     [Fact]
+    public void AppraiseRejectsItemsOutsideTheOwnersCurrentStashOrBackpack()
+    {
+        var clock = new ManualTime();
+        var coordinator = new RaidCoordinator(clock, fastPacing: true, nextSeed: () => 1);
+        var handler = coordinator.EnrollHandler("raider-one", "appraise-owned-item");
+
+        clock.Now += TimeSpan.FromSeconds(120);
+        coordinator.AdvanceRaids();
+
+        var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+        Assert.NotEmpty(projection.Stash!);
+        var owned = projection.Stash![0];
+        var appraisal = coordinator.AppraiseItem(handler.AccessToken, owned.CatalogId, "Client supplied name");
+
+        Assert.Equal(owned.Name, appraisal.ItemName);
+        Assert.Throws<RaidCommandException>(
+            () => coordinator.AppraiseItem(handler.AccessToken, "not-owned"));
+    }
+
+    [Fact]
     public void PollingAndAdvancingDoesNotDoubleSettleExtractedLoot()
     {
         var clock = new ManualTime();

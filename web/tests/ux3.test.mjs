@@ -16,6 +16,8 @@ import {
   projectAroundMe,
   projectCondition,
   projectPresence,
+  shieldMitigationWord,
+  weaponDamageWord,
 } from '../src/ux3.ts'
 
 const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
@@ -26,6 +28,36 @@ const actions = readFileSync(new URL('../src/components/HandlerActionBoard.vue',
 const diary = readFileSync(new URL('../src/components/HandlerCommsPanel.vue', import.meta.url), 'utf8')
 const result = readFileSync(new URL('../src/components/RaidResultCard.vue', import.meta.url), 'utf8')
 const css = readFileSync(new URL('../src/style.css', import.meta.url), 'utf8')
+const gear = readFileSync(new URL('../src/components/GearTab.vue', import.meta.url), 'utf8')
+
+test('Gear qualifies weapon, shield, supply, trader and preparation facts', () => {
+  assert.equal(weaponDamageWord(6, 9), 'Hits hard')
+  assert.equal(shieldMitigationWord(35), 'Deflects a solid complaint')
+  assert.match(gear, /damageCopy\(activeDefinition\)/)
+  assert.match(gear, /shieldMitigationWord/)
+  assert.match(gear, /Taking into the next raid/)
+  assert.match(gear, /stagedLimit/)
+  assert.match(gear, /Temptrest · read only/)
+  assert.match(gear, /What I was thinking/)
+  assert.match(gear, /preparationLines/)
+  assert.match(gear, /Charge refills when the Raider is admitted/)
+  assert.doesNotMatch(gear, /damageMultiplier|mitigationPermille|instanceId\s*}}\s*$/m)
+})
+
+test('Gear Appraise stays owner-visible, read-only in the economy and request-safe', () => {
+  assert.match(app, /\/api\/dev\/handler\/item\/appraise/)
+  assert.match(app, /appraisalPending\.value/)
+  assert.match(app, /requestSequence !== appraisalSequence/)
+  assert.match(app, /appraisalContextKey/)
+  assert.match(app, /originKey !== appraisalContextKey\(handlerProjection\.value\)/)
+  assert.match(app, /appraisalOriginKey !== appraisalContextKey\(value\)/)
+  assert.match(app, /body: JSON\.stringify\(\{ catalogId \}\)/)
+  assert.match(gear, /emit\('appraiseItem', item\.catalogId\)/)
+  assert.match(gear, /emit\('appraiseItem', group\.catalogId\)/)
+  assert.match(gear, /The Raider buys on its own\. No purchase control is available here\./)
+  assert.doesNotMatch(gear, /@click=.*(?:buy|sell|equip|repair|stage)/i)
+  assert.doesNotMatch(gear, /appraisalResult\.(?:source|generatedAt|strategicClassification|catalogId)/)
+})
 
 test('Pinned stats keep labels and avoid an invented Backpack capacity', () => {
   for (const label of ['Condition', 'Signal', 'Backpack', 'Credits']) {

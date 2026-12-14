@@ -4727,6 +4727,16 @@ public sealed class RaidCoordinator
         string? itemName)
     {
         var state = GetAuthorizedHandler(accessToken);
+        var ownedByStash = state.IsHome
+            && state.Stash.Items.Any(item => item.CatalogId == catalogId);
+        var ownedByBackpack = !state.IsHome
+            && state.CurrentRaidId is { } raidId
+            && raids.Find(raidId) is { } world
+            && world.Simulation.Project(state.PlayerId, time.GetUtcNow())
+                .MyInventory.Any(item => item.CatalogId == catalogId);
+        if (!ownedByStash && !ownedByBackpack)
+            throw new RaidCommandException("ItemNotOwned");
+
             string name = itemName ?? catalogId;
             int value = 10;
             int rarity = 1;

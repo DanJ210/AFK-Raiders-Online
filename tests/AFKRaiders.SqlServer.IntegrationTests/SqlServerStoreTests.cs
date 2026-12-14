@@ -115,7 +115,7 @@ public sealed class SqlServerCrashRestartTests
         var account = coordinator.CreateIdentityAccount("delete-provider", "delete-subject");
         var token = coordinator.GetIdentityAccessToken(
             account.AccountId, account.SessionGeneration);
-        coordinator.AppraiseItem(token, "private-deletion-check");
+        coordinator.SetDuty(token, false);
         coordinator.DeleteIdentityAccount(account.AccountId, account.SessionGeneration);
 
         using (var softDeleted = factory.CreateDbContext())

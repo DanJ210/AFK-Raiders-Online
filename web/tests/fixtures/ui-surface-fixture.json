@@ -250,7 +250,32 @@
           "flavor": "Emergency close enough."
         }
       ],
-      "supplyStock": [],
+      "supplyStock": [
+        {
+          "catalogId": "field-dressing",
+          "name": "Field Dressing",
+          "category": "Medical",
+          "quantity": 5,
+          "costPerUnit": 12,
+          "healAmount": 8,
+          "reviveAmount": 0,
+          "chargeAmount": 0,
+          "rarity": 1,
+          "flavor": "Clean enough to make a persuasive argument."
+        },
+        {
+          "catalogId": "bravado-battery",
+          "name": "Bravado Battery",
+          "category": "ShieldRecharger",
+          "quantity": 2,
+          "costPerUnit": 30,
+          "healAmount": 0,
+          "reviveAmount": 0,
+          "chargeAmount": 6,
+          "rarity": 2,
+          "flavor": "Confidence, chemically stored."
+        }
+      ],
       "stagedSupplies": [
         {
           "catalogId": "field-dressing",
@@ -259,6 +284,86 @@
           "quantity": 2
         }
       ],
+      "shopCatalog": {
+        "weapons": [
+          {
+            "id": "vernerider",
+            "name": "Vernerider",
+            "damage": 8,
+            "damageMultiplier": 1,
+            "damageMin": 6,
+            "damageMax": 9,
+            "value": 280,
+            "rarity": 2,
+            "durabilityMax": 10,
+            "repairCost": 25,
+            "description": "A standard field weapon.",
+            "flavor": "It looks disappointed by every safety inspection."
+          },
+          {
+            "id": "tea-kettle",
+            "name": "Tea Kettle",
+            "damage": 2,
+            "damageMultiplier": 1,
+            "damageMin": 1,
+            "damageMax": 3,
+            "value": 0,
+            "rarity": 1,
+            "durabilityMax": 5,
+            "repairCost": 0,
+            "description": "Emergency close enough.",
+            "flavor": "Emergency close enough."
+          }
+        ],
+        "supplies": [
+          {
+            "id": "field-dressing",
+            "name": "Field Dressing",
+            "category": "Medical",
+            "value": 12,
+            "rarity": 1,
+            "healAmount": 8,
+            "reviveAmount": 0,
+            "chargeAmount": 0,
+            "maxStack": 12,
+            "description": "Medical supplies.",
+            "flavor": "Clean enough to make a persuasive argument."
+          }
+        ]
+      },
+      "traderStock": {
+        "cycleIndex": 7,
+        "items": [
+          {
+            "catalogId": "tea-kettle",
+            "name": "Tea Kettle",
+            "category": "Weapon",
+            "quantity": null,
+            "unitPrice": 0
+          },
+          {
+            "catalogId": "temptrest-ar",
+            "name": "Temptrest AR",
+            "category": "Weapon",
+            "quantity": 1,
+            "unitPrice": 340
+          },
+          {
+            "catalogId": "field-dressing",
+            "name": "Field Dressing",
+            "category": "Medical",
+            "quantity": 3,
+            "unitPrice": 12
+          },
+          {
+            "catalogId": "bravado-battery",
+            "name": "Bravado Battery",
+            "category": "ShieldRecharger",
+            "quantity": 0,
+            "unitPrice": 30
+          }
+        ]
+      },
       "signalCurrent": 7,
       "signalMax": 9,
       "primaryTrait": "Cautious",
@@ -267,6 +372,21 @@
           "at": "2026-12-11T18:19:00Z",
           "kind": "PreparationPurchase",
           "text": "Purchased one Field Dressing."
+        },
+        {
+          "at": "2026-12-11T18:19:20Z",
+          "kind": "PreparationRepair",
+          "text": "Repaired the Vernerider."
+        },
+        {
+          "at": "2026-12-11T18:19:40Z",
+          "kind": "PreparationSuppliesStaged",
+          "text": "Staged two Field Dressings."
+        },
+        {
+          "at": "2026-12-11T18:20:00Z",
+          "kind": "PreparationReady",
+          "text": "Preparation is complete."
         }
       ],
       "hubErrand": "At the Coupon Barons",
@@ -662,7 +782,32 @@
           "flavor": "It looks disappointed by every safety inspection."
         }
       ],
-      "supplyStock": [],
+      "supplyStock": [
+        {
+          "catalogId": "field-dressing",
+          "name": "Field Dressing",
+          "category": "Medical",
+          "quantity": 3,
+          "costPerUnit": 12,
+          "healAmount": 8,
+          "reviveAmount": 0,
+          "chargeAmount": 0,
+          "rarity": 1,
+          "flavor": "Clean enough to make a persuasive argument."
+        },
+        {
+          "catalogId": "bravado-battery",
+          "name": "Bravado Battery",
+          "category": "ShieldRecharger",
+          "quantity": 1,
+          "costPerUnit": 30,
+          "healAmount": 0,
+          "reviveAmount": 0,
+          "chargeAmount": 6,
+          "rarity": 2,
+          "flavor": "Confidence, chemically stored."
+        }
+      ],
       "stagedSupplies": [
         {
           "catalogId": "field-dressing",
@@ -671,6 +816,25 @@
           "quantity": 2
         }
       ],
+      "shopCatalog": {
+        "weapons": [
+          {
+            "id": "vernerider",
+            "name": "Vernerider",
+            "damage": 8,
+            "damageMultiplier": 1,
+            "damageMin": 6,
+            "damageMax": 9,
+            "value": 280,
+            "rarity": 2,
+            "durabilityMax": 10,
+            "repairCost": 25,
+            "description": "A standard field weapon.",
+            "flavor": "It looks disappointed by every safety inspection."
+          }
+        ],
+        "supplies": []
+      },
       "signalCurrent": 6,
       "signalMax": 9,
       "primaryTrait": "Cautious",

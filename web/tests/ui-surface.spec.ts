@@ -45,8 +45,10 @@ const manifest = JSON.parse(readFileSync(
 )) as Manifest
 const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-1')
 const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-2')
+const gearScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-3')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
+mkdirSync(gearScreenshotDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -210,6 +212,7 @@ async function mockFixture(page: Page, state: string) {
     'gate',
     'error',
   ].includes(state) ? null : projectionFor(state)
+  let delayedAppraisalStarted = false
 
   await page.route('**/*', async route => {
     const request = route.request()
@@ -302,8 +305,44 @@ async function mockFixture(page: Page, state: string) {
       })
       return
     }
+    if (url.pathname === '/api/dev/handler/item/appraise') {
+      if (state === 'home-appraise-delayed') {
+        delayedAppraisalStarted = true
+        await new Promise(resolve => setTimeout(resolve, 600))
+      }
+      const payload = JSON.parse(request.postData() ?? '{}') as { catalogId?: string }
+      const item = [
+        {
+          catalogId: 'oddly-intact-router',
+          itemName: 'Oddly Intact Router',
+          appraisal: 'Useful networking scrap. The green light suggests confidence.',
+          strategicClassification: 'Keep for the next complicated exchange',
+          source: 'fixture-authored',
+          generatedAt: '2026-12-11T18:24:00Z',
+        },
+        {
+          catalogId: 'half-full-battery',
+          itemName: 'Half-Full Battery',
+          appraisal: 'A respectable reserve with a very opinionated empty half.',
+          strategicClassification: 'Reliable reserve',
+          source: 'fixture-authored',
+          generatedAt: '2026-12-11T18:24:00Z',
+        },
+      ].find(candidate => candidate.catalogId === payload.catalogId)
+      await fulfillJson(route, item ?? {
+        catalogId: payload.catalogId ?? 'unknown',
+        itemName: 'Field Dressing',
+        appraisal: 'A practical item. The Stash has no competing theory.',
+        strategicClassification: 'Practical',
+        source: 'fixture-authored',
+        generatedAt: '2026-12-11T18:24:00Z',
+      })
+      return
+    }
     if (url.pathname === '/api/dev/handler') {
-      await fulfillJson(route, projection)
+      await fulfillJson(route, state === 'home-appraise-delayed' && delayedAppraisalStarted
+        ? projectionFor('raid')
+        : projection)
       return
     }
     if (url.pathname.startsWith('/hubs/raid')) {
@@ -392,11 +431,12 @@ async function assertGearValues(page: Page, state: 'home' | 'raid') {
   const equipped = page.locator('[data-ui-surface="gear-equipped"]')
   await expect(equipped).toBeVisible()
   await expect(equipped).toContainText('Vernerider')
-  await expect(equipped).toContainText(state === 'raid' ? '80%' : '80%')
+  await expect(equipped).toContainText(state === 'raid' ? '80%' : '8 / 10')
   await expect(equipped).toContainText('Second Opinion Shield')
   await expect(equipped).toContainText(state === 'raid' ? '44%' : '61%')
-  await expect(equipped).toContainText('Field Dressing')
-  await expect(equipped).toContainText(state === 'raid' ? '2' : '2')
+  const supplies = page.locator('[data-ui-surface="gear-supplies"]')
+  await expect(supplies).toContainText('Field Dressing')
+  await expect(supplies).toContainText(state === 'raid' ? '2 / 4 limit' : '2 / 4 limit')
 
   if (state === 'raid') {
     const backpack = page.locator('[data-ui-surface="gear-backpack"]')
@@ -457,10 +497,10 @@ function collectVueFiles(directory: string): string[] {
 }
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(2)
+  expect(manifest.version).toBe(3)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(72)
+  expect(manifest.entries).toHaveLength(78)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
@@ -468,6 +508,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
     'D-1',
     'D-2',
     ...Array.from({ length: 8 }, (_, index) => `F2-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 6 }, (_, index) => `F3-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -492,6 +533,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
 test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
   page,
 }, testInfo) => {
+  test.slow()
   const width = page.viewportSize()!.width
   await openFixture(page, 'home')
   await assertAccountControls(page)
@@ -567,6 +609,7 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
 test('populated raid preserves live Condition and actual co-present callsigns', async ({
   page,
 }) => {
+  test.slow()
   const width = page.viewportSize()!.width
   await openFixture(page, 'raid')
   await assertAccountControls(page)
@@ -628,6 +671,7 @@ async function aroundText(page: Page) {
 test('Around me shows solo, shared, robot and deadline-stage raids in words only', async ({
   page,
 }) => {
+  test.slow()
   const width = page.viewportSize()!.width
 
   for (const state of raidVariants) {
@@ -764,6 +808,85 @@ test('Home variants keep KO, full Condition and quiet Hub truthful', async ({
       fullPage: true,
     })
   }
+})
+
+test('Gear restores home, raid, trader and Appraise detail without economy controls', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+
+  await openFixture(page, 'home')
+  await selectTab(page, 'gear')
+  await assertNoOverflow(page)
+
+  const gear = page.locator('.mobile-tab-panel.is-mobile-active .gear-screen')
+  await expect(gear.locator('[data-ui-surface="gear-weapon-detail"]')).toContainText('Common')
+  await expect(gear.locator('[data-ui-surface="gear-weapon-detail"]')).toContainText('Hits hard')
+  await expect(gear.locator('[data-ui-surface="gear-weapon-detail"]')).toContainText('8 / 10')
+  await expect(gear.locator('[data-ui-surface="gear-shield-detail"]')).toContainText('Medium shield')
+  await expect(gear.locator('[data-ui-surface="gear-shield-detail"]')).toContainText('Deflects a solid complaint')
+  await expect(gear.locator('[data-ui-surface="gear-shield-detail"]')).toContainText('Charge refills')
+  await expect(gear.locator('[data-ui-surface="gear-supplies"]')).toContainText('2 / 4 limit')
+  await expect(gear.locator('[data-ui-surface="gear-preparation"]')).toContainText(
+    'I bought one Field Dressing.',
+  )
+  await expect(gear.locator('[data-ui-surface="gear-trader"]')).toContainText('Cycle 7')
+  await expect(gear.locator('[data-ui-surface="gear-trader"]')).toContainText('Out of stock')
+  await expect(gear.getByRole('button', { name: /buy|sell|equip|repair|stage/i })).toHaveCount(0)
+
+  await gear.screenshot({
+    path: path.join(gearScreenshotDirectory, `gear-home-${width}.png`),
+  })
+  const trader = gear.locator('[data-ui-surface="gear-trader"]')
+  await trader.screenshot({
+    path: path.join(gearScreenshotDirectory, `trader-${width}.png`),
+  })
+
+  await gear.locator('[data-ui-surface="gear-stash"]').getByRole('button', { name: 'Appraise' }).first().click()
+  const appraisal = gear.locator('[data-ui-surface="gear-appraise-result"]')
+  await expect(appraisal).toContainText('Oddly Intact Router')
+  await expect(appraisal).toContainText('Useful networking scrap')
+  for (const forbidden of [
+    'fixture-authored', 'generatedAt', 'strategicClassification', 'catalogId', 'fixture-item',
+  ]) {
+    await expect(appraisal).not.toContainText(forbidden)
+  }
+  await appraisal.screenshot({
+    path: path.join(gearScreenshotDirectory, `appraise-result-${width}.png`),
+  })
+
+  await page.unrouteAll()
+  await openFixture(page, 'raid')
+  await selectTab(page, 'gear')
+  await assertNoOverflow(page)
+  const raidGear = page.locator('.mobile-tab-panel.is-mobile-active .gear-screen')
+  await expect(raidGear.locator('[data-ui-surface="gear-shield-detail"]')).toContainText('Charge 44%')
+  await expect(raidGear.locator('[data-ui-surface="gear-shield-detail"]')).toContainText('61%')
+  await expect(raidGear.locator('[data-ui-surface="gear-trader"]')).toHaveCount(0)
+  await raidGear.locator('[data-ui-surface="gear-backpack"]')
+    .getByRole('button', { name: 'Appraise' }).first().click()
+  await expect(raidGear.locator('[data-ui-surface="gear-appraise-result"]')).toBeVisible()
+  await raidGear.screenshot({
+    path: path.join(gearScreenshotDirectory, `gear-raid-${width}.png`),
+  })
+})
+
+test('Appraise ignores a stale result after the Gear view changes worlds', async ({
+  page,
+}) => {
+  test.slow()
+  await openFixture(page, 'home-appraise-delayed')
+  await selectTab(page, 'gear')
+  const homeGear = page.locator('.mobile-tab-panel.is-mobile-active .gear-screen')
+  await homeGear.locator('[data-ui-surface="gear-stash"]')
+    .getByRole('button', { name: 'Appraise' }).first().click()
+
+  await expect(page.locator('[data-ui-surface="gear-backpack"]'))
+    .toBeVisible({ timeout: 5_000 })
+  await page.waitForTimeout(800)
+
+  await expect(page.locator('[data-ui-surface="gear-appraise-result"]')).toHaveCount(0)
+  await assertNoOverflow(page)
 })
 
 test('conditional and omitted-state manifest surfaces remain guarded', async ({

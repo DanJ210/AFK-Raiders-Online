@@ -23,7 +23,10 @@ test('Gear and the in-raid card share the same committed permille projection', (
   assert.match(gear, /loadout\.weaponConditionPermille/)
   assert.match(gear, /loadout\.shieldConditionPermille/)
   assert.match(loadout, /shieldConditionPermille/)
-  assert.doesNotMatch(gear, /mitigation|damageMultiplier|damageMin|damageMax/)
+  assert.match(gear, /damageMin.*damageMax/s)
+  assert.match(gear, /shieldMitigationWord/)
+  const gearTemplate = gear.slice(gear.indexOf('<template>'))
+  assert.doesNotMatch(gearTemplate, /damageMultiplier|\{\{\s*shield\.mitigationPercent/)
 })
 
 test('the loadout remembers collapse locally and animates committed deltas only', () => {

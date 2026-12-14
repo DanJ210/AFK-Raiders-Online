@@ -349,8 +349,14 @@ const supportActionError = ref(false)
 const actionReceipts = ref<Record<string, ActionReceipt>>({})
 const pocketActionPending = ref(false)
 const pocketFeedback = ref('')
+const appraisalPending = ref(false)
+const appraisalItemId = ref<string | null>(null)
+const appraisalResult = ref<ItemAppraisalView | null>(null)
+const appraisalError = ref('')
 let supportActionSequence = 0
 let pocketActionSequence = 0
+let appraisalSequence = 0
+let appraisalOriginKey = ''
 
 const isRaidActive = computed(() => !!projection.value && me.value?.activity !== 'Extracted' && me.value?.activity !== 'KnockedOut')
 const signalCurrent = computed(() => handlerProjection.value?.signalCurrent ?? 3)
@@ -505,6 +511,75 @@ async function designatePocket(itemInstanceId: string | null) {
   }
 }
 
+async function appraiseItem(catalogId: string) {
+  const access = session.value
+  if (!access || appraisalPending.value) return
+  const originKey = appraisalContextKey(handlerProjection.value)
+  if (!originKey) {
+    appraisalError.value = 'The appraisal item is no longer visible.'
+    return
+  }
+  const requestSequence = ++appraisalSequence
+  appraisalOriginKey = originKey
+  appraisalPending.value = true
+  appraisalItemId.value = catalogId
+  appraisalResult.value = null
+  appraisalError.value = ''
+  try {
+    const result = await request<ItemAppraisalView>(
+      '/api/dev/handler/item/appraise',
+      access,
+      {
+        method: 'POST',
+        body: JSON.stringify({ catalogId }),
+      },
+    )
+    if (requestSequence !== appraisalSequence
+      || session.value?.sessionKey !== access.sessionKey
+      || !gameplayAccessEnabled.value
+      || originKey !== appraisalContextKey(handlerProjection.value)) return
+    appraisalResult.value = result
+  } catch (cause) {
+    if (requestSequence !== appraisalSequence
+      || session.value?.sessionKey !== access.sessionKey) return
+    if (isUnauthorized(cause)) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
+    }
+    appraisalError.value = cause instanceof Error
+      ? cause.message
+      : 'The appraisal could not be completed.'
+  } finally {
+    if (requestSequence === appraisalSequence
+      && session.value?.sessionKey === access.sessionKey) {
+      appraisalPending.value = false
+      appraisalItemId.value = null
+    }
+  }
+}
+
+function clearAppraisal() {
+  if (typeof appraisalSequence === 'number') {
+    appraisalSequence++
+    appraisalOriginKey = ''
+    appraisalOriginKey = ''
+    appraisalPending.value = false
+    appraisalItemId.value = null
+    appraisalResult.value = null
+    appraisalError.value = ''
+  }
+}
+
+function appraisalContextKey(value: HandlerProjection | null) {
+  if (!value) return ''
+  const items = value.isHome
+    ? (value.stashGroups ?? []).flatMap(group =>
+      group.instanceIds.map(instanceId => `${group.catalogId}:${instanceId}`))
+    : (value.raid?.myInventory ?? []).map(item =>
+      `${item.catalogId}:${item.instanceId}`)
+  return `${value.isHome ? 'home' : 'raid'}:${value.currentRaidId ?? ''}:${items.sort().join('|')}`
+}
+
 function useHandlerAction(action: string) {
   if (action === 'ReadyUp') {
     void readyUp()
@@ -596,6 +671,14 @@ function clearSession(_targetSlot?: string, message?: string) {
   supportActionError.value = false
   pocketActionPending.value = false
   pocketFeedback.value = ''
+  if (typeof appraisalSequence === 'number') {
+    appraisalSequence++
+    appraisalOriginKey = ''
+    appraisalPending.value = false
+    appraisalItemId.value = null
+    appraisalResult.value = null
+    appraisalError.value = ''
+  }
   void stopOwnedConnection(connection, () => {
     connection = null
     liveRaidId = null
@@ -845,6 +928,16 @@ function acceptProjection(
   if (!gameplayAccessEnabled.value || !session.value || session.value.sessionKey !== access.sessionKey || (projection.value && value.raid
     && value.raid.raidId === projection.value.raidId && value.raid.revision < projection.value.revision)) return
   if (value.raid) assertCurrentProjection(value.raid)
+  if (typeof appraisalOriginKey === 'string'
+    && appraisalOriginKey
+    && appraisalOriginKey !== appraisalContextKey(value)) {
+    appraisalSequence++
+    appraisalPending.value = false
+    appraisalItemId.value = null
+    appraisalResult.value = null
+    appraisalError.value = ''
+    appraisalOriginKey = ''
+  }
   now.value = Date.now()
   serverOffset = Date.parse(value.serverTime) - now.value
   handlerProjection.value = value
@@ -893,6 +986,11 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     supportActionError.value = false
     pocketActionPending.value = false
     pocketFeedback.value = ''
+    appraisalSequence++
+    appraisalPending.value = false
+    appraisalItemId.value = null
+    appraisalResult.value = null
+    appraisalError.value = ''
   }
   if (state.gameplayMode) gameplayMode.value = state.gameplayMode
   if (!allowed) {
@@ -1514,8 +1612,14 @@ onBeforeUnmount(() => {
           :loadout="handlerProjection?.loadout"
           :equipped-weapon="equippedWeapon"
           :owned-weapons="ownedWeapons"
+          :shop-catalog="handlerProjection?.shopCatalog ?? null"
+          :trader-stock="handlerProjection?.traderStock ?? null"
+          :supply-stock="handlerProjection?.supplyStock ?? []"
+          :staged-supplies="handlerProjection?.stagedSupplies ?? []"
+          :preparation-decisions="handlerProjection?.latestPreparationDecisions ?? []"
           :shield-name="ownedShield?.name"
           :shield-condition="ownedShield?.durability"
+          :shield="ownedShield"
           :supply-names="isRaidActive
             ? activeSupplyNames
             : stagedSupplies.map(item => `${item.name} ${item.quantity}`).join(' · ')"
@@ -1528,7 +1632,13 @@ onBeforeUnmount(() => {
           :hidden-pocket-instance-id="myHiddenPocketInstanceId"
           :pocket-pending="pocketActionPending"
           :pocket-feedback="pocketFeedback"
+          :appraisal-pending="appraisalPending"
+          :appraisal-item-id="appraisalItemId"
+          :appraisal-result="appraisalResult"
+          :appraisal-error="appraisalError"
           @designate-pocket="designatePocket"
+          @appraise-item="appraiseItem"
+          @clear-appraisal="clearAppraisal"
         />
       </MobileTabPanel>
       <MobileTabPanel tab="records" :active-tab="activeTab">
