@@ -58,6 +58,56 @@ export type RaidResultView = {
   funnyLine?: string | null
 }
 
+export type SettlementItemView = {
+  instanceId: string
+  catalogId: string
+  name: string
+  value: number
+  flavor: string
+}
+
+export type HaulPayoffView = {
+  settlementId: string
+  grossSecuredCount: number
+  grossSecuredValue: number
+  securedItems: SettlementItemView[]
+  unitsRetainedInStash: number
+  unitsAutoSold: number
+  autoSoldItems: SettlementItemView[]
+  overflowCoinsEarned: number
+  netStashValueChange: number
+  stashUnitsAfter: number
+  stashValueAfter: number
+  coinsBalanceAfter: number
+}
+
+export type ReturnSummaryView = {
+  raidId: string
+  extractedAt: string
+  securedLootCount: number
+  totalValue: number
+  items: SettlementItemView[]
+  debriefSummary: string
+  highlights: string[]
+  payoff?: HaulPayoffView | null
+  aarDebrief?: { bullets: string[]; source: string; generatedAt: string } | null
+  topItemAppraisal?: {
+    catalogId: string
+    itemName: string
+    appraisal: string
+    strategicClassification: string
+    source: string
+    generatedAt: string
+  } | null
+  outcome?: string
+  causeOfDefeat?: string | null
+  lostHaulValue?: number
+  pocketSalvagedItem?: SettlementItemView | null
+  raidResult?: RaidResultView | null
+  terminalCondition?: number | null
+  maxCondition?: number | null
+}
+
 export type ConditionPresentation = {
   mode: 'live' | 'last-raid' | 'unavailable'
   label: string | null

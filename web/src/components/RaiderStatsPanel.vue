@@ -36,6 +36,12 @@ const props = defineProps<{ stats: RaiderStatsView | null | undefined }>()
 const columns = computed(() => props.stats
   ? [{ ...props.stats.total, danger: 'All' }, ...props.stats.byDanger]
   : [])
+const dangerColumns = computed(() => {
+  if (!props.stats) return []
+  return props.stats.byDanger.length > 0
+    ? props.stats.byDanger
+    : [props.stats.total]
+})
 
 const perRaid = (value: number, raids: number) => raids ? (value / raids).toFixed(1) : '—'
 const percent = (value: number, raids: number) => raids ? `${Math.round((value / raids) * 100)}%` : '—'
@@ -68,57 +74,85 @@ const economyRows = computed(() => {
   const e = props.stats?.economy
   if (!e) return []
   return [
-    { label: 'Weapons bought', value: `${e.weaponsBought} for ${e.coinsOnWeapons} coins` },
-    { label: 'Repairs', value: `${e.repairs} for ${e.coinsOnRepairs} coins` },
-    { label: 'Supplies bought', value: `${e.suppliesBought} for ${e.coinsOnSupplies} coins` },
-    { label: 'Items sold', value: `${e.itemsSold} for ${e.coinsFromSales} coins` },
-    { label: 'Weapons liquidated at inventory cap', value: `${e.weaponInstancesLiquidated ?? 0} for ${e.coinsFromWeaponLiquidations ?? 0} coins` },
+    { label: 'Weapons bought', value: `${e.weaponsBought} for ${e.coinsOnWeapons} cr` },
+    { label: 'Repairs', value: `${e.repairs} for ${e.coinsOnRepairs} cr` },
+    { label: 'Supplies bought', value: `${e.suppliesBought} for ${e.coinsOnSupplies} cr` },
+    { label: 'Items sold', value: `${e.itemsSold} for ${e.coinsFromSales} cr` },
+    { label: 'Weapons liquidated at inventory cap', value: `${e.weaponInstancesLiquidated ?? 0} for ${e.coinsFromWeaponLiquidations ?? 0} cr` },
     { label: 'Loaner Tea Kettles', value: `${e.loanerKettles}` },
-    { label: 'Shields bought (light / medium / heavy)', value: `${e.lightShieldsBought ?? 0} / ${e.mediumShieldsBought ?? 0} / ${e.heavyShieldsBought ?? 0} for ${e.coinsOnShields ?? 0} coins` },
+    { label: 'Shields bought (light / medium / heavy)', value: `${e.lightShieldsBought ?? 0} / ${e.mediumShieldsBought ?? 0} / ${e.heavyShieldsBought ?? 0} for ${e.coinsOnShields ?? 0} cr` },
     { label: 'Emergency shields / upgrades', value: `${e.emergencyShieldsBought ?? 0} / ${e.shieldUpgrades ?? 0}` },
-    { label: 'Shield repairs', value: `${e.shieldRepairs ?? 0} (${e.shieldPointsRepaired ?? 0} points) for ${e.coinsOnShieldRepairs ?? 0} coins` },
+    { label: 'Shield repairs', value: `${e.shieldRepairs ?? 0} (${e.shieldPointsRepaired ?? 0} points) for ${e.coinsOnShieldRepairs ?? 0} cr` },
     { label: 'Unshielded deployments (streak / longest)', value: `${e.unshieldedDeployDecisions ?? 0} (${props.stats?.shieldStreaks?.current ?? 0} / ${props.stats?.shieldStreaks?.longest ?? 0})` },
   ]
 })
 
-const sinceLabel = computed(() => props.stats?.since ? new Date(props.stats.since).toLocaleString() : null)
+const creditsEarned = computed(() => {
+  const economy = props.stats?.economy
+  return (economy?.coinsFromSales ?? 0) + (economy?.coinsFromWeaponLiquidations ?? 0)
+})
 </script>
 
 <template>
   <div class="raider-stats">
-    <p class="eyebrow">RAIDER STATS / COMMITTED EVENTS ONLY</p>
-    <p class="stats-scope">
-      Counts settled raids and committed trades for this server session<span v-if="sinceLabel"> since {{ sinceLabel }}</span>.
-      They reset when the server restarts.
-    </p>
     <template v-if="stats && stats.total.raids > 0">
-      <div class="table-scroll">
-        <table class="stats-table">
-          <thead>
-            <tr>
-              <th scope="col">Metric</th>
-              <th v-for="column in columns" :key="column.danger" scope="col">{{ column.danger }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in rows" :key="row.label">
-              <th scope="row"><small>{{ row.group }}</small> {{ row.label }}</th>
-              <td v-for="column in columns" :key="column.danger">{{ row.value(column) }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="career-tier-grid" data-ui-surface="records-career-tiers">
+        <article v-for="column in dangerColumns" :key="column.danger" class="career-tier">
+          <span class="eyebrow">{{ column.danger === 'All' ? 'All danger tiers' : column.danger }}</span>
+          <dl>
+            <div><dt>Raids</dt><dd>{{ column.raids }}</dd></div>
+            <div><dt>Extracted</dt><dd>{{ column.extractions }}</dd></div>
+            <div><dt>Knocked out</dt><dd>{{ column.knockOuts }}</dd></div>
+            <div><dt>Robots defeated</dt><dd>{{ column.robotsDefeated }}</dd></div>
+          </dl>
+        </article>
       </div>
+      <p class="career-earned">
+        <span>Credits earned across all tiers</span>
+        <strong>{{ creditsEarned.toLocaleString() }} cr</strong>
+      </p>
+      <details class="career-more" data-ui-surface="records-career-more">
+        <summary>More</summary>
+        <div class="table-scroll">
+          <table class="stats-table">
+            <caption class="sr-only">Committed career statistics by danger tier</caption>
+            <thead>
+              <tr>
+                <th scope="col">Metric</th>
+                <th v-for="column in columns" :key="column.danger" scope="col">{{ column.danger }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row.label">
+                <th scope="row"><small>{{ row.group }}</small> {{ row.label }}</th>
+                <td v-for="column in columns" :key="column.danger">{{ row.value(column) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="eyebrow stats-economy-heading">AUTONOMOUS ECONOMY</p>
+        <div class="stats-economy">
+          <span v-for="row in economyRows" :key="row.label">
+            <small>{{ row.label }}</small><strong>{{ row.value }}</strong>
+          </span>
+        </div>
+      </details>
     </template>
     <p v-else class="empty">No settled raids yet. Stats appear after the Raider's first extraction or knockout.</p>
-    <p class="eyebrow stats-economy-heading">AUTONOMOUS ECONOMY</p>
-    <div class="stats-economy">
-      <span v-for="row in economyRows" :key="row.label"><small>{{ row.label }}</small><strong>{{ row.value }}</strong></span>
-    </div>
   </div>
 </template>
 
 <style scoped>
-.stats-scope { margin: 6px 0 10px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.career-tier-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.career-tier { padding: 10px; border: 1px solid var(--line); background: var(--panel-2); }
+.career-tier dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0 0; }
+.career-tier dl div { min-width: 0; }
+.career-tier dt { color: var(--muted); font-size: 10px; }
+.career-tier dd { margin: 2px 0 0; color: var(--text); font: 700 15px Consolas, monospace; }
+.career-earned { display: flex; justify-content: space-between; gap: 12px; margin: 12px 0 0; color: var(--muted); }
+.career-earned strong { color: var(--good); }
+.career-more { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.career-more summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 700; cursor: pointer; }
 .stats-table th[scope="row"] { color: #c8c5d9; font-weight: 400; }
 .stats-table th[scope="row"] small { display: inline-block; min-width: 56px; color: var(--muted); font: 9px Consolas, monospace; text-transform: uppercase; }
 .stats-economy-heading { margin-top: 16px; }

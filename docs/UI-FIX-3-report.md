@@ -65,7 +65,8 @@ provenance are omitted.
 - `node --test web/tests/*.test.mjs`: 103 passed, 9 expected skips.
 - Focused server Appraise ownership and presentation tests: 18 passed.
 - `npm --prefix web run build`: passed.
-- `npm --prefix web run test:ui-surface`: 18/18 passed at 390 and 1280 px.
+- `npm --prefix web run test:ui-surface`: 20/20 combined UI-FIX-3/UI-FIX-4
+  cases passed at 390 and 1280 px.
 - `node tools/copilot/verify-change-set.mjs`: Full server tier, S6-1 parity,
   UI guard and production build passed.
 - Manifest version 3 with 78 entries, including F3-01 through F3-06.

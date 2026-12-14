@@ -1,13 +1,15 @@
 <script setup lang="ts">
-import type { RaidResultView } from '../ux3'
+import type { ReturnSummaryView } from '../ux3'
 import RaidResultCard from './RaidResultCard.vue'
+import RaiderStatsPanel, { type RaiderStatsView } from './RaiderStatsPanel.vue'
 
 defineProps<{
-  latestResult?: RaidResultView | null
+  latestSettlement?: ReturnSummaryView | null
   raids: number
   extractions: number
   knockouts: number
   creditsEarned: number
+  stats?: RaiderStatsView | null
 }>()
 </script>
 
@@ -20,7 +22,10 @@ defineProps<{
         <p>What is worth remembering?</p>
       </div>
     </header>
-    <RaidResultCard v-if="latestResult" :result="latestResult" :link="false" />
+    <RaidResultCard v-if="latestSettlement?.raidResult"
+      :result="latestSettlement.raidResult"
+      :settlement="latestSettlement"
+      :link="false" />
     <article v-else class="console-card" data-ui-surface="records-no-result">
       <h3>No raid result yet</h3>
       <p>The first result appears after the Raider Extracts or is Knocked out.</p>
@@ -33,6 +38,7 @@ defineProps<{
         <div><span>Knocked out</span><strong>{{ knockouts }}</strong></div>
         <div><span>Credits earned</span><strong>{{ creditsEarned.toLocaleString() }} cr</strong></div>
       </div>
+      <RaiderStatsPanel v-if="stats" :stats="stats" />
     </article>
     <article class="console-card muted-card">
       <span class="eyebrow">Later</span>

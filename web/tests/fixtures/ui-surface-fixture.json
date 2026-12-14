@@ -123,8 +123,8 @@
       "lastReturnSummary": {
         "raidId": "fixture-completed-raid",
         "extractedAt": "2026-12-11T18:21:00Z",
-        "securedLootCount": 1,
-        "totalValue": 60,
+        "securedLootCount": 3,
+        "totalValue": 245,
         "items": [
           {
             "instanceId": "fixture-item-home-01",
@@ -132,20 +132,94 @@
             "name": "Oddly Intact Router",
             "value": 60,
             "flavor": "It retained one green light and several opinions."
+          },
+          {
+            "instanceId": "fixture-item-home-02",
+            "catalogId": "half-full-battery",
+            "name": "Half-Full Battery",
+            "value": 150,
+            "flavor": "Optimism is still stored in the empty half."
+          },
+          {
+            "instanceId": "fixture-item-home-03",
+            "catalogId": "left-boot",
+            "name": "Surprisingly Useful Left Boot",
+            "value": 35,
+            "flavor": "The matching right boot was never invited."
           }
         ],
-        "debriefSummary": "Returned with one committed item.",
+        "debriefSummary": "Returned with three committed items after the Stash finished objecting.",
         "highlights": [
           "Secured Oddly Intact Router (Val: 60)",
           "Robot Encounter: Escaped (Service Depot)"
         ],
+        "payoff": {
+          "settlementId": "fixture-settlement-home",
+          "grossSecuredCount": 3,
+          "grossSecuredValue": 245,
+          "securedItems": [
+            {
+              "instanceId": "fixture-item-home-01",
+              "catalogId": "oddly-intact-router",
+              "name": "Oddly Intact Router",
+              "value": 60,
+              "flavor": "It retained one green light and several opinions."
+            },
+            {
+              "instanceId": "fixture-item-home-02",
+              "catalogId": "half-full-battery",
+              "name": "Half-Full Battery",
+              "value": 150,
+              "flavor": "Optimism is still stored in the empty half."
+            },
+            {
+              "instanceId": "fixture-item-home-03",
+              "catalogId": "left-boot",
+              "name": "Surprisingly Useful Left Boot",
+              "value": 35,
+              "flavor": "The matching right boot was never invited."
+            }
+          ],
+          "unitsRetainedInStash": 2,
+          "unitsAutoSold": 1,
+          "autoSoldItems": [
+            {
+              "instanceId": "fixture-item-home-03",
+              "catalogId": "left-boot",
+              "name": "Surprisingly Useful Left Boot",
+              "value": 35,
+              "flavor": "The matching right boot was never invited."
+            }
+          ],
+          "overflowCoinsEarned": 35,
+          "netStashValueChange": 210,
+          "stashUnitsAfter": 84,
+          "stashValueAfter": 8640,
+          "coinsBalanceAfter": 740
+        },
+        "aarDebrief": {
+          "bullets": [
+            "Escaped the Service Depot without inviting the robot back.",
+            "The Pawn Desk accepted the overflow after a short philosophical objection."
+          ],
+          "source": "fixture-authored",
+          "generatedAt": "2026-12-11T18:21:00Z"
+        },
+        "topItemAppraisal": {
+          "catalogId": "half-full-battery",
+          "itemName": "Half-Full Battery",
+          "appraisal": "Useful now, suspicious later, and difficult to misplace in the dark.",
+          "strategicClassification": "Baron-approved backup",
+          "source": "fixture-authored",
+          "generatedAt": "2026-12-11T18:21:00Z"
+        },
         "outcome": "Extracted",
         "terminalCondition": 31,
         "maxCondition": 40,
         "raidResult": {
           "outcome": "Extracted",
-          "creditsDelta": 60,
-          "securedCount": 1,
+          "creditsDelta": 35,
+          "securedCount": 3,
           "highlights": [
             "Secured Oddly Intact Router (Val: 60)",
             "The robot preferred scheduling this discussion later."
@@ -193,9 +267,9 @@
           "display": { "category": "routine", "emphasis": "normal" }
         }
       ],
-      "coins": 245,
-      "stashValue": 410,
-      "stashCount": 4,
+      "coins": 740,
+      "stashValue": 8640,
+      "stashCount": 84,
       "stashCapacity": 120,
       "stash": [],
       "stashGroups": [
@@ -421,7 +495,92 @@
           "weaponsFound": 2,
           "weaponsLost": 1
         },
-        "byDanger": [],
+        "byDanger": [
+          {
+            "danger": "Low",
+            "raids": 8,
+            "extractions": 7,
+            "knockOuts": 1,
+            "hpLostToRobot": 18,
+            "hpLostToHazards": 12,
+            "medicalUsed": 3,
+            "revivesUsed": 0,
+            "shieldRechargersUsed": 1,
+            "medicalCarried": 8,
+            "robotFights": 5,
+            "robotsDefeated": 2,
+            "robotsEscaped": 3,
+            "robotFightsUnresolved": 0,
+            "robotDamageDealt": 57,
+            "sharedRobotFights": 2,
+            "crossedPaths": 4,
+            "sharedSearches": 3,
+            "contestsWon": 2,
+            "contestsLost": 0,
+            "itemsSecured": 15,
+            "valueSecured": 510,
+            "itemsLost": 4,
+            "valueLost": 120,
+            "weaponsFound": 1,
+            "weaponsLost": 0
+          },
+          {
+            "danger": "Medium",
+            "raids": 6,
+            "extractions": 5,
+            "knockOuts": 1,
+            "hpLostToRobot": 31,
+            "hpLostToHazards": 14,
+            "medicalUsed": 5,
+            "revivesUsed": 1,
+            "shieldRechargersUsed": 1,
+            "medicalCarried": 7,
+            "robotFights": 6,
+            "robotsDefeated": 1,
+            "robotsEscaped": 5,
+            "robotFightsUnresolved": 0,
+            "robotDamageDealt": 77,
+            "sharedRobotFights": 3,
+            "crossedPaths": 3,
+            "sharedSearches": 1,
+            "contestsWon": 1,
+            "contestsLost": 1,
+            "itemsSecured": 11,
+            "valueSecured": 490,
+            "itemsLost": 7,
+            "valueLost": 210,
+            "weaponsFound": 1,
+            "weaponsLost": 0
+          },
+          {
+            "danger": "High",
+            "raids": 3,
+            "extractions": 1,
+            "knockOuts": 2,
+            "hpLostToRobot": 39,
+            "hpLostToHazards": 15,
+            "medicalUsed": 3,
+            "revivesUsed": 1,
+            "shieldRechargersUsed": 1,
+            "medicalCarried": 6,
+            "robotFights": 3,
+            "robotsDefeated": 0,
+            "robotsEscaped": 3,
+            "robotFightsUnresolved": 0,
+            "robotDamageDealt": 38,
+            "sharedRobotFights": 1,
+            "crossedPaths": 2,
+            "sharedSearches": 1,
+            "contestsWon": 1,
+            "contestsLost": 0,
+            "itemsSecured": 5,
+            "valueSecured": 280,
+            "itemsLost": 7,
+            "valueLost": 310,
+            "weaponsFound": 0,
+            "weaponsLost": 1
+          }
+        ],
         "economy": {
           "weaponsBought": 2,
           "coinsOnWeapons": 280,

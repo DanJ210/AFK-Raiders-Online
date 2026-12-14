@@ -1168,6 +1168,39 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .raid-result-highlights { margin: 12px 0; padding-left: 20px; line-height: 1.5; }
 .raid-result-line { color: var(--text); font-size: 15px; line-height: 1.5; }
 .result-link { padding: 0; }
+.settlement-details { margin-top: 14px; border-top: 1px solid var(--line); }
+.settlement-details > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+.settlement-summary { display: grid; gap: 14px; padding: 8px 0 2px; }
+.settlement-summary > p { margin: 0; }
+.settlement-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; }
+.settlement-facts > span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: rgba(10, 8, 18, .22);
+}
+.settlement-facts small { color: var(--muted); font-size: 10px; }
+.settlement-facts strong { overflow-wrap: anywhere; font: 700 13px Consolas, monospace; }
+.settlement-section { min-width: 0; }
+.settlement-section h4 { margin: 0 0 8px; color: var(--text); font-size: 14px; }
+.settlement-section > p { margin: 5px 0 0; }
+.settlement-section ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); line-height: 1.5; }
+.settlement-manifest { display: grid; gap: 8px; padding-left: 0 !important; list-style: none; }
+.settlement-manifest li { padding: 10px; border: 1px solid var(--line); }
+.settlement-manifest li > div { display: flex; align-items: start; justify-content: space-between; gap: 12px; }
+.settlement-manifest li strong { color: var(--text); }
+.settlement-manifest li span { color: var(--good); white-space: nowrap; }
+.settlement-manifest li p { margin: 4px 0 0; font-size: 12px; }
 .tab-screen { display: grid; gap: 12px; }
 .tab-screen .screen-heading { grid-column: 1 / -1; }
 .console-card h3 { margin: 6px 0; font-size: 20px; }
@@ -1390,6 +1423,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .supply-category-grid { grid-template-columns: 1fr; }
   .trader-stock li { align-items: start; flex-direction: column; }
   .trader-stock li > div:last-child { align-items: start; text-align: left; }
+  .settlement-facts { grid-template-columns: 1fr; }
   .loadout-heading { align-items: start; }
   .loadout-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
 }
