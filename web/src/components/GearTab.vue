@@ -188,7 +188,7 @@ function preparationThought(decision: PreparationDecision) {
     return 'I sold the Stash goods that were already marked for departure.'
   if (decision.kind.startsWith('PreparationSupply'))
     return 'I handled the supply stop. The next raid can complain later.'
-  return 'I checked the next-raid plan and made the useful choice.'
+  return decision.text
 }
 </script>
 
