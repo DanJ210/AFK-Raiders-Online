@@ -4,10 +4,45 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-14
 
+### UI-FIX-3 - Gear detail, trader and Appraise (2026-12-14)
+
+- **Status:** **Implemented and verified on PR #41** from branch `ui-fix-3`;
+  created after the separate UI-FIX-4 PR #40 was merged.
+- **Authority:** the user's implementation request restoring UI-AUDIT-1 L-5,
+  L-6, L-7 and D-4, with PR creation explicitly authorized.
+- **Bounded scope:** Gear presentation for committed weapon, shield, supply,
+  trader and preparation data; read-only 4/2 limit presentation and bounded
+  first-person voice mapping;
+  authenticated Appraise interaction for owner-visible Stash/Backpack items;
+  manifest, 390/1280 screenshots and report.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`,
+  authoritative economy decisions, finite stock, ownership, settlement, RNG
+  and S6-1 parity hash `520134135BB0…EA74`. No buy, sell, equip, repair or
+  staging Handler control is added.
+- **Assumptions:** Home omits the non-authoritative current shield charge and
+  explains that charge refills on admission; damage and mitigation receive
+  qualitative copy alongside allowed player-safe values; trader cycle is a
+  display count, not a countdown; preparation lines map committed fact text
+  to first-person copy only; Appraise blocks concurrent repeats and stale
+  responses.
+- **Stop conditions:** any economy/balance/rules change, trader allocation
+  change, ownership reconstruction, UX-2 section 1.8 leak, or Handler
+  buy/sell/equip/repair/staging control.
+- **Implemented:** authoritative owner-visibility validation in Appraise;
+  weapon/shield/supply/trader/preparation Gear detail; client state-generation
+  invalidation for stale appraisal responses; manifest F3-01..F3-06 and
+  responsive captures.
+- **Verification (2026-12-14):** full server suite **870/870**; S6-1 parity
+  hash passed; web unit suite **103 passed, 9 expected skips**; production
+  build passed; combined Playwright guard **20/20** at 390/1280, including a delayed
+  Home→raid Appraise response; final changed-set verifier passed. Four Home/raid,
+  two trader and two appraisal captures were reviewed.
+- **Next action:** complete PR #41 review. No merge, deploy, migration or
+  restart is authorized by this slice.
+
 ### UI-FIX-4 - Records and settlement depth (2026-12-14)
 
-- **Status:** **Implemented and verified locally** on local branch `ui-fix-4`;
-  stopped before the authorized commit/push/PR.
+- **Status:** **Merged through PR #40**.
 - **Authority:** the user's implementation request to restore UI-AUDIT-1 L-8,
   L-9 and D-3, with PR creation explicitly authorized.
 - **Bounded scope:** presentation-only wiring of the latest committed
@@ -36,7 +71,7 @@ Last updated: 2026-12-14
 - **Limitations:** full inline depth is latest-summary-only; older journal rows
   do not carry full payout history. Credits earned is career-wide because the
   committed stats do not break economy earnings down by danger tier.
-- **Next action:** commit, push `ui-fix-4`, and create the authorized PR. See
+- **Next action:** complete no further UI-FIX-4 work in this slice. See
   [UI-FIX-4-report.md](UI-FIX-4-report.md).
 
 ### TEST-SPEED - Server test suite under 12 minutes (2026-12-14)
@@ -1454,8 +1489,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **UI-FIX-4 implemented and verified locally (2026-12-14), stopped before the authorized commit/push/PR.** Rules and server settlement remain unchanged. Records and the latest matching Diary settlement show committed KO cause, lost Backpack value, pocket salvage, payout/balances, full secured manifest, appraisal/AAR notes, and per-danger career summaries with the full table behind More. Web units passed 102 with 9 expected skips; Playwright passed 16/16 at 390/1280; build and changed-set verifier passed. See [UI-FIX-4-report.md](UI-FIX-4-report.md). |
-| Active implementation | **None after local UI-FIX-4 verification.** The `ui-fix-4` branch is ready for the explicitly authorized commit, push and PR. UI-FIX-4 is presentation-only and does not change rules, RNG, settlement, ownership, balances, persistence or the S6-1 parity hash. TEST-SPEED is merged through PR #39. UI-FIX-2 is merged through PR #38. |
+| Last verified step | **UI-FIX-3 implemented and verified on PR #41 (2026-12-14), with UI-FIX-4 already merged through PR #40.** Gear restores weapon/shield/supply detail, read-only Temptrest stock, committed first-person preparation copy and owner-validated Appraise. The client invalidates stale Home/raid inventory responses. Full server 870/870 and S6-1 parity passed; web units 103 passed with 9 expected skips; combined Playwright 20/20 at 390/1280; production build and changed-set verifier passed. See [UI-FIX-3-report.md](UI-FIX-3-report.md). |
+| Active implementation | **None after UI-FIX-3 verification.** PR #41 is open for review. TEST-SPEED is merged through PR #39; UI-FIX-2/UI-FIX-2b is merged through PR #38; UI-FIX-4 is merged through PR #40. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1475,9 +1510,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Commit/push UI-FIX-4 and stop at PR review. After review, schedule UI-FIX-3 or UI-FIX-5 separately; COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Complete PR #41 review and stop. UI-FIX-4 is already merged; UI-FIX-5 remains a separate slice. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Commit and push `ui-fix-4`, create its PR, and stop for review. Do not merge, deploy, migrate or restart. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Complete PR #41 review. Do not merge, deploy, migrate or restart without authorization. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

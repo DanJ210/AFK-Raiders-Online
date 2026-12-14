@@ -24,6 +24,22 @@ export type LoadoutView = {
   supplies: LoadoutSupplyView[]
 }
 
+export function weaponDamageWord(_damageMin: number, damageMax: number): string {
+  if (damageMax <= 4) return 'Hits like a firm suggestion'
+  if (damageMax <= 7) return 'Hits with purpose'
+  if (damageMax <= 11) return 'Hits hard'
+  if (damageMax <= 15) return 'Hits extremely hard'
+  return 'Hits like an argument with paperwork'
+}
+
+export function shieldMitigationWord(percent: number): string {
+  if (percent <= 0) return 'No protection'
+  if (percent <= 20) return 'Takes the edge off'
+  if (percent <= 40) return 'Deflects a solid complaint'
+  if (percent <= 60) return 'Shrugs off most arguments'
+  return 'Makes a serious objection'
+}
+
 export type ActionAvailabilityView = {
   action: string
   available: boolean

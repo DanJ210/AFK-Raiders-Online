@@ -278,7 +278,7 @@ public sealed class IdentityTests
             (await SendAsync(two, HttpMethod.Put, "/api/dev/handler/duty", new { enabled = false, playerId = firstId })).StatusCode);
         Assert.Equal(HttpStatusCode.OK,
             (await SendAsync(two, HttpMethod.Post, "/api/dev/handler/ready-up", new { commandId = "ready-two", playerId = firstId })).StatusCode);
-        Assert.Equal(HttpStatusCode.OK,
+        Assert.Equal(HttpStatusCode.BadRequest,
             (await SendAsync(two, HttpMethod.Post, "/api/dev/handler/item/appraise", new { catalogId = "bandage_white", playerId = firstId })).StatusCode);
         await SendAsync(two, HttpMethod.Post, "/api/dev/handler/support/action",
             new { commandId = "support-two", actionType = "Spend", playerId = firstId });

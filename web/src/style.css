@@ -1205,6 +1205,50 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .tab-screen .screen-heading { grid-column: 1 / -1; }
 .console-card h3 { margin: 6px 0; font-size: 20px; }
 .console-card p { color: var(--muted); line-height: 1.55; }
+.gear-section-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gear-section-heading h3 { margin-bottom: 0; }
+.gear-detail + .gear-detail {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.gear-detail .gear-slot > span { max-width: 52%; text-align: right; }
+.gear-detail .gear-slot strong + span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+.appraisal-result { border-color: var(--accent); }
+.appraisal-result.is-error { border-color: var(--bad); }
+.supply-category-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.supply-category { padding: 12px; border: 1px solid var(--line); background: var(--panel-2); }
+.supply-category > strong { display: block; margin-bottom: 8px; }
+.supply-category ul { margin: 0; padding: 0; list-style: none; }
+.supply-category li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; color: var(--muted); font-size: 12px; }
+.supply-category li b { color: var(--text); }
+.supply-staged {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.supply-staged small { color: var(--muted); font-size: 10px; }
+.supply-staged span { color: var(--accent); font: 700 12px Consolas, monospace; white-space: nowrap; }
+.trader-cycle { color: var(--accent); font: 700 12px Consolas, monospace; }
+.trader-stock { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.trader-stock li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px; border: 1px solid var(--line); }
+.trader-stock li > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.trader-stock li > div:last-child { align-items: end; text-align: right; }
+.trader-stock span { color: var(--muted); font-size: 11px; }
+.preparation-thoughts { display: grid; gap: 8px; margin: 12px 0 0; padding-left: 20px; color: var(--text); line-height: 1.5; }
+.owned-weapon-row { align-items: start; }
+.owned-weapon-row > div:first-child { min-width: 0; }
+.owned-weapon-row > div:first-child > span { display: block; margin-top: 4px; color: var(--accent); font-size: 11px; }
+.owned-weapon-row .gear-condition { width: min(42%, 180px); }
 .presence-list { display: grid; gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
 .presence-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .presence-list strong { color: var(--text); }
@@ -1376,6 +1420,9 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .shell { padding-right: 8px; padding-left: 8px; }
   .pinned-stat { padding: 8px; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
+  .supply-category-grid { grid-template-columns: 1fr; }
+  .trader-stock li { align-items: start; flex-direction: column; }
+  .trader-stock li > div:last-child { align-items: start; text-align: left; }
   .settlement-facts { grid-template-columns: 1fr; }
   .loadout-heading { align-items: start; }
   .loadout-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
