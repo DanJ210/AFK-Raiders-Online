@@ -25,6 +25,7 @@ import RaiderTab from './components/RaiderTab.vue'
 import GearTab from './components/GearTab.vue'
 import RecordsTab from './components/RecordsTab.vue'
 import type { RaiderStatsView } from './components/RaiderStatsPanel.vue'
+import type { ReturnSummaryView } from './ux3'
 import { type MobileTabId, useMobileTabs } from './mobileTabs'
 import type {
   ActionAvailabilityView,
@@ -70,11 +71,6 @@ type StashGroupView = {
   catalogId: string; name: string; unitValue: number; quantity: number
   totalValue: number; flavor: string; instanceIds: string[]
 }
-type AarDebriefView = {
-  bullets: string[]
-  source: string
-  generatedAt: string
-}
 type WeaponDefinition = {
   id: string; name: string; damage: number; damageMultiplier: number
   damageMin: number; damageMax: number; value: number; rarity: number
@@ -106,26 +102,6 @@ type TraderStockView = { cycleIndex: number; items: TraderStockItemView[] }
 type ItemAppraisalView = {
   catalogId: string; itemName: string; appraisal: string
   strategicClassification: string; source: string; generatedAt: string
-}
-type HaulPayoffView = {
-  settlementId: string; grossSecuredCount: number; grossSecuredValue: number
-  securedItems: ItemView[]; unitsRetainedInStash: number; unitsAutoSold: number
-  autoSoldItems: ItemView[]; overflowCoinsEarned: number; netStashValueChange: number
-  stashUnitsAfter: number; stashValueAfter: number; coinsBalanceAfter: number
-}
-type ReturnSummaryView = {
-  raidId: string; extractedAt: string; securedLootCount: number; totalValue: number
-  items: ItemView[]; debriefSummary: string; highlights: string[]
-  payoff?: HaulPayoffView | null
-  aarDebrief?: AarDebriefView | null
-  topItemAppraisal?: ItemAppraisalView | null
-  outcome?: string
-  causeOfDefeat?: string | null
-  lostHaulValue?: number
-  pocketSalvagedItem?: ItemView | null
-  raidResult?: RaidResultView | null
-  terminalCondition?: number | null
-  maxCondition?: number | null
 }
 type HandlerJournalEntryView = {
   sequence: number; sourceEventId: string; raidId: string | null; at: string
@@ -325,8 +301,6 @@ const raidBackpackValue = computed(() => handlerProjection.value?.isHome
   : (projection.value?.myInventory ?? [])
       .reduce((total, item) => total + item.value, 0))
 const actionAvailability = computed(() => handlerProjection.value?.actionAvailability ?? [])
-const latestRaidResult = computed(() =>
-  handlerProjection.value?.lastReturnSummary?.raidResult ?? null)
 const currentNow = computed<NowView>(() => handlerProjection.value?.now ?? {
   phase: handlerProjection.value?.isHome ? 'Hub' : 'Raid activity',
   sentence: handlerProjection.value?.isHome
@@ -1489,6 +1463,7 @@ onBeforeUnmount(() => {
           :visible="activeTab === 'diary'"
           :development="isDevelopment"
           :sync-state="journalSyncState"
+          :latest-settlement="handlerProjection?.lastReturnSummary ?? null"
           @unread-change="commsUnread = $event"
           @retry="retryJournalSync"
           @open-records="openRecords"
@@ -1533,11 +1508,12 @@ onBeforeUnmount(() => {
       </MobileTabPanel>
       <MobileTabPanel tab="records" :active-tab="activeTab">
         <RecordsTab
-          :latest-result="latestRaidResult"
+          :latest-settlement="handlerProjection?.lastReturnSummary ?? null"
           :raids="lifetimeStats?.raids ?? 0"
           :extractions="lifetimeStats?.extractions ?? 0"
           :knockouts="lifetimeStats?.knockOuts ?? 0"
           :credits-earned="lifetimeCredits"
+          :stats="handlerProjection?.stats ?? null"
         />
       </MobileTabPanel>
       <p v-if="error" class="error console-error" role="alert">{{ error }}</p>

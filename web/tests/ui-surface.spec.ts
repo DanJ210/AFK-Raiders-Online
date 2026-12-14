@@ -45,8 +45,10 @@ const manifest = JSON.parse(readFileSync(
 )) as Manifest
 const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-1')
 const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-2')
+const settlementScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-4')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
+mkdirSync(settlementScreenshotDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -148,24 +150,62 @@ function projectionFor(state: string): FixtureProjection {
 
   if (state.startsWith('raid-')) {
     applyRaidVariant(projection, state)
+  } else if (state === 'raid') {
+    projection.lastReturnSummary = structuredClone(fixture.states.home.lastReturnSummary)
   } else if (state === 'home-ko') {
     const summary = projection.lastReturnSummary!
+    const pocketItem = (summary.items as Loose[])[0]
     Object.assign(summary, {
       outcome: 'KnockedOut',
+      securedLootCount: 1,
+      totalValue: 60,
+      items: [pocketItem],
+      debriefSummary: 'Leg Bureaucracy Barrage Knocked the Raider out. The Hidden Pocket saved one item.',
+      causeOfDefeat: 'Leg Bureaucracy Barrage',
+      lostHaulValue: 185,
+      pocketSalvagedItem: pocketItem,
+      payoff: {
+        settlementId: 'fixture-settlement-ko',
+        grossSecuredCount: 1,
+        grossSecuredValue: 60,
+        securedItems: [pocketItem],
+        unitsRetainedInStash: 1,
+        unitsAutoSold: 0,
+        autoSoldItems: [],
+        overflowCoinsEarned: 0,
+        netStashValueChange: 60,
+        stashUnitsAfter: 82,
+        stashValueAfter: 8490,
+        coinsBalanceAfter: 530,
+      },
+      aarDebrief: {
+        bullets: [
+          'The robot attack ended the raid.',
+          'The Hidden Pocket retained one committed item.',
+        ],
+        source: 'fixture-authored',
+        generatedAt: '2026-12-11T18:21:00Z',
+      },
+      topItemAppraisal: null,
       terminalCondition: 0,
       maxCondition: 40,
       highlights: [
-        'TERMINAL DEFEAT: Combat trauma',
+        'TERMINAL DEFEAT: Leg Bureaucracy Barrage',
         'Secret Hidden Pocket salvaged: Oddly Intact Router (Val: 60)',
       ],
     })
     Object.assign(summary.raidResult as Record<string, unknown>, {
       outcome: 'KnockedOut',
+      creditsDelta: 0,
+      securedCount: 1,
       highlights: [
-        'Combat trauma',
+        'Leg Bureaucracy Barrage',
         'Secret Hidden Pocket salvaged: Oddly Intact Router',
       ],
     })
+    projection.coins = 530
+    projection.stashCount = 82
+    projection.stashValue = 8490
     projection.raid!.myHealth = 0
     projection.fullJournal[0]!.kind = 'KnockedOutReturn'
     projection.fullJournal[0]!.raidResult = summary.raidResult
@@ -457,10 +497,10 @@ function collectVueFiles(directory: string): string[] {
 }
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(2)
+  expect(manifest.version).toBe(3)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(72)
+  expect(manifest.entries).toHaveLength(80)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
@@ -468,6 +508,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
     'D-1',
     'D-2',
     ...Array.from({ length: 8 }, (_, index) => `F2-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 8 }, (_, index) => `F4-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -763,6 +804,77 @@ test('Home variants keep KO, full Condition and quiet Hub truthful', async ({
       path: path.join(screenshotDirectory, 'home-hub-roster-empty-390.png'),
       fullPage: true,
     })
+  }
+})
+
+test('Records and latest Diary settlement restore extraction and KO depth', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+
+  for (const state of ['home', 'home-ko'] as const) {
+    await page.unrouteAll()
+    await openFixture(page, state)
+    await selectTab(page, 'records')
+    await assertNoOverflow(page)
+
+    const result = page.locator(
+      '.mobile-tab-panel.is-mobile-active .raid-result-card[data-result-context="records"]',
+    )
+    await expect(result).toContainText(state === 'home-ko' ? 'Knocked out' : 'Extracted')
+    await expect(result).toContainText('Secured value')
+    await expect(result).toContainText('Stash afterwards')
+    await expect(result).toContainText('Credits afterwards')
+    await expect(result).toContainText('Secured items')
+    await expect(result).toContainText('Oddly Intact Router')
+
+    if (state === 'home-ko') {
+      await expect(result).toContainText('Leg Bureaucracy Barrage')
+      await expect(result).toContainText('Lost Backpack value')
+      await expect(result).toContainText('185 cr')
+      await expect(result).toContainText('Hidden Pocket saved')
+    } else {
+      await expect(result).toContainText('Top-item appraisal')
+      await expect(result).toContainText('Half-Full Battery')
+      await expect(result).toContainText('Auto-sold')
+      await expect(result).toContainText('+35 cr')
+      await expect(result.locator('[data-ui-surface="settlement-payoff"] .settlement-facts > span', {
+        hasText: 'Credits afterwards',
+      })).toContainText('740 cr')
+      await expect(result.locator('.credits-delta')).toHaveText('+35 cr')
+    }
+
+    const hiddenInternals = await result.innerText()
+    for (const forbidden of [
+      'fixture-settlement', 'fixture-item', 'fixture-authored', 'fixture-completed-raid',
+      'generatedAt', 'catalogId', 'raidId',
+    ]) {
+      expect(hiddenInternals).not.toContain(forbidden)
+    }
+
+    await expect(page.locator('[data-ui-surface="records-career-tiers"]')).toContainText('Low')
+    await expect(page.locator('[data-ui-surface="records-career-tiers"]')).toContainText('Robots defeated')
+    const more = page.locator('[data-ui-surface="records-career-more"]')
+    await expect(more).not.toHaveAttribute('open', '')
+    await more.locator('summary').click()
+    await expect(more.locator('.stats-table')).toBeVisible()
+
+    await result.scrollIntoViewIfNeeded()
+    await result.screenshot({
+      path: path.join(
+        settlementScreenshotDirectory,
+        `${state === 'home-ko' ? 'ko' : 'extraction'}-settlement-${width}.png`,
+      ),
+    })
+
+    await selectTab(page, 'diary')
+    const inline = page.locator(
+      '.mobile-tab-panel.is-mobile-active .raid-result-card[data-result-context="diary"]',
+    )
+    await expect(inline).toContainText('Settlement details')
+    await inline.locator('.settlement-details > summary').click()
+    await expect(inline).toContainText('Credits afterwards')
+    await assertNoOverflow(page)
   }
 })
 

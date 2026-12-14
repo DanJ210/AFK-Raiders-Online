@@ -12,6 +12,7 @@ import {
   diaryDisplayFor,
   type DiaryDisplayView,
   type RaidResultView,
+  type ReturnSummaryView,
 } from '../ux3'
 import DiaryEntryText from './DiaryEntryText.vue'
 import ActivitiesEventsPanel from './ActivitiesEventsPanel.vue'
@@ -101,6 +102,7 @@ const props = defineProps<{
   visible: boolean
   development: boolean
   syncState: 'idle' | 'syncing' | 'error'
+  latestSettlement: ReturnSummaryView | null
 }>()
 
 const emit = defineEmits<{
@@ -178,6 +180,13 @@ function localTime(at: string) {
 
 function displayFor(event: JournalEntry) {
   return diaryDisplayFor(event)
+}
+
+function settlementFor(event: JournalEntry) {
+  return props.latestSettlement?.raidId === event.raidId
+    && props.latestSettlement.raidResult
+    ? props.latestSettlement
+    : null
 }
 </script>
 
@@ -264,7 +273,9 @@ function displayFor(event: JournalEntry) {
               <DiaryEntryText :event="event" />
             </div>
             <RaidResultCard v-if="event.raidResult"
-              :result="event.raidResult" compact @open-records="emit('openRecords')" />
+              :result="event.raidResult"
+              :settlement="settlementFor(event)"
+              compact @open-records="emit('openRecords')" />
             <p v-if="development && detailsVisible && event.flavor"
               class="diary-generated-aside">{{ event.flavor }}</p>
           </div>
