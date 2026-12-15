@@ -66,7 +66,7 @@ const extractionRemaining = computed(() =>
           v-if="isExtracting"
           :style="{ width: `${extractionRemaining}%` }" />
       </div>
-      <span class="now-stage-label">{{ view.phase }}</span>
+      <span class="now-stage-label">{{ label }}</span>
     </div>
     <div v-else class="now-progress-row" data-ui-surface="now-progress">
       <span class="now-progress-bar" role="progressbar"
