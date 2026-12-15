@@ -109,6 +109,9 @@ const props = defineProps<{
   development: boolean
   syncState: 'idle' | 'syncing' | 'error'
   latestSettlement: ReturnSummaryView | null
+  motionRevision: number
+  motionEnabled: boolean
+  knockoutMotionRaidId: string | null
 }>()
 
 const emit = defineEmits<{
@@ -127,6 +130,11 @@ const container = ref<HTMLElement | null>(null)
 const userHoldingScroll = ref(false)
 const hasUnread = ref(false)
 const previousIds = new Set<string>()
+const motionEntryIds = ref(new Set<string>())
+const knockoutEntryIds = ref(new Set<string>())
+const playedMotionEntryIds = ref(new Set<string>())
+const playedKnockoutEntryIds = ref(new Set<string>())
+const receiptFlashTokens = ref<Record<string, number>>({})
 let initialized = false
 
 const diaryEntries = computed(() => visibleJournalEntries(props.entries))
@@ -136,30 +144,63 @@ const technicalEntries = computed(() => mergeJournal(
   props.entries.filter(isJournalDetails),
 ).sort((left, right) => Date.parse(right.at) - Date.parse(left.at)))
 
-watch(diaryEntries, async entries => {
-  const additions = entries.filter(entry => !previousIds.has(entry.sourceEventId))
-  for (const entry of entries) previousIds.add(entry.sourceEventId)
-  if (!initialized) {
-    initialized = true
-    return
-  }
-  if (additions.length === 0) return
-  if (shouldMarkCommsUnread(props.visible, !userHoldingScroll.value)) {
-    setUnread(true)
-    return
-  }
-  await nextTick()
-  scrollToTop()
-}, { immediate: true })
+watch(
+  () => [diaryEntries.value, props.motionRevision] as const,
+  async ([entries, nextRevision], previousState) => {
+    const previousRevision = previousState?.[1] ?? nextRevision
+    const additions = entries.filter(entry => !previousIds.has(entry.sourceEventId))
+    for (const entry of entries) previousIds.add(entry.sourceEventId)
+    if (!initialized) {
+      initialized = true
+      return
+    }
+    if (additions.length === 0) return
+    if (
+      props.visible
+      && activeView.value === 'diary'
+      && props.motionEnabled
+      && nextRevision > previousRevision
+    ) {
+      for (const entry of additions) {
+        motionEntryIds.value.add(entry.sourceEventId)
+        if (
+          entry.raidId === props.knockoutMotionRaidId
+          && entry.raidResult?.outcome === 'KnockedOut'
+        ) knockoutEntryIds.value.add(entry.sourceEventId)
+      }
+    }
+    if (shouldMarkCommsUnread(props.visible, !userHoldingScroll.value)) {
+      setUnread(true)
+      return
+    }
+    await nextTick()
+    scrollToTop()
+  },
+  { immediate: true },
+)
 
 watch(() => props.visible, async visible => {
-  if (!visible) return
+  if (!visible) {
+    motionEntryIds.value.clear()
+    knockoutEntryIds.value.clear()
+    return
+  }
   await nextTick()
   const element = container.value
   if (element && canClearCommsUnread(visible, element.scrollTop < 40)) scrollToTop()
 })
 
+watch(() => props.motionEnabled, enabled => {
+  if (enabled) return
+  motionEntryIds.value.clear()
+  knockoutEntryIds.value.clear()
+  receiptFlashTokens.value = {}
+})
+
 watch(activeFilter, filter => {
+  motionEntryIds.value.clear()
+  knockoutEntryIds.value.clear()
+  receiptFlashTokens.value = {}
   try {
     window.localStorage.setItem(filterStorageKey, filter)
     filterSaveError.value = ''
@@ -227,6 +268,22 @@ function filterLabel(filter: DiaryFilter) {
 function isCombatBeat(event: JournalEntry) {
   return event.kind.startsWith('Robot') ||
     event.threadId?.startsWith('robot:') === true
+}
+
+function clearEntryMotion(sourceEventId: string) {
+  if (motionEntryIds.value.has(sourceEventId))
+    playedMotionEntryIds.value.add(sourceEventId)
+  if (knockoutEntryIds.value.has(sourceEventId))
+    playedKnockoutEntryIds.value.add(sourceEventId)
+  motionEntryIds.value.delete(sourceEventId)
+  knockoutEntryIds.value.delete(sourceEventId)
+}
+
+function onReceiptToggle(sourceEventId: string, target: EventTarget | null) {
+  if (!(target instanceof HTMLDetailsElement) || !target.open
+    || !props.visible || !props.motionEnabled) return
+  receiptFlashTokens.value[sourceEventId] =
+    (receiptFlashTokens.value[sourceEventId] ?? 0) + 1
 }
 </script>
 
@@ -316,7 +373,16 @@ function isCombatBeat(event: JournalEntry) {
           :class="[
             `diary-${displayFor(event).category}`,
             `diary-emphasis-${displayFor(event).emphasis}`,
-          ]">
+            {
+              'is-new-commit': motionEntryIds.has(event.sourceEventId),
+              'is-knockout-after-motion': knockoutEntryIds.has(event.sourceEventId),
+            },
+          ]"
+          :data-motion-replayed="playedMotionEntryIds.has(event.sourceEventId)
+            ? 'true' : undefined"
+          :data-knockout-motion-replayed="playedKnockoutEntryIds.has(event.sourceEventId)
+            ? 'true' : undefined"
+          @animationend.self="clearEntryMotion(event.sourceEventId)">
           <time :datetime="event.at">{{ localTime(event.at) }}</time>
           <div class="diary-entry-body">
             <div class="diary-entry-line">
@@ -331,11 +397,15 @@ function isCombatBeat(event: JournalEntry) {
               :settlement="settlementFor(event)"
               compact @open-records="emit('openRecords')" />
             <details v-if="isCombatBeat(event) && event.combatReceipt" class="combat-receipt"
-              data-ui-surface="combat-receipt-toggle">
+              data-ui-surface="combat-receipt-toggle"
+              @toggle="onReceiptToggle(event.sourceEventId, $event.target)">
               <summary>
                 Fight receipt
               </summary>
-              <CombatReceipt :receipt="event.combatReceipt" />
+              <div class="combat-receipt-motion">
+                <CombatReceipt :receipt="event.combatReceipt"
+                  :attack-flash-token="receiptFlashTokens[event.sourceEventId] ?? 0" />
+              </div>
             </details>
             <aside v-else-if="isCombatBeat(event)" class="combat-receipt-unavailable"
               :data-ui-surface="'combat-receipt-unavailable'" role="note">

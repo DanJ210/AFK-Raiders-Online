@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   formatRelativeWait,
   raiderConditionWord,
   type ConditionPresentation,
 } from '../ux3'
+import { addedItemsByIdentity, shouldAnimateCommittedChange } from '../motion'
 
 const props = defineProps<{
   condition: ConditionPresentation
@@ -16,6 +17,9 @@ const props = defineProps<{
   credits: number
   clientNow: number
   serverOffset: number
+  backpackItems: { instanceId: string; value: number }[]
+  motionRevision: number
+  motionEnabled: boolean
 }>()
 
 const help = ref<string | null>(null)
@@ -30,6 +34,59 @@ const conditionPercent = computed(() => props.condition.maxCondition
 const nextSignal = computed(() => formatRelativeWait(
   props.nextSignalAt, props.clientNow, props.serverOffset,
 ))
+const conditionDropCue = ref(0)
+const conditionGhost = ref<{ from: number; to: number } | null>(null)
+const backpackCue = ref(0)
+const backpackHighValueCue = ref(false)
+
+watch(() => props.motionEnabled, enabled => {
+  if (enabled) return
+  conditionDropCue.value = 0
+  conditionGhost.value = null
+  backpackCue.value = 0
+  backpackHighValueCue.value = false
+})
+
+watch(
+  () => [
+    props.condition.mode === 'live' ? conditionPercent.value : null,
+    props.motionRevision,
+  ] as const,
+  ([nextCondition, nextRevision], [previousCondition, previousRevision]) => {
+    if (
+      nextCondition !== null
+      && previousCondition !== null
+      && shouldAnimateCommittedChange(
+        props.motionEnabled,
+        previousRevision,
+        nextRevision,
+        String(previousCondition),
+        String(nextCondition),
+      )
+      && nextCondition < previousCondition
+    ) {
+      conditionGhost.value = { from: previousCondition, to: nextCondition }
+      conditionDropCue.value++
+    }
+  },
+)
+
+watch(
+  () => [props.backpackItems, props.motionRevision] as const,
+  ([nextItems, nextRevision], [previousItems, previousRevision]) => {
+    if (!shouldAnimateCommittedChange(
+      props.motionEnabled,
+      previousRevision,
+      nextRevision,
+      previousItems.map(item => item.instanceId).join('|'),
+      nextItems.map(item => item.instanceId).join('|'),
+    )) return
+    const added = addedItemsByIdentity(previousItems, nextItems)
+    if (!added.length) return
+    backpackHighValueCue.value = added.some(item => item.value >= 150)
+    backpackCue.value++
+  },
+)
 
 function toggleHelp(topic: string) {
   help.value = help.value === topic ? null : topic
@@ -37,7 +94,7 @@ function toggleHelp(topic: string) {
 </script>
 
 <template>
-  <div class="pinned-wrap">
+  <div class="pinned-wrap" :data-motion-enabled="motionEnabled">
     <section class="pinned-bar" aria-label="Raider at a glance">
       <button v-if="condition.mode !== 'unavailable'"
         class="pinned-stat pinned-condition"
@@ -51,7 +108,15 @@ function toggleHelp(topic: string) {
           <span class="stat-label">Condition</span>
           <strong>{{ condition.condition }}/{{ condition.maxCondition }}</strong>
           <span class="stat-word">{{ raiderConditionWord(conditionPercent) }}</span>
-          <span class="microbar"><i :style="{ width: `${conditionPercent}%` }" /></span>
+          <span :key="conditionDropCue" class="microbar condition-motion-bar"
+            :class="{ 'is-condition-drop': conditionDropCue && conditionGhost }">
+            <i :style="{ width: `${conditionPercent}%` }" />
+            <b v-if="conditionGhost" class="condition-ghost"
+              :style="{
+                left: `${conditionGhost.to}%`,
+                width: `${Math.max(0, conditionGhost.from - conditionGhost.to)}%`,
+              }" />
+          </span>
         </template>
         <template v-else>
           <span class="stat-label">Condition</span>
@@ -72,7 +137,13 @@ function toggleHelp(topic: string) {
         aria-haspopup="true" :aria-expanded="help === 'backpack'"
         @click="toggleHelp('backpack')">
         <span class="stat-label">Backpack</span>
-        <strong>{{ backpackCount }} {{ backpackCount === 1 ? 'item' : 'items' }}</strong>
+        <strong :key="backpackCue"
+          :class="{
+            'is-backpack-pop': backpackCue,
+            'is-backpack-glow': backpackCue && backpackHighValueCue,
+          }">
+          {{ backpackCount }} {{ backpackCount === 1 ? 'item' : 'items' }}
+        </strong>
         <span class="stat-word">{{ backpackValue.toLocaleString() }} cr at risk</span>
       </button>
       <button class="pinned-stat" type="button" data-ui-surface="pinned-credits"

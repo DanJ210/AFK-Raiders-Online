@@ -469,6 +469,7 @@ export type AroundMeRobot = {
   location: string
   state: 'Fighting' | 'Defeated' | 'Escaped'
   attackName: string | null
+  roundsResolved: number
   conditionPercent: number
   conditionWord: string
   participants: string[]
@@ -516,6 +517,7 @@ export type AroundMeInput = {
     maxHealth: number
     participantIds: string[]
     attackName?: string | null
+    roundsResolved?: number
   } | null
   hazardWarnings?: { location: string }[] | null
   deadlineStage?: DeadlineStageView | null
@@ -648,6 +650,7 @@ export function projectAroundMe(input: AroundMeInput): AroundMeView {
           location: displayLocation(input.robot.location),
           state: robotState,
           attackName: robotState === 'Fighting' ? input.robot.attackName ?? null : null,
+          roundsResolved: input.robot.roundsResolved ?? 0,
           conditionPercent: formatPercent(permille),
           conditionWord: conditionWord(permille),
           participants: robotState === 'Fighting'

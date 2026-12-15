@@ -62,7 +62,7 @@ test('Comms owns filters, unread state and scroll recovery in a reusable compone
     new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
     'utf8',
   )
-  assert.match(component, /watch\(diaryEntries/)
+  assert.match(component, /watch\(\s*\(\) => \[diaryEntries\.value/)
   assert.match(component, /function onScroll/)
   assert.match(component, /function scrollToTop/)
   assert.match(component, /newestJournalEntries\(diaryEntries\.value/)

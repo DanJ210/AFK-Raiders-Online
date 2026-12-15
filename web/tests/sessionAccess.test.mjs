@@ -325,6 +325,15 @@ function realHarness() {
      const fetchItemCatalogs = async () => {};
       const syncActionReceipts = () => {};
       const journalSyncState = { value: 'idle' };
+     const motionEnabled = { value: true };
+     const motionRevision = { value: 0 };
+     const motionReady = { value: false };
+     const motionSuspended = { value: true };
+     const documentVisible = { value: true };
+     const knockoutMotionToken = { value: 0 };
+     const knockoutMotionRaidId = { value: null };
+     const knockoutLostItems = { value: [] };
+     const nextTick = async () => {};
      const mergeJournal = (_, entries) => entries;
      ${realCompiled}
      return { restoreHandler, refreshProjection, refreshSession, connectLive, request };`,

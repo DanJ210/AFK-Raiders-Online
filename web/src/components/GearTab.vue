@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { shouldAnimateCommittedChange } from '../motion'
 import { rarityName } from '../rarity'
 import {
   conditionWord,
@@ -104,6 +105,8 @@ const props = defineProps<{
   appraisalItemId?: string | null
   appraisalResult?: Appraisal | null
   appraisalError?: string
+  motionRevision: number
+  motionEnabled: boolean
 }>()
 
 const emit = defineEmits<{
@@ -132,10 +135,61 @@ const shieldDurabilityPercent = computed(() => {
   if (!props.shield) return 0
   return Math.round(props.shield.durability * 100 / Math.max(1, props.shield.maxDurability))
 })
+const shieldHitCue = ref(0)
+const weaponWearCue = ref(0)
+
+watch(() => props.motionEnabled, enabled => {
+  if (enabled) return
+  shieldHitCue.value = 0
+  weaponWearCue.value = 0
+})
 const supplyCategories = [
   { key: 'Medical', label: 'Medical', limit: 'medical' as const },
   { key: 'ShieldRecharger', label: 'Shield rechargers', limit: 'shieldRecharger' as const },
 ]
+
+watch(
+  () => [
+    props.raidActive ? props.loadout?.chargePermille ?? 0 : null,
+    props.raidActive ? props.loadout?.shieldConditionPermille ?? 0 : null,
+    props.motionRevision,
+  ] as const,
+  ([nextCharge, nextCondition, nextRevision],
+    [previousCharge, previousCondition, previousRevision]) => {
+    if (nextCharge === null || nextCondition === null
+      || previousCharge === null || previousCondition === null) return
+    if (
+      shouldAnimateCommittedChange(
+        props.motionEnabled,
+        previousRevision,
+        nextRevision,
+        `${previousCharge}:${previousCondition}`,
+        `${nextCharge}:${nextCondition}`,
+      )
+      && (nextCharge < previousCharge || nextCondition < previousCondition)
+    ) shieldHitCue.value++
+  },
+)
+
+watch(
+  () => [
+    props.raidActive ? props.loadout?.weaponConditionPermille ?? null : null,
+    props.motionRevision,
+  ] as const,
+  ([nextCondition, nextRevision], [previousCondition, previousRevision]) => {
+    if (nextCondition === null || previousCondition === null) return
+    if (
+      shouldAnimateCommittedChange(
+        props.motionEnabled,
+        previousRevision,
+        nextRevision,
+        String(previousCondition),
+        String(nextCondition),
+      )
+      && nextCondition < previousCondition
+    ) weaponWearCue.value++
+  },
+)
 
 function definitionFor(weapon: Weapon) {
   return weaponDefinitions.value.find(definition => definition.id === weapon.catalogId)
@@ -170,6 +224,7 @@ function stockText(quantity: number | null) {
 
 <template>
   <section id="equipped-gear" class="tab-screen gear-screen"
+    :data-motion-enabled="motionEnabled"
     aria-labelledby="gear-heading" data-ui-surface="gear-inventory">
     <header class="screen-heading">
       <div>
@@ -211,10 +266,13 @@ function stockText(quantity: number | null) {
           <span v-else>
             {{ conditionWord(homeWeaponPermille) }} · {{ activeWeapon.currentDurability }} / {{ activeWeapon.maxDurability }}
           </span>
-          <span class="condition-bar">
+          <span :key="weaponWearCue" class="condition-bar weapon-motion-bar"
+            :class="{ 'is-weapon-wear': weaponWearCue }">
             <i :style="{ width: `${raidActive && loadout
               ? formatPercent(loadout.weaponConditionPermille)
               : formatPercent(homeWeaponPermille)}%` }" />
+            <b v-if="raidActive && weaponWearCue" class="weapon-wear-tick"
+              :style="{ left: `${formatPercent(loadout?.weaponConditionPermille ?? 0)}%` }" />
           </span>
         </div>
       </section>
@@ -230,11 +288,19 @@ function stockText(quantity: number | null) {
         <div v-if="shieldName" class="gear-condition">
           <template v-if="raidActive && loadout">
             <span>Charge {{ formatPercent(loadout.chargePermille) }}%</span>
-            <span class="condition-bar"><i :style="{ width: `${formatPercent(loadout.chargePermille)}%` }" /></span>
+            <span :key="`charge-${shieldHitCue}`" class="condition-bar shield-motion-bar"
+              :class="{ 'is-shield-hit': shieldHitCue }">
+              <i :style="{ width: `${formatPercent(loadout.chargePermille)}%` }" />
+              <b v-if="shieldHitCue" class="shield-crack" />
+            </span>
           </template>
           <span v-else class="subtle">Charge refills when the Raider is admitted.</span>
           <span>{{ conditionWord((shieldDurabilityPercent) * 10) }} · {{ shieldDurabilityPercent }}%</span>
-          <span class="condition-bar"><i :style="{ width: `${shieldDurabilityPercent}%` }" /></span>
+          <span :key="`shield-${shieldHitCue}`" class="condition-bar shield-motion-bar"
+            :class="{ 'is-shield-hit': raidActive && shieldHitCue }">
+            <i :style="{ width: `${shieldDurabilityPercent}%` }" />
+            <b v-if="raidActive && shieldHitCue" class="shield-crack" />
+          </span>
         </div>
         <span v-else class="subtle">Every hit counts.</span>
       </section>

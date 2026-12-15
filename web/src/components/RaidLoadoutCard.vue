@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { shouldAnimateCommittedChange } from '../motion'
 import { conditionWord, formatPercent, type LoadoutView } from '../ux3'
 
-const props = defineProps<{ loadout: LoadoutView }>()
+const props = defineProps<{
+  loadout: LoadoutView
+  motionRevision: number
+  motionEnabled: boolean
+}>()
 const emit = defineEmits<{ openGear: [] }>()
 
 const storageKey = 'afk-raiders:loadout-collapsed'
@@ -20,6 +25,14 @@ let clearDelta: ReturnType<typeof setTimeout> | undefined
 let previousShieldCharge = props.loadout.chargePermille ?? 0
 let previousShieldCondition = props.loadout.shieldConditionPermille ?? 0
 let previousWeaponCondition = props.loadout.weaponConditionPermille
+const shieldHitCue = ref(0)
+const weaponWearCue = ref(0)
+
+watch(() => props.motionEnabled, enabled => {
+  if (enabled) return
+  shieldHitCue.value = 0
+  weaponWearCue.value = 0
+})
 
 const shieldCharge = computed(() => formatPercent(props.loadout.chargePermille))
 const shieldCondition = computed(() => formatPercent(props.loadout.shieldConditionPermille))
@@ -70,6 +83,48 @@ watch(() => [
   clearDelta = setTimeout(() => { deltas.value = [] }, 3000)
 }, { flush: 'post' })
 
+watch(
+  () => [
+    props.loadout.chargePermille ?? 0,
+    props.loadout.shieldConditionPermille ?? 0,
+    props.motionRevision,
+  ] as const,
+  ([nextCharge, nextCondition, nextRevision],
+    [previousCharge, previousCondition, previousRevision]) => {
+    const changed = shouldAnimateCommittedChange(
+      props.motionEnabled,
+      previousRevision,
+      nextRevision,
+      `${previousCharge}:${previousCondition}`,
+      `${nextCharge}:${nextCondition}`,
+    )
+    if (
+      !collapsed.value
+      && changed
+      && (nextCharge < previousCharge || nextCondition < previousCondition)
+    ) {
+      shieldHitCue.value++
+    }
+  },
+)
+
+watch(
+  () => [props.loadout.weaponConditionPermille, props.motionRevision] as const,
+  ([nextCondition, nextRevision], [previousCondition, previousRevision]) => {
+    if (
+      !collapsed.value
+      && shouldAnimateCommittedChange(
+        props.motionEnabled,
+        previousRevision,
+        nextRevision,
+        String(previousCondition),
+        String(nextCondition),
+      )
+      && nextCondition < previousCondition
+    ) weaponWearCue.value++
+  },
+)
+
 onBeforeUnmount(() => {
   if (clearDelta) clearTimeout(clearDelta)
 })
@@ -77,6 +132,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="raid-loadout-card" data-testid="raid-loadout"
+    :data-motion-enabled="motionEnabled"
     data-ui-surface="raid-loadout" aria-label="In-raid loadout">
     <div class="loadout-heading">
       <div>
@@ -106,10 +162,17 @@ onBeforeUnmount(() => {
           <strong v-else>No shield — every hit counts.</strong>
           <template v-if="loadout.shieldName">
             <span>Charge {{ shieldCharge }}%</span>
-            <span class="condition-bar"><i :style="{ width: `${shieldCharge}%` }" /></span>
+            <span :key="`charge-${shieldHitCue}`" class="condition-bar shield-motion-bar"
+              :class="{ 'is-shield-hit': shieldHitCue }">
+              <i :style="{ width: `${shieldCharge}%` }" />
+              <b v-if="shieldHitCue" class="shield-crack" />
+            </span>
             <span>{{ conditionWord(loadout.shieldConditionPermille ?? 0) }} · {{ shieldCondition }}%</span>
-            <span class="condition-bar condition">
+            <span :key="`shield-condition-${shieldHitCue}`"
+              class="condition-bar condition shield-motion-bar"
+              :class="{ 'is-shield-hit': shieldHitCue }">
               <i :style="{ width: `${shieldCondition}%` }" />
+              <b v-if="shieldHitCue" class="shield-crack" />
             </span>
             <span v-if="shieldDown" class="loadout-warning">! Shield down</span>
             <span v-else-if="lowCharge" class="loadout-warning">! Low charge</span>
@@ -123,7 +186,12 @@ onBeforeUnmount(() => {
         <div class="loadout-copy">
           <strong>Weapon · {{ loadout.weaponName }}</strong>
           <span>{{ conditionWord(loadout.weaponConditionPermille) }} · {{ weaponCondition }}%</span>
-          <span class="condition-bar"><i :style="{ width: `${weaponCondition}%` }" /></span>
+          <span :key="weaponWearCue" class="condition-bar weapon-motion-bar"
+            :class="{ 'is-weapon-wear': weaponWearCue }">
+            <i :style="{ width: `${weaponCondition}%` }" />
+            <b v-if="weaponWearCue" class="weapon-wear-tick"
+              :style="{ left: `${weaponCondition}%` }" />
+          </span>
           <span v-if="loadout.weaponConditionPermille === 0" class="loadout-warning">
             Broken, still owned
           </span>

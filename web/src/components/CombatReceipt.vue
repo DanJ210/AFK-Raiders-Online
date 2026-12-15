@@ -3,6 +3,7 @@ import type { CombatReceiptView } from '../ux3'
 
 defineProps<{
   receipt: CombatReceiptView
+  attackFlashToken?: number
 }>()
 </script>
 
@@ -14,7 +15,11 @@ defineProps<{
     <dl class="combat-receipt-facts">
       <div>
         <dt>Attacks used</dt>
-        <dd>{{ receipt.attackNames.length ? receipt.attackNames.join(', ') : 'No attack landed.' }}</dd>
+        <dd :key="attackFlashToken"
+          class="combat-receipt-attacks"
+          :class="{ 'is-attack-flash': attackFlashToken }">
+          {{ receipt.attackNames.length ? receipt.attackNames.join(', ') : 'No attack landed.' }}
+        </dd>
       </div>
       <div>
         <dt>Rounds</dt>

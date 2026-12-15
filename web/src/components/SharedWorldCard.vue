@@ -1,13 +1,44 @@
 <script setup lang="ts">
+import { ref, watch } from 'vue'
+import { shouldAnimateCommittedChange } from '../motion'
 import type { AroundMeView } from '../ux3'
 
-defineProps<{ view: AroundMeView }>()
+const props = defineProps<{
+  view: AroundMeView
+  motionRevision: number
+  motionEnabled: boolean
+}>()
 
 const listNames = (names: string[]) => names.join(', ')
+const attackFlashCue = ref(0)
+
+watch(() => props.motionEnabled, enabled => {
+  if (!enabled) attackFlashCue.value = 0
+})
+
+watch(
+  () => [
+    `${props.view.robot?.roundsResolved ?? 0}:${props.view.robot?.attackName ?? ''}`,
+    props.motionRevision,
+  ] as const,
+  ([nextAttack, nextRevision], [previousAttack, previousRevision]) => {
+    if (
+      props.view.robot?.attackName
+      && shouldAnimateCommittedChange(
+        props.motionEnabled,
+        previousRevision,
+        nextRevision,
+        previousAttack,
+        nextAttack,
+      )
+    ) attackFlashCue.value++
+  },
+)
 </script>
 
 <template>
-  <article class="console-card around-me" data-ui-surface="raider-around-me">
+  <article class="console-card around-me" data-ui-surface="raider-around-me"
+    :data-motion-enabled="motionEnabled">
     <header class="around-heading">
       <span class="eyebrow">Around me</span>
       <h3>Who else is out here</h3>
@@ -76,7 +107,9 @@ const listNames = (names: string[]) => names.join(', ')
               </span>
               <small>{{ view.robot.conditionWord }}</small>
             </div>
-            <p v-if="view.robot.attackName" class="around-note">
+            <p v-if="view.robot.attackName" :key="attackFlashCue"
+              class="around-note robot-attack-name"
+              :class="{ 'is-attack-flash': attackFlashCue }">
               Latest attack: {{ view.robot.attackName }}
             </p>
             <p class="around-note">

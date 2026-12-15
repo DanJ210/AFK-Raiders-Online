@@ -4,6 +4,46 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-15
 
+### UX-MOTION - Light animation pass (2026-12-15)
+
+- **Status:** **Implemented and verified locally** on branch `ux-motion`, from
+  `main` merge commit
+  `943372b0cbd807eb5bdeb195978328a20081e04b` after PR #44.
+- **Authority:** the approved UX-MOTION implementation request and designer
+  rulings dated 2026-12-15. Presentation-only, committed-state replay after
+  UI-FIX-5 is merged; PR creation is explicitly authorized after verification.
+- **Bounded scope:** CSS-first motion for the existing Now rail, owner gear and
+  Condition surfaces, shared robot HP/attack, Backpack count/value, extraction
+  and deadline state, knockout settlement, Diary insertion and committed fight
+  receipt expansion. No gameplay data, simulation or server projection field is
+  added. The red ghost fade and KO moment are the only approved exceptions to
+  the otherwise sub-400 ms animation budget.
+- **Prerequisites:** UI-FIX-5/PR #44, including the Fights/Run-ins correction,
+  is merged to `main`; work is isolated in a fresh `ux-motion` worktree.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`,
+  S6-1 parity hash
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
+  narration, pacing, RNG, authoritative outcomes, ownership and settlement.
+- **Unresolved decisions:** none. Initial/reconnect/snapshot state snaps;
+  animations arm only on the active visible panel; shared motion exposes only
+  robot HP/public state; KO order is settlement, grey moment, strikethrough,
+  Diary KO row; attack-name motion is limited to the shared robot label and an
+  open receipt.
+- **Stop conditions:** any required server field, predicted/timer-derived state,
+  hidden private value, rules, pacing, narration, ownership or settlement
+  change; any replay of stale/reconnected state; any 390 px layout shift.
+- **Verification (2026-12-15):** web units **111 passed, 9 expected skips**;
+  production build passed; focused 390 px motion tests **2/2**; full Playwright
+  surface guard **28 passed, 2 expected 1280 px project skips**; no unexpected
+  console errors in the motion fixture; no 390 px overflow; the complete
+  changed-set verifier passed whitespace, UI guard and web build. Motion
+  evidence is in [screenshots/ux-motion](screenshots/ux-motion/) and the
+  committed-state/replay report is [UX-MOTION-report.md](UX-MOTION-report.md).
+  The 250 ms maximum observed long task occurred in the screenshot-inclusive
+  development measurement and no task exceeded 1 s.
+- **Next action:** create the explicitly authorized PR from `ux-motion`, then
+  stop for review. No merge, deployment, migration or restart is authorized.
+
 ### ACTIONS-COST-1 - Conditional CI and runner cost controls (2026-12-15)
 
 - **Status:** **Implemented and verified locally** on the current worktree;
@@ -1617,8 +1657,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **ACTIONS-COST-1 verified locally on the current worktree (2026-12-15).** Documentation-only/Markdown/editor-only changes and draft PRs no longer start full CI; ready PRs rerun, validation is consolidated onto one capped runner and artifacts retain for seven days. Focused workflow tests and the changed-set verifier passed; hosted Actions timing is not yet measured. |
-| Active implementation | **None after ACTIONS-COST-1 verification.** The cost-control workflow, README and regression test changes are complete and uncommitted for review. UI-FIX-5 and G6-DETERMINISM remain independently verified prior checkpoints. |
+| Last verified step | **UX-MOTION and ACTIONS-COST-1 verified locally on 2026-12-15.** UX-MOTION wired committed-state-only motion for existing Now, Condition/gear, robot, Backpack, extraction/deadline, Knockout, Diary and receipt surfaces; 111 web units, 2/2 focused motion, 28 UI surface guards with 2 expected skips, build and verifier passed. ACTIONS-COST-1 changed only CI triggers, draft-PR gating, runner consolidation, timeout and artifact retention; focused workflow tests and the changed-set verifier passed. Frozen rules and S6-1 parity remain unchanged. See [UX-MOTION-report.md](UX-MOTION-report.md). |
+| Active implementation | **None after UX-MOTION and ACTIONS-COST-1 verification.** The isolated `ux-motion` branch is ready for the explicitly authorized PR and no merge or deployment is authorized. The ACTIONS-COST-1 workflow, README and regression test changes remain uncommitted and require separate review. UI-FIX-5 remains merged through PR #44, and G6-DETERMINISM remains verified on its separate branch. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1638,9 +1678,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Review the verified UI-FIX-5 branch, then decide its follow-up Git action separately. G6-DETERMINISM and the UI-FIX-3 follow-up PR review remain independent checkpoints. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Create and review the verified UX-MOTION PR, then stop. G6-DETERMINISM and the UI-FIX-3 follow-up PR review remain independent checkpoints. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review the ACTIONS-COST-1 worktree change and separately decide whether to commit or open a PR. UI-FIX-5 review remains an independent checkpoint. No commit, push, PR, migration, deployment or restart is authorized by this slice. |
+| Next action | Create the UX-MOTION PR and separately review ACTIONS-COST-1 before deciding whether to commit or open a PR. No merge, migration, deployment or restart is authorized. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
