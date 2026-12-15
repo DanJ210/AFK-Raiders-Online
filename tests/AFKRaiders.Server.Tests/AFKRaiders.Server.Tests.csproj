@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <None Update="Fixtures\aside-pool.fixture.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures\diary-filter-pairs.fixture.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

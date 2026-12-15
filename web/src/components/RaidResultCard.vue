@@ -39,7 +39,8 @@ const raidNotes = computed(() => (props.settlement?.aarDebrief?.bullets ?? [])
       <span><strong>{{ result.securedCount }}</strong> secured</span>
       <span v-if="result.wear.length"><strong>{{ result.wear.length }}</strong> wear changes</span>
     </div>
-    <ul v-if="result.highlights.length" class="raid-result-highlights">
+    <ul v-if="result.highlights.length" class="raid-result-highlights"
+      data-ui-surface="diary-nested-settlement">
       <li v-for="highlight in result.highlights.slice(0, compact ? 2 : result.highlights.length)" :key="highlight">
         {{ highlight }}
       </li>

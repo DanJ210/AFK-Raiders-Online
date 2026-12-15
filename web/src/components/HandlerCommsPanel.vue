@@ -1,21 +1,25 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import {
+  diaryFilters,
   isJournalDetails,
   mergeJournal,
   newestJournalEntries,
   visibleJournalEntries,
+  type DiaryFilter,
 } from '../journal'
 import { canClearCommsUnread, shouldMarkCommsUnread } from '../mobileTabs'
 import {
   diaryMark,
   diaryDisplayFor,
   type DiaryDisplayView,
+  type CombatReceiptView,
   type RaidResultView,
   type ReturnSummaryView,
 } from '../ux3'
 import DiaryEntryText from './DiaryEntryText.vue'
 import ActivitiesEventsPanel from './ActivitiesEventsPanel.vue'
+import CombatReceipt from './CombatReceipt.vue'
 import RaidResultCard from './RaidResultCard.vue'
 
 type JournalEntry = {
@@ -54,6 +58,8 @@ type JournalEntry = {
     scope: string
     diarySummaryAllowed: boolean
   } | null
+  filterBucket?: string | null
+  combatReceipt?: CombatReceiptView | null
   sharedRecipients?: {
     displayName: string
     itemCount: number
@@ -114,6 +120,9 @@ const emit = defineEmits<{
 const detailsVisible = ref(false)
 const legendVisible = ref(false)
 const activeView = ref<'diary' | 'events'>('diary')
+const filterStorageKey = 'afk-raiders:diary-filter:v1'
+const filterSaveError = ref('')
+const activeFilter = ref<DiaryFilter>(readDiaryFilter())
 const container = ref<HTMLElement | null>(null)
 const userHoldingScroll = ref(false)
 const hasUnread = ref(false)
@@ -121,7 +130,7 @@ const previousIds = new Set<string>()
 let initialized = false
 
 const diaryEntries = computed(() => visibleJournalEntries(props.entries))
-const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, 'all'))
+const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, activeFilter.value))
 const technicalEntries = computed(() => mergeJournal(
   props.technicalEntries,
   props.entries.filter(isJournalDetails),
@@ -149,6 +158,28 @@ watch(() => props.visible, async visible => {
   const element = container.value
   if (element && canClearCommsUnread(visible, element.scrollTop < 40)) scrollToTop()
 })
+
+watch(activeFilter, filter => {
+  try {
+    window.localStorage.setItem(filterStorageKey, filter)
+    filterSaveError.value = ''
+  } catch (error) {
+    filterSaveError.value = 'Diary filter choice could not be saved on this device.'
+    console.warn('Unable to persist Diary filter', error)
+  }
+})
+
+function readDiaryFilter(): DiaryFilter {
+  try {
+    const stored = window.localStorage.getItem(filterStorageKey)
+    return diaryFilters.includes(stored as DiaryFilter)
+      ? stored as DiaryFilter
+      : 'all'
+  } catch (error) {
+    console.warn('Unable to read saved Diary filter', error)
+    return 'all'
+  }
+}
 
 function setUnread(unread: boolean) {
   hasUnread.value = unread
@@ -188,6 +219,15 @@ function settlementFor(event: JournalEntry) {
     ? props.latestSettlement
     : null
 }
+
+function filterLabel(filter: DiaryFilter) {
+  return filter === 'all' ? 'All' : `${filter[0].toUpperCase()}${filter.slice(1)}`
+}
+
+function isCombatBeat(event: JournalEntry) {
+  return event.kind.startsWith('Robot') ||
+    event.threadId?.startsWith('robot:') === true
+}
 </script>
 
 <template>
@@ -225,6 +265,20 @@ function settlementFor(event: JournalEntry) {
         :aria-pressed="activeView === 'events'"
         @click="activeView = 'events'">Activities &amp; Events</button>
     </nav>
+
+    <nav v-if="activeView === 'diary'" class="diary-filter-chips"
+      aria-label="Diary filters" data-ui-surface="diary-filters">
+      <button v-for="filter in diaryFilters" :key="filter" type="button"
+        :data-ui-surface="`diary-filter-${filter}`"
+        :class="{ active: activeFilter === filter }"
+        :aria-pressed="activeFilter === filter"
+        @click="activeFilter = filter">
+        {{ filterLabel(filter) }}
+      </button>
+    </nav>
+    <p v-if="filterSaveError" class="diary-filter-error" role="status">
+      {{ filterSaveError }}
+    </p>
 
     <aside v-if="syncState === 'syncing'" class="sync-notice" role="status"
       data-ui-surface="diary-sync">
@@ -276,6 +330,17 @@ function settlementFor(event: JournalEntry) {
               :result="event.raidResult"
               :settlement="settlementFor(event)"
               compact @open-records="emit('openRecords')" />
+            <details v-if="isCombatBeat(event) && event.combatReceipt" class="combat-receipt"
+              data-ui-surface="combat-receipt-toggle">
+              <summary>
+                Fight receipt
+              </summary>
+              <CombatReceipt :receipt="event.combatReceipt" />
+            </details>
+            <aside v-else-if="isCombatBeat(event)" class="combat-receipt-unavailable"
+              :data-ui-surface="'combat-receipt-unavailable'" role="note">
+              Receipt filed with A.R.C. Records. A.R.C. Records is not hiring.
+            </aside>
             <p v-if="development && detailsVisible && event.flavor"
               class="diary-generated-aside">{{ event.flavor }}</p>
           </div>

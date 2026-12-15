@@ -1,6 +1,6 @@
 {
-  "version": 4,
-  "reviewSource": "docs/UI-AUDIT-1-report.md section 3, D-1/D-2/D-4, UI-FIX-2 F2-01..F2-08, UI-FIX-3 F3-01..F3-06, and UI-FIX-4 F4-01..F4-08",
+  "version": 5,
+  "reviewSource": "docs/UI-AUDIT-1-report.md section 3, D-1/D-2/D-4, UI-FIX-2 F2-01..F2-08, UI-FIX-3 F3-01..F3-06, UI-FIX-4 F4-01..F4-08, and UI-FIX-5 L-1/L-10/L-11",
   "seed": 101,
   "lostSurfaces": [],
   "entries": [
@@ -89,6 +89,12 @@
     {"id":"F4-05","tab":"records","state":["home","raid"],"sectionTestId":"settlement-appraisal","sourceField":"lastReturnSummary.topItemAppraisal.itemName; strategicClassification; appraisal","mobile":true,"desktop":true,"auditSurface":"Top-item appraisal","classification":"UI-FIX-4","ux2OmissionRule":"Appraisal flavor/classification only; omit source, generated time and catalog ID."},
     {"id":"F4-06","tab":"records","state":["home","raid"],"sectionTestId":"settlement-notes","sourceField":"lastReturnSummary.aarDebrief.bullets[]","mobile":true,"desktop":true,"auditSurface":"Committed AAR/debrief bullets","classification":"UI-FIX-4","ux2OmissionRule":"No narrative source, generator status or generated timestamp."},
     {"id":"F4-07","tab":"records","state":["home","raid"],"sectionTestId":"records-career-tiers","sourceField":"handlerProjection.stats.byDanger[]; economy","mobile":true,"desktop":true,"auditSurface":"Career summary by danger tier and Credits earned","classification":"UI-FIX-4","ux2OmissionRule":"Only raids, extractions, knockouts, robots defeated and career Credits earned."},
-    {"id":"F4-08","tab":"records","state":["home","raid"],"sectionTestId":"records-career-more","sourceField":"handlerProjection.stats.byDanger/economy","mobile":true,"desktop":true,"auditSurface":"Full career table behind More","classification":"UI-FIX-4","ux2OmissionRule":"Details contain committed aggregates only; omit raw scope/since, IDs and hidden modifiers."}
+    {"id":"F4-08","tab":"records","state":["home","raid"],"sectionTestId":"records-career-more","sourceField":"handlerProjection.stats.byDanger/economy","mobile":true,"desktop":true,"auditSurface":"Full career table behind More","classification":"UI-FIX-4","ux2OmissionRule":"Details contain committed aggregates only; omit raw scope/since, IDs and hidden modifiers."},
+    {"id":"F5-01","tab":"diary","state":["home","raid"],"sectionTestId":"diary-filters","sourceField":"journalEntries[].filterBucket; device-local filter preference","mobile":true,"desktop":true,"auditSurface":"Exclusive All/Raids/Fights/Loot/Hub/Handler filter chips","classification":"UI-FIX-5","ux2OmissionRule":"Filters only hide rows; never mutate pacing, ordering or unread state."},
+    {"id":"F5-02","tab":"diary","state":["raid"],"sectionTestId":"combat-receipt-toggle","sourceField":"journalEntries[].combatReceipt","mobile":true,"desktop":true,"auditSurface":"Inline solo committed fight receipt","classification":"UI-FIX-5","ux2OmissionRule":"Owner Condition/shield only; no raw attack damage, IDs, odds or contest factors."},
+    {"id":"F5-03","tab":"diary","state":["raid"],"sectionTestId":"combat-receipt-toggle","sourceField":"combatReceipt.otherParticipants[]","mobile":true,"desktop":true,"auditSurface":"Shared fight receipt with qualitative cumulative contribution","classification":"UI-FIX-5","ux2OmissionRule":"Callsigns and qualitative wording only; never another Raider's numbers or private inventory."},
+    {"id":"F5-04","tab":"raider","state":["raid"],"sectionTestId":"raider-raid-so-far","sourceField":"raidProjection.threadSummary","mobile":true,"desktop":true,"auditSurface":"This raid so far with zones, robot fights, Raider run-ins, loot and current stage","classification":"UI-FIX-5","ux2OmissionRule":"Committed server summary only; no text parsing, hidden route or intent."},
+    {"id":"F5-05","tab":"raider","state":["home"],"sectionTestId":"raider-last-raid","sourceField":"lastReturnSummary.threadSummary","mobile":true,"desktop":true,"auditSurface":"Last raid after returning Home, including conditional Raider run-ins","classification":"UI-FIX-5","ux2OmissionRule":"Explicit historical state; never render completed raid data as current presence."},
+    {"id":"F5-06","tab":"diary","state":["home"],"sectionTestId":"diary-nested-settlement","sourceField":"RaidResultCard compact receipt inside Diary","mobile":true,"desktop":true,"auditSurface":"Nested settlement/receipt B-1 layout guard","classification":"UI-FIX-5","ux2OmissionRule":"Receipt lists stay inside the Diary entry body and do not acquire the top-level 54/74 px grid."}
   ]
 }

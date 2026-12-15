@@ -216,6 +216,13 @@
         "outcome": "Extracted",
         "terminalCondition": 31,
         "maxCondition": 40,
+        "threadSummary": {
+          "zonesVisited": ["Entry Tunnel", "Market", "Service Depot", "Extraction Platform"],
+          "fights": 1,
+          "runIns": 0,
+          "lootCount": 3,
+          "currentStage": "Extracted"
+        },
         "raidResult": {
           "outcome": "Extracted",
           "creditsDelta": 35,
@@ -810,7 +817,14 @@
             "The cage stopped pretending to be locked."
           ]
         },
-        "recentThreads": []
+        "recentThreads": [],
+        "threadSummary": {
+          "zonesVisited": ["Entry Tunnel", "Market", "Service Depot"],
+          "fights": 1,
+          "runIns": 1,
+          "lootCount": 2,
+          "currentStage": "Search"
+        }
       },
       "isHome": false,
       "canReadyUp": false,
@@ -839,6 +853,13 @@
         "outcome": "Extracted",
         "terminalCondition": 34,
         "maxCondition": 40,
+        "threadSummary": {
+          "zonesVisited": ["Entry Tunnel", "Market", "Salvage Yard", "Extraction Platform"],
+          "fights": 1,
+          "runIns": 1,
+          "lootCount": 1,
+          "currentStage": "Extracted"
+        },
         "raidResult": {
           "outcome": "Extracted",
           "creditsDelta": 60,
@@ -853,6 +874,69 @@
       },
       "fullJournal": [
         {
+          "sequence": 8,
+          "sourceEventId": "fixture-handler-action",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:24:00Z",
+          "kind": "HandlerSupportAction",
+          "channel": "Handler",
+          "text": "Save took hold at the next economy stop. I guarded the wallet.",
+          "filterBucket": "handler",
+          "display": { "category": "handler", "emphasis": "normal" }
+        },
+        {
+          "sequence": 7,
+          "sourceEventId": "fixture-robot-defeated",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:23:15Z",
+          "kind": "RobotDefeated",
+          "channel": "Diary",
+          "text": "Anxietick is disabled; the Service Depot is open.",
+          "filterBucket": "fights",
+          "display": { "category": "danger", "emphasis": "strong" },
+          "combatReceipt": {
+            "robotName": "Anxietick",
+            "attackNames": ["Nervous Lunge", "Leg Bureaucracy Barrage"],
+            "rounds": 2,
+            "robotHealthStart": 25,
+            "robotHealthEnd": 0,
+            "conditionStart": 40,
+            "conditionEnd": 31,
+            "shieldStart": 40,
+            "shieldEnd": 21,
+            "outcome": "Defeated",
+            "lootDropped": "2 items dropped; I secured the Surplus Coupler.",
+            "otherParticipants": [
+              {
+                "displayName": "Wet Socks",
+                "contribution": "took most of the hits"
+              }
+            ]
+          }
+        },
+        {
+          "sequence": 6,
+          "sourceEventId": "fixture-item-allocated",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:22:45Z",
+          "kind": "ItemAllocated",
+          "channel": "Diary",
+          "text": "I secured the Surplus Coupler.",
+          "filterBucket": "loot",
+          "display": { "category": "loot", "emphasis": "strong" }
+        },
+        {
+          "sequence": 5,
+          "sourceEventId": "fixture-old-robot-round",
+          "raidId": "fixture-live-raid",
+          "at": "2026-12-11T18:23:05Z",
+          "kind": "RobotRound",
+          "channel": "Diary",
+          "text": "I face Nervous Lunge.",
+          "filterBucket": "fights",
+          "display": { "category": "danger", "emphasis": "strong" }
+        },
+        {
           "sequence": 4,
           "sourceEventId": "fixture-search-complete",
           "raidId": "fixture-live-raid",
@@ -860,6 +944,7 @@
           "kind": "SearchCompleted",
           "channel": "Diary",
           "text": "I found a Surplus Coupler without inviting its paperwork.",
+          "filterBucket": "loot",
           "display": { "category": "loot", "emphasis": "strong" }
         },
         {
@@ -870,6 +955,18 @@
           "kind": "RaidStarted",
           "channel": "Diary",
           "text": "I entered the tunnel with a shield and a carefully limited sense of confidence.",
+          "filterBucket": "raids",
+          "display": { "category": "routine", "emphasis": "normal" }
+        },
+        {
+          "sequence": 2,
+          "sourceEventId": "fixture-hub-life",
+          "raidId": null,
+          "at": "2026-12-11T17:20:00Z",
+          "kind": "HubActivity",
+          "channel": "Hub",
+          "text": "I inspect a coffee machine that has developed an expense account.",
+          "filterBucket": "hub",
           "display": { "category": "routine", "emphasis": "normal" }
         }
       ],

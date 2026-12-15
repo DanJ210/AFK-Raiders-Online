@@ -443,11 +443,12 @@ public sealed class DiaryVarietyTests
                 "DebriefSummary", "Highlights", "AarDebrief", "TopItemAppraisal", "Now", "Loadout",
                 "ActionAvailability", "NextSignalAt", "RaidResult", "Display",
                 "ActivityEvents", "EventPresentation", "SharedRecipients",
-                "CorrelationId", "ActionType", "ReceiptOutcome",
+                "CorrelationId", "ActionType", "ReceiptOutcome", "FilterBucket", "CombatReceipt",
                 "RecipientResults", "FinalRound", "CargoRecipients",
                 "RobotAttackName", "RobotAttackRawDamage",
                 "MapId", "ZoneId", "ZoneName", "ExactLocation",
-                "TerminalCondition", "MaxCondition", "DeadlineStage", "AttackName" }) obj.Remove(key);
+                "TerminalCondition", "MaxCondition", "DeadlineStage", "AttackName",
+                "ThreadSummary" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);
         }
         else if (node is JsonArray array)

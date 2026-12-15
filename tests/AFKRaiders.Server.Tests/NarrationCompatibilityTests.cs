@@ -102,6 +102,8 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
             ZoneName = null,
             ExactLocation = null,
             DeadlineStage = null,
+            CombatReceipt = null,
+            ThreadSummary = null,
             Robot = projection.Robot with { AttackName = null },
             Opportunities = projection.Opportunities
                 .Select(opportunity => opportunity with { RecipientResults = null })

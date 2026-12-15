@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
-import { actionReceiptOutcome, diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, isJournalDetails, journalCategories, latestActionReceiptEntry, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent, visibleJournalEntries } from '../src/journal.ts'
+import { actionReceiptOutcome, diaryFilters, diaryPresentation, enrichmentExplanation, enrichmentHeaderLabel, isJournalDetails, journalCategories, journalFilterBucket, knownJournalKinds, latestActionReceiptEntry, matchesJournalFilter, mergeJournal, narrationLabel, newestJournalEntries, serverTickProgressPercent, visibleJournalEntries } from '../src/journal.ts'
 
 test('narration badges distinguish authored content from accepted AI without treating unrequested entries as failures', () => {
   assert.equal(narrationLabel(), 'Authored')
@@ -42,24 +42,72 @@ test('enrichment status is hidden outside Development and never calls unavailabi
   )
 })
 
-test('diary badges coexist with hub and actual encounter categories and drive the same filters', () => {
+test('diary badges coexist with exclusive raid filter buckets', () => {
   const cases = [
-    [{ channel: 'Diary', kind: 'AreaActivityStarted' }, ['Diary']],
-    [{ channel: 'Hub', kind: 'ReturnedHome' }, ['Diary', 'Hub']],
-    [{ channel: 'Diary', kind: 'CrossedPaths' }, ['Diary', 'Encounter']],
-    [{ channel: 'Diary', kind: 'EncounterResolved' }, ['Diary', 'Encounter']],
-    [{ channel: 'Diary', kind: 'RobotRound' }, ['Diary', 'Encounter', 'Combat']],
-    [{ channel: 'Combat', kind: 'Damage' }, ['Diary', 'Combat', 'Encounter']],
-    [{ channel: 'Support', kind: 'HandlerSupportAction' }, ['Diary', 'Support']],
-    [{ channel: 'FutureChannel', kind: 'FutureEvent' }, ['Diary', 'FutureChannel']],
-    [{ channel: 'Diary', kind: 'Search' }, ['Diary']],
+    [{ channel: 'Diary', kind: 'AreaActivityStarted' }, ['Diary'], 'raids'],
+    [{ channel: 'Hub', kind: 'ReturnedHome' }, ['Diary', 'Hub'], 'raids'],
+    [{ channel: 'Diary', kind: 'CrossedPaths' }, ['Diary', 'Encounter'], 'fights'],
+    [{ channel: 'Diary', kind: 'EncounterResolved' }, ['Diary', 'Encounter'], 'loot'],
+    [{ channel: 'Diary', kind: 'RobotRound' }, ['Diary', 'Encounter', 'Combat'], 'fights'],
+    [{ channel: 'Combat', kind: 'Damage' }, ['Diary', 'Combat', 'Encounter'], 'raids'],
+    [{ channel: 'Support', kind: 'HandlerSupportAction' }, ['Diary', 'Support'], 'handler'],
+    [{ channel: 'FutureChannel', kind: 'FutureEvent' }, ['Diary', 'FutureChannel'], 'raids'],
+    [{ channel: 'Diary', kind: 'Search' }, ['Diary'], 'raids'],
+    [{ channel: 'Diary', kind: 'ItemAllocated' }, ['Diary'], 'loot'],
+    [{ channel: 'Hub', kind: 'HubActivity' }, ['Diary', 'Hub'], 'hub'],
   ]
-  for (const [event, categories] of cases) {
+  for (const [event, categories, bucket] of cases) {
     assert.deepEqual(journalCategories(event), categories)
+    assert.equal(journalFilterBucket(event), bucket)
     assert.equal(matchesJournalFilter(event, 'all'), true)
-    assert.equal(matchesJournalFilter(event, 'diary'), true)
-    assert.equal(matchesJournalFilter(event, 'hub'), categories.includes('Hub'))
-    assert.equal(matchesJournalFilter(event, 'encounters'), categories.includes('Encounter'))
+    assert.equal(matchesJournalFilter(event, bucket), true)
+    for (const other of diaryFilters.filter(filter => filter !== 'all' && filter !== bucket))
+      assert.equal(matchesJournalFilter(event, other), false)
+  }
+})
+
+test('every known and future journal kind maps to exactly one exclusive bucket', () => {
+  const buckets = ['raids', 'fights', 'loot', 'hub', 'handler']
+  for (const kind of [...knownJournalKinds, 'FutureJournalKind']) {
+    const channel = kind.includes('Hub') || kind.startsWith('Preparation')
+      ? 'Hub'
+      : kind.startsWith('Handler') || kind === 'ItemAppraisal'
+        ? 'Handler'
+        : 'Diary'
+    const event = { channel, kind }
+    assert.equal(
+      buckets.filter(bucket => journalFilterBucket(event) === bucket).length,
+      1,
+      `${kind} must map to exactly one bucket`,
+    )
+  }
+  assert.equal(
+    journalFilterBucket({ channel: 'Diary', kind: 'Unknown', filterBucket: 'loot' }),
+    'loot',
+  )
+  assert.equal(
+    journalFilterBucket({
+      channel: 'Diary',
+      kind: 'ItemAllocated',
+      threadId: 'robot:service-depot',
+    }),
+    'loot',
+  )
+})
+
+test('legacy client fallback matches every exported server journal bucket', () => {
+  const fixturePath = new URL(
+    '../../tests/AFKRaiders.Server.Tests/Fixtures/diary-filter-pairs.fixture.json',
+    import.meta.url,
+  )
+  const pairs = JSON.parse(readFileSync(fixturePath, 'utf8'))
+
+  for (const pair of pairs) {
+    assert.equal(
+      journalFilterBucket(pair),
+      pair.bucket,
+      `${pair.channel}/${pair.kind}/${pair.threadId ?? ''} must match the server bucket`,
+    )
   }
 })
 
@@ -85,14 +133,13 @@ test('enrichment replaces an existing source without duplicate entries or losing
 test('the Handler Channel displays newest journal entries first without mutating chronological storage', () => {
   const entries = [
     { sequence: 1, sourceEventId: 'one', channel: 'Diary', kind: 'Travel' },
-    { sequence: 2, sourceEventId: 'two', channel: 'Hub', kind: 'ReturnedHome' },
+    { sequence: 2, sourceEventId: 'two', channel: 'Hub', kind: 'HubActivity' },
     { sequence: 3, sourceEventId: 'three', channel: 'Diary', kind: 'RobotRound' },
   ]
 
   assert.deepEqual(newestJournalEntries(entries, 'all').map(entry => entry.sequence), [3, 2, 1])
-  assert.deepEqual(newestJournalEntries(entries, 'diary').map(entry => entry.sequence), [3, 2, 1])
   assert.deepEqual(newestJournalEntries(entries, 'hub').map(entry => entry.sequence), [2])
-  assert.deepEqual(newestJournalEntries(entries, 'encounters').map(entry => entry.sequence), [3])
+  assert.deepEqual(newestJournalEntries(entries, 'fights').map(entry => entry.sequence), [3])
   assert.deepEqual(entries.map(entry => entry.sequence), [1, 2, 3])
 })
 

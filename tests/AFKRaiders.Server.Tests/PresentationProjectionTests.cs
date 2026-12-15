@@ -1,4 +1,5 @@
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Persistence;
 using System.Text.Json;
 
 namespace AFKRaiders.Server.Tests;
@@ -471,6 +472,31 @@ public sealed class PresentationProjectionTests
             terminal.RobotAttackName));
         Assert.NotNull(terminal.RobotAttackRawDamage);
         Assert.NotNull(terminal.RobotRemainingHealth);
+        Assert.Equal("fights", terminal.FilterBucket);
+        var receipt = Assert.IsType<CombatReceiptView>(terminal.CombatReceipt);
+        Assert.NotEmpty(receipt.AttackNames);
+        Assert.True(receipt.Rounds > 0);
+        Assert.InRange(receipt.ConditionStart, 0, 40);
+        Assert.InRange(receipt.ConditionEnd, 0, 40);
+        Assert.InRange(receipt.ShieldStart, 0, 40);
+        Assert.InRange(receipt.ShieldEnd, 0, 40);
+        Assert.Equal(terminal.RobotRemainingHealth, receipt.RobotHealthEnd);
+        var secondTerminal = coordinator.GetHandlerProjection(second.AccessToken)
+            .FullJournal!
+            .First(entry => entry.Kind is "RobotDefeated" or "RobotEscaped");
+        var secondReceipt = Assert.IsType<CombatReceiptView>(
+            secondTerminal.CombatReceipt);
+        Assert.Contains(
+            receipt.OtherParticipants,
+            participant => participant.DisplayName == "Wet Socks");
+        Assert.Contains(
+            secondReceipt.OtherParticipants,
+            participant => participant.DisplayName == "Refund");
+        Assert.All(
+            receipt.OtherParticipants.Concat(secondReceipt.OtherParticipants),
+            participant => Assert.Contains(
+                participant.Contribution,
+                new[] { "took most of the hits", "helped", "mostly watched" }));
         if (terminal.Kind == "RobotDefeated")
         {
             Assert.Equal(0, terminal.RobotDamageTaken);
@@ -599,6 +625,15 @@ public sealed class PresentationProjectionTests
             entry => entry.Kind is "ReturnedHome" or "KnockedOutReturn");
         Assert.Equal("settlement", settlementEntry.Display!.Category);
         Assert.Equal(result, settlementEntry.RaidResult);
+        var threadSummary = Assert.IsType<RaidThreadSummaryView>(
+            summary.ThreadSummary);
+        Assert.Contains("Entry Tunnel", threadSummary.ZonesVisited);
+        Assert.Equal(1, threadSummary.Fights);
+        Assert.InRange(threadSummary.RunIns, 0, 1);
+        Assert.Equal(
+            summary.SecuredLootCount,
+            threadSummary.LootCount);
+        Assert.Equal(summary.Outcome, threadSummary.CurrentStage);
     }
 
     [Fact]
@@ -664,6 +699,146 @@ public sealed class PresentationProjectionTests
         Assert.Equal("Audibly concerned", PlayerPresentation.ConditionWord(210));
         Assert.Equal("One bad afternoon away", PlayerPresentation.ConditionWord(1));
         Assert.Equal("Broken, still owned", PlayerPresentation.ConditionWord(0));
+    }
+
+    [Fact]
+    public void EveryKnownJournalKindHasOneFilterBucketAndSharedFightCopyIsQualitative()
+    {
+        var validBuckets = new[] { "raids", "fights", "loot", "hub", "handler" };
+        var kinds = DiaryEventRouting.RaidKinds
+            .Concat(DiaryEventRouting.HubKinds)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        Assert.NotEmpty(kinds);
+        foreach (var kind in kinds)
+        {
+            var raidBucket = PlayerPresentation.DiaryFilterBucket(
+                kind, "Diary", "raid", null);
+            var homeBucket = PlayerPresentation.DiaryFilterBucket(
+                kind, "Hub", null, null);
+            Assert.Single(validBuckets, bucket => bucket == raidBucket);
+            Assert.Single(validBuckets, bucket => bucket == homeBucket);
+        }
+        Assert.Equal(
+            "took most of the hits",
+            PlayerPresentation.CombatContribution(2, 8, 8, 1));
+        Assert.Equal(
+            "helped",
+            PlayerPresentation.CombatContribution(3, 4, 4, 2));
+        Assert.Equal(
+            "mostly watched",
+            PlayerPresentation.CombatContribution(0, 0, 8, 1));
+        Assert.Equal(
+            "raids",
+            PlayerPresentation.DiaryFilterBucket(
+                "FutureKind", "Diary", "raid", null));
+        Assert.Equal(
+            "hub",
+            PlayerPresentation.DiaryFilterBucket(
+                "FutureKind", "Hub", null, null));
+    }
+
+    [Fact]
+    public void ExportedClientFallbackPairsMatchEveryServerEmissionBucket()
+    {
+        var fixturePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Fixtures",
+            "diary-filter-pairs.fixture.json");
+        var pairs = JsonSerializer.Deserialize<DiaryFilterPair[]>(
+            File.ReadAllText(fixturePath),
+            new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+        Assert.NotNull(pairs);
+
+        var emittedPairs = DiaryEventRouting.RaidKinds
+            .Select(kind => (Kind: kind, Channel: "Diary", ThreadId: (string?)null))
+            .Concat(DiaryEventRouting.HubKinds.Select(
+                kind => (Kind: kind, Channel: "Hub", ThreadId: (string?)null)))
+            .Append((Kind: "ItemAllocated", Channel: "Diary",
+                ThreadId: (string?)"robot:service-depot"))
+            .Distinct()
+            .OrderBy(pair => pair.Channel, StringComparer.Ordinal)
+            .ThenBy(pair => pair.Kind, StringComparer.Ordinal)
+            .ThenBy(pair => pair.ThreadId, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            emittedPairs.Select(pair => (
+                pair.Kind,
+                pair.Channel,
+                pair.ThreadId)),
+            pairs
+                .OrderBy(pair => pair.Channel, StringComparer.Ordinal)
+                .ThenBy(pair => pair.Kind, StringComparer.Ordinal)
+                .ThenBy(pair => pair.ThreadId, StringComparer.Ordinal)
+                .Select(pair => (
+                    pair.Kind,
+                    pair.Channel,
+                    pair.ThreadId)));
+
+        foreach (var pair in pairs)
+        {
+            var raidId = pair.Channel.Equals(
+                "Hub", StringComparison.Ordinal)
+                ? null
+                : "raid";
+            Assert.Equal(
+                pair.Bucket,
+                PlayerPresentation.DiaryFilterBucket(
+                    pair.Kind,
+                    pair.Channel,
+                    raidId,
+                    pair.ThreadId));
+        }
+    }
+
+    [Fact]
+    public void UiFix5PresentationReceiptsRoundTripWithoutTheJournalSchemaVersion()
+    {
+        var receipt = new CombatReceiptView(
+            "Anxietick",
+            ["Nervous Lunge", "Leg Bureaucracy Barrage"],
+            2,
+            25,
+            0,
+            40,
+            31,
+            40,
+            21,
+            "Defeated",
+            "2 items dropped.",
+            [new CombatReceiptParticipantView("Wet Socks", "took most of the hits")]);
+        var entry = new HandlerJournalEntryView(
+            1,
+            "raid:receipt:1",
+            "raid",
+            Start,
+            "RobotDefeated",
+            "Diary",
+            "Committed fight.",
+            FilterBucket: "fights",
+            CombatReceipt: receipt);
+
+        var restoredEntry = PrivateEventJournalPayload.Deserialize(
+            PrivateEventJournalPayload.Serialize(entry));
+        var summary = new RaidThreadSummaryView(
+            ["Entry Tunnel", "Market", "Service Depot"],
+            1,
+            1,
+            2,
+            "Extraction");
+        var restoredSummary = JsonSerializer.Deserialize<RaidThreadSummaryView>(
+            JsonSerializer.Serialize(summary));
+
+        Assert.Equal(entry.FilterBucket, restoredEntry.FilterBucket);
+        Assert.Equal(
+            JsonSerializer.Serialize(receipt),
+            JsonSerializer.Serialize(restoredEntry.CombatReceipt));
+        Assert.Equal(
+            JsonSerializer.Serialize(summary),
+            JsonSerializer.Serialize(restoredSummary));
     }
 
     [Fact]
@@ -836,4 +1011,10 @@ public sealed class PresentationProjectionTests
         public DateTimeOffset Now { get; set; } = Start;
         public override DateTimeOffset GetUtcNow() => Now;
     }
+
+    private sealed record DiaryFilterPair(
+        string Kind,
+        string Channel,
+        string? ThreadId,
+        string Bucket);
 }

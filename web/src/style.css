@@ -1124,10 +1124,34 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   background: var(--panel);
 }
 .sync-notice.is-error { border-color: var(--bad); }
+.diary-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+}
+.diary-filter-chips button {
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  background: var(--panel);
+}
+.diary-filter-chips button.active {
+  border-color: var(--lime);
+  color: #111629;
+  background: var(--lime);
+  font-weight: 700;
+}
+.diary-filter-error {
+  margin: -4px 0 12px;
+  color: var(--bad);
+  font-size: 12px;
+}
 .diary-legend span { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
 .diary-legend b { color: var(--text); font-size: 15px; }
 .diary-scroll { max-height: 72dvh; padding-right: 6px; }
-.unified-diary li.diary-entry {
+.unified-diary > li.diary-entry {
   position: relative;
   grid-template-columns: 74px minmax(0, 1fr);
   gap: 12px;
@@ -1154,6 +1178,53 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .diary-extraction .diary-mark { color: var(--good); }
 .diary-settlement { border-left-color: var(--purple) !important; }
 .diary-settlement .diary-mark { color: var(--purple); }
+.combat-receipt {
+  margin: 12px 0 0 -86px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+}
+.combat-receipt > summary {
+  min-height: 44px;
+  padding: 12px 14px;
+  cursor: pointer;
+  color: var(--lime);
+  font-weight: 700;
+}
+.combat-receipt-unavailable {
+  margin: 12px 0 0 -86px;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+.combat-receipt-card {
+  padding: 14px;
+  border-top: 1px solid var(--line);
+}
+.combat-receipt-card h4 { margin: 4px 0 12px; }
+.combat-receipt-facts {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.combat-receipt-facts div { min-width: 0; }
+.combat-receipt-facts dt {
+  color: var(--muted);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+}
+.combat-receipt-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.combat-receipt-participants { margin-top: 14px; }
+.combat-receipt-participants ul,
+.raid-thread-summary ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+.combat-receipt-participants li,
+.raid-thread-summary li { margin-top: 5px; line-height: 1.45; }
+.combat-receipt-loot { margin: 14px 0 0; color: var(--text); }
 .raid-result-card {
   margin-top: 14px;
   border-color: var(--purple);
@@ -1360,6 +1431,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .unread-jump { animation: none; min-height: 44px; }
 
 @media (max-width: 640px) {
+  .combat-receipt,
+  .combat-receipt-unavailable { margin-left: -62px; }
   .shell { width: 100%; padding: 0 12px 96px; }
   .topbar { height: 60px; }
   .topbar .environment { display: none; }
@@ -1394,7 +1467,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
     overflow-y: auto;
     padding-right: 6px;
   }
-  .unified-diary li.diary-entry {
+  .unified-diary > li.diary-entry {
     grid-template-columns: 54px minmax(0, 1fr);
     gap: 8px;
     padding: 14px 10px 14px 12px;
