@@ -6,6 +6,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { verifyLiveIdentity } from '../../tools/verify-live-identity.mjs'
 
+const ciWorkflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8')
+  .replace(/\r\n/g, '\n')
 const workflow = readFileSync(new URL('../../.github/workflows/deploy-live-test.yml', import.meta.url), 'utf8')
   .replace(/\r\n/g, '\n')
 const resetWorkflow = readFileSync(new URL('../../.github/workflows/alpha-reset.yml', import.meta.url), 'utf8')
@@ -193,6 +195,19 @@ test('deployment runs automatically after a successful same-repository main CI p
   assert.match(workflow, /github\.event\.workflow_run\.head_repository\.full_name == github\.repository/)
   assert.match(workflow, /github\.event\.workflow_run\.head_branch == 'main'/)
   assert.doesNotMatch(workflow, /LIVE_TEST_DEPLOYMENT_APPROVED/)
+})
+
+test('CI avoids full validation for draft and documentation-only changes', () => {
+  assert.match(ciWorkflow, /pull_request:\n\s+types:\n\s+- opened\n\s+- synchronize\n\s+- reopened\n\s+- ready_for_review/)
+  assert.equal([...ciWorkflow.matchAll(/paths-ignore:/g)].length, 2)
+  assert.equal([...ciWorkflow.matchAll(/\s+- 'docs\/\*\*'/g)].length, 2)
+  assert.equal([...ciWorkflow.matchAll(/\s+- '\*\*\/\*\.md'/g)].length, 2)
+  assert.match(ciWorkflow, /if: \$\{\{ github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.draft == false \}\}/)
+  assert.match(ciWorkflow, /timeout-minutes: 20/)
+  assert.match(ciWorkflow, /retention-days: 7/)
+  assert.doesNotMatch(ciWorkflow, /^  sql-server-integration:/m)
+  assert.ok(ciWorkflow.indexOf('Test SQL Server contracts and restart boundaries') <
+    ciWorkflow.indexOf('Run web tests'))
 })
 
 test('live S1 workload treats confirmation as data and requires gameplay to be off', () => {
