@@ -884,7 +884,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
             .ToArray();
         var fights = (robot.ParticipantIds.Contains(owner.PlayerId) ||
                       robot.DamageByPlayer.ContainsKey(owner.PlayerId) ? 1 : 0) +
-            encounters.Count(encounter => encounter.ParticipantIds.Contains(owner.PlayerId));
+            encounters.Count(encounter => encounter.ParticipantIds.Count > 1 &&
+                encounter.ParticipantIds.Contains(owner.PlayerId));
         var lootCount = ownerEvents
             .Where(evt => evt.Kind == "ItemAllocated" &&
                 !string.IsNullOrWhiteSpace(evt.ItemInstanceId))
