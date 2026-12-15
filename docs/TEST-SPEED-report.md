@@ -204,6 +204,24 @@ observed. Parallel execution therefore does not weaken it. Giving it
 deterministic IDs would change what the test measures, so the fix is recorded
 as deferred follow-up work in the progress ledger rather than done here.
 
+### G6-DETERMINISM follow-up (2026-12-14)
+
+The recurring cohort now supplies fixed IDs containing the attendance policy,
+seed and monotonic counter instead of using `RaidCoordinator`'s production
+`Guid.NewGuid()` default. This selects one reproducible ID/tie-break ordering;
+it does not change product identity behavior or expand the measured policy.
+The exact expected aggregates were updated once from the first fixed-ID run,
+then three separate `G6RiskRewardTests` processes printed the same lines:
+
+```text
+8h recurring unattended: returns=800, extracts=680, KO=120, net secured=62382, mean per return=77.98, observed danger=High,Low,Medium. Raider economy trades are active; balance is not validated.
+8h recurring attended: returns=775, extracts=683, KO=92, net secured=62693, mean per return=80.89, observed danger=Low,Medium. Raider economy trades are active; balance is not validated.
+```
+
+All three class runs passed 18/18. The narration compatibility fingerprint and
+all twelve EightHour gameplay hashes remained unchanged; the S6-1 parity gate
+and changed-set verifier are recorded in the implementation progress ledger.
+
 ## Remaining limitations
 
 - The parity hash depends on CRLF line endings, so Full fails its parity check
