@@ -2,11 +2,24 @@ name: CI
 
 on:
   pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.vscode/**'
   push:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - '.vscode/**'
 
 permissions:
   contents: read
@@ -16,8 +29,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  sql-server-integration:
+  build-test-publish:
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.draft == false }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     services:
       sqlserver:
         image: mcr.microsoft.com/mssql/server:2022-latest
@@ -50,19 +65,6 @@ jobs:
             User Id=sa;Password=${{ secrets.WORKFLOW_SQL_SA_PASSWORD }};
             Encrypt=False;TrustServerCertificate=True
         run: dotnet test tests/AFKRaiders.SqlServer.IntegrationTests/AFKRaiders.SqlServer.IntegrationTests.csproj -c Release
-
-  build-test-publish:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-        with:
-          persist-credentials: false
-
-      - name: Set up .NET 10
-        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
-        with:
-          dotnet-version: '10.0.x'
 
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -115,4 +117,4 @@ jobs:
           name: combined-release
           path: artifacts/combined
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 7

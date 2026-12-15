@@ -331,10 +331,14 @@ secret-management coupling. See
 [infra/live-test/README.md](infra/live-test/README.md) for the required Azure
 inputs, current resource names and deployment commands.
 
-CI runs for `main` and pull requests, builds the combined artifact once, tests
-both layers and uploads that exact artifact. The live-test deployment workflow
-automatically downloads that artifact from every successful same-repository
-`main` CI push rather than rebuilding. It verifies the SQL migration bundle,
+CI runs full validation for `main` pushes and ready pull requests when files
+outside `docs/**`, Markdown and editor-only configuration change. Draft pull
+requests are skipped until marked ready for review. The workflow uses one
+runner for the SQL contract tests, web checks, server suite, publish and
+migration bundle, caps the job at 20 minutes and retains the combined artifact
+for seven days. The live-test deployment workflow automatically downloads the
+artifact from every qualifying successful same-repository `main` CI push
+rather than rebuilding. It verifies the SQL migration bundle,
 external ingress, one
 minimum/maximum replica and port 8080, builds
 and pushes a container image from the exact tested artifact on the GitHub
