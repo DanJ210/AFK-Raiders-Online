@@ -27,6 +27,14 @@ export type LoadoutView = {
 export type PreparationDecisionView = { at: string; kind: string; text: string }
 
 export function preparationThought(decision: PreparationDecisionView): string {
+  if (decision.kind === 'PreparationSale') {
+    const withoutBalance = decision.text.replace(/\s+Balance:\s*\d+\.$/, '')
+    if (/^Sold /.test(withoutBalance))
+      return withoutBalance.replace(/^Sold /, 'I sold ')
+    if (withoutBalance !== decision.text)
+      return withoutBalance
+  }
+
   if (/^(I|My)\b/.test(decision.text)) return decision.text
 
   const replacements: Array<[RegExp, string]> = [

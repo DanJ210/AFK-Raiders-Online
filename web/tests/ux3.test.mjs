@@ -55,7 +55,7 @@ test('Gear preparation voice preserves committed facts with grammar-only changes
   assert.equal(preparationThought({
     kind: 'PreparationSale',
     text: 'Sold 3 Home Stash items at the Pawn Desk for 42 coins. Balance: 120.',
-  }), 'I sold 3 Home Stash items at the Pawn Desk for 42 coins. Balance: 120.')
+  }), 'I sold 3 Home Stash items at the Pawn Desk for 42 coins.')
   assert.equal(preparationThought({
     kind: 'PreparationReady',
     text: 'Preparation is complete.',
@@ -77,6 +77,10 @@ test('Gear preparation voice preserves committed facts with grammar-only changes
     kind: 'FuturePreparationDecision',
     text: 'The committed desk receipt remains available.',
   }), 'The committed desk receipt remains available.')
+  assert.doesNotMatch(preparationThought({
+    kind: 'PreparationSale',
+    text: 'Sold 1 Home Stash item at the Pawn Desk for 7 coins. Balance: 19.',
+  }), /Balance/)
 })
 
 test('Gear Appraise stays owner-visible, read-only in the economy and request-safe', () => {
