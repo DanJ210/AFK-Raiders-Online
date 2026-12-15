@@ -449,13 +449,13 @@
         },
         {
           "at": "2026-12-11T18:19:20Z",
-          "kind": "PreparationRepair",
-          "text": "Repaired the Vernerider."
+          "kind": "WeaponLiquidated",
+          "text": "Vernerider P7 (4/10 Condition) was liquidated from owned overflow at 25% of catalog value 300 for 75 coins. Owned stock: 4; balance: 500."
         },
         {
           "at": "2026-12-11T18:19:40Z",
-          "kind": "PreparationSuppliesStaged",
-          "text": "Staged two Field Dressings."
+          "kind": "PreparationPurchaseUnavailable",
+          "text": "The Temptrest AR was gone. I left; the shelf was notified of my disappointment."
         },
         {
           "at": "2026-12-11T18:20:00Z",

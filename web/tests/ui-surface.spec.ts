@@ -891,6 +891,12 @@ test('Gear restores home, raid, trader and Appraise detail without economy contr
   await expect(gear.locator('[data-ui-surface="gear-preparation"]')).toContainText(
     'I bought one Field Dressing.',
   )
+  const preparation = gear.locator('[data-ui-surface="gear-preparation"]')
+  await expect(preparation).toContainText('I liquidated excess Vernerider P7 for 75 cr.')
+  await expect(preparation).toContainText('I found the Temptrest AR gone.')
+  await expect(preparation).toContainText('I finished preparing.')
+  await expect(preparation).not.toContainText('catalog value')
+  await expect(preparation).not.toContainText('Owned stock')
   await expect(gear.locator('[data-ui-surface="gear-trader"]')).toContainText('Cycle 7')
   await expect(gear.locator('[data-ui-surface="gear-trader"]')).toContainText('Out of stock')
   await expect(gear.getByRole('button', { name: /buy|sell|equip|repair|stage/i })).toHaveCount(0)
