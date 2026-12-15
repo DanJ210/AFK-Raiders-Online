@@ -834,6 +834,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .pinned-stat strong { overflow-wrap: anywhere; font-size: 19px; }
 .pinned-stat .stat-word { color: var(--muted); font-size: 12px; line-height: 1.25; }
 .microbar, .condition-bar {
+  position: relative;
   display: block;
   width: 100%;
   height: 6px;
@@ -845,9 +846,47 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   display: block;
   height: 100%;
   background: var(--good);
-  transition: width 260ms ease;
 }
 .microbar i.signal-fill { background: var(--action); }
+.condition-ghost, .shield-crack, .weapon-wear-tick {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+}
+.condition-ghost {
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  background: var(--bad);
+}
+.condition-motion-bar.is-condition-drop { animation: condition-shake 260ms ease; }
+.condition-motion-bar.is-condition-drop .condition-ghost { animation: condition-ghost 1s ease-out forwards; }
+.shield-motion-bar.is-shield-hit { box-shadow: 0 0 0 1px #b9e8ff88; }
+.shield-crack {
+  z-index: 3;
+  inset: -2px 35% -2px auto;
+  width: 8px;
+  border-left: 2px solid #eef9ff;
+  transform: rotate(18deg);
+  animation: shield-crack 240ms ease-out forwards;
+}
+.weapon-wear-tick {
+  z-index: 3;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  background: var(--valuable);
+  animation: weapon-tick 260ms ease-out forwards;
+}
+.is-backpack-pop { display: block; animation: backpack-pop 260ms ease-out; }
+.is-backpack-glow { animation: backpack-pop 260ms ease-out, backpack-glow 360ms ease-out; }
+.pinned-wrap[data-motion-enabled="true"] .microbar i,
+.pinned-wrap[data-motion-enabled="true"] .condition-bar i,
+.raid-loadout-card[data-motion-enabled="true"] .condition-bar i,
+.gear-screen[data-motion-enabled="true"] .condition-bar i {
+  transition: width 260ms ease;
+}
 .pinned-help {
   display: flex;
   align-items: center;
@@ -917,7 +956,59 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   display: block;
   height: 100%;
   background: linear-gradient(90deg, var(--action), var(--good));
-  transition: width 260ms ease;
+}
+.now-raid-rail { display: grid; gap: 7px; color: var(--muted); }
+.now-rail-labels { display: grid; grid-template-columns: repeat(3, 1fr); font-size: 11px; }
+.now-rail-labels span:nth-child(2) { text-align: center; }
+.now-rail-labels span:last-child { text-align: right; }
+.now-rail-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: #29344f;
+}
+.now-rail-track::before {
+  content: '';
+  position: absolute;
+  inset: 3px 0;
+  background: linear-gradient(90deg, var(--action), var(--good));
+  opacity: .45;
+}
+.now-rail-track > i {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #111629;
+  border-radius: 50%;
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #ffffff33;
+  transform: translate(-50%, -50%);
+}
+.now-extraction-fill {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 0;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--valuable);
+}
+.now-stage-label { justify-self: end; font-size: 12px; }
+.now-strip.is-extracting {
+  border-color: #8d6128;
+  background: linear-gradient(145deg, #302515, var(--panel));
+}
+.now-strip.is-extracting .now-rail-labels,
+.now-strip.is-extracting .now-stage-label { color: #ffd18a; }
+.now-strip.is-extracting .now-rail-track > i { background: #ffb347; }
+.now-strip[data-motion-enabled="true"] .now-progress-bar i,
+.now-strip[data-motion-enabled="true"] .now-rail-track > i,
+.now-strip[data-motion-enabled="true"] .now-extraction-fill,
+.now-strip[data-motion-enabled="true"] .around-deadline-bar i,
+.now-strip[data-motion-enabled="true"] .now-deadline-bar i {
+  transition: width 260ms ease, left 280ms ease;
 }
 .now-encounter-vitals {
   display: grid;
@@ -1178,6 +1269,8 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .diary-extraction .diary-mark { color: var(--good); }
 .diary-settlement { border-left-color: var(--purple) !important; }
 .diary-settlement .diary-mark { color: var(--purple); }
+.diary-entry.is-new-commit { animation: diary-slide-in 280ms ease-out both; }
+.diary-entry.is-knockout-after-motion { animation-delay: 760ms; }
 .combat-receipt {
   margin: 12px 0 0 -86px;
   border: 1px solid var(--line);
@@ -1201,6 +1294,12 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   padding: 14px;
   border-top: 1px solid var(--line);
 }
+.combat-receipt-motion { overflow: hidden; }
+.combat-receipt[open] .combat-receipt-motion {
+  animation: receipt-expand 320ms ease-out both;
+}
+.combat-receipt-attacks.is-attack-flash,
+.robot-attack-name.is-attack-flash { animation: attack-flash 300ms ease-out; }
 .combat-receipt-card h4 { margin: 4px 0 12px; }
 .combat-receipt-facts {
   display: grid;
@@ -1342,13 +1441,16 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .around-bar-row > span:first-child, .around-bar-row > strong:first-child { color: var(--text); }
 .around-bar-row small { color: var(--muted); }
 .around-bar { display: block; height: 8px; overflow: hidden; border-radius: 4px; background: #29344f; }
-.around-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--action), var(--good)); transition: width 260ms ease; }
+.around-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--action), var(--good)); }
+.around-me[data-motion-enabled="true"] .around-bar i {
+  transition: width 260ms ease;
+}
 .around-hazards { margin-top: 0; }
 .around-hazards strong { color: #ffb86b; }
 .around-deadline-bar i, .now-deadline-bar i { background: linear-gradient(90deg, #4d88ff, #4fd1b5); }
 .around-section[data-stage="1"] .around-deadline-bar i, .now-around[data-stage="1"] .now-deadline-bar i { background: linear-gradient(90deg, #4d88ff, #f4c95d); }
 .around-section[data-stage="2"] .around-deadline-bar i, .now-around[data-stage="2"] .now-deadline-bar i { background: linear-gradient(90deg, #f4c95d, #ff9f43); }
-.around-section[data-stage="3"] .around-deadline-bar i, .now-around[data-stage="3"] .now-deadline-bar i { background: linear-gradient(90deg, #ff9f43, #ff5d5d); }
+.around-section[data-stage="3"] .around-deadline-bar i, .now-around[data-stage="3"] .now-deadline-bar i { background: #ff5d5d; }
 .around-section[data-stage="3"] .around-bar-row > strong, .now-around[data-stage="3"] .now-around-deadline > span:first-child { color: #ff8a8a; }
 .now-around { display: grid; gap: 6px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--line); }
 .now-around .eyebrow { margin: 0; }
@@ -1430,6 +1532,84 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 .mobile-tab-nav { z-index: 900; }
 .unread-jump { animation: none; min-height: 44px; }
 
+.knockout-motion {
+  position: fixed;
+  z-index: 1200;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  pointer-events: none;
+  opacity: 0;
+  background: #0b0d12cc;
+  backdrop-filter: grayscale(1);
+  animation: knockout-grey 1050ms ease-out forwards;
+}
+.knockout-motion-copy {
+  width: min(360px, 100%);
+  padding: 18px;
+  color: var(--text);
+  border: 1px solid #747b8c;
+  border-radius: 6px;
+  background: #111625ee;
+  box-shadow: 0 18px 48px #000b;
+}
+.knockout-motion-copy > span { color: var(--bad); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.knockout-motion-copy ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.knockout-motion-copy li {
+  animation: knockout-strike 320ms ease-out both;
+  animation-delay: 260ms;
+}
+
+@keyframes condition-shake {
+  0%, 100% { transform: translateX(0); }
+  30% { transform: translateX(-3px); }
+  60% { transform: translateX(2px); }
+}
+@keyframes condition-ghost {
+  from { opacity: .9; }
+  to { opacity: 0; }
+}
+@keyframes shield-crack {
+  from { opacity: 1; filter: brightness(1.8); }
+  to { opacity: 0; filter: brightness(1); transform: rotate(18deg) translateY(2px); }
+}
+@keyframes weapon-tick {
+  from { opacity: 0; transform: translateX(-8px) scaleY(.4); }
+  40% { opacity: 1; }
+  to { opacity: 0; transform: translateX(0) scaleY(1); }
+}
+@keyframes backpack-pop {
+  0%, 100% { transform: scale(1); }
+  45% { transform: scale(1.1); }
+}
+@keyframes backpack-glow {
+  from { color: #fff1a8; text-shadow: 0 0 12px #f4c95d; }
+  to { color: var(--text); text-shadow: none; }
+}
+@keyframes attack-flash {
+  0%, 100% { color: var(--muted); }
+  40% { color: #fff2a8; text-shadow: 0 0 10px #f4c95d88; }
+}
+@keyframes diary-slide-in {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes receipt-expand {
+  from { max-height: 0; opacity: 0; transform: translateY(-5px); }
+  to { max-height: 900px; opacity: 1; transform: translateY(0); }
+}
+@keyframes knockout-grey {
+  0% { opacity: 0; }
+  16% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes knockout-strike {
+  0% { text-decoration: none; opacity: 1; }
+  100% { text-decoration: line-through; text-decoration-color: var(--bad); opacity: .65; }
+}
+
 @media (max-width: 640px) {
   .combat-receipt,
   .combat-receipt-unavailable { margin-left: -62px; }
@@ -1450,6 +1630,7 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   .around-bar-row { grid-template-columns: minmax(0, 1fr) auto; }
   .around-bar-row > .around-bar { grid-column: 1 / -1; grid-row: 2; }
   .now-around-deadline { grid-template-columns: 1fr; gap: 5px; }
+  .now-rail-labels { font-size: 10px; }
   .raid-loadout-card { padding: 14px; }
   .loadout-deltas { position: static; margin-top: 8px; justify-content: flex-start; }
   .screen-heading { align-items: start; }
@@ -1504,8 +1685,9 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     scroll-behavior: auto !important;
-    transition-duration: .001ms !important;
-    animation-duration: .001ms !important;
-    animation-iteration-count: 1 !important;
+    transition: none !important;
+    animation: none !important;
   }
+  .knockout-motion, .condition-ghost { display: none !important; }
+  .combat-receipt-motion { max-height: none !important; }
 }

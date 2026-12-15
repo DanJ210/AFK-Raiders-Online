@@ -400,7 +400,7 @@ test('the diary keeps technical records behind one default-off Details toggle', 
   assert.match(comms, /development && detailsVisible && event\.flavor/)
   assert.match(comms, /visibleJournalEntries\(props\.entries\)/)
   assert.match(comms, /props\.entries\.filter\(isJournalDetails\)/)
-  assert.match(comms, /watch\(diaryEntries/)
+  assert.match(comms, /watch\(\s*\(\) => \[diaryEntries\.value/)
   assert.doesNotMatch(comms, /Accepted narrator output/)
   assert.match(css, /\.diary-entry-text\s*\{[^}]*min-width:\s*0[^}]*overflow-wrap:\s*anywhere/)
 })

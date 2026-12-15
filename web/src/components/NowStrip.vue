@@ -3,12 +3,15 @@ import { computed, ref } from 'vue'
 import {
   formatElapsedSince, formatRelativeWait, type AroundMeView, type NowView,
 } from '../ux3'
+import { extractionRemainingPercent, isRaidRailPhase, raidRailPosition } from '../motion'
 
 const props = defineProps<{
   view: NowView
   clientNow: number
   serverOffset: number
   around?: AroundMeView['compact'] | null
+  motionRevision: number
+  motionEnabled: boolean
 }>()
 
 const helpOpen = ref(false)
@@ -28,18 +31,44 @@ const label = computed(() => {
 const encounterPercent = (permille: number) => Math.max(
   0, Math.min(100, Math.round(permille / 10)),
 )
+const showRaidRail = computed(() => isRaidRailPhase(props.view.phase))
+const railPosition = computed(() => raidRailPosition(props.view.phase))
+const isExtracting = computed(() => props.view.phase === 'Extracting')
+const extractionRemaining = computed(() =>
+  extractionRemainingPercent(props.view.progressPermille))
 </script>
 
 <template>
-  <section class="now-strip" aria-label="Current Raider activity"
-    data-ui-surface="now-current">
+  <section class="now-strip" :class="{ 'is-extracting': isExtracting }"
+    aria-label="Current Raider activity"
+    data-ui-surface="now-current"
+    :data-motion-enabled="motionEnabled"
+    :data-motion-revision="motionRevision">
     <div class="now-heading">
       <span class="eyebrow">Now</span>
       <button type="button" class="help-button" aria-label="About Now progress"
         :aria-expanded="helpOpen" @click="helpOpen = !helpOpen">?</button>
     </div>
     <p class="now-sentence">{{ view.sentence }}</p>
-    <div class="now-progress-row" data-ui-surface="now-progress">
+    <div v-if="showRaidRail" class="now-raid-rail" data-ui-surface="now-progress">
+      <div class="now-rail-labels" aria-hidden="true">
+        <span>Deploy</span>
+        <span>Search</span>
+        <span>Extract</span>
+      </div>
+      <div class="now-rail-track" role="progressbar"
+        :aria-label="`Raid stage: ${view.phase}`"
+        :aria-valuetext="view.phase"
+        :aria-valuenow="railPosition"
+        aria-valuemin="0" aria-valuemax="100">
+        <i :style="{ left: `${railPosition}%` }" />
+        <span class="now-extraction-fill"
+          v-if="isExtracting"
+          :style="{ width: `${extractionRemaining}%` }" />
+      </div>
+      <span class="now-stage-label">{{ view.phase }}</span>
+    </div>
+    <div v-else class="now-progress-row" data-ui-surface="now-progress">
       <span class="now-progress-bar" role="progressbar"
         :aria-label="label" :aria-valuenow="progress"
         aria-valuemin="0" aria-valuemax="100">

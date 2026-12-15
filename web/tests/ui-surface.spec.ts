@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from '@playwright/test'
-import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -48,11 +48,13 @@ const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots
 const gearScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-3')
 const settlementScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-4')
 const uiFix5ScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-5')
+const uxMotionScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ux-motion')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
 mkdirSync(gearScreenshotDirectory, { recursive: true })
 mkdirSync(settlementScreenshotDirectory, { recursive: true })
 mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
+mkdirSync(uxMotionScreenshotDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -261,8 +263,12 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
   })
 }
 
-async function mockFixture(page: Page, state: string) {
-  const projection = [
+async function mockFixture(
+  page: Page,
+  state: string,
+  options: { healthyLiveTransport?: boolean } = {},
+) {
+  let projection = [
     'entry',
     'gate',
     'error',
@@ -279,6 +285,15 @@ async function mockFixture(page: Page, state: string) {
     })
     delayedAppraisalResponse = new Promise<void>(resolve => {
       finishDelayedAppraisalResponse = resolve
+    })
+  }
+
+  if (options.healthyLiveTransport) {
+    await page.routeWebSocket('**/hubs/raid**', socket => {
+      socket.onMessage(message => {
+        if (String(message).includes('"protocol":"json"'))
+          socket.send(`{}\u001e`)
+      })
     })
   }
 
@@ -330,6 +345,13 @@ async function mockFixture(page: Page, state: string) {
       return
     }
     if (url.pathname === '/api/dev/status') {
+      await fulfillJson(route, {
+        rulesVersion: fixture.rulesVersion,
+        ai: { generator: 'fixture', available: false, mode: 'Fixture' },
+      })
+      return
+    }
+    if (url.pathname === '/api/gameplay/status') {
       await fulfillJson(route, {
         rulesVersion: fixture.rulesVersion,
         ai: { generator: 'fixture', available: false, mode: 'Fixture' },
@@ -415,6 +437,18 @@ async function mockFixture(page: Page, state: string) {
       return
     }
     if (url.pathname.startsWith('/hubs/raid')) {
+      if (options.healthyLiveTransport && url.pathname.endsWith('/negotiate')) {
+        await fulfillJson(route, {
+          negotiateVersion: 1,
+          connectionId: 'fixture-connection',
+          connectionToken: 'fixture-connection-token',
+          availableTransports: [{
+            transport: 'WebSockets',
+            transferFormats: ['Text'],
+          }],
+        })
+        return
+      }
       await route.fulfill({
         status: 503,
         contentType: 'text/plain',
@@ -427,6 +461,13 @@ async function mockFixture(page: Page, state: string) {
   })
 
   return {
+    updateProjection(
+      nextState: string,
+      mutate?: (next: FixtureProjection) => void,
+    ) {
+      projection = projectionFor(nextState)
+      mutate?.(projection)
+    },
     releaseDelayedAppraisal,
     waitForDelayedAppraisalResponse: () => delayedAppraisalResponse ?? Promise.resolve(),
   }
@@ -525,6 +566,7 @@ async function assertGearValues(page: Page, state: 'home' | 'raid') {
     await expect(stash).toContainText('4 / 120 items')
     await expect(stash).toContainText('Oddly Intact Router')
   }
+
 }
 
 function isGlobalSurface(entry: ManifestEntry) {
@@ -1207,6 +1249,297 @@ test('conditional and omitted-state manifest surfaces remain guarded', async ({
     )
     expect(overflow, `${variant} at ${width}px has no horizontal overflow`).toBe(true)
   }
+})
+
+test.describe('UX-MOTION committed replay', () => {
+  test('items 1-6 animate only between accepted states at 390px', async ({
+    page,
+  }, testInfo) => {
+    test.slow()
+    const width = page.viewportSize()!.width
+    test.skip(width !== 390, 'Motion review capture is recorded at 390px.')
+    const consoleErrors: string[] = []
+    page.on('console', message => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    page.on('pageerror', error => consoleErrors.push(error.message))
+    await page.addInitScript(() => {
+      const target = window as unknown as { __longTasks?: number[] }
+      target.__longTasks = []
+      new PerformanceObserver(list => {
+        target.__longTasks?.push(...list.getEntries().map(entry => entry.duration))
+      }).observe({ entryTypes: ['longtask'] })
+    })
+
+    const controls = await mockFixture(
+      page,
+      'raid',
+      { healthyLiveTransport: true },
+    )
+    controls.updateProjection('raid', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 100
+      raid.myHealth = 39
+      raid.myInventory = []
+      projection.now.phase = 'Deploying'
+      projection.now.progressPermille = 40
+      projection.now.sentence = 'I am riding the Tube Routes toward the field.'
+      Object.assign(projection.loadout as Loose, {
+        chargePermille: 900,
+        shieldConditionPermille: 900,
+        weaponConditionPermille: 900,
+      })
+    })
+    await page.goto('/?ui-state=ux-motion')
+    await expect(page.locator('[data-ui-surface="shell-raider-name"]')).toBeVisible()
+    await selectTab(page, 'raider')
+    await expect(page.locator('.condition-motion-bar.is-condition-drop')).toHaveCount(0)
+    await expect(page.locator('.robot-attack-name.is-attack-flash')).toHaveCount(0)
+
+    controls.updateProjection('raid-robot', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 101
+      raid.myHealth = 27
+      projection.now.phase = 'Searching · Service Depot'
+      projection.now.progressPermille = 420
+      const items = [
+        {
+          instanceId: 'ux-motion-router',
+          catalogId: 'oddly-intact-router',
+          name: 'Motion Router',
+          value: 180,
+          flavor: 'It retained the green light through the review build.',
+        },
+      ]
+      raid.myInventory = items
+      Object.assign(projection.loadout as Loose, {
+        chargePermille: 510,
+        shieldConditionPermille: 640,
+        weaponConditionPermille: 690,
+      })
+    })
+
+    const conditionDrop = page.locator('.condition-motion-bar.is-condition-drop')
+    await expect(conditionDrop).toBeVisible({ timeout: 6_000 })
+    await expect(page.locator('.condition-ghost')).toBeVisible()
+    await expect(page.locator('[data-testid="raid-loadout"] .is-shield-hit')).toHaveCount(2)
+    await expect(page.locator('[data-testid="raid-loadout"] .is-weapon-wear')).toHaveCount(1)
+    await expect(page.locator('[data-ui-surface="pinned-backpack"] .is-backpack-pop'))
+      .toBeVisible()
+    await expect(page.locator('[data-ui-surface="pinned-backpack"] .is-backpack-glow'))
+      .toBeVisible()
+    await expect(page.locator('.robot-attack-name.is-attack-flash')).toBeVisible()
+    await expect(page.locator('[data-ui-surface="around-robot"] [role="progressbar"]'))
+      .toHaveAttribute('aria-valuenow', '53')
+    await expect(page.locator('.now-rail-track [role="presentation"]')).toHaveCount(0)
+    await page.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'items-1-4-390.png'),
+      fullPage: true,
+    })
+
+    controls.updateProjection('raid-stage-3', projection => {
+      (projection.raid as Loose).revision = 102
+    })
+    await expect(page.locator('[data-ui-surface="around-deadline"]'))
+      .toHaveAttribute('data-stage', '3', { timeout: 6_000 })
+    await expect(page.locator('[data-ui-surface="around-deadline"] .around-deadline-bar i'))
+      .toHaveCSS('background-color', 'rgb(255, 93, 93)')
+    await page.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'courtesy-flash-inbound-390.png'),
+      fullPage: true,
+    })
+
+    controls.updateProjection('raid', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 103
+      raid.myHealth = 27
+      raid.myInventory = [{
+        instanceId: 'ux-motion-router',
+        catalogId: 'oddly-intact-router',
+        name: 'Motion Router',
+        value: 180,
+        flavor: 'It retained the green light through the review build.',
+      }]
+      projection.now.phase = 'Extracting'
+      projection.now.progressPermille = 250
+      projection.now.sentence = 'I am heading for the service elevator.'
+    })
+    await expect(page.locator('[data-ui-surface="now-current"]'))
+      .toHaveClass(/is-extracting/, { timeout: 6_000 })
+    const extractionBar = page.locator('.now-extraction-fill')
+    await expect(extractionBar).toHaveCSS('width', /.+px/u)
+    await page.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'extraction-390.png'),
+      fullPage: true,
+    })
+
+    await selectTab(page, 'diary')
+    controls.updateProjection('raid', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 104
+      raid.myInventory = [{
+        instanceId: 'ux-motion-router',
+        catalogId: 'oddly-intact-router',
+        name: 'Motion Router',
+        value: 180,
+        flavor: 'It retained the green light through the review build.',
+      }]
+      projection.now.phase = 'Extracting'
+      projection.now.progressPermille = 500
+      const entry = structuredClone(projection.fullJournal[0] as Loose)
+      entry.sequence = 9999
+      entry.sourceEventId = 'ux-motion-diary-entry'
+      entry.kind = 'ItemAllocated'
+      entry.itemName = 'Motion Router'
+      entry.itemValue = 180
+      entry.text = 'A Motion Router joined the committed Backpack.'
+      projection.fullJournal = [entry, ...projection.fullJournal]
+      projection.journalCursor = {
+        ...(projection.journalCursor as Loose),
+        lastSequence: 9999,
+      }
+    })
+    const normalEntry = page.locator('.diary-entry[data-motion-replayed="true"]')
+      .filter({ hasText: 'A Motion Router joined the committed Backpack.' })
+    await expect(normalEntry).toBeVisible({ timeout: 6_000 })
+    await normalEntry.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'diary-entry-390.png'),
+    })
+
+    const receiptToggle = page.locator('[data-ui-surface="combat-receipt-toggle"]').first()
+    await receiptToggle.locator('summary').click()
+    await expect(receiptToggle).toHaveAttribute('open', '')
+    await expect(receiptToggle.locator('.combat-receipt-attacks'))
+      .toHaveClass(/is-attack-flash/u)
+    await receiptToggle.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'receipt-expanded-390.png'),
+    })
+
+    controls.updateProjection('home-ko', projection => {
+      projection.lastReturnSummary!.raidId = 'fixture-live-raid'
+      for (const entry of projection.fullJournal) {
+        if ((entry as Loose).kind === 'KnockedOutReturn')
+          (entry as Loose).raidId = 'fixture-live-raid'
+      }
+    })
+    const knockout = page.locator('.knockout-motion')
+    await expect(knockout).toBeVisible({ timeout: 6_000 })
+    await expect(knockout).toContainText('Motion Router')
+    await expect(knockout.locator('li')).toHaveCSS('text-decoration-line', 'line-through')
+    const knockoutEntry = page.locator('.diary-entry[data-knockout-motion-replayed="true"]')
+    await expect(knockoutEntry).toHaveCount(1)
+    await page.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'knockout-390.png'),
+      fullPage: true,
+    })
+    await assertNoOverflow(page)
+    expect(consoleErrors).toEqual([])
+    const longTasks = await page.evaluate(() =>
+      (window as unknown as { __longTasks?: number[] }).__longTasks ?? [])
+    testInfo.annotations.push({
+      type: 'performance',
+      description: `long tasks: ${JSON.stringify(longTasks)}`,
+    })
+    writeFileSync(
+      path.join(uxMotionScreenshotDirectory, 'performance-390.json'),
+      `${JSON.stringify({
+        longTasks,
+        maxDuration: Math.max(0, ...longTasks),
+        over100: longTasks.filter(duration => duration > 100).length,
+        over200: longTasks.filter(duration => duration > 200).length,
+        note: 'Development Vite/Playwright capture session; includes evidence screenshots.',
+      }, null, 2)}\n`,
+    )
+    expect(longTasks.filter(duration => duration > 1000).length).toBe(0)
+  })
+
+  test('inactive, hidden, reconnect and reduced-motion states snap without replay', async ({
+    page,
+  }) => {
+    test.slow()
+    test.skip(page.viewportSize()!.width !== 390, 'Motion review checks use 390px.')
+    const consoleErrors: string[] = []
+    page.on('console', message => {
+      if (message.type() === 'error') consoleErrors.push(message.text())
+    })
+    const controls = await mockFixture(
+      page,
+      'raid-robot',
+      { healthyLiveTransport: true },
+    )
+    controls.updateProjection('raid-robot', projection => {
+      (projection.raid as Loose).revision = 200
+    })
+    await page.goto('/?ui-state=ux-motion-guards')
+    await expect(page.locator('[data-ui-surface="shell-raider-name"]')).toBeVisible()
+    await selectTab(page, 'diary')
+
+    controls.updateProjection('raid-robot', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 201
+      raid.robot.roundsResolved = 2
+      raid.robot.health = 15
+      raid.robot.attackName = 'A Fresh Complaint'
+    })
+    await expect(page.locator('[data-ui-surface="now-current"]'))
+      .toContainText('trading blows', { timeout: 6_000 })
+    await expect(page.locator('.robot-attack-name.is-attack-flash')).toHaveCount(0)
+    await selectTab(page, 'raider')
+    await expect(page.locator('.robot-attack-name.is-attack-flash')).toHaveCount(0)
+
+    controls.updateProjection('raid-robot', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 202
+      raid.myHealth = 16
+    })
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(page.locator('[data-ui-surface="pinned-condition"]'))
+      .toContainText('16/40', { timeout: 6_000 })
+    await expect(page.locator('.condition-motion-bar.is-condition-drop')).toHaveCount(0)
+
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'hidden',
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    controls.updateProjection('raid-robot', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 203
+      raid.myHealth = 12
+    })
+    await expect(page.locator('[data-ui-surface="pinned-condition"]'))
+      .toContainText('12/40', { timeout: 6_000 })
+    await expect(page.locator('.condition-motion-bar.is-condition-drop')).toHaveCount(0)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', {
+        configurable: true,
+        get: () => 'visible',
+      })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(page.locator('[data-ui-surface="pinned-condition"]'))
+      .toContainText('12/40')
+    await expect(page.locator('.condition-motion-bar.is-condition-drop')).toHaveCount(0)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    controls.updateProjection('raid-robot', projection => {
+      const raid = projection.raid as Loose
+      raid.revision = 204
+      raid.myHealth = 10
+    })
+    await expect(page.locator('[data-ui-surface="pinned-condition"]'))
+      .toContainText('10/40', { timeout: 6_000 })
+    await expect(page.locator('[data-ui-surface="pinned-condition"] .microbar'))
+      .toHaveCSS('animation-name', 'none')
+    await page.screenshot({
+      path: path.join(uxMotionScreenshotDirectory, 'reduced-motion-390.png'),
+      fullPage: true,
+    })
+    await assertNoOverflow(page)
+    expect(consoleErrors).toEqual([])
+  })
 })
 
 test.afterAll(() => {

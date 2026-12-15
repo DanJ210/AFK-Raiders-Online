@@ -12,7 +12,7 @@ import {
   stopOwnedConnection,
   type LiveTransportState,
 } from './liveConnection'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { HubConnectionBuilder, type HubConnection } from '@microsoft/signalr'
 import HandlerCommsPanel from './components/HandlerCommsPanel.vue'
 import HandlerActionBoard from './components/HandlerActionBoard.vue'
@@ -280,6 +280,21 @@ const journalEntries = ref<HandlerJournalEntryView[]>([])
 const commsUnread = ref(false)
 const journalSyncState = ref<'idle' | 'syncing' | 'error'>('idle')
 const { activeTab, selectTab } = useMobileTabs()
+const documentVisible = ref(document.visibilityState === 'visible')
+const motionReady = ref(false)
+const motionSuspended = ref(true)
+const motionRevision = ref(0)
+const motionEnabled = computed(() =>
+  documentVisible.value && motionReady.value && !motionSuspended.value)
+const knockoutMotionToken = ref(0)
+const knockoutMotionRaidId = ref<string | null>(null)
+const knockoutLostItems = ref<ItemView[]>([])
+watch(motionEnabled, enabled => {
+  if (enabled) return
+  knockoutMotionToken.value = 0
+  knockoutMotionRaidId.value = null
+  knockoutLostItems.value = []
+})
 let serverOffset = 0
 let connection: HubConnection | null = null
 let liveRaidId: string | null = null
@@ -579,7 +594,7 @@ function openGear() {
   selectTab('gear')
   requestAnimationFrame(() => {
     document.getElementById('equipped-gear')?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     })
   })
@@ -589,7 +604,7 @@ function openRecords() {
   selectTab('records')
   requestAnimationFrame(() => {
     document.querySelector<HTMLElement>('.records-screen')?.scrollIntoView({
-      behavior: 'smooth',
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
       block: 'start',
     })
   })
@@ -642,6 +657,12 @@ function clearSession(_targetSlot?: string, message?: string) {
   journalSyncState.value = 'idle'
   journalConsumerKey = null
   journalCursor = null
+  motionReady.value = false
+  motionSuspended.value = true
+  motionRevision.value = 0
+  knockoutMotionToken.value = 0
+  knockoutMotionRaidId.value = null
+  knockoutLostItems.value = []
   readyUpIntent = null
   actionReceipts.value = {}
   readyUpPending.value = false
@@ -918,6 +939,14 @@ function acceptProjection(
     appraisalError.value = ''
     appraisalOriginKey = ''
   }
+  const previousProjection = handlerProjection.value
+  const previousRaidBackpack = !previousProjection?.isHome
+    ? projection.value?.myInventory ?? []
+    : []
+  const previousSettlementId = previousProjection?.lastReturnSummary?.raidId ?? null
+  const shouldArmMotion = syncJournal
+    && !!previousProjection
+    && motionEnabled.value
   now.value = Date.now()
   serverOffset = Date.parse(value.serverTime) - now.value
   handlerProjection.value = value
@@ -936,9 +965,27 @@ function acceptProjection(
         : entry
     )
   }
+  if (shouldArmMotion
+    && latestResult?.raidResult?.outcome === 'KnockedOut'
+    && latestResult.raidId !== previousSettlementId) {
+    const pocketItemId = latestResult.pocketSalvagedItem?.instanceId ?? null
+    knockoutLostItems.value = previousRaidBackpack
+      .filter(item => item.instanceId !== pocketItemId)
+      .map(item => ({ ...item }))
+    knockoutMotionRaidId.value = latestResult.raidId
+    knockoutMotionToken.value++
+  }
+  if (shouldArmMotion) motionRevision.value++
   syncActionReceipts()
   if (syncJournal && typeof syncPrivateJournal === 'function')
     void syncPrivateJournal(access)
+  if (!previousProjection) {
+    void nextTick(() => {
+      if (documentVisible.value && !session.value) return
+      motionReady.value = true
+      motionSuspended.value = false
+    })
+  }
 }
 
 async function applySessionState(state: AuthSession, access: HandlerAccess, sequence: number) {
@@ -1144,7 +1191,7 @@ async function connectLive() {
     if (connection === live && session.value?.sessionKey === access.sessionKey) {
       transport.value = 'Connected live'
       error.value = clearLiveWarning(error.value)
-      void refreshProjection()
+      void refreshAsReconciliation()
     }
   })
   live.onclose(() => {
@@ -1351,11 +1398,24 @@ async function restoreHandler() {
   await applySessionState(state, access, ++sessionRefreshSequence)
 }
 
-function resumeView() {
-  if (document.visibilityState === 'visible') {
-    now.value = Date.now()
-    void refreshProjection()
+async function refreshAsReconciliation() {
+  motionSuspended.value = true
+  now.value = Date.now()
+  try {
+    await refreshProjection()
+  } finally {
+    await nextTick()
+    if (documentVisible.value) motionSuspended.value = false
   }
+}
+
+function resumeView() {
+  documentVisible.value = document.visibilityState === 'visible'
+  if (!documentVisible.value) {
+    motionSuspended.value = true
+    return
+  }
+  void refreshAsReconciliation()
 }
 
 onMounted(async () => {
@@ -1395,6 +1455,20 @@ onBeforeUnmount(() => {
 
 <template>
   <main class="shell">
+    <aside v-if="knockoutMotionToken"
+      :key="knockoutMotionToken"
+      class="knockout-motion"
+      aria-hidden="true"
+      @animationend.self="knockoutMotionToken = 0; knockoutMotionRaidId = null">
+      <div v-if="knockoutLostItems.length" class="knockout-motion-copy">
+        <span>Backpack lost</span>
+        <ul>
+          <li v-for="item in knockoutLostItems" :key="item.instanceId">
+            {{ item.name }}
+          </li>
+        </ul>
+      </div>
+    </aside>
     <header class="topbar">
       <a class="brand" href="#" aria-label="AFK Raiders home"
         data-ui-surface="shell-brand"><span class="brand-mark">AR</span><span>AFK <strong>RAIDERS</strong></span></a>
@@ -1532,11 +1606,19 @@ onBeforeUnmount(() => {
         :credits="coins"
         :client-now="now"
         :server-offset="serverOffset"
+        :backpack-items="handlerProjection?.isHome ? [] : projection?.myInventory ?? []"
+        :motion-revision="motionRevision"
+        :motion-enabled="motionEnabled"
       />
       <NowStrip :view="currentNow" :client-now="now" :server-offset="serverOffset"
-        :around="aroundMe?.compact ?? null" />
+        :around="aroundMe?.compact ?? null"
+        :motion-revision="motionRevision"
+        :motion-enabled="motionEnabled" />
       <RaidLoadoutCard v-if="handlerProjection?.loadout"
-        :loadout="handlerProjection.loadout" @open-gear="openGear" />
+        :loadout="handlerProjection.loadout"
+        :motion-revision="motionRevision"
+        :motion-enabled="motionEnabled"
+        @open-gear="openGear" />
       <MobileTabNav
         v-if="session && gameplayEnabled"
         :active-tab="activeTab"
@@ -1568,6 +1650,9 @@ onBeforeUnmount(() => {
           :development="isDevelopment"
           :sync-state="journalSyncState"
           :latest-settlement="handlerProjection?.lastReturnSummary ?? null"
+          :motion-revision="motionRevision"
+          :motion-enabled="motionEnabled"
+          :knockout-motion-raid-id="knockoutMotionRaidId"
           @unread-change="commsUnread = $event"
           @retry="retryJournalSync"
           @open-records="openRecords"
@@ -1587,6 +1672,8 @@ onBeforeUnmount(() => {
           :around="aroundMe"
           :raid-summary="handlerProjection?.raid?.threadSummary ?? null"
           :last-return-summary="handlerProjection?.lastReturnSummary ?? null"
+          :motion-revision="motionRevision"
+          :motion-enabled="motionEnabled && activeTab === 'raider'"
         />
       </MobileTabPanel>
       <MobileTabPanel tab="gear" :active-tab="activeTab">
@@ -1619,6 +1706,8 @@ onBeforeUnmount(() => {
           :appraisal-item-id="appraisalItemId"
           :appraisal-result="appraisalResult"
           :appraisal-error="appraisalError"
+          :motion-revision="motionRevision"
+          :motion-enabled="motionEnabled && activeTab === 'gear'"
           @designate-pocket="designatePocket"
           @appraise-item="appraiseItem"
           @clear-appraisal="clearAppraisal"

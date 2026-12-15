@@ -20,6 +20,8 @@ defineProps<{
   around?: AroundMeView | null
   raidSummary?: RaidThreadSummaryView | null
   lastReturnSummary?: ReturnSummaryView | null
+  motionRevision: number
+  motionEnabled: boolean
 }>()
 
 function summaryLines(summary: RaidThreadSummaryView, historical: boolean) {
@@ -73,7 +75,9 @@ function summaryLines(summary: RaidThreadSummaryView, historical: boolean) {
           :key="line">{{ line }}</li>
       </ul>
     </article>
-    <SharedWorldCard v-if="around" :view="around" />
+    <SharedWorldCard v-if="around" :view="around"
+      :motion-revision="motionRevision"
+      :motion-enabled="motionEnabled" />
     <article class="console-card" data-ui-surface="raider-career">
       <span class="eyebrow">Career at a glance</span>
       <div class="stat-grid">
