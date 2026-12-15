@@ -206,8 +206,11 @@ test('CI avoids full validation for draft and documentation-only changes', () =>
   assert.match(ciWorkflow, /timeout-minutes: 20/)
   assert.match(ciWorkflow, /retention-days: 7/)
   assert.doesNotMatch(ciWorkflow, /^  sql-server-integration:/m)
-  assert.ok(ciWorkflow.indexOf('Test SQL Server contracts and restart boundaries') <
-    ciWorkflow.indexOf('Run web tests'))
+  const sqlStepIndex = ciWorkflow.indexOf('Test SQL Server contracts and restart boundaries')
+  const webStepIndex = ciWorkflow.indexOf('Run web tests')
+  assert.ok(sqlStepIndex >= 0)
+  assert.ok(webStepIndex >= 0)
+  assert.ok(sqlStepIndex < webStepIndex)
 })
 
 test('live S1 workload treats confirmation as data and requires gameplay to be off', () => {
