@@ -121,6 +121,33 @@ export type HaulPayoffView = {
   coinsBalanceAfter: number
 }
 
+export type CombatReceiptParticipantView = {
+  displayName: string
+  contribution: string
+}
+
+export type CombatReceiptView = {
+  robotName: string
+  attackNames: string[]
+  rounds: number
+  robotHealthStart: number
+  robotHealthEnd: number
+  conditionStart: number
+  conditionEnd: number
+  shieldStart: number
+  shieldEnd: number
+  outcome: string
+  lootDropped: string
+  otherParticipants: CombatReceiptParticipantView[]
+}
+
+export type RaidThreadSummaryView = {
+  zonesVisited: string[]
+  fights: number
+  lootCount: number
+  currentStage: string
+}
+
 export type ReturnSummaryView = {
   raidId: string
   extractedAt: string
@@ -146,6 +173,7 @@ export type ReturnSummaryView = {
   raidResult?: RaidResultView | null
   terminalCondition?: number | null
   maxCondition?: number | null
+  threadSummary?: RaidThreadSummaryView | null
 }
 
 export type ConditionPresentation = {

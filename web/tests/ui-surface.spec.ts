@@ -47,10 +47,12 @@ const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui
 const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-2')
 const gearScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-3')
 const settlementScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-4')
+const uiFix5ScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-5')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
 mkdirSync(gearScreenshotDirectory, { recursive: true })
 mkdirSync(settlementScreenshotDirectory, { recursive: true })
+mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -82,6 +84,8 @@ const raidVariants = [
 function applyRaidVariant(projection: FixtureProjection, state: string) {
   const raid = projection.raid as Loose
   const [owner, friend] = raid.players as Loose[]
+  const receipt = projection.fullJournal
+    .find(entry => entry.kind === 'RobotDefeated') as Loose | undefined
   const world = ['Entry Tunnel', 'Market', 'Salvage Yard', 'Service Depot', 'Extraction Platform']
   raid.locations = world.map(name => ({ name, neighbors: [] }))
   const dormantRobot = {
@@ -92,10 +96,16 @@ function applyRaidVariant(projection: FixtureProjection, state: string) {
     raid.players = [owner]
     raid.opportunities = [{ ...raid.opportunities[0], participantIds: [owner.playerId] }]
     raid.robot = dormantRobot
+    if (receipt?.combatReceipt)
+      receipt.combatReceipt.otherParticipants = []
     projection.now.sentence = 'I am checking the parts cage on my own.'
   } else if (state === 'raid-shared') {
     raid.players = [owner, friend]
     raid.robot = dormantRobot
+    if (receipt?.combatReceipt)
+      receipt.combatReceipt.otherParticipants = [
+        { displayName: 'Wet Socks', contribution: 'took most of the hits' },
+      ]
   } else if (state === 'raid-robot') {
     const crowd = {
       ...friend,
@@ -131,6 +141,11 @@ function applyRaidVariant(projection: FixtureProjection, state: string) {
       raiderConditionPermille: 675,
       shieldChargePermille: 440,
     }
+    if (receipt?.combatReceipt)
+      receipt.combatReceipt.otherParticipants = [
+        { displayName: 'Wet Socks', contribution: 'took most of the hits' },
+        { displayName: 'Existential Coupon Hoard', contribution: 'helped' },
+      ]
   } else {
     const stage = deadlineStages[Number(state.slice('raid-stage-'.length))]
     raid.deadlineStage = stage
@@ -557,10 +572,10 @@ function collectVueFiles(directory: string): string[] {
 }
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(4)
+  expect(manifest.version).toBe(5)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(86)
+  expect(manifest.entries).toHaveLength(92)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
@@ -570,6 +585,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
     ...Array.from({ length: 8 }, (_, index) => `F2-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 6 }, (_, index) => `F3-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 8 }, (_, index) => `F4-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 6 }, (_, index) => `F5-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -1028,6 +1044,130 @@ test('Records and latest Diary settlement restore extraction and KO depth', asyn
     await expect(inline).toContainText('Credits afterwards')
     await assertNoOverflow(page)
   }
+})
+
+test('Diary filters persist per device and expose every exclusive bucket', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  await openFixture(page, 'raid-shared')
+  await selectTab(page, 'diary')
+  const expectedCounts = {
+    all: 7,
+    raids: 1,
+    fights: 2,
+    loot: 2,
+    hub: 1,
+    handler: 1,
+  } as const
+
+  for (const filter of ['all', 'raids', 'fights', 'loot', 'hub', 'handler'] as const) {
+    const button = page.locator(`[data-ui-surface="diary-filter-${filter}"]`)
+    await button.click()
+    await expect(button).toHaveAttribute('aria-pressed', 'true')
+    await expect(page.locator('.diary-entry')).toHaveCount(expectedCounts[filter])
+    await page.locator('[data-ui-surface="diary-feed"]').screenshot({
+      path: path.join(uiFix5ScreenshotDirectory, `filter-${filter}-${width}.png`),
+    })
+    await assertNoOverflow(page)
+  }
+
+  await page.reload()
+  await expect(page.locator('[data-ui-surface="shell-raider-name"]')).toBeVisible()
+  await selectTab(page, 'diary')
+  await expect(page.locator('[data-ui-surface="diary-filter-handler"]'))
+    .toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.diary-entry')).toHaveCount(1)
+})
+
+test('Fight receipts stay inline, factual and owner-safe', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  for (const state of ['raid-solo', 'raid-shared'] as const) {
+    await page.unrouteAll()
+    await openFixture(page, state)
+    await selectTab(page, 'diary')
+    await page.locator('[data-ui-surface="diary-filter-all"]').click()
+    const receiptToggle = page.locator('[data-ui-surface="combat-receipt-toggle"]')
+      .filter({ hasText: 'Fight receipt' })
+      .first()
+    await receiptToggle.locator('summary').click()
+    const receipt = receiptToggle.locator('.combat-receipt-card')
+    await receipt.scrollIntoViewIfNeeded()
+    await expect(receipt).toBeVisible()
+    await expect(receipt).toContainText('Anxietick')
+    await expect(receipt).toContainText('Nervous Lunge')
+    await expect(receipt).toContainText('Robot Condition')
+    await expect(receipt).toContainText('My Condition')
+    await expect(receipt).toContainText('My shield')
+    await expect(receipt).toContainText('2 items dropped')
+    const text = await receipt.innerText()
+    expect(text).not.toMatch(/raw damage|odds|factors?|playerId|itemInstanceId|raidId/iu)
+    if (state === 'raid-solo') {
+      await expect(receipt.locator('[data-ui-surface="combat-receipt-shared"]')).toHaveCount(0)
+    } else {
+      await expect(receipt.locator('[data-ui-surface="combat-receipt-shared"]'))
+        .toContainText('Wet Socks took most of the hits.')
+    }
+    await expect(receipt.locator('h4')).toBeInViewport()
+    await expect(receipt.locator('.combat-receipt-loot')).toBeInViewport()
+    if (state === 'raid-shared')
+      await expect(receipt.locator('[data-ui-surface="combat-receipt-shared"]')).toBeInViewport()
+    const tabNav = page.locator('.mobile-tab-nav')
+    const tabNavDisplay = await tabNav.evaluate(element =>
+      (element as HTMLElement).style.display)
+    await tabNav.evaluate(element => {
+      (element as HTMLElement).style.display = 'none'
+    })
+    await receipt.screenshot({
+      path: path.join(
+        uiFix5ScreenshotDirectory,
+        `${state === 'raid-solo' ? 'solo' : 'shared'}-fight-receipt-${width}.png`,
+      ),
+    })
+    await tabNav.evaluate((element, display) => {
+      (element as HTMLElement).style.display = display
+    }, tabNavDisplay)
+    await assertNoOverflow(page)
+  }
+
+  const expired = page.locator('[data-ui-surface="combat-receipt-unavailable"]')
+  await expect(expired).toHaveCount(1)
+  await expect(expired).not.toHaveAttribute('open')
+  await expect(expired.locator('summary')).toHaveCount(0)
+  await expect(expired).toContainText(
+    'Receipt filed with A.R.C. Records. A.R.C. Records is not hiring.',
+  )
+})
+
+test('Raider tab summarizes the current raid and the last raid at Home', async ({
+  page,
+}) => {
+  const width = page.viewportSize()!.width
+  await openFixture(page, 'raid-shared')
+  await selectTab(page, 'raider')
+  const current = page.locator('[data-ui-surface="raider-raid-so-far"]')
+  await expect(current).toContainText('This raid so far')
+  await expect(current).toContainText('Entry Tunnel')
+  await expect(current).toContainText('Fights: 1')
+  await expect(current).toContainText('Loot: 2')
+  await expect(current).toContainText('Current stage: Search')
+  await current.screenshot({
+    path: path.join(uiFix5ScreenshotDirectory, `raid-summary-${width}.png`),
+  })
+
+  await page.unrouteAll()
+  await openFixture(page, 'home')
+  await selectTab(page, 'raider')
+  const last = page.locator('[data-ui-surface="raider-last-raid"]')
+  await expect(last).toContainText('Last raid')
+  await expect(last).toContainText('Extraction Platform')
+  await expect(last).toContainText('Outcome: Extracted')
+  await last.screenshot({
+    path: path.join(uiFix5ScreenshotDirectory, `last-raid-summary-${width}.png`),
+  })
+  await assertNoOverflow(page)
 })
 
 test('conditional and omitted-state manifest surfaces remain guarded', async ({

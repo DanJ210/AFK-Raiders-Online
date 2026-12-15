@@ -38,6 +38,30 @@ public sealed record EventPresentationView(
     string Scope,
     bool DiarySummaryAllowed);
 
+public sealed record CombatReceiptParticipantView(
+    string DisplayName,
+    string Contribution);
+
+public sealed record CombatReceiptView(
+    string RobotName,
+    IReadOnlyList<string> AttackNames,
+    int Rounds,
+    int RobotHealthStart,
+    int RobotHealthEnd,
+    int ConditionStart,
+    int ConditionEnd,
+    int ShieldStart,
+    int ShieldEnd,
+    string Outcome,
+    string LootDropped,
+    IReadOnlyList<CombatReceiptParticipantView> OtherParticipants);
+
+public sealed record RaidThreadSummaryView(
+    IReadOnlyList<string> ZonesVisited,
+    int Fights,
+    int LootCount,
+    string CurrentStage);
+
 public sealed record RaidResultView(
     string Outcome,
     int? CreditsDelta,
@@ -124,6 +148,48 @@ internal static class PlayerPresentation
         "DeadlineStage" => new("danger", "normal"),
         _ => new("routine", "normal")
     };
+
+    internal static string DiaryFilterBucket(
+        string kind,
+        string channel,
+        string? raidId,
+        string? threadId) =>
+        channel.Equals("Handler", StringComparison.OrdinalIgnoreCase) ||
+        kind is "HandlerAction" or "HandlerSupportAction" or "HandlerReadyUp" or
+            "DutyEnabled" or "DutyPaused" or "HiddenPocketDesignated" or "ItemAppraisal"
+            ? "handler"
+            : threadId?.StartsWith("robot:", StringComparison.Ordinal) == true ||
+              kind.StartsWith("Robot", StringComparison.Ordinal) ||
+              kind is "CrossedPaths" or "EncounterResolved"
+                ? "fights"
+                : kind is "ItemAllocated" or "FoundWeapon" or "SearchCompleted"
+                    ? "loot"
+                    : kind is "ReturnedHome" or "KnockedOutReturn" or
+                        "RaidWorldClosed" or "RaidAdmission" or "DutyAdmission" or
+                        "Deployment" or "Departure" or "Travel" or "Arrived" or
+                        "DeadlineStage" or "DeadlineExpired" or "ExtractionDecision" or
+                        "ExtractionJoined" or "ExtractionStarted" or
+                        "ExtractionVehicleArrived" or "Extracted" or
+                        "SharedExtractionCalled" or "KnockedOut" or
+                        "WeaponLost" or "ShieldLost" or "StashOverflow"
+                        ? "raids"
+                        : channel.Equals("Hub", StringComparison.OrdinalIgnoreCase) ||
+                          raidId is null
+                            ? "hub"
+                            : "raids";
+
+    internal static string CombatContribution(
+        int damageDealt,
+        int damageTaken,
+        int highestDamageTaken,
+        int highestDamageTakenCount) =>
+        damageTaken == highestDamageTaken &&
+        highestDamageTaken > 0 &&
+        highestDamageTakenCount == 1
+            ? "took most of the hits"
+            : damageDealt > 0 || damageTaken > 0
+                ? "helped"
+                : "mostly watched";
 
     internal static string ConditionWord(int permille) => permille switch
     {

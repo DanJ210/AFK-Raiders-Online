@@ -1,3 +1,48 @@
+export type DiaryFilter = 'all' | 'raids' | 'fights' | 'loot' | 'hub' | 'handler'
+
+export type JournalFilterEvent = {
+  channel: string
+  kind: string
+  filterBucket?: string | null
+  threadId?: string | null
+}
+
+export const diaryFilters: readonly DiaryFilter[] = [
+  'all',
+  'raids',
+  'fights',
+  'loot',
+  'hub',
+  'handler',
+]
+
+export const knownJournalKinds = [
+  'ActivityInterrupted', 'AreaActivityCompleted', 'AreaActivityStarted', 'AreaDiary',
+  'Arrived', 'ConditionImpact', 'ConsumableUsed', 'CrossedPaths', 'DeadlineExpired',
+  'DeadlineStage', 'Departure', 'Deployment', 'Downed', 'DutyAdmission',
+  'DutyEnabled', 'DutyPaused', 'EncounterResolved', 'ExtractionDecision',
+  'ExtractionJoined', 'ExtractionStarted', 'ExtractionVehicleArrived', 'Extracted',
+  'FoundWeapon', 'HandlerAction', 'HandlerReadyUp', 'HandlerSupportAction',
+  'HazardWarning', 'HiddenPocketDesignated', 'HiddenPocketEmpty',
+  'HiddenPocketSalvaged', 'HubActivity', 'HubActivityInterrupted', 'HubReady',
+  'HubVisitStarted', 'ItemAllocated', 'ItemAppraisal', 'KnockedOut',
+  'KnockedOutReturn', 'OpportunityExhausted', 'PackingCompleted', 'PackingStarted',
+  'PersonalityChanged', 'PreparationPurchaseSubstitute',
+  'PreparationPurchaseUnavailable', 'PreparationReady', 'PreparationRecover',
+  'PreparationRepair', 'PreparationRest', 'PreparationSale',
+  'PreparationShieldPurchase', 'PreparationShieldRepair',
+  'PreparationShieldUnaffordable', 'PreparationSuppliesStaged',
+  'PreparationSupplyPurchase', 'PreparationVisitRecoveredAsIs',
+  'PreparationWeaponEquipped', 'PreparationWeaponFallback',
+  'PreparationWeaponPurchase', 'RaidAdmission', 'RaidWorldClosed',
+  'RecoveryCompleted', 'RecoveryStarted', 'Resilience', 'RobotCombatStarted',
+  'RobotDefeated', 'RobotDefeatCargoResolved', 'RobotEscaped',
+  'RobotParticipantJoined', 'RobotRound', 'Search', 'SearchCompleted',
+  'SharedExtractionCalled', 'ShieldAbsorbed', 'ShieldLost', 'StashOverflow',
+  'Travel', 'UnmitigatedDamage', 'WeaponLiquidated', 'WeaponLost',
+  'WorldCondition',
+] as const
+
 export function journalCategories(event: { channel: string; kind: string }): string[] {
   const categories = new Set(['Diary'])
   if (event.channel.toLowerCase() !== 'diary') categories.add(event.channel)
@@ -22,14 +67,50 @@ export function visibleJournalEntries<T extends { channel: string; kind: string 
   return entries.filter(entry => !isJournalDetails(entry))
 }
 
-export function matchesJournalFilter(event: { channel: string; kind: string }, filter: string): boolean {
-  if (isJournalDetails(event)) return false
-  if (filter === 'all') return true
-  const category = filter === 'encounters' ? 'encounter' : filter
-  return journalCategories(event).some(value => value.toLowerCase() === category)
+export function journalFilterBucket(event: JournalFilterEvent): Exclude<DiaryFilter, 'all'> {
+  if (event.filterBucket && diaryFilters.includes(event.filterBucket as DiaryFilter) &&
+      event.filterBucket !== 'all') {
+    return event.filterBucket as Exclude<DiaryFilter, 'all'>
+  }
+  if (event.channel.toLowerCase() === 'handler' ||
+      event.kind === 'HandlerAction' ||
+      event.kind.startsWith('Handler') ||
+      event.kind === 'DutyEnabled' ||
+      event.kind === 'DutyPaused' ||
+      event.kind === 'HiddenPocketDesignated' ||
+      event.kind === 'ItemAppraisal') {
+    return 'handler'
+  }
+  if (event.threadId?.startsWith('robot:') ||
+      event.kind.startsWith('Robot') ||
+      event.kind === 'CrossedPaths' ||
+      event.kind === 'EncounterResolved') {
+    return 'fights'
+  }
+  if (event.kind === 'ItemAllocated' ||
+      event.kind === 'FoundWeapon' ||
+      event.kind === 'SearchCompleted') {
+    return 'loot'
+  }
+  if (event.channel.toLowerCase() === 'hub' &&
+      event.kind !== 'ReturnedHome' &&
+      event.kind !== 'KnockedOutReturn' &&
+      event.kind !== 'RaidWorldClosed' &&
+      event.kind !== 'ShieldLost' &&
+      event.kind !== 'WeaponLost' &&
+      event.kind !== 'StashOverflow') {
+    return 'hub'
+  }
+  return 'raids'
 }
 
-export function newestJournalEntries<T extends { channel: string; kind: string }>(
+export function matchesJournalFilter(event: JournalFilterEvent, filter: string): boolean {
+  if (isJournalDetails(event)) return false
+  if (filter === 'all') return true
+  return journalFilterBucket(event) === filter
+}
+
+export function newestJournalEntries<T extends JournalFilterEvent>(
   entries: readonly T[], filter: string,
 ): T[] {
   return entries.filter(event => matchesJournalFilter(event, filter)).reverse()

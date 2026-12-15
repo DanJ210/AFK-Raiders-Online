@@ -1683,7 +1683,14 @@ public sealed class RaidCoordinator
                             shieldWearCenti,
                             shieldLost),
                         projection.MyHealth,
-                        projection.MyMaxHealth
+                        projection.MyMaxHealth,
+                        ThreadSummary: projection.ThreadSummary is null
+                            ? null
+                            : projection.ThreadSummary with
+                            {
+                                LootCount = handler.LastExtractedLoot.Count,
+                                CurrentStage = "Knocked out"
+                            }
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -1778,7 +1785,14 @@ public sealed class RaidCoordinator
                             shieldWearCenti,
                             shieldLost),
                         TerminalCondition: projection.MyHealth,
-                        MaxCondition: projection.MyMaxHealth
+                        MaxCondition: projection.MyMaxHealth,
+                        ThreadSummary: projection.ThreadSummary is null
+                            ? null
+                            : projection.ThreadSummary with
+                            {
+                                LootCount = handler.LastExtractedLoot.Count,
+                                CurrentStage = "Extracted"
+                            }
                     );
 
                     var raidIdForCallback = world.Simulation.RaidId;
@@ -4579,7 +4593,13 @@ public sealed class RaidCoordinator
                 SharedRecipients: committed.SharedRecipients ??
                     (raidProjection?.RaidId == committed.RaidId
                         ? ProjectSharedRecipientsForEvent(committed.Event, raidProjection)
-                        : null)))
+                        : null),
+                FilterBucket: PlayerPresentation.DiaryFilterBucket(
+                    committed.Event.Kind,
+                    committed.Event.Channel,
+                    committed.RaidId,
+                    committed.Event.ThreadId),
+                CombatReceipt: committed.CombatReceipt))
             .Concat(handler.Events.Select(evt => new HandlerJournalEntryView(
                 evt.Sequence,
                 $"handler:{handler.PlayerId}:{evt.Sequence}",
@@ -4591,7 +4611,8 @@ public sealed class RaidCoordinator
                 EventPresentation: DiaryEventRouting.Presentation(
                     evt.Kind,
                     "Handler",
-                    1))))
+                    1),
+                FilterBucket: "handler")))
             .Concat(handler.HubActivityCommits.Select(commit => new HandlerJournalEntryView(
                 commit.Sequence,
                 commit.SourceEventId,
@@ -5199,12 +5220,28 @@ public sealed class RaidCoordinator
                     .ToArray(),
                 StringComparer.Ordinal);
         foreach (var evt in raidProj.Events)
-            handler.CommittedRaidEvents.TryAdd(
-                $"raid:{simulation.RaidId}:{evt.Sequence}",
-                new CommittedRaidEvent(
-                    simulation.RaidId,
-                    evt,
-                    ProjectSharedRecipientsForEvent(evt, raidProj)));
+        {
+            var source = $"raid:{simulation.RaidId}:{evt.Sequence}";
+            var combatReceipt = raidProj.CombatReceipt is not null &&
+                IsTerminalRobotCombatJournalEvent(evt)
+                    ? raidProj.CombatReceipt
+                    : null;
+            var committed = new CommittedRaidEvent(
+                simulation.RaidId,
+                evt,
+                ProjectSharedRecipientsForEvent(evt, raidProj),
+                combatReceipt);
+            if (!handler.CommittedRaidEvents.TryAdd(source, committed) &&
+                combatReceipt is not null &&
+                handler.CommittedRaidEvents.TryGetValue(source, out var existing) &&
+                existing.CombatReceipt is null)
+            {
+                handler.CommittedRaidEvents[source] = existing with
+                {
+                    CombatReceipt = combatReceipt
+                };
+            }
+        }
         var pacing = handler.DiaryPacing;
         if (pacingEnabled && pacing is not null)
         {
@@ -5328,7 +5365,10 @@ public sealed class RaidCoordinator
                 eventPresentation: DiaryEventRouting.Presentation(
                     evt.Kind,
                     evt.Channel,
-                    evt.ParticipantIds.Count)
+                    evt.ParticipantIds.Count),
+                combatReceipt: handler.CommittedRaidEvents
+                    .GetValueOrDefault(sourceId)
+                    ?.CombatReceipt
             );
         }
 
@@ -5353,6 +5393,9 @@ public sealed class RaidCoordinator
                 narrativeSource: "PacedReuse");
         }
     }
+
+    private static bool IsTerminalRobotCombatJournalEvent(RaidEventView evt) =>
+        evt.Kind is "RobotDefeated" or "RobotEscaped";
 
     private static IReadOnlyList<SharedRecipientView>? ProjectSharedRecipientsForEvent(
         RaidEventView evt,
@@ -5407,7 +5450,8 @@ public sealed class RaidCoordinator
         EventPresentationView? eventPresentation = null,
         string? correlationId = null,
         string? actionType = null,
-        string? receiptOutcome = null)
+        string? receiptOutcome = null,
+        CombatReceiptView? combatReceipt = null)
     {
         if (kind == "RaidAdmission" &&
             pacingEnabled &&
@@ -5486,7 +5530,13 @@ public sealed class RaidCoordinator
                 kind == "QuietCap" ? 0 : 1),
             CorrelationId: correlationId,
             ActionType: actionType,
-            ReceiptOutcome: receiptOutcome
+            ReceiptOutcome: receiptOutcome,
+            FilterBucket: PlayerPresentation.DiaryFilterBucket(
+                kind,
+                channel,
+                raidId,
+                threadId),
+            CombatReceipt: combatReceipt
         )
         {
             OwnerAllocations = ownerAllocations
@@ -6169,7 +6219,8 @@ public sealed class RaidCoordinator
     internal sealed record CommittedRaidEvent(
         string RaidId,
         RaidEventView Event,
-        IReadOnlyList<SharedRecipientView>? SharedRecipients = null);
+        IReadOnlyList<SharedRecipientView>? SharedRecipients = null,
+        CombatReceiptView? CombatReceipt = null);
 
     private sealed class TraderCycleStock(TraderStockSnapshot snapshot) : ITransactionalAggregate
     {
@@ -6775,7 +6826,8 @@ public sealed record ReturnSummaryView(
     ItemView? PocketSalvagedItem = null,
     RaidResultView? RaidResult = null,
     int? TerminalCondition = null,
-    int? MaxCondition = null
+    int? MaxCondition = null,
+    RaidThreadSummaryView? ThreadSummary = null
 );
 
 public sealed record HandlerJournalEntryView(
@@ -6818,7 +6870,11 @@ public sealed record HandlerJournalEntryView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? ActionType = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? ReceiptOutcome = null
+    string? ReceiptOutcome = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? FilterBucket = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    CombatReceiptView? CombatReceipt = null
 )
 {
     internal IReadOnlyList<OwnedJournalAllocation>? OwnerAllocations { get; init; }

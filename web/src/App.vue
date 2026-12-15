@@ -30,11 +30,13 @@ import { type MobileTabId, useMobileTabs } from './mobileTabs'
 import type {
   ActionAvailabilityView,
   ActionReceipt,
+  CombatReceiptView,
   DeadlineStageView,
   DiaryDisplayView,
   LoadoutView,
   NowView,
   RaidResultView,
+  RaidThreadSummaryView,
 } from './ux3'
 import { projectAroundMe, projectCondition, projectPresence } from './ux3'
 
@@ -121,6 +123,8 @@ type HandlerJournalEntryView = {
   correlationId?: string | null
   actionType?: string | null
   receiptOutcome?: string | null
+  filterBucket?: string | null
+  combatReceipt?: CombatReceiptView | null
 }
 type Projection = {
   raidId: string; revision: number; rulesVersion: string; serverTime: string; status: string
@@ -155,6 +159,8 @@ type Projection = {
   events?: { sequence: number; at: string; kind: string; text: string }[]
   currentThread: ActivityThreadView | null
   recentThreads: ActivityThreadView[]
+  combatReceipt?: CombatReceiptView | null
+  threadSummary?: RaidThreadSummaryView | null
 }
 type HandlerAccess = { slot: string; playerId: string; sessionKey: string }
 type HandlerProjection = {
@@ -1579,6 +1585,8 @@ onBeforeUnmount(() => {
           :at-home="handlerProjection?.isHome ?? true"
           :nearby="nearbyRaiders"
           :around="aroundMe"
+          :raid-summary="handlerProjection?.raid?.threadSummary ?? null"
+          :last-return-summary="handlerProjection?.lastReturnSummary ?? null"
         />
       </MobileTabPanel>
       <MobileTabPanel tab="gear" :active-tab="activeTab">
