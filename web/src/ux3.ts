@@ -144,6 +144,7 @@ export type CombatReceiptView = {
 export type RaidThreadSummaryView = {
   zonesVisited: string[]
   fights: number
+  runIns: number
   lootCount: number
   currentStage: string
 }

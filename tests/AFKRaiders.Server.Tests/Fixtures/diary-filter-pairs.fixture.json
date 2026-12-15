@@ -1,0 +1,500 @@
+[
+  {
+    "kind": "ActivityInterrupted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "AreaActivityCompleted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "AreaActivityStarted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "AreaDiary",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Arrived",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ConditionImpact",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ConsumableUsed",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "CrossedPaths",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "DeadlineExpired",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "DeadlineStage",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Departure",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Deployment",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Downed",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "DutyAdmission",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "EncounterResolved",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "loot"
+  },
+  {
+    "kind": "Extracted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ExtractionDecision",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ExtractionJoined",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ExtractionStarted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ExtractionVehicleArrived",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "FoundWeapon",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "loot"
+  },
+  {
+    "kind": "HandlerAction",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "HazardWarning",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "HiddenPocketEmpty",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "HiddenPocketSalvaged",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ItemAllocated",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "loot"
+  },
+  {
+    "kind": "ItemAllocated",
+    "channel": "Diary",
+    "threadId": "robot:service-depot",
+    "bucket": "loot"
+  },
+  {
+    "kind": "KnockedOut",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "OpportunityExhausted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "PackingCompleted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "PackingStarted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "PersonalityChanged",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "RecoveryCompleted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "RecoveryStarted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Resilience",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "RobotCombatStarted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "RobotDefeatCargoResolved",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "RobotDefeated",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "RobotEscaped",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "RobotParticipantJoined",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "RobotRound",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "fights"
+  },
+  {
+    "kind": "Search",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "SearchCompleted",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "loot"
+  },
+  {
+    "kind": "SharedExtractionCalled",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ShieldAbsorbed",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "Travel",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "UnmitigatedDamage",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "WorldCondition",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "DutyEnabled",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "DutyPaused",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "FoundWeapon",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "loot"
+  },
+  {
+    "kind": "HandlerReadyUp",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "HandlerSupportAction",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "HiddenPocketDesignated",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "HubActivity",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "HubActivityInterrupted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "HubReady",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "HubVisitStarted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "ItemAppraisal",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "handler"
+  },
+  {
+    "kind": "KnockedOutReturn",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "PreparationPurchaseSubstitute",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationPurchaseUnavailable",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationReady",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationRecover",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationRepair",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationRest",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationSale",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationShieldPurchase",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationShieldRepair",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationShieldUnaffordable",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationSuppliesStaged",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationSupplyPurchase",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationVisitRecoveredAsIs",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationWeaponEquipped",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationWeaponFallback",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "PreparationWeaponPurchase",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "RaidAdmission",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "RaidWorldClosed",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ReturnedHome",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "ShieldLost",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "StashOverflow",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
+    "kind": "WeaponLiquidated",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "WeaponLost",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "raids"
+  }
+]

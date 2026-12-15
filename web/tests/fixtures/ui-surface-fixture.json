@@ -219,6 +219,7 @@
         "threadSummary": {
           "zonesVisited": ["Entry Tunnel", "Market", "Service Depot", "Extraction Platform"],
           "fights": 1,
+          "runIns": 0,
           "lootCount": 3,
           "currentStage": "Extracted"
         },
@@ -820,6 +821,7 @@
         "threadSummary": {
           "zonesVisited": ["Entry Tunnel", "Market", "Service Depot"],
           "fights": 1,
+          "runIns": 1,
           "lootCount": 2,
           "currentStage": "Search"
         }
@@ -854,6 +856,7 @@
         "threadSummary": {
           "zonesVisited": ["Entry Tunnel", "Market", "Salvage Yard", "Extraction Platform"],
           "fights": 1,
+          "runIns": 1,
           "lootCount": 1,
           "currentStage": "Extracted"
         },

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using AFKRaiders.Server.Domain;
 
 namespace AFKRaiders.Server.Tests;
@@ -274,6 +275,84 @@ public sealed class RaidSimulationTests
             Assert.Equal(receipt.ResolvedAt.AddSeconds(8), player.ActivityEndsAt);
             Assert.Equal("Salvage Yard", player.Location);
         });
+    }
+
+    [Fact]
+    public void SummarySeparatesSalvageContestFromRobotFightCounts()
+    {
+        var simulation = Create(0);
+        while (simulation.Project("one", Start).Encounters.Count == 0)
+            simulation.Advance(simulation.NextActivityAt!.Value);
+
+        var contestOnly = simulation.Project("one", Start);
+        Assert.Equal("Contest", Assert.Single(contestOnly.Encounters).Resolution);
+        Assert.Null(contestOnly.RobotEncounter);
+        var contestSummary = Assert.IsType<RaidThreadSummaryView>(
+            contestOnly.ThreadSummary);
+        Assert.Equal(0, contestSummary.Fights);
+        Assert.Equal(1, contestSummary.RunIns);
+
+        while (simulation.Project("one", Start).RobotEncounter is null)
+            simulation.Advance(simulation.NextActivityAt!.Value);
+
+        var oneFightAndContest = simulation.Project("one", Start);
+        var summary = Assert.IsType<RaidThreadSummaryView>(
+            oneFightAndContest.ThreadSummary);
+        Assert.NotNull(oneFightAndContest.RobotEncounter);
+        Assert.Single(oneFightAndContest.Encounters);
+        Assert.Equal(1, summary.Fights);
+        Assert.Equal(1, summary.RunIns);
+    }
+
+    [Fact]
+    public void CombatReceiptKeepsFightEndValuesAfterLaterStateChanges()
+    {
+        RaidSimulation? simulation = null;
+        CombatReceiptView? terminalReceipt = null;
+        for (var seed = 0; seed < 512 && simulation is null; seed++)
+        {
+            var candidate = Create(seed);
+            while (candidate.Project("one", Start).RobotEncounter is null &&
+                candidate.NextActivityAt is not null)
+            {
+                candidate.Advance(candidate.NextActivityAt.Value);
+            }
+
+            var encounter = candidate.Project("one", Start).RobotEncounter;
+            if (encounter?.ParticipantIds.Count != 2)
+                continue;
+            simulation = candidate;
+            terminalReceipt = candidate.Project("one", Start).CombatReceipt;
+        }
+
+        Assert.NotNull(simulation);
+        Assert.NotNull(terminalReceipt);
+        var terminalState = simulation.Project("one", Start);
+        Assert.Equal(terminalState.MyHealth, terminalReceipt.ConditionEnd);
+        Assert.Equal(terminalState.MyShieldCharge, terminalReceipt.ShieldEnd);
+
+        var checkpoint = JsonNode.Parse(simulation.CaptureDurableState())!
+            .AsObject();
+        var ownerState = checkpoint["Raiders"]!.AsArray()
+            .Single(raider => raider!["PlayerId"]!.GetValue<string>() == "one")!
+            .AsObject();
+        ownerState["Health"] = terminalState.MyHealth < terminalState.MyMaxHealth
+            ? terminalState.MyHealth + 1
+            : terminalState.MyHealth - 1;
+        ownerState["ShieldCharge"] =
+            terminalState.MyShieldCharge < terminalState.MyShieldMaxCharge
+                ? terminalState.MyShieldCharge + 1
+                : terminalState.MyShieldCharge - 1;
+        simulation.RestoreDurableState(checkpoint.ToJsonString());
+
+        var laterState = simulation.Project("one", Start);
+        Assert.NotEqual(
+            (terminalState.MyHealth, terminalState.MyShieldCharge),
+            (laterState.MyHealth, laterState.MyShieldCharge));
+        var laterReceipt = Assert.IsType<CombatReceiptView>(
+            simulation.Project("one", Start).CombatReceipt);
+        Assert.Equal(terminalReceipt.ConditionEnd, laterReceipt.ConditionEnd);
+        Assert.Equal(terminalReceipt.ShieldEnd, laterReceipt.ShieldEnd);
     }
 
     [Fact]

@@ -1151,6 +1151,7 @@ test('Raider tab summarizes the current raid and the last raid at Home', async (
   await expect(current).toContainText('This raid so far')
   await expect(current).toContainText('Entry Tunnel')
   await expect(current).toContainText('Fights: 1')
+  await expect(current).toContainText('Run-ins with other Raiders: 1')
   await expect(current).toContainText('Loot: 2')
   await expect(current).toContainText('Current stage: Search')
   await current.screenshot({
@@ -1163,6 +1164,7 @@ test('Raider tab summarizes the current raid and the last raid at Home', async (
   const last = page.locator('[data-ui-surface="raider-last-raid"]')
   await expect(last).toContainText('Last raid')
   await expect(last).toContainText('Extraction Platform')
+  await expect(last).not.toContainText('Run-ins with other Raiders')
   await expect(last).toContainText('Outcome: Extracted')
   await last.screenshot({
     path: path.join(uiFix5ScreenshotDirectory, `last-raid-summary-${width}.png`),

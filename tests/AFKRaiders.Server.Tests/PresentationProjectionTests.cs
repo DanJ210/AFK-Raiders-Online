@@ -628,7 +628,8 @@ public sealed class PresentationProjectionTests
         var threadSummary = Assert.IsType<RaidThreadSummaryView>(
             summary.ThreadSummary);
         Assert.Contains("Entry Tunnel", threadSummary.ZonesVisited);
-        Assert.True(threadSummary.Fights >= 1);
+        Assert.Equal(1, threadSummary.Fights);
+        Assert.InRange(threadSummary.RunIns, 0, 1);
         Assert.Equal(
             summary.SecuredLootCount,
             threadSummary.LootCount);
@@ -738,6 +739,62 @@ public sealed class PresentationProjectionTests
     }
 
     [Fact]
+    public void ExportedClientFallbackPairsMatchEveryServerEmissionBucket()
+    {
+        var fixturePath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Fixtures",
+            "diary-filter-pairs.fixture.json");
+        var pairs = JsonSerializer.Deserialize<DiaryFilterPair[]>(
+            File.ReadAllText(fixturePath),
+            new JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            });
+        Assert.NotNull(pairs);
+
+        var emittedPairs = DiaryEventRouting.RaidKinds
+            .Select(kind => (Kind: kind, Channel: "Diary", ThreadId: (string?)null))
+            .Concat(DiaryEventRouting.HubKinds.Select(
+                kind => (Kind: kind, Channel: "Hub", ThreadId: (string?)null)))
+            .Append((Kind: "ItemAllocated", Channel: "Diary",
+                ThreadId: (string?)"robot:service-depot"))
+            .Distinct()
+            .OrderBy(pair => pair.Channel, StringComparer.Ordinal)
+            .ThenBy(pair => pair.Kind, StringComparer.Ordinal)
+            .ThenBy(pair => pair.ThreadId, StringComparer.Ordinal)
+            .ToArray();
+        Assert.Equal(
+            emittedPairs.Select(pair => (
+                pair.Kind,
+                pair.Channel,
+                pair.ThreadId)),
+            pairs
+                .OrderBy(pair => pair.Channel, StringComparer.Ordinal)
+                .ThenBy(pair => pair.Kind, StringComparer.Ordinal)
+                .ThenBy(pair => pair.ThreadId, StringComparer.Ordinal)
+                .Select(pair => (
+                    pair.Kind,
+                    pair.Channel,
+                    pair.ThreadId)));
+
+        foreach (var pair in pairs)
+        {
+            var raidId = pair.Channel.Equals(
+                "Hub", StringComparison.Ordinal)
+                ? null
+                : "raid";
+            Assert.Equal(
+                pair.Bucket,
+                PlayerPresentation.DiaryFilterBucket(
+                    pair.Kind,
+                    pair.Channel,
+                    raidId,
+                    pair.ThreadId));
+        }
+    }
+
+    [Fact]
     public void UiFix5PresentationReceiptsRoundTripWithoutTheJournalSchemaVersion()
     {
         var receipt = new CombatReceiptView(
@@ -768,6 +825,7 @@ public sealed class PresentationProjectionTests
             PrivateEventJournalPayload.Serialize(entry));
         var summary = new RaidThreadSummaryView(
             ["Entry Tunnel", "Market", "Service Depot"],
+            1,
             1,
             2,
             "Extraction");
@@ -953,4 +1011,10 @@ public sealed class PresentationProjectionTests
         public DateTimeOffset Now { get; set; } = Start;
         public override DateTimeOffset GetUtcNow() => Now;
     }
+
+    private sealed record DiaryFilterPair(
+        string Kind,
+        string Channel,
+        string? ThreadId,
+        string Bucket);
 }

@@ -59,6 +59,7 @@ public sealed record CombatReceiptView(
 public sealed record RaidThreadSummaryView(
     IReadOnlyList<string> ZonesVisited,
     int Fights,
+    int RunIns,
     int LootCount,
     string CurrentStage);
 
@@ -158,12 +159,13 @@ internal static class PlayerPresentation
         kind is "HandlerAction" or "HandlerSupportAction" or "HandlerReadyUp" or
             "DutyEnabled" or "DutyPaused" or "HiddenPocketDesignated" or "ItemAppraisal"
             ? "handler"
-            : threadId?.StartsWith("robot:", StringComparison.Ordinal) == true ||
-              kind.StartsWith("Robot", StringComparison.Ordinal) ||
-              kind is "CrossedPaths" or "EncounterResolved"
-                ? "fights"
-                : kind is "ItemAllocated" or "FoundWeapon" or "SearchCompleted"
-                    ? "loot"
+            : kind is "ItemAllocated" or "FoundWeapon" or "SearchCompleted" or
+              "EncounterResolved"
+                ? "loot"
+                : threadId?.StartsWith("robot:", StringComparison.Ordinal) == true ||
+                  kind.StartsWith("Robot", StringComparison.Ordinal) ||
+                  kind == "CrossedPaths"
+                    ? "fights"
                     : kind is "ReturnedHome" or "KnockedOutReturn" or
                         "RaidWorldClosed" or "RaidAdmission" or "DutyAdmission" or
                         "Deployment" or "Departure" or "Travel" or "Arrived" or

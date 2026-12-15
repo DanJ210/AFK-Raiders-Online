@@ -6,16 +6,18 @@ Last updated: 2026-12-14
 
 ### UI-FIX-5 - Diary filters, fight receipts and thread summary (2026-12-14)
 
-- **Status:** **Implemented and verified locally** on branch `ui-fix-5`;
-  stopped uncommitted for designer review.
+- **Status:** **Post-review corrections implemented and verified** on branch
+  `ui-fix-5`; PR #44 is updated and stopped for final designer review.
 - **Authority:** the approved 2026-12-14 implementation request restoring
   UI-AUDIT-1 L-1, L-10 and L-11, with the planner rulings for exclusive
   filters, device persistence, cumulative qualitative shared contribution,
   committed presentation-only receipts and historical receipt expiry copy.
 - **Bounded scope:** Diary chips; committed inline robot-fight receipts;
-  current/last raid thread summaries; B-1 receipt/settlement layout regression;
-  manifest, fixtures, screenshots and `UI-FIX-5-report.md`. No gameplay,
-  scheduler, pacing, balance, narration or rules change.
+  current/last raid thread summaries; post-review corrections to robot-only
+  fight counts, Salvage Yard run-ins, diary bucket parity and receipt terminal
+  values; B-1 receipt/settlement layout regression; manifest, fixtures,
+  screenshots and `UI-FIX-5-report.md`. No gameplay, scheduler, pacing, balance,
+  narration or rules change.
 - **Prerequisites:** the clean `ui-fix-5` branch starts from the
   `g6-determinism` merge commit. The unrelated worktree is not modified.
   Receipt and summary data are stored in existing JSON payload/checkpoint
@@ -24,22 +26,28 @@ Last updated: 2026-12-14
   `desperanza-bal-4-arm3-econ3b-v1`, S6-1 parity hash
   `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
   all narration fingerprints, authoritative outcomes and pacing.
-- **Unresolved decisions:** none after designer review. Receipts and summaries
-  are owner-safe server projections only; shared contribution is qualitative
-  and cumulative; unavailable historical receipts are not reconstructed.
+- **Unresolved decisions:** none after the amended designer review. Fights mean
+  committed robot-combat participation only; Salvage Yard resolutions are loot,
+  with multi-participant contests/cooperations summarized separately. Receipts
+  and summaries are owner-safe server projections only; shared contribution is
+  qualitative and cumulative; unavailable historical receipts are not
+  reconstructed.
 - **Stop conditions:** any required SQL migration; event/RNG/outcome/scheduler
   input; pacing or narration-text change; parity/fingerprint drift; third-party
   private values, IDs, odds or factors; or loss of the prior dirty worktree.
-- **Verification (2026-12-14):** full server suite **872/872**; all web
-  units **106 passed, 9 expected skips**; Playwright guard **26/26** at 390 and
-  1280; production build passed. All five narration compatibility fingerprints
-  are unchanged. `node tools\copilot\verify-change-set.mjs` passed the Full
-  server tier, UI guard, build and exact S6-1 parity hash
+- **Verification (2026-12-14 post-review refresh):** full server suite
+  **875/875**; all web units **107 passed, 9 expected skips**; Playwright guard
+  **26/26** at 390 and 1280; focused summary captures **2/2**; production build
+  passed. All five narration compatibility fingerprints are unchanged.
+  `node tools\copilot\verify-change-set.mjs` passed the Full server tier, UI
+  guard, build and exact S6-1 parity hash
   `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
   Existing JSON payload/checkpoint shapes round-trip the receipt/summary; no
-  SQL schema or migration changed. See [UI-FIX-5-report.md](UI-FIX-5-report.md).
-- **Next action:** designer review of the verified branch; no commit, push,
-  PR, deploy, migration or restart is authorized.
+  SQL schema or migration changed. Exact `0/1` and `1/1` fight/run-in tests and
+  the shared client/server bucket fixture pass. See
+  [UI-FIX-5-report.md](UI-FIX-5-report.md).
+- **Next action:** final designer review of PR #44; no merge, deploy, migration
+  or restart is authorized.
 
 ### G6-DETERMINISM - Reproducible recurring cohort totals (2026-12-14)
 

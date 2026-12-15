@@ -47,7 +47,7 @@ test('diary badges coexist with exclusive raid filter buckets', () => {
     [{ channel: 'Diary', kind: 'AreaActivityStarted' }, ['Diary'], 'raids'],
     [{ channel: 'Hub', kind: 'ReturnedHome' }, ['Diary', 'Hub'], 'raids'],
     [{ channel: 'Diary', kind: 'CrossedPaths' }, ['Diary', 'Encounter'], 'fights'],
-    [{ channel: 'Diary', kind: 'EncounterResolved' }, ['Diary', 'Encounter'], 'fights'],
+    [{ channel: 'Diary', kind: 'EncounterResolved' }, ['Diary', 'Encounter'], 'loot'],
     [{ channel: 'Diary', kind: 'RobotRound' }, ['Diary', 'Encounter', 'Combat'], 'fights'],
     [{ channel: 'Combat', kind: 'Damage' }, ['Diary', 'Combat', 'Encounter'], 'raids'],
     [{ channel: 'Support', kind: 'HandlerSupportAction' }, ['Diary', 'Support'], 'handler'],
@@ -85,6 +85,30 @@ test('every known and future journal kind maps to exactly one exclusive bucket',
     journalFilterBucket({ channel: 'Diary', kind: 'Unknown', filterBucket: 'loot' }),
     'loot',
   )
+  assert.equal(
+    journalFilterBucket({
+      channel: 'Diary',
+      kind: 'ItemAllocated',
+      threadId: 'robot:service-depot',
+    }),
+    'loot',
+  )
+})
+
+test('legacy client fallback matches every exported server journal bucket', () => {
+  const fixturePath = new URL(
+    '../../tests/AFKRaiders.Server.Tests/Fixtures/diary-filter-pairs.fixture.json',
+    import.meta.url,
+  )
+  const pairs = JSON.parse(readFileSync(fixturePath, 'utf8'))
+
+  for (const pair of pairs) {
+    assert.equal(
+      journalFilterBucket(pair),
+      pair.bucket,
+      `${pair.channel}/${pair.kind}/${pair.threadId ?? ''} must match the server bucket`,
+    )
+  }
 })
 
 test('enrichment replaces an existing source without duplicate entries or losing older raids', () => {

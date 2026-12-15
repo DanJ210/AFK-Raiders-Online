@@ -860,9 +860,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
             robot.MaxHealth,
             robot.Health,
             ownerDamage.ConditionStart.Value,
-            owner.Health,
+            ownerDamage.ConditionEnd ?? owner.Health,
             ownerDamage.ShieldStart.Value,
-            owner.ShieldCharge,
+            ownerDamage.ShieldEnd ?? owner.ShieldCharge,
             robotEncounter.Resolution,
             loot,
             otherParticipants);
@@ -882,10 +882,14 @@ public sealed class RaidSimulation : ITransactionalAggregate
             .Prepend("Entry Tunnel")
             .Distinct(StringComparer.Ordinal)
             .ToArray();
-        var fights = (robot.ParticipantIds.Contains(owner.PlayerId) ||
-                      robot.DamageByPlayer.ContainsKey(owner.PlayerId) ? 1 : 0) +
-            encounters.Count(encounter => encounter.ParticipantIds.Count > 1 &&
-                encounter.ParticipantIds.Contains(owner.PlayerId));
+        var fights = robot.ParticipantIds.Contains(owner.PlayerId) ||
+                     robot.DamageByPlayer.ContainsKey(owner.PlayerId)
+            ? 1
+            : 0;
+        var runIns = encounters.Count(encounter =>
+            encounter.ParticipantIds.Count > 1 &&
+            encounter.ParticipantIds.Contains(owner.PlayerId) &&
+            encounter.Resolution is "Contest" or "Cooperation");
         var lootCount = ownerEvents
             .Where(evt => evt.Kind == "ItemAllocated" &&
                 !string.IsNullOrWhiteSpace(evt.ItemInstanceId))
@@ -895,6 +899,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         return new RaidThreadSummaryView(
             zones,
             fights,
+            runIns,
             lootCount,
             PlayerPresentation.RaidPhase(player, currentThread));
     }
@@ -1180,6 +1185,12 @@ public sealed class RaidSimulation : ITransactionalAggregate
             CompleteThread(participant, $"robot:{robot.Id}", $"{robot.Name} {resolution}.");
         }
         var historicalParticipants = OrderedRaiders().Where(r => robot.DamageByPlayer.ContainsKey(r.PlayerId)).ToArray();
+        foreach (var participant in historicalParticipants)
+        {
+            var totals = robot.DamageByPlayer[participant.PlayerId];
+            totals.ConditionEnd = participant.Health;
+            totals.ShieldEnd = participant.ShieldCharge;
+        }
         var participantIds = historicalParticipants.Select(r => r.PlayerId).ToArray();
         var damage = historicalParticipants.Select(participant =>
         {
@@ -2397,6 +2408,8 @@ public sealed class RaidSimulation : ITransactionalAggregate
         public int? ShieldStart { get; } = shieldStart;
         public int Dealt { get; set; }
         public int Taken { get; set; }
+        public int? ConditionEnd { get; set; }
+        public int? ShieldEnd { get; set; }
     }
 
     internal sealed class FieldSupplyItem(
@@ -2576,7 +2589,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
                     entry.Value.Dealt,
                     entry.Value.Taken,
                     entry.Value.ConditionStart,
-                    entry.Value.ShieldStart),
+                    entry.Value.ShieldStart,
+                    entry.Value.ConditionEnd,
+                    entry.Value.ShieldEnd),
                 StringComparer.Ordinal),
             robot.AttackCatalogVersion,
             robot.AttackProfile.ToArray(),
@@ -2647,7 +2662,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
                         damage.Value.ShieldStart)
                     {
                         Dealt = damage.Value.Dealt,
-                        Taken = damage.Value.Taken
+                        Taken = damage.Value.Taken,
+                        ConditionEnd = damage.Value.ConditionEnd,
+                        ShieldEnd = damage.Value.ShieldEnd
                     });
             }
         }
@@ -2658,7 +2675,9 @@ public sealed class RaidSimulation : ITransactionalAggregate
         int Dealt,
         int Taken,
         int? ConditionStart = null,
-        int? ShieldStart = null);
+        int? ShieldStart = null,
+        int? ConditionEnd = null,
+        int? ShieldEnd = null);
 
     private sealed record SharedExtractionSnapshot(
         string CalledBy,

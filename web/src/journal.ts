@@ -81,16 +81,16 @@ export function journalFilterBucket(event: JournalFilterEvent): Exclude<DiaryFil
       event.kind === 'ItemAppraisal') {
     return 'handler'
   }
-  if (event.threadId?.startsWith('robot:') ||
-      event.kind.startsWith('Robot') ||
-      event.kind === 'CrossedPaths' ||
-      event.kind === 'EncounterResolved') {
-    return 'fights'
-  }
   if (event.kind === 'ItemAllocated' ||
       event.kind === 'FoundWeapon' ||
-      event.kind === 'SearchCompleted') {
+      event.kind === 'SearchCompleted' ||
+      event.kind === 'EncounterResolved') {
     return 'loot'
+  }
+  if (event.threadId?.startsWith('robot:') ||
+      event.kind.startsWith('Robot') ||
+      event.kind === 'CrossedPaths') {
+    return 'fights'
   }
   if (event.channel.toLowerCase() === 'hub' &&
       event.kind !== 'RaidAdmission' &&

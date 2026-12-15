@@ -2,9 +2,9 @@
 
 ## Status
 
-Implementation is verified on `ui-fix-5` and stopped for designer review.
-Full validation evidence is recorded below. No SQL migration, deployment,
-commit, push or service restart was performed.
+Implementation and the post-review corrections are verified on `ui-fix-5`.
+Final validation evidence is recorded below. No SQL migration, deployment,
+merge or service restart was performed.
 
 ## Authority and frozen scope
 
@@ -27,8 +27,8 @@ The server classifies every journal entry into exactly one bucket:
 | Bucket | Committed kinds |
 |---|---|
 | Raids | admission, deployment, travel, deadline, extraction and settlement |
-| Fights | robot combat plus shared non-PvP encounters |
-| Loot | search finds and item allocation |
+| Fights | robot combat and committed crossed-path beats |
+| Loot | search results, Salvage Yard encounter resolutions and item allocation |
 | Hub | Home and Hub life |
 | Handler | Handler actions and results |
 
@@ -37,6 +37,16 @@ unknown kind resolves to Raids in a raid and Hub at Home. Filtering only
 removes rendered rows; it does not reorder or mutate journal storage, paging,
 unread behavior or pacing. The selected bucket is stored in
 `localStorage` under `afk-raiders:diary-filter:v1`.
+
+After review, explicit loot kinds take precedence over a robot thread ID, so
+robot-cargo allocation rows remain in Loot. Salvage Yard `SoloSearch`,
+`Contest` and `Cooperation` resolutions are emitted as `EncounterResolved`
+and classify as Loot on both server and client. Historical `RaidAdmission`
+payloads without a retained bucket also use Raids in the client fallback.
+
+The server-exported pair fixture records every real raid/Hub routing pair plus
+the robot-cargo thread case. Server and client tests assert the fallback
+against that same table, so a new or changed mapping cannot silently diverge.
 
 ## Committed receipt contract
 
@@ -49,6 +59,11 @@ stored on the private journal entry. It contains:
 - other participants by callsign;
 - cumulative qualitative participation;
 - outcome and dropped-loot summary.
+
+Condition and shield end values are captured and durably stored when the robot
+encounter commits. Later packing, healing, hazards or checkpoint restoration
+cannot overwrite the receipt with post-fight state. Older checkpoints without
+the terminal fields retain the legacy projection fallback.
 
 Shared contributions are computed server-side as one of:
 
@@ -76,9 +91,15 @@ required.
 state:
 
 - distinct zones visited;
-- completed/current eligible fights;
+- completed/current committed robot-combat participation;
+- multi-participant Salvage Yard contests and cooperations as run-ins;
 - committed allocated loot count;
 - current player-safe phase.
+
+The UI labels robot combat as `Fights`. `Run-ins with other Raiders: N` is a
+separate line and is omitted when `N` is zero. Salvage contests and
+cooperations therefore never inflate the fight count; `SoloSearch` increments
+neither count.
 
 At settlement, the summary is copied to `ReturnSummaryView` as historical
 state with the committed outcome and secured count. The Raider tab therefore
@@ -98,7 +119,8 @@ F5-06 for:
 
 - all six filter controls;
 - solo and shared receipt toggles;
-- current and historical raid summaries;
+- current and historical raid summaries, including conditional Raider
+  run-ins;
 - nested Diary settlement layout.
 
 Generated captures are in [screenshots/ui-fix-5](screenshots/ui-fix-5):
@@ -108,18 +130,28 @@ Generated captures are in [screenshots/ui-fix-5](screenshots/ui-fix-5):
 - `This raid so far` at 390 and 1280;
 - `Last raid` at 390 and 1280.
 
+The existing F5-04/F5-05 summary surfaces cover the added run-in line, so the
+manifest remains version 5 with 92 entries. The current-raid captures were
+regenerated at both widths; the historical no-run-in capture remains unchanged.
+
 ## Verification
 
 Verification evidence:
 
-- all web units: **106 passed, 9 expected skips**;
-- focused receipt/projection and JSON round-trip tests: passed;
-- full server suite: **872/872 passed**;
+- post-review focused server tests: **21/21 passed**, including exact `0/1`
+  and `1/1` fight/run-in cases, terminal receipt durability and server fixture
+  validation;
+- client bucket unit tests: **23/23 passed**, including every server-exported
+  `(kind, channel)` pair;
+- all web units: **107 passed, 9 expected skips**;
+- focused summary Playwright guard: **2/2 passed** at 390 and 1280, with
+  regenerated captures;
+- full server suite: **875/875 passed**;
+- production web build: passed;
 - Playwright UI surface guard: 26/26 passed at 390 and 1280;
 - narration compatibility test: all five frozen hashes passed unchanged;
-- production web build: passed.
 
-`node tools\copilot\verify-change-set.mjs` passed the Full tier, UI guard,
+`node tools\copilot\verify-change-set.mjs` passed the final Full tier, UI guard,
 production build and exact S6-1 parity hash
 `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
 The changed diff passed whitespace checks.

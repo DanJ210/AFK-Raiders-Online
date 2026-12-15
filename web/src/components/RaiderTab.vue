@@ -23,12 +23,16 @@ defineProps<{
 }>()
 
 function summaryLines(summary: RaidThreadSummaryView, historical: boolean) {
-  return [
+  const lines = [
     `Zones visited: ${summary.zonesVisited.length ? summary.zonesVisited.join(' → ') : 'none recorded'}`,
     `Fights: ${summary.fights}`,
+  ]
+  if (summary.runIns > 0) lines.push(`Run-ins with other Raiders: ${summary.runIns}`)
+  lines.push(
     `Loot: ${summary.lootCount}`,
     `${historical ? 'Outcome' : 'Current stage'}: ${summary.currentStage}`,
-  ]
+  )
+  return lines
 }
 </script>
 
