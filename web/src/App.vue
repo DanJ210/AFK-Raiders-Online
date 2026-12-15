@@ -284,8 +284,13 @@ const documentVisible = ref(document.visibilityState === 'visible')
 const motionReady = ref(false)
 const motionSuspended = ref(true)
 const motionRevision = ref(0)
+const motionJournalEligible = ref(false)
+const motionReconciliationRequired = ref(false)
+const reducedMotionMedia = window.matchMedia('(prefers-reduced-motion: reduce)')
+const reducedMotion = ref(reducedMotionMedia.matches)
 const motionEnabled = computed(() =>
-  documentVisible.value && motionReady.value && !motionSuspended.value)
+  documentVisible.value && motionReady.value && !motionSuspended.value
+  && !reducedMotion.value)
 const knockoutMotionToken = ref(0)
 const knockoutMotionRaidId = ref<string | null>(null)
 const knockoutLostItems = ref<ItemView[]>([])
@@ -814,6 +819,9 @@ async function syncPrivateJournal(access: HandlerAccess) {
     || !accountId.value) return
   journalSyncInFlight = true
   journalSyncState.value = 'syncing'
+  const initialSync = journalCursor === null
+  let catchUpEncountered = false
+  if (initialSync) motionJournalEligible.value = false
   try {
     const consumerKey = `${accountId.value}:${access.sessionKey}`
     if (journalConsumerKey !== consumerKey) {
@@ -828,6 +836,9 @@ async function syncPrivateJournal(access: HandlerAccess) {
       const page = await request<PagedCommsResponse>(
         `/api/dev/handler/comms${query}`, access)
       if (page.snapshotReset) {
+        catchUpEncountered = true
+        motionSuspended.value = true
+        motionJournalEligible.value = false
         if (page.snapshot) acceptProjection(page.snapshot, access, false)
         journalEntries.value = mergeJournal(
           [],
@@ -836,6 +847,10 @@ async function syncPrivateJournal(access: HandlerAccess) {
         cursor = page.nextSequence
       } else {
         journalEntries.value = mergeJournal(journalEntries.value, page.entries)
+        motionJournalEligible.value = !initialSync
+          && cursor !== null
+          && motionEnabled.value
+          && page.entries.length > 0
         cursor = page.nextSequence
       }
       journalCursor = cursor
@@ -858,6 +873,13 @@ async function syncPrivateJournal(access: HandlerAccess) {
     }
   } finally {
     journalSyncInFlight = false
+    void nextTick(() => {
+      motionJournalEligible.value = false
+      if (catchUpEncountered) {
+        motionSuspended.value = false
+        motionReconciliationRequired.value = false
+      }
+    })
   }
 }
 
@@ -947,6 +969,9 @@ function acceptProjection(
   const shouldArmMotion = syncJournal
     && !!previousProjection
     && motionEnabled.value
+  if (!syncJournal) motionJournalEligible.value = false
+  else if (shouldArmMotion) motionJournalEligible.value = true
+  else motionJournalEligible.value = false
   now.value = Date.now()
   serverOffset = Date.parse(value.serverTime) - now.value
   handlerProjection.value = value
@@ -1103,6 +1128,8 @@ async function refreshProjection() {
   const access = session.value
   if (!access) return
   const requestEpoch = gameplayEpoch
+  const reconciliation = motionReconciliationRequired.value
+  if (reconciliation) motionSuspended.value = true
   if (!gameplayEnabled.value || sessionMetadataStale) {
     try {
       await refreshSession(access)
@@ -1114,7 +1141,13 @@ async function refreshProjection() {
   try {
     const value = await request<HandlerProjection>('/api/dev/handler', access)
     if (session.value?.sessionKey !== access.sessionKey || !gameplayEnabled.value) return
-    acceptProjection(value, access)
+    acceptProjection(value, access, !reconciliation)
+    if (reconciliation) {
+      void syncPrivateJournal(access)
+      await nextTick()
+      motionSuspended.value = false
+      motionReconciliationRequired.value = false
+    }
     if (value.raid && !value.isHome && liveRaidId !== value.raid.raidId) void connectLive()
     if (value.isHome || !value.raid) {
       await reconcilePollingTransport()
@@ -1185,7 +1218,11 @@ async function connectLive() {
     if (connection === live && session.value?.sessionKey === access.sessionKey) void refreshProjection()
   })
   live.onreconnecting(() => {
-    if (connection === live && session.value?.sessionKey === access.sessionKey) transport.value = 'Reconnecting - polling'
+    if (connection === live && session.value?.sessionKey === access.sessionKey) {
+      motionReconciliationRequired.value = true
+      motionSuspended.value = true
+      transport.value = 'Reconnecting - polling'
+    }
   })
   live.onreconnected(() => {
     if (connection === live && session.value?.sessionKey === access.sessionKey) {
@@ -1196,6 +1233,8 @@ async function connectLive() {
   })
   live.onclose(() => {
     if (session.value?.sessionKey === access.sessionKey && connection === live) {
+      motionReconciliationRequired.value = true
+      motionSuspended.value = true
       transport.value = 'Disconnected - polling'
       error.value = liveClosedMessage
       connection = null
@@ -1399,6 +1438,7 @@ async function restoreHandler() {
 }
 
 async function refreshAsReconciliation() {
+  motionReconciliationRequired.value = true
   motionSuspended.value = true
   now.value = Date.now()
   try {
@@ -1412,10 +1452,15 @@ async function refreshAsReconciliation() {
 function resumeView() {
   documentVisible.value = document.visibilityState === 'visible'
   if (!documentVisible.value) {
+    motionReconciliationRequired.value = true
     motionSuspended.value = true
     return
   }
   void refreshAsReconciliation()
+}
+
+function syncReducedMotion(event: MediaQueryListEvent) {
+  reducedMotion.value = event.matches
 }
 
 onMounted(async () => {
@@ -1425,6 +1470,7 @@ onMounted(async () => {
   }
   document.addEventListener('visibilitychange', resumeView)
   window.addEventListener('focus', resumeView)
+  reducedMotionMedia.addEventListener('change', syncReducedMotion)
   displayTimer = setInterval(() => { now.value = Date.now() }, 250)
   refreshTimer = setInterval(() => { void refreshProjection() }, 3000)
   try {
@@ -1447,6 +1493,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', resumeView)
   window.removeEventListener('focus', resumeView)
+  reducedMotionMedia.removeEventListener('change', syncReducedMotion)
   clearInterval(refreshTimer)
   clearInterval(displayTimer)
   clearSession()
@@ -1652,6 +1699,7 @@ onBeforeUnmount(() => {
           :latest-settlement="handlerProjection?.lastReturnSummary ?? null"
           :motion-revision="motionRevision"
           :motion-enabled="motionEnabled"
+          :motion-journal-eligible="motionJournalEligible"
           :knockout-motion-raid-id="knockoutMotionRaidId"
           @unread-change="commsUnread = $event"
           @retry="retryJournalSync"

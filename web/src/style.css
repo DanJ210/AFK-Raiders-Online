@@ -1296,7 +1296,10 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
 }
 .combat-receipt-motion { overflow: hidden; }
 .combat-receipt[open] .combat-receipt-motion {
-  animation: receipt-expand 320ms ease-out both;
+  max-height: none;
+}
+.combat-receipt[open] .combat-receipt-motion.is-receipt-expanded {
+  animation: receipt-expand 320ms ease-out;
 }
 .combat-receipt-attacks.is-attack-flash,
 .robot-attack-name.is-attack-flash { animation: attack-flash 300ms ease-out; }

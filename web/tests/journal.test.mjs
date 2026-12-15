@@ -165,6 +165,19 @@ test('private Details stay in technical diagnostics and cannot enter Diary or un
   assert.equal(matchesJournalFilter(detail, 'all'), false)
 })
 
+test('asynchronous diary catch-up carries explicit motion eligibility', () => {
+  const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
+  const comms = readFileSync(
+    new URL('../src/components/HandlerCommsPanel.vue', import.meta.url),
+    'utf8',
+  )
+  assert.match(app, /motionJournalEligible/)
+  assert.match(app, /page\.snapshotReset/)
+  assert.match(app, /motionReconciliationRequired/)
+  assert.match(comms, /motionJournalEligible: boolean/)
+  assert.match(comms, /props\.motionJournalEligible/)
+})
+
 test('the unified diary tracks scroll position and unread jumps from the newest-first top edge', () => {
   const app = readFileSync(new URL('../src/App.vue', import.meta.url), 'utf8')
   const component = readFileSync(

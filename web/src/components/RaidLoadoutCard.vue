@@ -54,6 +54,10 @@ const lowWeaponCondition = computed(() => props.loadout.weaponConditionPermille 
 
 function toggleCollapsed() {
   collapsed.value = !collapsed.value
+  shieldHitCue.value = 0
+  weaponWearCue.value = 0
+  deltas.value = []
+  if (clearDelta) clearTimeout(clearDelta)
   localStorage.setItem(storageKey, String(collapsed.value))
 }
 

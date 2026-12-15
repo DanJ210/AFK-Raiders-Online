@@ -143,6 +143,11 @@ watch(() => props.motionEnabled, enabled => {
   shieldHitCue.value = 0
   weaponWearCue.value = 0
 })
+
+watch(() => props.raidActive, () => {
+  shieldHitCue.value = 0
+  weaponWearCue.value = 0
+})
 const supplyCategories = [
   { key: 'Medical', label: 'Medical', limit: 'medical' as const },
   { key: 'ShieldRecharger', label: 'Shield rechargers', limit: 'shieldRecharger' as const },

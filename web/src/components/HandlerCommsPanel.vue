@@ -111,6 +111,7 @@ const props = defineProps<{
   latestSettlement: ReturnSummaryView | null
   motionRevision: number
   motionEnabled: boolean
+  motionJournalEligible: boolean
   knockoutMotionRaidId: string | null
 }>()
 
@@ -159,7 +160,8 @@ watch(
       props.visible
       && activeView.value === 'diary'
       && props.motionEnabled
-      && nextRevision > previousRevision
+      && props.motionJournalEligible
+      && nextRevision >= previousRevision
     ) {
       for (const entry of additions) {
         motionEntryIds.value.add(entry.sourceEventId)
@@ -183,6 +185,7 @@ watch(() => props.visible, async visible => {
   if (!visible) {
     motionEntryIds.value.clear()
     knockoutEntryIds.value.clear()
+    receiptFlashTokens.value = {}
     return
   }
   await nextTick()
@@ -192,6 +195,12 @@ watch(() => props.visible, async visible => {
 
 watch(() => props.motionEnabled, enabled => {
   if (enabled) return
+  motionEntryIds.value.clear()
+  knockoutEntryIds.value.clear()
+  receiptFlashTokens.value = {}
+})
+
+watch(activeView, () => {
   motionEntryIds.value.clear()
   knockoutEntryIds.value.clear()
   receiptFlashTokens.value = {}
@@ -280,10 +289,17 @@ function clearEntryMotion(sourceEventId: string) {
 }
 
 function onReceiptToggle(sourceEventId: string, target: EventTarget | null) {
-  if (!(target instanceof HTMLDetailsElement) || !target.open
-    || !props.visible || !props.motionEnabled) return
+  if (!(target instanceof HTMLDetailsElement)) return
+  if (!target.open || !props.visible || !props.motionEnabled) {
+    receiptFlashTokens.value[sourceEventId] = 0
+    return
+  }
   receiptFlashTokens.value[sourceEventId] =
     (receiptFlashTokens.value[sourceEventId] ?? 0) + 1
+}
+
+function clearReceiptMotion(sourceEventId: string) {
+  receiptFlashTokens.value[sourceEventId] = 0
 }
 </script>
 
@@ -402,7 +418,9 @@ function onReceiptToggle(sourceEventId: string, target: EventTarget | null) {
               <summary>
                 Fight receipt
               </summary>
-              <div class="combat-receipt-motion">
+              <div class="combat-receipt-motion"
+                :class="{ 'is-receipt-expanded': (receiptFlashTokens[event.sourceEventId] ?? 0) > 0 }"
+                @animationend="clearReceiptMotion(event.sourceEventId)">
                 <CombatReceipt :receipt="event.combatReceipt"
                   :attack-flash-token="receiptFlashTokens[event.sourceEventId] ?? 0" />
               </div>

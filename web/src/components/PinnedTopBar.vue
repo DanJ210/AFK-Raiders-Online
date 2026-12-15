@@ -47,6 +47,14 @@ watch(() => props.motionEnabled, enabled => {
   backpackHighValueCue.value = false
 })
 
+watch(() => props.condition.mode, mode => {
+  if (mode === 'live') return
+  conditionDropCue.value = 0
+  conditionGhost.value = null
+  backpackCue.value = 0
+  backpackHighValueCue.value = false
+})
+
 watch(
   () => [
     props.condition.mode === 'live' ? conditionPercent.value : null,
