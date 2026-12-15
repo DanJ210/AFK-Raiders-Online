@@ -98,7 +98,9 @@ function harness(initialHealthMode = 'Off') {
        supportActionFeedback = { value: '' },
        supportActionError = { value: false },
        pocketActionPending = { value: false },
-       pocketFeedback = { value: '' };
+       pocketFeedback = { value: '' },
+       motionReconciliationRequired = { value: false },
+       motionSuspended = { value: true };
      ${compiled}
      return { restoreHandler, refreshSession, refreshProjection, request,
        setLive(value) { connection = value; liveRaidId = 'raid-one' } };`,
@@ -329,6 +331,8 @@ function realHarness() {
      const motionRevision = { value: 0 };
      const motionReady = { value: false };
      const motionSuspended = { value: true };
+     const motionJournalEligible = { value: false };
+     const motionReconciliationRequired = { value: false };
      const documentVisible = { value: true };
      const knockoutMotionToken = { value: 0 };
      const knockoutMotionRaidId = { value: null };
