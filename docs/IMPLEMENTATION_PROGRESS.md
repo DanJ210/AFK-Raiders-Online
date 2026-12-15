@@ -4,6 +4,44 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-14
 
+### G6-DETERMINISM - Reproducible recurring cohort totals (2026-12-14)
+
+- **Status:** **Implemented and verified locally** on branch
+  `g6-determinism`; PR creation is pending. Test and documentation code only.
+  No product code, gameplay, balance, rules or fingerprint changed.
+- **Authority:** the user's implementation request to resolve the deferred
+  TEST-SPEED nondeterminism by replacing random cohort IDs with seeded/fixed
+  test IDs, update the expected totals once, prove three identical class runs,
+  preserve S6-1/fingerprints and create a PR.
+- **Bounded scope:** [G6RiskRewardTests.cs](../tests/AFKRaiders.Server.Tests/G6RiskRewardTests.cs)
+  recurring-cohort ID injection and exact aggregate expectations, plus
+  [TEST-SPEED-report.md](TEST-SPEED-report.md) and this checkpoint evidence.
+  Every existing seed, policy, polling cadence, horizon and assertion remains.
+- **Prerequisites:** TEST-SPEED is merged; the measured nondeterminism is
+  documented as the `RaidCoordinator` default `Guid.NewGuid()` ID tie-breaker.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`,
+  authoritative settlement/economy, S6-1 parity hash
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`, the five
+  narration fingerprints and the twelve frozen EightHour hashes.
+- **Unresolved decisions:** none. The fixed IDs intentionally select one
+  reproducible ordering from the prior random-ID sample space; the cohort no
+  longer measures random identity ordering.
+- **Implemented:** `RecurringCohort` now uses IDs containing policy, seed and a
+  zero-padded monotonic counter. The test freezes the printed unattended and
+  attended aggregate lines rather than only order-independent invariants.
+- **Verification (2026-12-14):** three separate class processes each
+  passed **18/18** and produced byte-identical aggregate lines (unattended
+  800 returns / 680 extracts / 120 KO / 62,382 net; attended 775 / 683 / 92 /
+  62,693). The five narration fingerprint checks and all twelve EightHour
+  hashes passed unchanged. The full changed-set verifier passed the server
+  suite and preserved S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Stop conditions:** any product-code, rules, gameplay, settlement,
+  ownership, polling, Signal, parity or fingerprint drift; or any difference
+  among the three class outputs.
+- **Next action:** review the final diff, commit/push and open the authorized
+  PR; stop for review.
+
 ### UI-FIX-3 - Gear detail, trader and Appraise (2026-12-14)
 
 - **Status:** **Post-review correction implemented and verified locally** from
@@ -1501,8 +1539,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **UI-FIX-3 implemented and verified through PR #41, with a local post-review correction verified 2026-12-14.** Gear restores weapon/shield/supply detail, read-only Temptrest stock, committed first-person preparation copy and owner-validated Appraise. The correction keeps preparation output grammar-only, preserves committed item/proceeds facts, rejects synthetic fallbacks and hides technical receipt fields. The client invalidates stale Home/raid inventory responses. Original full server 870/870 and S6-1 parity passed; corrected web units passed 105 with 9 expected skips; combined Playwright passed 20/20 at 390/1280; production build and changed-set verifier passed. See [UI-FIX-3-report.md](UI-FIX-3-report.md). |
-| Active implementation | **None after the UI-FIX-3 post-review correction verification.** PR #41 is merged; the corrected `ui-fix-3` branch is ready for its authorized follow-up PR. Frozen rules, economy and parity scope remain unchanged. TEST-SPEED is merged through PR #39; UI-FIX-2/UI-FIX-2b is merged through PR #38; UI-FIX-4 is merged through PR #40. |
+| Last verified step | **G6-DETERMINISM verified locally on `g6-determinism` (2026-12-14).** The recurring cohort now uses fixed policy/seed/counter IDs; three separate class runs passed 18/18 with byte-identical totals. Narration and Twelve EightHour fingerprints are unchanged, and the Full verifier preserved S6-1 parity `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`. See [TEST-SPEED-report.md](TEST-SPEED-report.md#g6-determinism-follow-up-2026-12-14). |
+| Active implementation | **None after G6-DETERMINISM verification.** Branch `g6-determinism` is ready for the authorized commit/push/PR. Frozen rules, economy, product code, S6-1 parity and fingerprints remain unchanged. UI-FIX-3 PR #41 is merged; the corrected `ui-fix-3` branch is ready for its separate follow-up PR. TEST-SPEED is merged through PR #39; UI-FIX-2/UI-FIX-2b is merged through PR #38; UI-FIX-4 is merged through PR #40. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1522,9 +1560,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Complete follow-up PR #42 review and stop; original PR #41 is merged. UI-FIX-4 is already merged; UI-FIX-5 remains a separate slice. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Complete and PR the test-only G6-DETERMINISM follow-up, then return to the UI-FIX-3 follow-up PR #42 review. UI-FIX-4 is already merged; UI-FIX-5 remains a separate slice. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Address and complete follow-up PR #42 review; original PR #41 is merged. Do not merge, deploy, migrate or restart without authorization. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Create the G6-DETERMINISM PR and stop for review. Then address follow-up PR #42. Do not merge, deploy, migrate or restart without authorization. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
