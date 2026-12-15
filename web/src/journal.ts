@@ -93,6 +93,7 @@ export function journalFilterBucket(event: JournalFilterEvent): Exclude<DiaryFil
     return 'loot'
   }
   if (event.channel.toLowerCase() === 'hub' &&
+      event.kind !== 'RaidAdmission' &&
       event.kind !== 'ReturnedHome' &&
       event.kind !== 'KnockedOutReturn' &&
       event.kind !== 'RaidWorldClosed' &&
