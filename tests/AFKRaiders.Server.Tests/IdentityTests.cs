@@ -48,13 +48,66 @@ public sealed class IdentityTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync("/api/dev/handler")).StatusCode);
     }
 
-    [Fact]
-    public async Task DevelopmentSignInCannotBeEnabledInProduction()
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("LiveTesting")]
+    public async Task DevelopmentSignInCannotBeEnabledOutsideDevelopment(string environment)
     {
-        await using var factory = new IdentityFactory("Production");
+        await using var factory = new IdentityFactory(environment);
         using var client = factory.CreateClient(ClientOptions());
         var response = await SendAsync(client, HttpMethod.Post, "/api/auth/development", new { slot = "raider-one" });
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        response = await SendAsync(client, HttpMethod.Post,
+            "/api/auth/development/observation-cohort", null);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DevelopmentObservationCohortCreatesFiveDistinctAutonomousRaidersIdempotently()
+    {
+        await using var factory = new IdentityFactory();
+        using var bootstrap = factory.CreateClient(ClientOptions());
+        var expectedSlots = new[]
+        {
+            "raider-003", "raider-004", "raider-005", "raider-006", "raider-007"
+        };
+
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var seeded = await SendAsync(bootstrap, HttpMethod.Post,
+                "/api/auth/development/observation-cohort", null);
+            Assert.Equal(HttpStatusCode.OK, seeded.StatusCode);
+            Assert.Equal(expectedSlots, (await seeded.Content.ReadFromJsonAsync<JsonElement>())
+                .GetProperty("slots").EnumerateArray().Select(slot => slot.GetString()));
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(bootstrap, HttpMethod.Post,
+            "/api/auth/development", new { slot = "raider-008" })).StatusCode);
+
+        var clients = expectedSlots.Select(_ => factory.CreateClient(ClientOptions())).ToArray();
+        try
+        {
+            var playerIds = new List<string>();
+            foreach (var (client, slot) in clients.Zip(expectedSlots))
+            {
+                await SignIn(client, slot);
+                var projection = await GetJson(client, "/api/dev/handler");
+                playerIds.Add(projection.GetProperty("playerId").GetString()!);
+                Assert.True(projection.GetProperty("dutyEnabled").GetBoolean());
+                Assert.True(projection.GetProperty("isHome").GetBoolean());
+            }
+
+            Assert.Equal(5, playerIds.Distinct(StringComparer.Ordinal).Count());
+            var residents = (await GetJson(clients[0], "/api/dev/handler"))
+                .GetProperty("hubResidents")
+                .EnumerateArray()
+                .Select(resident => resident.GetProperty("slot").GetString())
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.All(expectedSlots, slot => Assert.Contains(slot, residents));
+        }
+        finally
+        {
+            foreach (var client in clients) client.Dispose();
+        }
     }
 
     [Fact]

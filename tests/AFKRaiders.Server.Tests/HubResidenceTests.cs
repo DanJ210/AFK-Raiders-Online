@@ -23,6 +23,41 @@ public sealed class HubResidenceTests
         Assert.Equal(2, RaidSimulation.MaxRaiders);
     }
 
+    [Fact]
+    public void LiveTestCoordinatorCanAdmitSevenRaidersToOneWorld()
+    {
+        var clock = new ManualTime();
+        var coordinator = new RaidCoordinator(
+            clock,
+            nextSeed: () => 101,
+            worldRaidCapacity: 7);
+        var handlers = Enumerable.Range(1, 7)
+            .Select(ordinal => ordinal switch
+            {
+                1 => coordinator.EnrollHandler("raider-one", "seven-one"),
+                2 => coordinator.EnrollHandler("raider-two", "seven-two"),
+                _ => coordinator.EnrollHandler($"raider-{ordinal:000}", $"seven-{ordinal}")
+            })
+            .ToArray();
+
+        foreach (var handler in handlers)
+            coordinator.ReadyUp(handler.AccessToken, new($"seven-ready-{handler.Projection.Slot}"));
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+
+        Assert.Equal(7, handlers.Count(handler =>
+            coordinator.GetHandlerProjection(handler.AccessToken).Raid?.Players.Count == 7));
+        Assert.All(handlers, handler =>
+        {
+            var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+            Assert.NotNull(projection.CurrentRaidId);
+            Assert.NotNull(projection.Raid);
+            Assert.Equal(7, projection.Raid!.Players.Count);
+        });
+        Assert.Equal(2, RaidSimulation.MaxRaiders);
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse("2026-10-16T12:00:00Z");

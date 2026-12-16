@@ -75,7 +75,8 @@ try
             nextId: () => $"{runNamespace}-raider-{++nextId:0000}",
             balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
             stateStore: store,
-            liveRaiderCapacity: raiderCount);
+            liveRaiderCapacity: raiderCount,
+            worldRaidCapacity: raiderCount);
         var enrolled = new List<EnrolledHandler>(raiderCount);
         for (var ordinal = 1; ordinal <= raiderCount; ordinal++)
         {

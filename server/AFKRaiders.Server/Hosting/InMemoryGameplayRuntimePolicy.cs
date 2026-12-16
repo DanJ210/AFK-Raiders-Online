@@ -40,6 +40,10 @@ public sealed class InMemoryGameplayRuntimePolicy
         IsDevelopment || IsLiveTesting;
     public GameplayGateMode Mode { get; }
     public GameplayGateMode ConfiguredMode { get; }
+    public int WorldRaidCapacity =>
+        IsLiveTesting
+            ? configuration.GetValue("LiveTesting:WorldRaidCapacity", 200)
+            : 2;
 
     public bool CanAccess(string? accountId) =>
         IsDevelopment || IsLiveTesting || Mode switch

@@ -92,14 +92,16 @@ public sealed class RaidCoordinator
     private readonly bool pacingEnabled;
     private readonly DiaryPacingOptions diaryPacingOptions;
     private readonly int liveRaiderCapacity;
+    private readonly int worldRaidCapacity;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private readonly Action<PreparationVisitWriteStep>? afterPreparationVisitWrite;
     private readonly Func<string, bool> canParticipateAutonomously;
     private DateTimeOffset nextAdmissionAt;
 
-    public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null)
+    public RaidCoordinator(TimeProvider time, IRaidNarrator? narrator = null, ILootCatalog? catalog = null, INarrativeGenerator? narrativeGenerator = null, bool fastPacing = false, Func<int>? nextSeed = null, int? traderSeed = null, Func<string>? nextId = null, int worldRaidCapacity = RaidSimulation.MaxRaiders)
         : this(time, narrator, catalog, narrativeGenerator, fastPacing, nextSeed, traderSeed, nextId,
-            BalanceExperimentArm.Arm3Baseline, null, false, null, null, 200)
+            BalanceExperimentArm.Arm3Baseline, null, false, null, null, 200, null, null, null, null,
+            worldRaidCapacity)
     {
     }
 
@@ -121,7 +123,8 @@ public sealed class RaidCoordinator
         Func<string, bool>? canParticipateAutonomously = null,
         DiaryPacingOptions? diaryPacingOptions = null,
         Microsoft.Extensions.Logging.ILogger<RaidCoordinator>? logger = null,
-        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null)
+        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null,
+        int worldRaidCapacity = RaidSimulation.MaxRaiders)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -142,6 +145,9 @@ public sealed class RaidCoordinator
         if (liveRaiderCapacity < 1)
             throw new ArgumentOutOfRangeException(nameof(liveRaiderCapacity));
         this.liveRaiderCapacity = liveRaiderCapacity;
+        if (worldRaidCapacity < 1)
+            throw new ArgumentOutOfRangeException(nameof(worldRaidCapacity));
+        this.worldRaidCapacity = worldRaidCapacity;
         accounts = this.stateStore.Accounts;
         handlers = this.stateStore.Raiders<HandlerState>();
         raids = this.stateStore.Worlds<RaidState>();
@@ -991,7 +997,8 @@ public sealed class RaidCoordinator
                 raidId, now, nextSeed(), narrator, catalog, useTableBackedLoot: false,
                 fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: 0,
                 balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
-                diaryAsideSelector: diaryAsideSelector);
+                diaryAsideSelector: diaryAsideSelector,
+                maxRaiders: worldRaidCapacity);
             simulation.AddRaider(playerId, slot, now);
             raids.Add(raidId, new RaidState(Hash(inviteCode), simulation));
             accounts.Add(new AccountRecord(
@@ -1217,7 +1224,7 @@ public sealed class RaidCoordinator
                     ?? throw new InvalidOperationException("The active autonomous raid is missing.");
                 if (!world.Simulation.CanAdmit(at)) return;
                 var participantCount = world.Simulation.ParticipantCount;
-                if (participantCount >= RaidSimulation.MaxRaiders) return;
+                if (participantCount >= worldRaidCapacity) return;
                 if (world.Simulation.Condition.Danger == "High")
                 {
                     if (IsBlockedFromHigh(handler, at))
@@ -1322,7 +1329,8 @@ public sealed class RaidCoordinator
         var simulation = new RaidSimulation(
             raidId, at, nextSeed(), narrator, catalog, useTableBackedLoot: false,
             fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: momentum,
-            balanceExperimentArm: balanceExperimentArm, diaryAsideSelector: diaryAsideSelector);
+            balanceExperimentArm: balanceExperimentArm, diaryAsideSelector: diaryAsideSelector,
+            maxRaiders: worldRaidCapacity);
         raids.Add(raidId, new RaidState(null, simulation));
         raids.ActiveAutonomousRaidId = raidId;
     }
@@ -6076,7 +6084,8 @@ public sealed class RaidCoordinator
                 danger: checkpoint.Danger,
                 conditionMomentum: 0,
                 balanceExperimentArm: checkpoint.BalanceExperimentArm,
-                diaryAsideSelector: diaryAsideSelector);
+                diaryAsideSelector: diaryAsideSelector,
+                maxRaiders: worldRaidCapacity);
             simulation.RestoreDurableState(checkpoint.StateJson);
             if (simulation.ParticipantCount == 0
                 || simulation.RaidId != checkpoint.RaidId

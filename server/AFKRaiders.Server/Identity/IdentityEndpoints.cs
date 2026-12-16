@@ -16,6 +16,8 @@ namespace AFKRaiders.Server.Identity;
 
 internal sealed class IdentityConfiguration
 {
+    internal static readonly string[] DevelopmentObservationSlots =
+        ["raider-003", "raider-004", "raider-005", "raider-006", "raider-007"];
     public const string AccountPolicy = "ActiveAccount";
     public const string CookieScheme = CookieAuthenticationDefaults.AuthenticationScheme;
     public const string PendingScheme = "PendingIdentity";
@@ -236,6 +238,13 @@ internal sealed class IdentityConfiguration
         new Claim(IdentityClaims.SessionId, IdentityClaims.NewSessionId()),
         new Claim(IdentityClaims.SessionGeneration, account.SessionGeneration.ToString(System.Globalization.CultureInfo.InvariantCulture)));
 
+    private static string DevelopmentSubjectHash(string slot) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(slot)));
+
+    private static bool IsAllowedDevelopmentSlot(string? slot) =>
+        slot is "raider-one" or "raider-two"
+        || slot is not null && DevelopmentObservationSlots.Contains(slot, StringComparer.Ordinal);
+
     public void Map(WebApplication app)
     {
         app.MapGet("/api/auth/providers", () => Results.Ok(new
@@ -310,11 +319,11 @@ internal sealed class IdentityConfiguration
             HttpContext context, RaidCoordinator coordinator) =>
         {
             if (!DevelopmentEnabled) return Results.NotFound();
-            if (request.Slot is not ("raider-one" or "raider-two"))
+            if (!IsAllowedDevelopmentSlot(request.Slot))
                 return Results.BadRequest(new { error = "InvalidDevelopmentIdentity" });
             if ((await context.AuthenticateAsync(PendingScheme)).Succeeded)
                 return Results.Conflict(new { error = "PendingSignInExists" });
-            var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(request.Slot)));
+            var hash = DevelopmentSubjectHash(request.Slot);
             var principal = ProviderPrincipal("development", hash, request.Slot);
             var oldSession = context.User.FindFirstValue(IdentityClaims.SessionId);
             await context.SignOutAsync(CookieScheme);
@@ -322,6 +331,22 @@ internal sealed class IdentityConfiguration
                 context.RequestServices.GetRequiredService<IdentityConnections>().AbortSession(oldSession);
             await context.SignInAsync(PendingScheme, principal);
             return Results.Ok(new { success = true });
+        }).RequireRateLimiting(SignInRateLimit);
+        app.MapPost("/api/auth/development/observation-cohort", (RaidCoordinator coordinator) =>
+        {
+            if (!DevelopmentEnabled) return Results.NotFound();
+            try
+            {
+                var slots = DevelopmentObservationSlots
+                    .Select(slot => coordinator.CreateIdentityAccount(
+                        "development", DevelopmentSubjectHash(slot), slot).Slot)
+                    .ToArray();
+                return Results.Ok(new { slots });
+            }
+            catch (RaidCommandException exception)
+            {
+                return Results.Conflict(new { error = exception.Reason });
+            }
         }).RequireRateLimiting(SignInRateLimit);
         app.MapPost("/api/auth/finish", async (HttpContext context, RaidCoordinator coordinator) =>
         {

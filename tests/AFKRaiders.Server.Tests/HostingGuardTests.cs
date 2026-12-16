@@ -100,6 +100,8 @@ public sealed class HostingGuardTests
         Assert.Equal("InMemory", payload.StatePersistence);
         Assert.Equal(gameplayEnabled, payload.GameplayEndpointsEnabled);
         Assert.Equal(gameplayEnabled ? "Everyone" : "Off", payload.GameplayMode);
+        Assert.Equal(environment == "LiveTesting" && liveTestingEnabled ? 200 : 2,
+            payload.WorldRaidCapacity);
     }
 
     [Theory]
@@ -228,6 +230,7 @@ public sealed class HostingGuardTests
         string RulesVersion,
         string StatePersistence,
         bool GameplayEndpointsEnabled,
-        string GameplayMode);
+        string GameplayMode,
+        int WorldRaidCapacity);
 
 }

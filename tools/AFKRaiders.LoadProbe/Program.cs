@@ -77,7 +77,8 @@ foreach (var count in counts)
         () => $"probe-raid-{++nextRaidOrdinal:0000}",
         BalanceExperimentArm.Arm3Baseline,
         stateStore: store,
-        liveRaiderCapacity: count);
+        liveRaiderCapacity: count,
+        worldRaidCapacity: count);
     var enrolled = Enumerable.Range(1, count)
         .Select(ordinal => coordinator.EnrollHandler(ordinal switch
         {
