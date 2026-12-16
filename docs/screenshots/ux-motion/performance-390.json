@@ -1,12 +1,11 @@
 {
   "longTasks": [
-    75,
-    115,
-    227,
-    131
+    81,
+    141,
+    135
   ],
-  "maxDuration": 227,
-  "over100": 3,
-  "over200": 1,
+  "maxDuration": 141,
+  "over100": 2,
+  "over200": 0,
   "note": "Development Vite/Playwright capture session; includes evidence screenshots."
 }
