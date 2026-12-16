@@ -13,6 +13,10 @@ var runNamespace = Value("--namespace");
 var raiderCount = Parse("raider-count", 200, minimum: 2, maximum: 500);
 var windowMinutes = Parse("window-minutes", 30, minimum: 10, maximum: 60);
 var seed = Parse("seed", 8675309, minimum: 1, maximum: int.MaxValue);
+var expandedWorld = args.Contains("--expanded-world", StringComparer.OrdinalIgnoreCase);
+var worldRaidCapacity = expandedWorld
+    ? Parse("world-capacity", raiderCount, minimum: 2, maximum: 500)
+    : RaidSimulation.MaxRaiders;
 
 if (confirmation != Confirmation)
     throw new InvalidOperationException(
@@ -75,7 +79,8 @@ try
             nextId: () => $"{runNamespace}-raider-{++nextId:0000}",
             balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
             stateStore: store,
-            liveRaiderCapacity: raiderCount);
+            liveRaiderCapacity: raiderCount,
+            worldRaidCapacity: worldRaidCapacity);
         var enrolled = new List<EnrolledHandler>(raiderCount);
         for (var ordinal = 1; ordinal <= raiderCount; ordinal++)
         {
@@ -155,6 +160,7 @@ Console.WriteLine(JsonSerializer.Serialize(new
     status = resultStatus,
     runNamespace,
     raiderCount,
+    worldRaidCapacity,
     windowMinutes,
     seed,
     operations = sorted.Length,

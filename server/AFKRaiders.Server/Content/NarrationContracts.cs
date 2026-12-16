@@ -158,6 +158,7 @@ internal static partial class NarrationContracts
         ["simulation.a-hoarder-contests-the-salvage"] = 0,
         ["simulation.only-one-eligible-raider-was"] = 0,
         ["simulation.both-raiders-cooperate-lower-backpack"] = 0,
+        ["simulation.multiple-raiders-cooperate-lower-backpack"] = 1,
         ["simulation.surveying-the-approach-and-exit"] = 0,
         ["simulation.checking-footing-straps-and-cover"] = 0,
         ["simulation.rummaging-through-empty-fittings-for"] = 0,

@@ -1257,6 +1257,10 @@
       "text": "Both Raiders cooperate. Lower backpack value receives the first, higher-value item; the other receives the second."
     },
     {
+      "id": "simulation.multiple-raiders-cooperate-lower-backpack",
+      "text": "{0} participating Raiders cooperate. The finite items are allocated by lower backpack value and stable slot order."
+    },
+    {
       "id": "simulation.surveying-the-approach-and-exit",
       "text": "surveying the approach and exit markings"
     },

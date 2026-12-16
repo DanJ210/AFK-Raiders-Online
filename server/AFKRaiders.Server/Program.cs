@@ -148,7 +148,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
     canParticipateAutonomously: gameplayRuntime.CanAccess,
     diaryPacingOptions: diaryPacingOptions,
-    logger: sp.GetRequiredService<ILogger<RaidCoordinator>>()));
+    logger: sp.GetRequiredService<ILogger<RaidCoordinator>>(),
+    worldRaidCapacity: gameplayRuntime.WorldRaidCapacity));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();
@@ -225,6 +226,7 @@ app.MapGet("/health", () => Results.Ok(new
     privateJournalSchema = "s6-5-v1",
     statePersistence = sqlPersistenceEnabled ? "SqlServer" : "InMemory",
     liveRaiderCap = builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
+    worldRaidCapacity = gameplayRuntime.WorldRaidCapacity,
     gameplayEndpointsEnabled = gameplayRuntime.IsGameplayEnabled,
     gameplayMode = gameplayRuntime.Mode.ToString()
 }));
