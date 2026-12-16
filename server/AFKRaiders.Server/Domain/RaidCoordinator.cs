@@ -61,7 +61,6 @@ public sealed class RaidCoordinator
     private static readonly TimeSpan ErrandStopDuration = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan ErrandRestMargin = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan SignalRegenerationInterval = TimeSpan.FromMinutes(60);
-    private const string RaidersOwnOutpostName = "Raider's Own Outpost";
     private static readonly string[] SaleDesks = ["Pawn Desk", "Coupon Barons", "OopsAll Claims Window"];
     private const int ReadyUpSignalCost = 2;
     private const int EconomyNudgeSignalCost = 3;
@@ -92,6 +91,7 @@ public sealed class RaidCoordinator
     private readonly bool pacingEnabled;
     private readonly DiaryPacingOptions diaryPacingOptions;
     private readonly int liveRaiderCapacity;
+    private readonly int lastCallCanteenVisitCost;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private readonly Action<PreparationVisitWriteStep>? afterPreparationVisitWrite;
     private readonly Func<string, bool> canParticipateAutonomously;
@@ -121,7 +121,8 @@ public sealed class RaidCoordinator
         Func<string, bool>? canParticipateAutonomously = null,
         DiaryPacingOptions? diaryPacingOptions = null,
         Microsoft.Extensions.Logging.ILogger<RaidCoordinator>? logger = null,
-        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null)
+        Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null,
+        int lastCallCanteenVisitCost = 5)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -142,6 +143,9 @@ public sealed class RaidCoordinator
         if (liveRaiderCapacity < 1)
             throw new ArgumentOutOfRangeException(nameof(liveRaiderCapacity));
         this.liveRaiderCapacity = liveRaiderCapacity;
+        if (lastCallCanteenVisitCost < 0)
+            throw new ArgumentOutOfRangeException(nameof(lastCallCanteenVisitCost));
+        this.lastCallCanteenVisitCost = lastCallCanteenVisitCost;
         accounts = this.stateStore.Accounts;
         handlers = this.stateStore.Raiders<HandlerState>();
         raids = this.stateStore.Worlds<RaidState>();
@@ -711,7 +715,7 @@ public sealed class RaidCoordinator
                 AddJournalEntry(state, null, time.GetUtcNow(), "DutyEnabled", "Hub", initMsg, $"hub:enroll:{state.Slot}");
                 PrepareForArrival(state);
                 TryStartAutonomousWorld(time.GetUtcNow());
-                if (pacingEnabled && state.IsHome)
+                if (state.IsHome)
                     AdvanceHubActivity(state, time.GetUtcNow());
                 return new EnrolledHandler(accessToken, ProjectHandler(state, time.GetUtcNow()));
             });
@@ -1416,8 +1420,7 @@ public sealed class RaidCoordinator
         handler.DeployedWeaponCatalogId = equipped.CatalogId;
         handler.AdmissionWatchdogWarnedAt = null;
         handler.CurrentRaidId = world.Simulation.RaidId;
-        if (pacingEnabled)
-            InterruptHubActivity(handler, at);
+        InterruptHubActivity(handler, at);
         handler.IsHome = false;
         ExpirePendingEconomyNudge(handler, world.Simulation.RaidId, at);
         handler.HomeAvailableAt = null;
@@ -2754,11 +2757,8 @@ public sealed class RaidCoordinator
             : HomeInterval);
         handler.HomeReadinessLogged = false;
         handler.NextHubActivityAt = at + HubActivityInterval;
-        if (pacingEnabled)
-        {
-            handler.HubThread = null;
-            handler.HubPlacesVisitedThisStay.Clear();
-        }
+        handler.HubThread = null;
+        handler.HubPlacesVisitedThisStay.Clear();
     }
 
     private void RecordHubActivities(DateTimeOffset at)
@@ -2766,8 +2766,7 @@ public sealed class RaidCoordinator
         foreach (var handler in handlers.All().Where(handler => handler.IsHome)
             .OrderBy(handler => handler.Slot, StringComparer.Ordinal))
         {
-            if (pacingEnabled)
-                AdvanceHubActivity(handler, at);
+            AdvanceHubActivity(handler, at);
             while (handler.NextHubActivityAt is { } activityAt && activityAt <= at)
             {
                 var lines = Content.NarrationContent.Default.Pool("hub.activities");
@@ -2811,12 +2810,6 @@ public sealed class RaidCoordinator
                     && handler.HomeAvailableAt is { } readyAt
                     && readyAt <= at)))
             return;
-        if (stateStore is not IDurableJournalStore)
-        {
-            RecordHubActivities(at);
-            RecordHomeReadiness(at);
-            return;
-        }
         InTransaction(
             () =>
             {
@@ -2876,10 +2869,32 @@ public sealed class RaidCoordinator
         if (!handler.IsHome)
             return;
         while (handler.HubThread is { } completed &&
-               completed.ExpectedEndsAt < at)
+               completed.ExpectedEndsAt <= at)
         {
             var startNextAt = completed.ExpectedEndsAt;
             handler.HubThread = null;
+            if (completed.ActivityId.Contains(":Gate:", StringComparison.Ordinal) is false &&
+                completed.ActivityId.Contains(":Settling:", StringComparison.Ordinal) is false &&
+                completed.ActivityId.Contains(":Holding:", StringComparison.Ordinal) is false)
+            {
+                handler.Events.Add(new HandlerEventView(
+                    handler.Events.Count + 1,
+                    startNextAt,
+                    "HubActivityCompleted",
+                    completed.EndingLine));
+                AddJournalEntry(
+                    handler,
+                    null,
+                    startNextAt,
+                    "HubActivityCompleted",
+                    "Hub",
+                    completed.EndingLine,
+                    $"hub:activity-completed:{handler.Slot}:{handler.HomeVisit}:{completed.ActivityId}",
+                    location: completed.Location,
+                    activity: completed.Name,
+                    threadId: completed.ActivityId,
+                    factsText: $"{completed.Name} completed at {completed.Location}.");
+            }
             StartHubActivity(handler, startNextAt);
         }
         if (handler.HubThread is null)
@@ -2890,20 +2905,23 @@ public sealed class RaidCoordinator
     {
         if (handler.HubThread is not { } thread)
             return;
-        handler.Events.Add(new HandlerEventView(
-            handler.Events.Count + 1, at, "HubActivityInterrupted", thread.InterruptedLine));
-        AddJournalEntry(
-            handler,
-            handler.CurrentRaidId,
-            at,
-            "HubActivityInterrupted",
-            "Hub",
-            thread.InterruptedLine,
-            $"hub:activity-interrupted:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
-            location: thread.Location,
-            activity: thread.Name,
-            threadId: thread.ActivityId,
-            factsText: $"Raid admission interrupted {thread.Name} at {thread.Location}. No gameplay effects.");
+        if (pacingEnabled)
+        {
+            handler.Events.Add(new HandlerEventView(
+                handler.Events.Count + 1, at, "HubActivityInterrupted", thread.InterruptedLine));
+            AddJournalEntry(
+                handler,
+                handler.CurrentRaidId,
+                at,
+                "HubActivityInterrupted",
+                "Details",
+                thread.InterruptedLine,
+                $"hub:activity-interrupted:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: thread.Location,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText: $"Raid admission interrupted {thread.Name} at {thread.Location}. No gameplay effects.");
+        }
         handler.HubThread = null;
     }
 
@@ -2920,30 +2938,23 @@ public sealed class RaidCoordinator
         var recentPoorExtraction = recent is not null &&
             recent.Outcome == "Extracted" &&
             (recent.SecuredLootCount == 0 || recent.TotalValue < 100);
-        var recentSuccessfulExtraction = recent?.Outcome == "Extracted";
-        var equipmentConcern = handler.LastRaidWeaponWore ||
-            handler.OwnedWeapons.Any(weapon => weapon.CurrentDurability <= weapon.MaxDurability / 2);
         var longRaid = handler.LastAdmittedAt is { } admittedAt &&
             handler.HomeArrivedAt is { } arrivedAt &&
             arrivedAt - admittedAt >= TimeSpan.FromMinutes(15);
         var candidates = new List<HubActivityCandidate>();
 
-        if (mood <= 0 || recentKnockout || recentPoorExtraction)
+        if (!handler.DutyEnabled && (mood <= 0 || recentKnockout || recentPoorExtraction))
             candidates.Add(new(
-                "Pub", "Visiting the pub", "Last Call Canteen", 2, 5,
+                "Pub", "Visiting the pub", "Last Call Canteen", 4, 8,
                 4 + (trait == RaiderPrimaryTrait.Brawler ? 3 : 0) +
-                (trait == RaiderPrimaryTrait.Hoarder ? 2 : 0)));
+                (trait == RaiderPrimaryTrait.Hoarder ? 2 : 0),
+                lastCallCanteenVisitCost));
         if (greed >= 35 && trait is RaiderPrimaryTrait.Hoarder or RaiderPrimaryTrait.Gadgeteer &&
             recentPoorExtraction)
             candidates.Add(new(
                 "Trader", "Browsing a trader",
                 trait == RaiderPrimaryTrait.Hoarder ? "Coupon Barons" : "Gear Weirdos",
                 3, 6, 8));
-        if (trait is RaiderPrimaryTrait.Cautious or RaiderPrimaryTrait.Gadgeteer &&
-            (recentSuccessfulExtraction || equipmentConcern))
-            candidates.Add(new(
-                "Outpost", "Tending their outpost", RaidersOwnOutpostName,
-                4, 8, 7));
         if (mood <= 1 || recentKnockout || trait == RaiderPrimaryTrait.Cautious && longRaid)
             candidates.Add(new(
                 "Rest", "Resting", "Hatch Outpost", 2, 5, mood <= 0 ? 6 : 4));
@@ -2951,11 +2962,20 @@ public sealed class RaidCoordinator
             trait is RaiderPrimaryTrait.Gadgeteer or RaiderPrimaryTrait.Brawler)
             candidates.Add(new(
                 "GearUpkeep", "Gear upkeep", "Gear Weirdos", 3, 6, 8));
+        candidates.AddRange(
+        [
+            new("WaterRation", "Waiting at the ration desk", "Water Ration Desk", 2, 4, 3),
+            new("Hydroponics", "Watching Hydroponic Arguments", "Hydroponic Arguments", 3, 5,
+                trait is RaiderPrimaryTrait.Gadgeteer or RaiderPrimaryTrait.Hoarder ? 6 : 3),
+            new("HatchBoard", "Studying the departure board", "Hatch Outpost", 3, 6,
+                handler.DutyEnabled ? 6 : 4)
+        ]);
 
         var remaining = availableAt - at;
         var eligible = candidates
             .Where(candidate => !handler.HubPlacesVisitedThisStay.Contains(candidate.Place) &&
-                remaining >= TimeSpan.FromMinutes(candidate.MinimumMinutes))
+                remaining >= TimeSpan.FromMinutes(candidate.MinimumMinutes) &&
+                handler.Coins >= candidate.Cost)
             .OrderByDescending(candidate => candidate.Score)
             .ThenBy(candidate => candidate.Key, StringComparer.Ordinal)
             .ToArray();
@@ -2971,6 +2991,24 @@ public sealed class RaidCoordinator
         var minutes = Math.Max(choice.MinimumMinutes, Math.Min(choice.MaximumMinutes, (int)availableMinutes));
         var expectedEndsAt = at.AddMinutes(minutes);
         var threadId = $"hub:{handler.Slot}:{handler.HomeVisit}:{choice.Key}:{at.ToUnixTimeSeconds()}";
+        if (choice.Cost > 0)
+        {
+            var transactionId =
+                $"hub:visit-cost:{handler.PlayerId}:{handler.HomeVisit}:{threadId}";
+            if (!ledger.TryAppend(new DomainLedgerEntry(
+                    transactionId,
+                    handler.PlayerId,
+                    $"account:{handler.PlayerId}",
+                    transactionId,
+                    "HubVisitServiceCharge",
+                    at)))
+                throw new InvalidOperationException(
+                    $"Hub visit service charge '{transactionId}' could not be committed.");
+            if (handler.Coins < choice.Cost)
+                throw new InvalidOperationException(
+                    $"Hub visit '{threadId}' no longer has enough credits.");
+            handler.Coins -= choice.Cost;
+        }
         var thread = new HubActivityThreadState(
             threadId,
             choice.Name,
@@ -2978,10 +3016,15 @@ public sealed class RaidCoordinator
             at,
             expectedEndsAt,
             (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes),
+            choice.Cost,
             DraftHubLine(handler.PrimaryTrait, choice.Key),
             $"I finish {choice.Name.ToLowerInvariant()} at {choice.Place}. The chair asks no further questions.",
             DraftInterruptionLine(handler.PrimaryTrait));
         thread.Logs.Add(new HubThreadLog(at, thread.Summary));
+        if (choice.Cost > 0)
+            thread.Logs.Add(new HubThreadLog(
+                at,
+                $"I spent {choice.Cost} cr at {choice.Place}. The receipt is more committed than I am."));
         handler.HubThread = thread;
         handler.HubPlacesVisitedThisStay.Add(choice.Place);
         handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, "HubVisitStarted", at);
@@ -2996,7 +3039,24 @@ public sealed class RaidCoordinator
             location: thread.Location,
             activity: thread.Name,
             threadId: thread.ActivityId,
-            factsText: $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+            factsText: choice.Cost > 0
+                ? $"{thread.Name} started at {thread.Location}; {choice.Cost} cr was charged for the service."
+                : $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+        if (choice.Cost > 0)
+        {
+            AddJournalEntry(
+                handler,
+                null,
+                at,
+                "HubVisitServiceCharge",
+                "Hub",
+                $"I spent {choice.Cost} cr at {choice.Place}. The receipt is part of my civic record.",
+                $"hub:visit-cost:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: choice.Place,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText: $"{choice.Cost} cr service charge committed at {choice.Place}.");
+        }
     }
 
     private void StartHubCoverageThread(
@@ -3022,7 +3082,9 @@ public sealed class RaidCoordinator
                     ? handler.PendingErrands[0].DueAt
                     : availableAt
                 : availableAt)
-            : at.AddSeconds(30);
+            : at.Add(handler.DutyEnabled
+                ? TimeSpan.FromSeconds(30)
+                : TimeSpan.FromMinutes(5));
         var summary = settling
             ? $"I settle in after the return. {handler.PendingErrands[0].Label} can find me without applause."
             : waiting
@@ -3035,6 +3097,7 @@ public sealed class RaidCoordinator
             at,
             expectedEndsAt,
             Math.Max(1, (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes)),
+            0,
             summary,
             $"I finish {title.ToLowerInvariant()} in {location}. The paperwork can stop hovering.",
             DraftInterruptionLine(handler.PrimaryTrait));
@@ -3084,10 +3147,6 @@ public sealed class RaidCoordinator
             (RaiderPrimaryTrait.Cautious, "Trader") => "I inspect the Gear Weirdos display. Its claims remain under advisement.",
             (RaiderPrimaryTrait.Gadgeteer, "Trader") => "I study Gear Weirdos' batteries. They are arranged by confidence, not specification.",
             (RaiderPrimaryTrait.Hoarder, "Trader") => "I call Coupon Barons a browse. My inventory calls it preliminary custody.",
-            (RaiderPrimaryTrait.Brawler, "Outpost") => "I straighten my outpost bench. It yields mostly to argument.",
-            (RaiderPrimaryTrait.Cautious, "Outpost") => "I count the exits from my outpost. The loose panel has seniority.",
-            (RaiderPrimaryTrait.Gadgeteer, "Outpost") => "I label one outpost cable three ways. It remains unconvinced by me.",
-            (RaiderPrimaryTrait.Hoarder, "Outpost") => "I inspect every empty corner. They all have future-storage potential.",
             (RaiderPrimaryTrait.Brawler, "Rest") => "I rest at Hatch Outpost. The bench is unlikely to start anything.",
             (RaiderPrimaryTrait.Cautious, "Rest") => "I take the Hatch Outpost bench. It has a clear view and no plan.",
             (RaiderPrimaryTrait.Gadgeteer, "Rest") => "I find one stable seat at Hatch Outpost. The theories remain unstable.",
@@ -3095,6 +3154,9 @@ public sealed class RaidCoordinator
             (RaiderPrimaryTrait.Brawler, "GearUpkeep") => "I inspect the weapon's wear. Gear Weirdos admire the evidence of confidence.",
             (RaiderPrimaryTrait.Cautious, "GearUpkeep") => "I inspect the weapon's wear. I admire the problem without inventing a fix.",
             (RaiderPrimaryTrait.Gadgeteer, "GearUpkeep") => "I study the weapon's durability mark. It is useful evidence and a poor diagnosis.",
+            (_, "WaterRation") => "I wait at the Water Ration Desk. The cup has a longer queue than a rescue plan.",
+            (_, "Hydroponics") => "I watch Hydroponic Arguments negotiate lettuce custody. The lettuce has representation.",
+            (_, "HatchBoard") => "I study the Hatch Outpost board. One departure has been promoted to theoretically imminent.",
             _ => "I finish gear upkeep. Worn equipment remains equipment, which helps my position."
         };
 
@@ -3130,7 +3192,9 @@ public sealed class RaidCoordinator
                 DisplayName(handler.Slot),
                 handler.HomeAvailableAt is { } availableAt && availableAt > at
                     ? handler.HubErrandLabel ?? "Hanging out in Desperanza"
-                    : handler.DutyEnabled ? "Ready for duty in Desperanza" : "At home in Desperanza / duty paused",
+                    : handler.DutyEnabled
+                        ? "Ready for duty in Desperanza"
+                        : "At home in Desperanza / duty paused",
                 handler.HomeAvailableAt))
             .ToArray();
 
@@ -3197,10 +3261,8 @@ public sealed class RaidCoordinator
         RegenerateSignal(handler, at);
 
         ActivityThreadView? currentThread = null;
-        if (pacingEnabled && handler.IsHome)
-        {
+        if (handler.IsHome)
             currentThread = ProjectHubActivity(handler, at);
-        }
 
         var nextSignalAt = handler.SignalCurrent < handler.SignalMax
             ? handler.LastSignalRegenAt + SignalRegenerationInterval
@@ -4879,6 +4941,16 @@ public sealed class RaidCoordinator
         }
     }
 
+    internal void SetCoinsForTesting(string accessToken, int coins)
+    {
+        lock (gate)
+        {
+            if (coins < 0)
+                throw new ArgumentOutOfRangeException(nameof(coins));
+            GetAuthorizedHandler(accessToken).Coins = coins;
+        }
+    }
+
     public HandlerSupportActionResponse ExecuteSupportAction(string accessToken, HandlerSupportActionRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.CommandId) || request.CommandId.Length > 100)
@@ -6186,6 +6258,7 @@ public sealed class RaidCoordinator
         DateTimeOffset startedAt,
         DateTimeOffset expectedEndsAt,
         int totalTicks,
+        int serviceCharge,
         string summary,
         string endingLine,
         string interruptedLine)
@@ -6196,6 +6269,7 @@ public sealed class RaidCoordinator
         public DateTimeOffset StartedAt { get; } = startedAt;
         public DateTimeOffset ExpectedEndsAt { get; } = expectedEndsAt;
         public int TotalTicks { get; } = totalTicks;
+        public int ServiceCharge { get; } = serviceCharge;
         public string Summary { get; } = summary;
         public string EndingLine { get; } = endingLine;
         public string InterruptedLine { get; } = interruptedLine;
@@ -6209,7 +6283,8 @@ public sealed class RaidCoordinator
         string Place,
         int MinimumMinutes,
         int MaximumMinutes,
-        int Score);
+        int Score,
+        int Cost = 0);
     internal sealed record HubActivityCommit(
         int Sequence,
         DateTimeOffset At,
@@ -6545,7 +6620,10 @@ public sealed class RaidCoordinator
         IReadOnlyList<EconomyNudgeTelemetry> EconomyNudgeOutcomes,
         DateTimeOffset? AdmissionWatchdogWarnedAt = null,
         DiaryPacingResumeSnapshot? DiaryPacing = null,
-        IReadOnlyList<CommittedRaidEvent>? CommittedRaidEvents = null)
+        IReadOnlyList<CommittedRaidEvent>? CommittedRaidEvents = null,
+        HubActivityThreadSnapshot? HubThread = null,
+        IReadOnlyList<HubActivityCommit>? HubActivityCommits = null,
+        IReadOnlyList<string>? HubPlacesVisitedThisStay = null)
     {
         public static HandlerDurableSnapshot Capture(HandlerState state) => new(
             state.Slot,
@@ -6595,7 +6673,10 @@ public sealed class RaidCoordinator
                 .ThenBy(pair => pair.Value.Event.Sequence)
                 .TakeLast(RetainedCommittedRaidEvents)
                 .Select(pair => pair.Value)
-                .ToArray());
+                .ToArray(),
+            HubActivityThreadSnapshot.Capture(state.HubThread),
+            state.HubActivityCommits.ToArray(),
+            state.HubPlacesVisitedThisStay.ToArray());
 
         public HandlerState Restore()
         {
@@ -6638,6 +6719,10 @@ public sealed class RaidCoordinator
             state.Events.AddRange(Events);
             state.Stats.RestoreDurable(Statistics);
             state.EconomyNudgeOutcomes.AddRange(EconomyNudgeOutcomes);
+            state.HubThread = HubThread?.Restore();
+            state.HubActivityCommits.AddRange(HubActivityCommits ?? []);
+            foreach (var place in HubPlacesVisitedThisStay ?? [])
+                state.HubPlacesVisitedThisStay.Add(place);
             foreach (var committed in CommittedRaidEvents ?? [])
                 state.CommittedRaidEvents.TryAdd(
                     $"raid:{committed.RaidId}:{committed.Event.Sequence}",
@@ -6699,6 +6784,7 @@ public sealed class RaidCoordinator
         DateTimeOffset StartedAt,
         DateTimeOffset ExpectedEndsAt,
         int TotalTicks,
+        int ServiceCharge,
         string Summary,
         string EndingLine,
         string InterruptedLine,
@@ -6712,6 +6798,7 @@ public sealed class RaidCoordinator
                 thread.StartedAt,
                 thread.ExpectedEndsAt,
                 thread.TotalTicks,
+                thread.ServiceCharge,
                 thread.Summary,
                 thread.EndingLine,
                 thread.InterruptedLine,
@@ -6726,6 +6813,7 @@ public sealed class RaidCoordinator
                 StartedAt,
                 ExpectedEndsAt,
                 TotalTicks,
+                ServiceCharge,
                 Summary,
                 EndingLine,
                 InterruptedLine);

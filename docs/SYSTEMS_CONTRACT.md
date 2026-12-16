@@ -285,10 +285,19 @@ location, start/expected end, progress, status, source events, summary, and
 ending/interruption line. Hub errands and raid activities remain separate from
 ambient messages.
 
-Presentation-only Hub flavor may not move stock, coins, health, Mood, Greed,
-Signal, readiness, admission, repair, wear, or the authoritative preparation
-plan. The browser can animate progress but cannot create or complete the
-activity.
+Every enrolled Raider resolves to one current authoritative Home or raid
+activity. Home activities continue during paused duty and absent-Handler play;
+completion starts the successor at the same server timestamp, and raid
+admission interrupts without refunding an already committed visit service
+charge. The active identity, timing and interruption facts survive durable
+Raider checkpoint replay.
+
+Hub flavor normally may not move stock, coins, health, Mood, Greed, Signal,
+readiness, admission, repair, wear, or the authoritative preparation plan.
+The approved Last Call Canteen visit is the sole current coin exception: 5
+credits are committed once at visit start when affordable, the receipt is
+private, and debt is never created. The browser can animate progress but
+cannot create or complete the activity.
 
 ## Maps, zones, and future content
 

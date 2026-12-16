@@ -4,6 +4,45 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-15
 
+### ACTIVITY-LIFE-1 - Continuous Home activity and slower presentation
+(2026-12-15)
+
+- **Status:** **Implemented and focused-verified; PR pending.**
+- **Authority:** the bounded request to slow activity pacing, keep a readable
+  current activity active throughout the Raider lifecycle, and make Hub place
+  visits autonomous with meaningful time and a Canteen cost during paused duty.
+- **Bounded scope:** existing Hub-thread presentation, additional canon place
+  choices, an exactly-once 5-credit Last Call Canteen charge, slower optional
+  Diary pacing and focused deterministic tests.
+  No item, health, Mood, Greed, gear, readiness, raid outcome or perk is added.
+- **Prerequisites:** the existing server-owned Hub activity thread, paced
+  `Now` projection, committed domain ledger and durable Raider checkpoint.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`, raid
+  timing, admission, combat, ownership, settlement, privacy, S6-1 parity and
+  Handler Signal controls.
+- **Unresolved decisions:** live 24-hour economy exposure should be reviewed
+  if the autonomous 5-credit Canteen charge materially affects preparation;
+  no balance retune is part of this slice.
+- **Stop conditions:** duplicate or replayed charge, Canteen debt, client-driven
+  activity completion, a required rules-version change, or a material economy
+  regression.
+- **Implemented:** Paid Canteen visits are limited to paused-duty Home life so
+  the approved 5-credit cost cannot perturb active preparation or raid
+  outcomes. They charge once at start and remain paid if
+  admission interrupts them; Raiders choose a different eligible activity
+  when funds are insufficient. Water Ration Desk, Hydroponic Arguments and
+  Hatch Outpost board activities expand the current Home cycle. Optional
+  narration defaults to 120-second ordinary, 120-180-second quiet and 180-second
+  Home silence pacing; authoritative gameplay timing is unchanged.
+- **Verification:** focused `DiaryPacingTests`, `HubErrandTests` and
+  `HubResidenceTests` passed **65/65** in Release. The build-only changed-set
+  gate passed whitespace, server build and Playwright UI surface validation.
+  Pacing-off parity, no-debt, exactly-once charge, interrupted paid visit and
+  durable restart restore are covered.
+- **Limitations:** a separate live 24-hour economy observation remains pending;
+  no production deployment or balance retune was performed.
+- **Next action:** commit and open the PR, then stop for review.
+
 ### REPO-HYGIENE-1 - Stop tracking generated build and test output (2026-12-15)
 
 - **Status:** **Implemented and verified locally** on branch
@@ -1735,7 +1774,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **REPO-HYGIENE-1 verified locally on 2026-12-15.** The 123-file `artifacts/hub1` tree is untracked and ignored; verifier hygiene/5 MiB guards pass 17 focused Node tests and the full server suite passes 875/875. The tracked tree drops from 463.89 MiB to 49.44 MiB without history rewrite; rules and S6-1 parity are unchanged. |
-| Active implementation | **None after REPO-HYGIENE-1 verification.** PR #49 is open for review. The unrelated UX-MOTION-CI-1 test-only repair remains stopped for review. |
+| Active implementation | **ACTIVITY-LIFE-1 implementation in progress.** The bounded continuous Home/raid activity, pacing and exactly-once 5-credit Canteen slice is isolated on `agents/continuous-raider-lifecycle-implementation`; no deployment or restart is authorized. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

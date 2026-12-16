@@ -13,15 +13,18 @@ public sealed class DiaryPacingTests
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-11-30T00:00:00Z");
 
     [Fact]
-    public void DisabledPacingIsPollingStableAndAddsNoProjectionSurface()
+    public void DisabledPacingIsPollingStableAndKeepsTheAuthoritativeActivity()
     {
         var first = Run(RaiderPrimaryTrait.Cautious, 101, false, false, 2);
         var second = Run(RaiderPrimaryTrait.Cautious, 101, true, false, 2);
         Assert.Equal(Normalize(first.Projection), Normalize(second.Projection));
         using var json = JsonDocument.Parse(JsonSerializer.Serialize(first.Projection));
-        Assert.False(json.RootElement.TryGetProperty("CurrentThread", out _));
+        Assert.True(json.RootElement.TryGetProperty("CurrentThread", out var currentThread));
+        Assert.Equal("Active", currentThread.GetProperty("Status").GetString());
         Assert.Empty(first.Telemetry.Releases);
-        Assert.DoesNotContain(first.Projection.FullJournal!, entry => entry.Kind is "QuietCap" or "HubActivityInterrupted");
+        Assert.DoesNotContain(first.Projection.FullJournal!, entry => entry.Kind == "QuietCap");
+        Assert.DoesNotContain(first.Projection.Comms, entry =>
+            entry.Kind == "HubActivityInterrupted");
     }
 
     [Fact]
@@ -142,6 +145,124 @@ public sealed class DiaryPacingTests
         Assert.Contains(after.TechnicalJournal!,
             entry => entry.Kind == "HubActivityInterrupted" &&
                      entry.Text == initial.CurrentThread.InterruptedLine);
+    }
+
+    [Fact]
+    public void CostedHubVisitChargesOnceAndRemainsVisibleAfterInterruption()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "canteen-charge");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        coordinator.SetCoinsForTesting(enrolled.AccessToken, 25);
+
+        for (var seconds = 5; seconds <= 10 * 60; seconds += 5)
+        {
+                     clock.Now = Start.AddSeconds(seconds);
+                     coordinator.AdvanceRaids();
+                     var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+                     Assert.NotNull(projection.CurrentThread);
+                     if (projection.FullJournal!.Any(entry =>
+                             entry.Kind == "HubVisitServiceCharge" &&
+                             entry.Location == "Last Call Canteen"))
+                         break;
+        }
+
+        var charged = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Single(charged.FullJournal!, entry =>
+                     entry.Kind == "HubVisitServiceCharge" &&
+                     entry.Location == "Last Call Canteen");
+        Assert.Equal(20, charged.Coins);
+        coordinator.AdvanceRaids();
+        Assert.Equal(20, coordinator.GetHandlerProjection(enrolled.AccessToken).Coins);
+        Assert.Equal(
+                     "Last Call Canteen",
+                     charged.CurrentThread!.Location);
+
+        coordinator.ReadyUp(enrolled.AccessToken, new("canteen-interrupt"));
+        for (var seconds = 0; seconds < 60; seconds += 5)
+        {
+            clock.Now += TimeSpan.FromSeconds(5);
+            coordinator.AdvanceRaids();
+            if (!coordinator.GetHandlerProjection(enrolled.AccessToken).IsHome)
+                break;
+        }
+        var admitted = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.False(admitted.IsHome);
+        Assert.Equal(20, admitted.Coins);
+        Assert.Single(admitted.Comms, entry =>
+            entry.Kind == "HubActivityInterrupted");
+        Assert.Single(admitted.FullJournal!, entry =>
+            entry.Kind == "HubVisitServiceCharge" &&
+            entry.Location == "Last Call Canteen");
+    }
+
+    [Fact]
+    public void DurableRestartRestoresPaidHubVisitWithoutChargingAgain()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true, store);
+        var enrolled = coordinator.EnrollHandler("raider-one", "canteen-restart");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        coordinator.SetCoinsForTesting(enrolled.AccessToken, 25);
+
+        for (var seconds = 5; seconds <= 10 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            if (coordinator.GetHandlerProjection(enrolled.AccessToken).FullJournal!
+                    .Any(entry => entry.Kind == "HubVisitServiceCharge"))
+                break;
+        }
+
+        var before = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(before.CurrentThread);
+        var paidThread = before.CurrentThread!;
+        Assert.Equal(20, before.Coins);
+        RoundTripRaiders(store);
+
+        var restarted = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 101, true, store);
+        var restored = restarted.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Equal(paidThread.ThreadId, restored.CurrentThread!.ThreadId);
+        Assert.Equal(paidThread.StartedAt, restored.CurrentThread.StartedAt);
+        Assert.Equal(paidThread.EndsAt, restored.CurrentThread.EndsAt);
+        Assert.Equal(20, restored.Coins);
+        Assert.Single(restored.FullJournal!, entry =>
+            entry.Kind == "HubVisitServiceCharge" &&
+            entry.Location == "Last Call Canteen");
+
+        restarted.AdvanceRaids();
+        var repeated = restarted.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Equal(20, repeated.Coins);
+        Assert.Single(repeated.FullJournal!, entry =>
+            entry.Kind == "HubVisitServiceCharge" &&
+            entry.Location == "Last Call Canteen");
+    }
+
+    [Fact]
+    public void CanteenVisitNeverOverdrawsAndChoosesAFreeActivity()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(clock, RaiderPrimaryTrait.Cautious, 101, true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "canteen-no-debt");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        coordinator.SetCoinsForTesting(enrolled.AccessToken, 4);
+
+        for (var seconds = 5; seconds <= 20 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+            Assert.NotNull(projection.CurrentThread);
+            Assert.NotEqual("Last Call Canteen", projection.CurrentThread!.Location);
+        }
+
+        var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Equal(4, final.Coins);
+        Assert.DoesNotContain(final.FullJournal!, entry =>
+            entry.Kind == "HubVisitServiceCharge");
     }
 
     [Fact]
@@ -1176,7 +1297,10 @@ public sealed class DiaryPacingTests
         }
         var idle = idleCoordinator.GetHandlerProjection(idleHandler.AccessToken)
             .FullJournal!
-            .Where(entry => entry.At >= Start && entry.At <= Start.AddHours(2))
+            .Where(entry =>
+                entry.At >= Start &&
+                entry.At <= Start.AddHours(2) &&
+                entry.EventPresentation?.EventClass == "Ambient")
             .OrderBy(entry => entry.At)
             .ToArray();
 
@@ -1524,7 +1648,7 @@ public sealed class DiaryPacingTests
             ExpectedEndsAt: Start.AddSeconds(190));
 
         var quiet = pacing.MaybeQuietCap(
-            Start.AddSeconds(165),
+            Start.AddSeconds(185),
             thread,
             worldSeed: 0,
             atHome: true);
@@ -1591,6 +1715,91 @@ public sealed class DiaryPacingTests
             }
         }
         Assert.True(longestNull < TimeSpan.FromSeconds(10), $"Longest null-thread span was {longestNull}.");
+    }
+
+    [Fact]
+    public void TwelveFixedSeedTwentyFourHourRunsKeepContinuousActivitiesAndNonnegativeCoins()
+    {
+        var cases = new[]
+        {
+            (RaiderPrimaryTrait.Cautious, 101),
+            (RaiderPrimaryTrait.Cautious, 202),
+            (RaiderPrimaryTrait.Cautious, 303),
+            (RaiderPrimaryTrait.Hoarder, 101),
+            (RaiderPrimaryTrait.Hoarder, 202),
+            (RaiderPrimaryTrait.Hoarder, 303),
+            (RaiderPrimaryTrait.Gadgeteer, 101),
+            (RaiderPrimaryTrait.Gadgeteer, 202),
+            (RaiderPrimaryTrait.Gadgeteer, 303),
+            (RaiderPrimaryTrait.Brawler, 101),
+            (RaiderPrimaryTrait.Brawler, 202),
+            (RaiderPrimaryTrait.Brawler, 303)
+        };
+
+        Parallel.ForEach(cases, testCase =>
+        {
+            var (trait, seed) = testCase;
+            var clock = new FixedClock(Start);
+            var coordinator = CreateCoordinator(clock, trait, seed, true);
+            var enrolled = coordinator.EnrollHandler(
+                "raider-one", $"activity-24h-{trait}-{seed}");
+            coordinator.SetCoinsForTesting(enrolled.AccessToken, 100);
+            var seenThreads = new Dictionary<string, ActivityThreadView>(StringComparer.Ordinal);
+            DateTimeOffset? noActivitySince = null;
+            var longestGap = TimeSpan.Zero;
+
+            for (var seconds = 0; seconds <= 24 * 3600; seconds += 30)
+            {
+                clock.Now = Start.AddSeconds(seconds);
+                coordinator.AdvanceRaids();
+                var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+                var current = projection.CurrentThread ?? projection.Raid?.CurrentThread;
+                if (current is null)
+                {
+                    noActivitySince ??= clock.Now;
+                }
+                else
+                {
+                    if (noActivitySince is { } gapStart)
+                    {
+                        longestGap = TimeSpan.FromTicks(Math.Max(
+                            longestGap.Ticks,
+                            (clock.Now - gapStart).Ticks));
+                        noActivitySince = null;
+                    }
+
+                    seenThreads.TryAdd(current.ThreadId, current);
+                }
+                Assert.True(projection.Coins >= 0);
+            }
+
+            var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
+            var charges = final.FullJournal!
+                .Where(entry => entry.Kind == "HubVisitServiceCharge")
+                .ToArray();
+            Assert.True(longestGap <= TimeSpan.FromSeconds(30),
+                $"{trait}/{seed} longest no-activity gap was {longestGap}.");
+            Assert.NotEmpty(seenThreads);
+            Assert.Equal(
+                charges.Length,
+                charges.Select(entry => entry.SourceEventId)
+                    .Distinct(StringComparer.Ordinal)
+                    .Count());
+            Assert.All(charges, entry =>
+            {
+                Assert.Equal("Last Call Canteen", entry.Location);
+                Assert.Contains("5 cr", entry.Text, StringComparison.Ordinal);
+            });
+            Assert.All(
+                seenThreads.Values.Where(thread =>
+                    thread.ThreadId.StartsWith("hub:", StringComparison.Ordinal) &&
+                    thread.Title is not ("Settling in" or "Desperanza gate")),
+                thread =>
+                {
+                    Assert.True(thread.TotalSeconds >= 120, $"{trait}/{seed}: {thread.Title}");
+                    Assert.True(thread.TotalSeconds <= 480, $"{trait}/{seed}: {thread.Title}");
+                });
+        });
     }
 
     private static RaidEventView Event(string kind, string text) =>

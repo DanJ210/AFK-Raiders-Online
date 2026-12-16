@@ -119,16 +119,16 @@ _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
 var diaryPacingOptions = new DiaryPacingOptions(
     builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 1.00),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 90),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMinimumSeconds", 90),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMaximumSeconds", 150),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 120),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMinimumSeconds", 120),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:QuietGapMaximumSeconds", 180),
     builder.Configuration.GetValue("DiaryVariety:Pacing:HardSilenceCapSeconds", 240),
     builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMinimumSeconds", 8),
     builder.Configuration.GetValue("DiaryVariety:Pacing:BigFollowUpMaximumSeconds", 15),
     builder.Configuration.GetValue("DiaryVariety:Pacing:BurstWindowSeconds", 45),
     builder.Configuration.GetValue("DiaryVariety:Pacing:MaximumBurstEntries", 1),
     builder.Configuration.GetValue("DiaryVariety:Pacing:FastMinimumGapSeconds", 30),
-    builder.Configuration.GetValue("DiaryVariety:Pacing:HomeSilenceCapSeconds", 150),
+    builder.Configuration.GetValue("DiaryVariety:Pacing:HomeSilenceCapSeconds", 180),
     builder.Configuration.GetValue("DiaryVariety:Pacing:MergeWindowSeconds", 45),
     builder.Configuration.GetValue("DiaryVariety:Pacing:FillerMinimumGapSeconds", 360),
     builder.Configuration.GetValue("DiaryVariety:Pacing:FillerMaximumGapSeconds", 600));
@@ -148,7 +148,9 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     liveRaiderCapacity: builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
     canParticipateAutonomously: gameplayRuntime.CanAccess,
     diaryPacingOptions: diaryPacingOptions,
-    logger: sp.GetRequiredService<ILogger<RaidCoordinator>>()));
+    logger: sp.GetRequiredService<ILogger<RaidCoordinator>>(),
+    lastCallCanteenVisitCost:
+        builder.Configuration.GetValue("Activities:LastCallCanteenVisitCost", 5)));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();

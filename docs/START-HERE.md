@@ -55,6 +55,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [S6-4b-concurrency-options.md](S6-4b-concurrency-options.md) | 3/10/200 queue measurements, multi-world schema/lock/fairness options and the recommended shard design. | Design measured; implementation deferred |
 | [S6-5-report.md](S6-5-report.md) | Private journal/cursor/reconnect implementation and verification report. | Locally verified; designer review |
 | [OPS-2-report.md](OPS-2-report.md) | Production gameplay gate (`Off`/`AllowList`/`Everyone`), operator account-ID discovery, server enforcement, solo-play behavior and Container App steps. | Approved, deployed; designer AllowList gameplay verified live |
+| [ACTIVITY-LIFE-1-report.md](ACTIVITY-LIFE-1-report.md) | Continuous server-owned activity lifecycle, slower optional pacing, exactly-once Canteen charge, deterministic/restart evidence and limitations. | Implementation and verification |
 
 ### docs/balance/
 
