@@ -58,6 +58,102 @@ public sealed class HubResidenceTests
         Assert.Equal(2, RaidSimulation.MaxRaiders);
     }
 
+    [Fact]
+    public void LiveTestCoordinatorRejectsAnEighthRaiderAndDefaultCoordinatorRejectsAThird()
+    {
+        var clock = new ManualTime();
+        var liveCoordinator = new RaidCoordinator(
+            clock,
+            nextSeed: () => 101,
+            worldRaidCapacity: 7);
+        var liveHandlers = Enumerable.Range(1, 7)
+            .Select(ordinal => liveCoordinator.EnrollHandler(
+                $"raider-{ordinal:000}", $"seven-{ordinal:000}"))
+            .ToArray();
+        foreach (var handler in liveHandlers)
+            liveCoordinator.ReadyUp(handler.AccessToken, new($"seven-ready-{handler.Projection.Slot}"));
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        liveCoordinator.AdvanceRaids();
+        Assert.Equal(7, liveCoordinator.GetHandlerProjection(liveHandlers[0].AccessToken).Raid!.Players.Count);
+
+        var eighth = liveCoordinator.EnrollHandler("raider-008", "seven-eighth");
+        liveCoordinator.ReadyUp(eighth.AccessToken, new("seven-ready-eighth"));
+        clock.Now += TimeSpan.FromSeconds(30);
+        liveCoordinator.AdvanceRaids();
+        Assert.Null(liveCoordinator.GetHandlerProjection(eighth.AccessToken).CurrentRaidId);
+
+        var defaultClock = new ManualTime();
+        var defaultCoordinator = new RaidCoordinator(defaultClock, nextSeed: () => 101);
+        var first = defaultCoordinator.EnrollHandler("raider-one", "default-one");
+        var second = defaultCoordinator.EnrollHandler("raider-two", "default-two");
+        defaultCoordinator.ReadyUp(first.AccessToken, new("default-ready-one"));
+        defaultCoordinator.ReadyUp(second.AccessToken, new("default-ready-two"));
+        defaultClock.Now += TimeSpan.FromSeconds(30);
+        defaultCoordinator.AdvanceRaids();
+
+        var third = defaultCoordinator.EnrollHandler("raider-003", "default-three");
+        defaultCoordinator.ReadyUp(third.AccessToken, new("default-ready-three"));
+        defaultClock.Now += TimeSpan.FromSeconds(30);
+        defaultCoordinator.AdvanceRaids();
+        Assert.Null(defaultCoordinator.GetHandlerProjection(third.AccessToken).CurrentRaidId);
+        Assert.Equal(2, defaultCoordinator.GetHandlerProjection(first.AccessToken).Raid!.Players.Count);
+    }
+
+    [Fact]
+    public void ThreeRaiderFastCycleKeepsOwnershipPrivateAndSettlementIdempotent()
+    {
+        var clock = new ManualTime();
+        var coordinator = new RaidCoordinator(
+            clock,
+            fastPacing: true,
+            nextSeed: () => 101,
+            worldRaidCapacity: 3);
+        var handlers = Enumerable.Range(1, 3)
+            .Select(ordinal => coordinator.EnrollHandler(
+                $"raider-{ordinal:000}", $"cycle-{ordinal:000}"))
+            .ToArray();
+
+        clock.Now += TimeSpan.FromSeconds(30);
+        coordinator.AdvanceRaids();
+
+        for (var index = 0; index < 240; index++)
+        {
+            clock.Now += TimeSpan.FromSeconds(1);
+            coordinator.AdvanceRaids();
+            if (handlers.All(handler =>
+                coordinator.GetHandlerProjection(handler.AccessToken).LastReturnSummary is not null))
+                break;
+        }
+
+        var projections = handlers
+            .Select(handler => coordinator.GetHandlerProjection(handler.AccessToken))
+            .ToArray();
+        Assert.All(projections, projection =>
+        {
+            Assert.NotNull(projection.LastReturnSummary);
+            Assert.Equal(projection.MyLastExtractedLoot.Count,
+                projection.MyLastExtractedLoot.Select(item => item.InstanceId).Distinct().Count());
+        });
+
+        var extractedIds = projections
+            .SelectMany(projection => projection.MyLastExtractedLoot)
+            .Select(item => item.InstanceId)
+            .ToArray();
+        Assert.Equal(extractedIds.Length, extractedIds.Distinct().Count());
+        Assert.Equal(3, projections.Length);
+
+        var balances = projections.Select(projection => projection.Coins).ToArray();
+        coordinator.AdvanceRaids();
+        var repeated = handlers
+            .Select(handler => coordinator.GetHandlerProjection(handler.AccessToken))
+            .ToArray();
+        Assert.Equal(balances, repeated.Select(projection => projection.Coins).ToArray());
+        Assert.Equal(
+            projections.Select(projection => projection.MyLastExtractedLoot.Count),
+            repeated.Select(projection => projection.MyLastExtractedLoot.Count));
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.Parse("2026-10-16T12:00:00Z");

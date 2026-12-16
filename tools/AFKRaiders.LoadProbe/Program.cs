@@ -12,7 +12,8 @@ var provider = args.FirstOrDefault()?.ToLowerInvariant() switch
     "memory" or "inmemory" => "InMemory",
     _ => throw new ArgumentException(
         "Usage: AFKRaiders.LoadProbe <InMemory|SqlServer> [2,50,200,500] " +
-        "[--queue-wait --queue-hours=<hours>]")
+        "[--queue-wait --queue-hours=<hours>] " +
+        "[--expanded-world --world-capacity=<capacity>]")
 };
 var counts = args.Length > 1 && !args[1].StartsWith("--", StringComparison.Ordinal)
     ? args[1].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToArray()
@@ -33,6 +34,21 @@ var journalHours = int.TryParse(
     out var parsedJournalHours)
     ? parsedJournalHours
     : 0;
+var expandedWorld = args.Contains("--expanded-world", StringComparer.OrdinalIgnoreCase);
+var worldRaidCapacity = expandedWorld
+    ? int.TryParse(
+        args.FirstOrDefault(arg =>
+            arg.StartsWith("--world-capacity=", StringComparison.OrdinalIgnoreCase))
+            ?.Split('=', 2).Last(),
+        out var parsedWorldRaidCapacity)
+        ? parsedWorldRaidCapacity
+        : 0
+    : RaidSimulation.MaxRaiders;
+if (worldRaidCapacity < 1)
+    throw new ArgumentException(
+        expandedWorld
+            ? "--expanded-world requires --world-capacity=<capacity> of at least 1."
+            : "--world-capacity must be at least 1.");
 var runs = new List<ProbeResult>();
 
 foreach (var count in counts)
@@ -78,7 +94,7 @@ foreach (var count in counts)
         BalanceExperimentArm.Arm3Baseline,
         stateStore: store,
         liveRaiderCapacity: count,
-        worldRaidCapacity: count);
+        worldRaidCapacity: worldRaidCapacity);
     var enrolled = Enumerable.Range(1, count)
         .Select(ordinal => coordinator.EnrollHandler(ordinal switch
         {
@@ -193,7 +209,9 @@ foreach (var count in counts)
             journalHours, rows, payloadBytes, reservedBytes);
     }
     runs.Add(new ProbeResult(
-        provider, count, durations[durations.Count / 2],
+        provider, count, worldRaidCapacity,
+        expandedWorld,
+        durations[durations.Count / 2],
         commandCounts[commandCounts.Count / 2],
         rowCounts[rowCounts.Count / 2],
         fullTableReloads[fullTableReloads.Count / 2],
@@ -352,6 +370,8 @@ file sealed class CommandCounter : DbCommandInterceptor
 file sealed record ProbeResult(
     string Provider,
     int Raiders,
+    int WorldRaidCapacity,
+    bool ExpandedWorld,
     double MedianTickMilliseconds,
     long MedianSqlCommands,
     long MedianRowsAffected,

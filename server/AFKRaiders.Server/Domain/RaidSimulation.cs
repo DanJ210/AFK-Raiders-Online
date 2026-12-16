@@ -1371,7 +1371,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
             ? NarrationContent.Default.Format("simulation.a-hoarder-contests-the-salvage")
             : participants.Length == 1
                 ? NarrationContent.Default.Format("simulation.only-one-eligible-raider-was")
-                : NarrationContent.Default.Format("simulation.both-raiders-cooperate-lower-backpack");
+                : participants.Length == 2
+                    ? NarrationContent.Default.Format("simulation.both-raiders-cooperate-lower-backpack")
+                    : NarrationContent.Default.Format("simulation.multiple-raiders-cooperate-lower-backpack",
+                        participants.Length);
         encounters.Add(new EncounterView($"{RaidId}:salvage", at, "Salvage Yard", resolution,
             participants.Select(raider => raider.PlayerId).ToArray(), factors, allocation, reason,
             ProjectSharedRecipients(allocation)));

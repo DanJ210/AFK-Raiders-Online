@@ -2,12 +2,13 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-15
+Last updated: 2026-12-16
 
 ### LIVE-TEST-CAP-1 - Expanded LiveTesting raid capacity (2026-12-15)
 
-- **Status:** **Implemented and verified locally**; uncommitted with no push,
-  PR, deployment or LiveTesting restart.
+- **Status:** **Implemented and review fixes verified locally**; PR #50 remains
+  open with CI and unresolved-thread checks pending, and no deployment or
+  LiveTesting restart is included.
 - **Authority:** the user's request to use this as live testing and remove the
   raid participant cap for that environment.
 - **Bounded scope:** an environment-bounded world participant capacity.
@@ -34,6 +35,15 @@ Last updated: 2026-12-15
   passed, 75 focused Hub/hosting/identity tests passed, and the production web
   build passed. The changed-set verifier ran the Full server tier, S6-1 parity
   hash guard, UI surface guard and web build successfully.
+- **Review-fix verification (2026-12-16):** LiveTesting capacity is snapshotted
+  in the runtime policy; 25 focused Hub/hosting tests pass, including seven-raider
+  admission, eighth-raider rejection, default two-raider rejection and a
+  three-raider fast lifecycle with unique extracted-item IDs and repeat-advance
+  balance/loot stability. 57 narration/catalog tests pass and the Vue production
+  build passes. Load probes now require an explicit expanded-world opt-in and
+  report their enforced world capacity. Salvage Yard cooperation uses the
+  existing two-Raider receipt exactly for two participants and a
+  participant-count-aware receipt for larger groups.
 - **Limitations:** LiveTesting is still one world per server and no multi-world
   sharding was added. Actual live-provider enrollment and Azure browser smoke
   remain separate deployment checks.
