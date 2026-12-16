@@ -7,7 +7,7 @@ Last updated: 2026-12-15
 ### REPO-HYGIENE-1 - Stop tracking generated build and test output (2026-12-15)
 
 - **Status:** **Implemented and verified locally** on branch
-  `repo-hygiene-1`; PR pending.
+  `repo-hygiene-1`; PR #49 open.
 - **Authority:** the explicit REPO-HYGIENE-1 implementation request authorizes
   repository hygiene only, plus a PR after verified completion.
 - **Bounded scope:** remove `artifacts/` from the index; ignore build/test
@@ -36,8 +36,8 @@ Last updated: 2026-12-15
   changed-set verifier passed hygiene, whitespace and tooling checks; the full
   Debug server suite passed **875/875** in 17m05s. The current index contains no
   tracked path under the prohibited generated-output classes. The tree snapshot
-  drops from **486,421,268 bytes (463.89 MiB)** to **51,838,362 bytes
-  (49.44 MiB)**, a **414.45 MiB** tracked-content reduction.
+  drops from **486,421,268 bytes (463.89 MiB)** to approximately
+  **49.44 MiB**, a **414.45 MiB** tracked-content reduction.
 - **Limitations:** `git rm --cached` intentionally leaves the old 414.46 MiB
   `artifacts/hub1` working copy ignored on this machine. The packed Git history
   remains **303.17 MiB** because no history was rewritten.
@@ -47,7 +47,7 @@ Last updated: 2026-12-15
   require force-pushes, fresh clones, rebased/fixed PRs and retargeted external
   references. Do not run it as part of this slice; reconsider only if clone/CI
   cost is measurably material and all collaborators coordinate.
-- **Next action:** commit, push and create the authorized PR, then stop.
+- **Next action:** review PR #49, then stop.
 
 ### UX-MOTION-CI-1 - Repair merged motion test harness (2026-12-15)
 
@@ -1732,7 +1732,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **REPO-HYGIENE-1 verified locally on 2026-12-15.** The 123-file `artifacts/hub1` tree is untracked and ignored; verifier hygiene/5 MiB guards pass 17 focused Node tests and the full server suite passes 875/875. The tracked tree drops from 463.89 MiB to 49.44 MiB without history rewrite; rules and S6-1 parity are unchanged. |
-| Active implementation | **None after REPO-HYGIENE-1 verification.** Commit/push/PR creation remains authorized for this branch. The unrelated UX-MOTION-CI-1 test-only repair remains stopped for review. |
+| Active implementation | **None after REPO-HYGIENE-1 verification.** PR #49 is open for review. The unrelated UX-MOTION-CI-1 test-only repair remains stopped for review. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
