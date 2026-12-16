@@ -3,16 +3,77 @@ import assert from "node:assert/strict";
 
 import {
   analyzeReleaseCommand,
+  branchDiffRange,
   classifyChangedFiles,
   extractHookCommand,
   isolatedTestEnvironment,
+  MAX_STAGED_FILE_BYTES,
   parseServerTier,
   releaseVerificationMode,
+  repositoryHygieneViolations,
+  isBuildOutputPath,
   serverTestArguments,
   serverTestTier,
   stagedSnapshotHazard,
   validateCustomizationContent,
 } from "./verify-change-set.mjs";
+
+test("branch verification falls back to the last commit when no main branch is available", () => {
+  assert.equal(branchDiffRange("abc123"), "abc123...HEAD");
+  assert.equal(branchDiffRange(null), "HEAD^..HEAD");
+});
+
+test("repository hygiene recognizes build and test output paths", () => {
+  for (const file of [
+    "artifacts/combined/server.dll",
+    "src/project/bin/Debug/file.dll",
+    "tests\\Project\\OBJ\\Debug\\file.dll",
+    "TestResults/result.trx",
+    "tests/coverage.trx",
+    "web/test-results/failure/trace.zip",
+    "web/playwright-report/index.html",
+    "web/blob-report/report.zip",
+    "web/dist/assets/app.js",
+    "web/node_modules/package/index.js",
+  ]) {
+    assert.equal(isBuildOutputPath(file), true, file);
+  }
+
+  assert.equal(isBuildOutputPath("docs/screenshots/ui-surface/home.png"), false);
+  assert.equal(isBuildOutputPath("src/Domain/BinaryValue.cs"), false);
+});
+
+test("repository hygiene allows exactly 5 MiB and rejects larger staged blobs", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      { status: "A", path: "docs/exact-limit.bin", size: MAX_STAGED_FILE_BYTES },
+    ]),
+    []
+  );
+
+  assert.match(
+    repositoryHygieneViolations([
+      { status: "M", path: "docs/too-large.bin", size: MAX_STAGED_FILE_BYTES + 1 },
+    ])[0],
+    /5242881 bytes exceeds the 5 MiB limit/u
+  );
+});
+
+test("repository hygiene allows output deletions but rejects staged additions and modifications", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      { status: "D", path: "artifacts/hub1/Debug/large.dll", size: null },
+    ]),
+    []
+  );
+
+  const violations = repositoryHygieneViolations([
+    { status: "A", path: "artifacts/combined/server.dll", size: 12 },
+    { status: "M", path: "src\\bin\\Debug\\server.dll", size: 12 },
+  ]);
+  assert.equal(violations.length, 2);
+  assert.ok(violations.every((violation) => /generated build\/test output/u.test(violation)));
+});
 
 test("extractHookCommand reads shell hook commands", () => {
   assert.equal(

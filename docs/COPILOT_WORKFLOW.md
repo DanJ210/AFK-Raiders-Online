@@ -66,6 +66,12 @@ node tools\copilot\verify-change-set.mjs
 
 The verifier inspects staged, unstaged and untracked files:
 
+- staged additions and modifications, and branch-new files for PR verification,
+  fail when they are under generated build/test output paths (`artifacts`,
+  `bin`, `obj`, `TestResults`, `test-results`, Playwright reports, `dist` or
+  `node_modules`) or in a `.trx` file;
+- staged or branch-new files larger than 5 MiB (`5,242,880` bytes) also fail;
+  deletions are allowed so generated output can be removed from history;
 - server or test changes run the server test project in Release (the tier is
   described below);
 - web changes run the production build;

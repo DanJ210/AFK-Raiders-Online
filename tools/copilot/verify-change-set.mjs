@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const scriptPath = fileURLToPath(import.meta.url);
 export const repositoryRoot = path.resolve(path.dirname(scriptPath), "..", "..");
+export const MAX_STAGED_FILE_BYTES = 5 * 1024 * 1024;
 
 function outputLines(value) {
   return String(value ?? "")
@@ -49,6 +50,16 @@ function git(args, options = {}) {
 function tryGit(args, options = {}) {
   const result = run("git", args, options);
   return result.code === 0 ? outputLines(result.stdout) : null;
+}
+
+function gitRaw(args, options = {}) {
+  const result = run("git", args, options);
+  if (result.code !== 0) {
+    const detail = outputLines(result.stderr).join(" ") || `git ${args.join(" ")} failed`;
+    throw new Error(detail);
+  }
+
+  return result.stdout ?? "";
 }
 
 export function extractHookCommand(input) {
@@ -263,6 +274,10 @@ function branchBase() {
   return mergeBase?.[0] ?? null;
 }
 
+export function branchDiffRange(base) {
+  return base ? `${base}...HEAD` : "HEAD^..HEAD";
+}
+
 export function collectChangedFiles(mode) {
   if (mode === "staged") {
     return mergeUnique(
@@ -275,7 +290,13 @@ export function collectChangedFiles(mode) {
     if (!base) {
       return mergeUnique([
         ...collectChangedFiles("all"),
-        ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD", "HEAD^", "HEAD"]),
+        ...git([
+          "diff",
+          "--name-only",
+          "--no-renames",
+          "--diff-filter=ACMRD",
+          branchDiffRange(base),
+        ]),
       ]);
     }
 
@@ -285,7 +306,7 @@ export function collectChangedFiles(mode) {
         "--name-only",
         "--no-renames",
         "--diff-filter=ACMRD",
-        `${base}...HEAD`,
+        branchDiffRange(base),
       ]),
       ...collectChangedFiles("all"),
     ]);
@@ -303,6 +324,113 @@ function collectUnstagedFiles() {
     ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD"]),
     ...git(["ls-files", "--others", "--exclude-standard"]),
   ]);
+}
+
+function parseNameStatus(output) {
+  const fields = String(output ?? "").split("\0");
+  const entries = [];
+  for (let index = 0; index + 1 < fields.length; index += 2) {
+    if (!fields[index] || !fields[index + 1]) {
+      continue;
+    }
+
+    entries.push({ status: fields[index], path: fields[index + 1] });
+  }
+  return entries;
+}
+
+function readEntrySize(file, revision) {
+  if (!revision) {
+    return Number(git(["cat-file", "-s", `:${file}`])[0]);
+  }
+
+  return Number(git(["cat-file", "-s", `${revision}:${file}`])[0]);
+}
+
+function sizedEntries(output, revision) {
+  return parseNameStatus(output).map((entry) => ({
+    ...entry,
+    size: entry.status === "D" ? null : readEntrySize(entry.path, revision),
+  }));
+}
+
+function stagedRepositoryHygieneEntries() {
+  return sizedEntries(
+    gitRaw([
+      "diff",
+      "--cached",
+      "--name-status",
+      "-z",
+      "--no-renames",
+      "--diff-filter=ACMRD",
+    ])
+  );
+}
+
+function branchRepositoryHygieneEntries() {
+  const base = branchBase();
+  return sizedEntries(
+    gitRaw([
+      "diff",
+      "--name-status",
+      "-z",
+      "--no-renames",
+      "--diff-filter=ACMRD",
+      branchDiffRange(base),
+    ]),
+    "HEAD"
+  );
+}
+
+const generatedPathSegments = new Set([
+  "artifacts",
+  "bin",
+  "obj",
+  "testresults",
+  "test-results",
+  "playwright-report",
+  "blob-report",
+  "node_modules",
+  "dist",
+]);
+
+export function isBuildOutputPath(file) {
+  const normalized = String(file ?? "").replaceAll("\\", "/").replace(/^\.\/+/u, "");
+  const segments = normalized.toLowerCase().split("/");
+  return normalized.toLowerCase().endsWith(".trx") ||
+    segments.some((segment) => generatedPathSegments.has(segment));
+}
+
+export function repositoryHygieneViolations(entries, maximumBytes = MAX_STAGED_FILE_BYTES) {
+  const violations = [];
+  for (const entry of entries) {
+    if (entry.status === "D") {
+      continue;
+    }
+
+    const normalized = String(entry.path ?? "").replaceAll("\\", "/");
+    if (isBuildOutputPath(normalized)) {
+      violations.push(`${normalized}: generated build/test output cannot be committed`);
+    }
+    if (Number.isFinite(entry.size) && entry.size > maximumBytes) {
+      violations.push(`${normalized}: ${entry.size} bytes exceeds the 5 MiB limit`);
+    }
+  }
+  return violations;
+}
+
+function repositoryHygieneCheck(mode) {
+  const entries = [...stagedRepositoryHygieneEntries()];
+  if (mode === "branch") {
+    entries.push(...branchRepositoryHygieneEntries());
+  }
+
+  const violations = repositoryHygieneViolations(entries);
+  return {
+    label: "repository hygiene (generated paths and 5 MiB limit)",
+    code: violations.length ? 1 : 0,
+    detail: violations.join("\n"),
+  };
 }
 
 // Server test tiers (docs/COPILOT_WORKFLOW.md). Full adds the long measurement, parity and frozen-hash
@@ -494,9 +622,13 @@ function diffChecks(mode) {
 
   if (mode === "branch") {
     const base = branchBase();
-    return base
-      ? [check("branch diff whitespace", "git", ["diff", `${base}...HEAD`, "--check"])]
-      : [check("unstaged diff whitespace", "git", ["diff", "--check"])];
+    return [
+      check("branch diff whitespace", "git", [
+        "diff",
+        branchDiffRange(base),
+        "--check",
+      ]),
+    ];
   }
 
   return [
@@ -509,10 +641,14 @@ export function verifyChangeSet(mode = "all", options = {}) {
   const requestedTier = options.tier ?? "auto";
   const files = collectChangedFiles(mode);
   const categories = classifyChangedFiles(files, (file) => readChangedContent(file, mode));
-  const checks = diffChecks(mode);
+  const checks = [repositoryHygieneCheck(mode), ...diffChecks(mode)];
 
   if (!categories.files.length) {
-    return { files: [], categories, checks };
+    return { files: [], categories, checks: checks.slice(1) };
+  }
+
+  if (checks[0].code !== 0) {
+    return { files, categories, checks: checks.slice(0, 1) };
   }
 
   if (mode === "staged") {
