@@ -83,6 +83,54 @@ Last updated: 2026-12-15
   the enlarged Hub roster and normal admission rotation. Active
   implementation is cleared.
 
+### REPO-HYGIENE-1 - Stop tracking generated build and test output (2026-12-15)
+
+- **Status:** **Implemented and verified locally** on branch
+  `repo-hygiene-1`; PR #49 open.
+- **Authority:** the explicit REPO-HYGIENE-1 implementation request authorizes
+  repository hygiene only, plus a PR after verified completion.
+- **Bounded scope:** remove `artifacts/` from the index; ignore build/test
+  output; move the historical `artifacts\hub1` isolated build recipe to the
+  temporary directory; reject staged or branch-new generated-output paths and
+  files larger than 5 MiB in the changed-set verifier. No runtime, gameplay,
+  rules, narration, persistence or deployment behavior changes.
+- **Prerequisites:** the worktree started clean on commit
+  `b03de0d30cc6dc0f73c6c32aaeb159e2bc8f9bea`; TEST-SPEED verification is
+  complete; the tracked `artifacts/hub1` tree is the 2026-10-15 isolated
+  build output recorded in the HUB-1 verification entry, not TEST-SPEED
+  parallel-run output.
+- **Frozen behavior:** rules version
+  `desperanza-bal-4-arm3-econ3b-v1`, S6-1 parity, authoritative outcomes and CI
+  publication to the ignored ephemeral `artifacts/combined` path.
+- **Unresolved decisions:** "5 MB" is implemented as 5 MiB
+  (`5,242,880` bytes), with exactly 5 MiB allowed. History is not rewritten.
+- **Stop conditions:** any product-code/rules change, generated-path ambiguity,
+  full server-suite regression, or need to alter intentional versioned evidence
+  such as `docs/screenshots/`.
+- **Implemented:** removed 123 `artifacts/hub1` files from the index; added
+  generated-output and large-file guards to the changed-set verifier; redirected
+  the durable HUB-1 isolated-build recipe to `%TEMP%`; expanded `.gitignore`;
+  documented the release gate and added focused verifier coverage. After PR
+  review, aligned committed-file hygiene and whitespace checks with the
+  last-commit branch fallback used when neither `origin/main` nor `main` is
+  available.
+- **Verification (2026-12-15):** focused verifier tests **18/18**; the
+  changed-set verifier passed hygiene, whitespace and tooling checks; the full
+  Debug server suite passed **875/875** in 17m05s. The current index contains no
+  tracked path under the prohibited generated-output classes. The tree snapshot
+  drops from **486,421,268 bytes (463.89 MiB)** to approximately
+  **49.44 MiB**, a **414.45 MiB** tracked-content reduction.
+- **Limitations:** `git rm --cached` intentionally leaves the old 414.46 MiB
+  `artifacts/hub1` working copy ignored on this machine. The packed Git history
+  remains **303.17 MiB** because no history was rewritten.
+- **History cleanup assessment:** a later `git filter-repo` cleanup is not yet
+  worth the coordination cost for this small repository: it would make future
+  clones/object downloads smaller, but would rewrite every affected commit and
+  require force-pushes, fresh clones, rebased/fixed PRs and retargeted external
+  references. Do not run it as part of this slice; reconsider only if clone/CI
+  cost is measurably material and all collaborators coordinate.
+- **Next action:** review PR #49, then stop.
+
 ### UX-MOTION-CI-1 - Repair merged motion test harness (2026-12-15)
 
 - **Status:** **Implemented and verified locally**; uncommitted with no
@@ -1765,8 +1813,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **LIVE-TEST-CAP-1 verified locally on 2026-12-15.** LiveTesting now uses a configurable one-world participant limit (default 200); Development and Production remain at two. Full verifier, S6-1 parity and 75 focused tests pass. |
-| Active implementation | **None after LIVE-TEST-CAP-1 verification.** The LiveTesting capacity expansion is uncommitted and stopped without push, PR, deployment or restart. Separate DEV-COHORT-1 and UX-MOTION-CI-1 work remains uncommitted. |
+| Last verified step | **Combined 2026-12-15 verification:** LIVE-TEST-CAP-1 verified LiveTesting capacity locally, DEV-COHORT-1 verified five observation identities locally, and REPO-HYGIENE-1 verified repository cleanup; 75 focused tests, the full verifier and S6-1 parity pass. |
+| Active implementation | **None after the 2026-12-15 local slices.** PR #49 is open for REPO-HYGIENE-1 review. The LiveTesting and Development cohort changes remain uncommitted and stopped without push, PR, deployment or restart. UX-MOTION-CI-1 remains separately stopped. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2909,7 +2957,7 @@ The rebuild's product target is a persistent Desperanza home hub, autonomous rep
 - **Operational assumptions:** The 60 seconds applies to the initial Hub-to-surface deployment leg, not every in-zone path. Vehicle arrival is 60 seconds after the Raider reaches/calls extraction; a Handler may confirm departure then, otherwise the Raider autonomously departs at the end of the 30-second window. Thus the vehicle phase is 60-90 seconds and never waits indefinitely for a Handler. The existing connected route to the extraction platform remains in place, so travel to that platform is additional. These are experimental timing rules, not validated balance.
 - **Unresolved decisions:** None for this bounded implementation. Population, public matching, durable accounts, recovery, and broader Handler controls remain out of scope.
 - **Implemented files:** [RaidSimulation.cs](../server/AFKRaiders.Server/Domain/RaidSimulation.cs) owns the 60-second initial pod trip, 60-second vehicle arrival, 30-second Handler boarding window with autonomous departure, and extraction reserve including the decision interval. Shared-search close times remain scheduled even after all participants interrupt, preventing a late Raider from joining an expired opportunity. [RaidCoordinator.cs](../server/AFKRaiders.Server/Domain/RaidCoordinator.cs) validates the explicit departure action. [App.vue](../web/src/App.vue), [NarrationContracts.cs](../server/AFKRaiders.Server/Content/NarrationContracts.cs), and [narration-catalog.json](../server/AFKRaiders.Server/Content/narration-catalog.json) expose the updated controls and truthful travel/extraction narration. [README](../README.md#current-implementation-desperanza-duty-and-shared-autonomous-raids) and the [G6 brief](MULTIPLAYER_REBUILD_BRIEF.md#1-product-direction) record the experimental behavior.
-- **Verification (2026-10-15):** `dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj --no-restore -p:BaseOutputPath=artifacts\hub1\bin\` passed **293/293**. The isolated output path avoids the still-running server's locked build outputs. `npm run build` from `web` passed (vue-tsc + Vite). The frozen first-raid cohort, urgency/fallibility, and eight-hour recurring cohort tests all passed with the existing acceptance bounds; the narration fingerprint pins the new deterministic behavior.
+- **Verification (2026-10-15):** `dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj --no-restore -p:BaseOutputPath="$env:TEMP\afk-raiders-online\hub1\bin\"` passed **293/293**. The isolated temporary output path avoids the still-running server's locked build outputs; the original 2026-10-15 run wrote to `artifacts\hub1`, which REPO-HYGIENE-1 removes from tracking. `npm run build` from `web` passed (vue-tsc + Vite). The frozen first-raid cohort, urgency/fallibility, and eight-hour recurring cohort tests all passed with the existing acceptance bounds; the narration fingerprint pins the new deterministic behavior.
 - **Acceptance:** [x] 60-second pod trip; [x] four-sided train/service-elevator arrival and up-to-90-second vehicle phase; [x] Handler departure action plus autonomous fallback; [x] no-Handler progress and independent settlement; [x] expired shared searches resolve after early interruption; [x] existing G6 timing thresholds and missed-deadline fallibility retained; [x] server suite and frontend build.
 - **Limitations/next action:** Timings remain experimental and the extraction-platform route is additional. High-risk outcomes remain severe/unvalidated; human comedy/pacing review is still required. The running Development server must be restarted manually to load this version. HUB-1 is complete, not a broader milestone.
 
