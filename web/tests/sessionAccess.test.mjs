@@ -273,7 +273,8 @@ function realHarness() {
   const gameplayEndpointsEnabled = { value: false }, authState = { value: 'anonymous' }
   const gameplayEnabled = { get value() { return gameplayEndpointsEnabled.value && gameplayAccessEnabled.value } }
   const serverEnvironment = { value: 'UNKNOWN' }, serverPersistence = { value: 'Unknown' }
-  const liveRaiderCap = { value: 0 }, transport = { value: 'Disconnected' }, aiStatus = { value: null }
+  const liveRaiderCap = { value: 0 }, worldRaidCapacity = { value: 2 }
+  const transport = { value: 'Disconnected' }, aiStatus = { value: null }
   const actionReceipts = { value: {} }
   const now = { value: 0 }, calls = [], connections = []
   let state = identity('Off', false), mode = 'Off', handlerStatus = 200
@@ -282,7 +283,7 @@ function realHarness() {
     calls.push(path)
     if (path === '/health') return Response.json({
       rulesVersion, environment: 'Production', gameplayMode: mode,
-      gameplayEndpointsEnabled: mode !== 'Off', statePersistence: 'SqlServer', liveRaiderCap: 200,
+      gameplayEndpointsEnabled: mode !== 'Off', statePersistence: 'SqlServer', liveRaiderCap: 200, worldRaidCapacity: 200,
     })
     if (path === '/api/auth/session') return Response.json(state)
     if (path === '/api/auth/csrf') return csrfResponse ? csrfResponse() : Response.json({ token: 'csrf' })
@@ -316,7 +317,7 @@ function realHarness() {
   const api = new Function(
     'session', 'handlerProjection', 'projection', 'journalEntries', 'error', 'accountId',
     'gameplayMode', 'gameplayAccessEnabled', 'gameplayEndpointsEnabled', 'gameplayEnabled',
-    'authState', 'serverEnvironment', 'serverPersistence', 'liveRaiderCap', 'transport', 'aiStatus',
+    'authState', 'serverEnvironment', 'serverPersistence', 'liveRaiderCap', 'worldRaidCapacity', 'transport', 'aiStatus',
     'now', 'fetch', 'HubConnectionBuilder', 'expectedRulesVersion', 'stopOwnedConnection',
     'clearLiveWarning', 'liveClosedMessage', 'actionReceipts', 'supportActionSequence',
     'pocketActionSequence', 'supportActionPending', 'supportPendingAction',
@@ -344,7 +345,7 @@ function realHarness() {
   )(
     session, handlerProjection, projection, journalEntries, error, accountId,
     gameplayMode, gameplayAccessEnabled, gameplayEndpointsEnabled, gameplayEnabled,
-    authState, serverEnvironment, serverPersistence, liveRaiderCap, transport, aiStatus,
+    authState, serverEnvironment, serverPersistence, liveRaiderCap, worldRaidCapacity, transport, aiStatus,
     now, fetch, HubConnectionBuilder, rulesVersion, stopOwnedConnection, clearLiveWarning,
     'Live connection closed. Snapshot polling continues; your Raider still runs on the server.',
     actionReceipts, 0, 0, { value: false }, { value: null },
@@ -353,7 +354,7 @@ function realHarness() {
   return {
     ...api, session, handlerProjection, projection, journalEntries, error, accountId,
     gameplayMode, gameplayEnabled, gameplayEndpointsEnabled, transport, calls, connections,
-    actionReceipts,
+    actionReceipts, worldRaidCapacity,
     setState(value) { state = value }, setMode(value) { mode = value },
     setHandlerStatus(value) { handlerStatus = value },
     setCsrfResponse(value) { csrfResponse = value },
@@ -374,6 +375,7 @@ test('real session and health handling transitions Off to live gameplay and back
   await flush()
   assert.equal(h.gameplayMode.value, 'Everyone')
   assert.equal(h.gameplayEndpointsEnabled.value, true)
+  assert.equal(h.worldRaidCapacity.value, 200)
   assert.equal(h.connections.length, 1)
   assert.equal(h.connections[0].starts, 1)
   assert.equal(h.projection.value.raidId, 'raid-one')
