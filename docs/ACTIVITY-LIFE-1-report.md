@@ -51,10 +51,19 @@ The new cases cover polling idempotency, exact-once Canteen charging, no debt,
 admission interruption, durable restart, same-thread restore and the
 pacing-disabled authoritative activity path.
 
-Full changed-set verification and 24-hour measurement evidence are recorded in
-the implementation progress entry when completed. Browser presentation uses the
-existing `Now` projection; no second client-side simulation or timer authority
-was added.
+The 12 fixed-seed 24-hour measurement cases cover Cautious, Hoarder, Gadgeteer
+and Brawler with seeds 101, 202 and 303. They observed no activity gap greater
+than the 30-second scheduler pulse, Home visit durations within 2-8 minutes,
+unique Canteen receipts and no negative balances.
+
+The Full server tier and all twelve frozen eight-hour gameplay fingerprints
+passed. The exact S6-1 parity hash and gameplay cohort totals are unchanged.
+The production web build passed. Playwright passed **28 UI surface checks with
+2 expected project skips**. `node tools\copilot\verify-change-set.mjs` passed
+the Full server tier and exact S6-1 parity guard.
+
+Browser presentation uses the existing `Now` projection; no second client-side
+simulation or timer authority was added.
 
 ## Limitations
 
