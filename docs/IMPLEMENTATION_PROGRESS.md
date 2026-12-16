@@ -31,8 +31,11 @@ Last updated: 2026-12-15
 - **Implemented:** removed 123 `artifacts/hub1` files from the index; added
   generated-output and large-file guards to the changed-set verifier; redirected
   the durable HUB-1 isolated-build recipe to `%TEMP%`; expanded `.gitignore`;
-  documented the release gate and added focused verifier coverage.
-- **Verification (2026-12-15):** focused verifier tests **17/17**; the
+  documented the release gate and added focused verifier coverage. After PR
+  review, aligned committed-file hygiene and whitespace checks with the
+  last-commit branch fallback used when neither `origin/main` nor `main` is
+  available.
+- **Verification (2026-12-15):** focused verifier tests **18/18**; the
   changed-set verifier passed hygiene, whitespace and tooling checks; the full
   Debug server suite passed **875/875** in 17m05s. The current index contains no
   tracked path under the prohibited generated-output classes. The tree snapshot

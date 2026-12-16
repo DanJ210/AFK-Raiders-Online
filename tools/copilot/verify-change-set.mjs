@@ -274,6 +274,10 @@ function branchBase() {
   return mergeBase?.[0] ?? null;
 }
 
+export function branchDiffRange(base) {
+  return base ? `${base}...HEAD` : "HEAD^..HEAD";
+}
+
 export function collectChangedFiles(mode) {
   if (mode === "staged") {
     return mergeUnique(
@@ -286,7 +290,13 @@ export function collectChangedFiles(mode) {
     if (!base) {
       return mergeUnique([
         ...collectChangedFiles("all"),
-        ...git(["diff", "--name-only", "--no-renames", "--diff-filter=ACMRD", "HEAD^", "HEAD"]),
+        ...git([
+          "diff",
+          "--name-only",
+          "--no-renames",
+          "--diff-filter=ACMRD",
+          branchDiffRange(base),
+        ]),
       ]);
     }
 
@@ -296,7 +306,7 @@ export function collectChangedFiles(mode) {
         "--name-only",
         "--no-renames",
         "--diff-filter=ACMRD",
-        `${base}...HEAD`,
+        branchDiffRange(base),
       ]),
       ...collectChangedFiles("all"),
     ]);
@@ -359,10 +369,6 @@ function stagedRepositoryHygieneEntries() {
 
 function branchRepositoryHygieneEntries() {
   const base = branchBase();
-  if (!base) {
-    return [];
-  }
-
   return sizedEntries(
     gitRaw([
       "diff",
@@ -370,7 +376,7 @@ function branchRepositoryHygieneEntries() {
       "-z",
       "--no-renames",
       "--diff-filter=ACMRD",
-      `${base}...HEAD`,
+      branchDiffRange(base),
     ]),
     "HEAD"
   );
@@ -616,9 +622,13 @@ function diffChecks(mode) {
 
   if (mode === "branch") {
     const base = branchBase();
-    return base
-      ? [check("branch diff whitespace", "git", ["diff", `${base}...HEAD`, "--check"])]
-      : [check("unstaged diff whitespace", "git", ["diff", "--check"])];
+    return [
+      check("branch diff whitespace", "git", [
+        "diff",
+        branchDiffRange(base),
+        "--check",
+      ]),
+    ];
   }
 
   return [

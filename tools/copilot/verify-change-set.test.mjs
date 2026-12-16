@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   analyzeReleaseCommand,
+  branchDiffRange,
   classifyChangedFiles,
   extractHookCommand,
   isolatedTestEnvironment,
@@ -16,6 +17,11 @@ import {
   stagedSnapshotHazard,
   validateCustomizationContent,
 } from "./verify-change-set.mjs";
+
+test("branch verification falls back to the last commit when no main branch is available", () => {
+  assert.equal(branchDiffRange("abc123"), "abc123...HEAD");
+  assert.equal(branchDiffRange(null), "HEAD^..HEAD");
+});
 
 test("repository hygiene recognizes build and test output paths", () => {
   for (const file of [
