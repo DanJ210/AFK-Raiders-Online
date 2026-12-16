@@ -205,8 +205,8 @@ Last updated: 2026-12-16
   changed-set verifier passed whitespace, UI guard and web build. Motion
   evidence is in [screenshots/ux-motion](screenshots/ux-motion/) and the
   committed-state/replay report is [UX-MOTION-report.md](UX-MOTION-report.md).
-  The 250 ms maximum observed long task occurred in the screenshot-inclusive
-  development measurement and no task exceeded 1 s.
+  The refreshed screenshot-inclusive development measurement recorded a
+  141 ms maximum long task and no task above 200 ms or 1 s.
 - **Next action:** create the explicitly authorized PR from `ux-motion`, then
   stop for review. No merge, deployment, migration or restart is authorized.
 
