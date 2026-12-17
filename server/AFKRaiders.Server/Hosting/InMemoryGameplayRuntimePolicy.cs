@@ -15,6 +15,7 @@ public sealed class InMemoryGameplayRuntimePolicy
     public const string LiveTestingEnvironmentName = "LiveTesting";
     public const string GameplayPolicy = "GameplayAccess";
     private readonly IConfiguration configuration;
+    private readonly int worldRaidCapacity;
 
     public InMemoryGameplayRuntimePolicy(IHostEnvironment environment, IConfiguration configuration)
     {
@@ -27,6 +28,12 @@ public sealed class InMemoryGameplayRuntimePolicy
         ConfiguredMode = ParseMode(configuration["Gameplay:Mode"]);
         Mode = IsDevelopment || IsLiveTesting ? GameplayGateMode.Everyone : ConfiguredMode;
         IsGameplayEnabled = IsDevelopment || IsLiveTesting || Mode != GameplayGateMode.Off;
+        worldRaidCapacity = IsLiveTesting
+            ? configuration.GetValue("LiveTesting:WorldRaidCapacity", 200)
+            : 2;
+        if (worldRaidCapacity < 1)
+            throw new InvalidOperationException(
+                "LiveTesting:WorldRaidCapacity must be at least 1.");
         _ = AllowedAccountIds();
     }
 
@@ -40,6 +47,7 @@ public sealed class InMemoryGameplayRuntimePolicy
         IsDevelopment || IsLiveTesting;
     public GameplayGateMode Mode { get; }
     public GameplayGateMode ConfiguredMode { get; }
+    public int WorldRaidCapacity => worldRaidCapacity;
 
     public bool CanAccess(string? accountId) =>
         IsDevelopment || IsLiveTesting || Mode switch

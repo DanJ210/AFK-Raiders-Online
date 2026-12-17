@@ -1,12 +1,14 @@
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Realtime;
+using AFKRaiders.Server.Hosting;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -15,6 +17,23 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class HostingGuardTests
 {
+    [Fact]
+    public void LiveTestingWorldCapacityIsSnapshottedForThePolicyLifetime()
+    {
+        var configuration = new ConfigurationManager();
+        configuration["LiveTesting:Enabled"] = "true";
+        configuration["LiveTesting:WorldRaidCapacity"] = "7";
+        var environment = new TestHostEnvironment
+        {
+            EnvironmentName = InMemoryGameplayRuntimePolicy.LiveTestingEnvironmentName
+        };
+        var policy = new InMemoryGameplayRuntimePolicy(environment, configuration);
+
+        Assert.Equal(7, policy.WorldRaidCapacity);
+        configuration["LiveTesting:WorldRaidCapacity"] = "200";
+        Assert.Equal(7, policy.WorldRaidCapacity);
+    }
+
     [Theory]
     [InlineData("Development", false, true)]
     [InlineData("LiveTesting", false, false)]
@@ -100,6 +119,8 @@ public sealed class HostingGuardTests
         Assert.Equal("InMemory", payload.StatePersistence);
         Assert.Equal(gameplayEnabled, payload.GameplayEndpointsEnabled);
         Assert.Equal(gameplayEnabled ? "Everyone" : "Off", payload.GameplayMode);
+        Assert.Equal(environment == "LiveTesting" && liveTestingEnabled ? 200 : 2,
+            payload.WorldRaidCapacity);
     }
 
     [Theory]
@@ -228,6 +249,19 @@ public sealed class HostingGuardTests
         string RulesVersion,
         string StatePersistence,
         bool GameplayEndpointsEnabled,
-        string GameplayMode);
+        string GameplayMode,
+        int WorldRaidCapacity);
+
+    private sealed class TestHostEnvironment : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = Environments.Production;
+        public string ApplicationName { get; set; } = "AFKRaiders.Server.Tests";
+        public string ContentRootPath { get; set; } = AppContext.BaseDirectory;
+        public Microsoft.Extensions.FileProviders.IFileProvider ContentRootFileProvider
+        {
+            get => new Microsoft.Extensions.FileProviders.NullFileProvider();
+            set { }
+        }
+    }
 
 }

@@ -12,6 +12,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
     public const string RulesVersion = "desperanza-bal-4-arm3-econ3b-v1";
     public static readonly TimeSpan AdmissionWindow = TimeSpan.FromSeconds(20);
     public const int MaxRaiders = 2;
+    private readonly int maxRaiders;
     internal int PacingWorldSeed => seed;
     private const int PodDeploymentSeconds = 60;
     private const int ExtractionVehicleArrivalSeconds = 60;
@@ -86,8 +87,12 @@ public sealed class RaidSimulation : ITransactionalAggregate
         string? danger,
         int conditionMomentum,
         BalanceExperimentArm balanceExperimentArm,
-        DiaryAsideSelector? diaryAsideSelector = null)
+        DiaryAsideSelector? diaryAsideSelector = null,
+        int maxRaiders = MaxRaiders)
     {
+        if (maxRaiders < 1)
+            throw new ArgumentOutOfRangeException(nameof(maxRaiders));
+        this.maxRaiders = maxRaiders;
         RaidId = raidId;
         StartsAt = startsAt;
         this.seed = seed;
@@ -397,6 +402,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
         {
             throw new RaidAccessException("PlayerAlreadyJoined");
         }
+        if (raiders.Count >= maxRaiders)
+        {
+            throw new RaidAccessException("RaidFull");
+        }
 
         raiders.Add(CreateRaider(playerId, slot, StartsAt + AdmissionWindow, stagedSupplies, equippedWeapon: equippedWeapon, shield: shield));
         Revision++;
@@ -417,7 +426,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             throw new RaidAccessException("RaidCompleted");
         }
         if (!CanAdmit(at)) throw new RaidAccessException("WorldAdmissionClosed");
-        if (raiders.Count >= MaxRaiders)
+        if (raiders.Count >= maxRaiders)
         {
             throw new RaidAccessException("RaidFull");
         }
@@ -1362,7 +1371,10 @@ public sealed class RaidSimulation : ITransactionalAggregate
             ? NarrationContent.Default.Format("simulation.a-hoarder-contests-the-salvage")
             : participants.Length == 1
                 ? NarrationContent.Default.Format("simulation.only-one-eligible-raider-was")
-                : NarrationContent.Default.Format("simulation.both-raiders-cooperate-lower-backpack");
+                : participants.Length == 2
+                    ? NarrationContent.Default.Format("simulation.both-raiders-cooperate-lower-backpack")
+                    : NarrationContent.Default.Format("simulation.multiple-raiders-cooperate-lower-backpack",
+                        participants.Length);
         encounters.Add(new EncounterView($"{RaidId}:salvage", at, "Salvage Yard", resolution,
             participants.Select(raider => raider.PlayerId).ToArray(), factors, allocation, reason,
             ProjectSharedRecipients(allocation)));

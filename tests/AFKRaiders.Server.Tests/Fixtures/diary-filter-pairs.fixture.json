@@ -330,6 +330,12 @@
     "bucket": "hub"
   },
   {
+    "kind": "HubActivityCompleted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
     "kind": "HubActivityInterrupted",
     "channel": "Hub",
     "threadId": null,
@@ -337,6 +343,12 @@
   },
   {
     "kind": "HubReady",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "HubVisitServiceCharge",
     "channel": "Hub",
     "threadId": null,
     "bucket": "hub"

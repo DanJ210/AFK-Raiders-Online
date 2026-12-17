@@ -29,11 +29,23 @@ settlement, private projections and Handler action authority remain unchanged.
 
 ## Implementation evidence
 
-- Home lifecycle no longer depends on the Diary pacing flag.
+- Home lifecycle no longer depends on the Diary pacing flag. Missing or expired
+  threads, due minute receipts and readiness now schedule durable Home work
+  with or without pacing enabled.
 - Visit completion, successor start and interruption are coordinator commits,
-  never browser timer effects.
+  never browser timer effects. Unpaced interruptions retain a private Details
+  receipt without adding a paced Comms row.
+- Paid visits are eligible only after current-visit preparation is complete,
+  with no pending errands, and while the account remains gameplay-authorized.
+  The charge, ledger marker, active thread, Raider state and private receipt
+  share one rollback boundary.
+- Paused Home life uses a renewable activity horizon and resets place rotation
+  independently of the admission deadline. Activity-commit history is bounded
+  to 200 entries at runtime and across durable capture/restore.
 - The durable Raider state includes the active visit identity, location,
   deadlines, logs and committed service charge.
+- Lifecycle completions and service charges have explicit server/client event
+  registration; the owner-private charge is projected into Activities & Events.
 - Existing canon locations cover Last Call Canteen, Hatch Outpost, Water
   Ration Desk, Hydroponic Arguments, Gear Weirdos and Coupon Barons.
 - No new item, health, Mood, Greed, readiness, admission, gear or raid perk is
@@ -41,26 +53,30 @@ settlement, private projections and Handler action authority remain unchanged.
 
 ## Verification
 
-Focused lifecycle validation passed **65/65**:
+Initial focused lifecycle validation passed **65/65** across `DiaryPacingTests`,
+`HubErrandTests` and `HubResidenceTests`.
 
-- `DiaryPacingTests`
-- `HubErrandTests`
-- `HubResidenceTests`
+Post-review validation on 2026-12-16 passed **58/58** pacing/lifecycle tests,
+**16/16** Hub errand/residence tests and **53/53** diary variety/fingerprint
+tests. The added coverage verifies post-charge rollback and exact-once retry,
+preparation and access gating, private unpaced interruption facts, paused-window
+renewal and place rotation, owner-private charge routing, durable same-thread
+restore, bounded 200-entry history and trailing-gap accounting.
 
-The new cases cover polling idempotency, exact-once Canteen charging, no debt,
-admission interruption, durable restart, same-thread restore and the
-pacing-disabled authoritative activity path.
+The 12 active-duty fixed-seed 24-hour cases cover Cautious, Hoarder, Gadgeteer
+and Brawler with seeds 101, 202 and 303. A separate four-trait paused-duty
+24-hour matrix requires unique 5-credit Canteen receipts and verifies the exact
+balance delta. Both matrices observe no activity gap greater than the
+30-second scheduler pulse and Home visit durations within 2-8 minutes.
 
-The 12 fixed-seed 24-hour measurement cases cover Cautious, Hoarder, Gadgeteer
-and Brawler with seeds 101, 202 and 303. They observed no activity gap greater
-than the 30-second scheduler pulse, Home visit durations within 2-8 minutes,
-unique Canteen receipts and no negative balances.
-
-The Full server tier and all twelve frozen eight-hour gameplay fingerprints
-passed. The exact S6-1 parity hash and gameplay cohort totals are unchanged.
-The production web build passed. Playwright passed **28 UI surface checks with
-2 expected project skips**. `node tools\copilot\verify-change-set.mjs` passed
-the Full server tier and exact S6-1 parity guard.
+The post-review Full changed-set run passed **892/892 server tests** and the
+exact S6-1 parity hash. Its verifier-driven UI phase timed out on four 90-second
+fixture cases under completed Full-suite load; a build-only verifier retry had
+one UI timeout. The exact same isolated UI command then passed **28 tests with
+2 expected skips**. The production web build passed. All twelve frozen eight-hour
+gameplay fingerprints and the narration-compatibility fingerprints remain
+unchanged; the remaining evidence gap is verifier-only UI capture flakiness,
+not a reproduced UI assertion failure.
 
 Browser presentation uses the existing `Now` projection; no second client-side
 simulation or timer authority was added.

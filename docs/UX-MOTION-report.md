@@ -110,8 +110,8 @@ Negative coverage asserts:
 
 ## Performance
 
-The development Vite + Playwright evidence run recorded five `longtask`
-entries, with a maximum of **250 ms**, three above 100 ms and one above
+The development Vite + Playwright evidence run recorded three `longtask`
+entries, with a maximum of **141 ms**, two above 100 ms and none above
 200 ms. The measurement includes full-page screenshots and the fixture's
 development rendering; no task exceeded 1 s. Motion uses opacity, transforms,
 clip/positioned overlays and short width transitions, with no continuous

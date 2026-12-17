@@ -246,9 +246,20 @@ type AuthSession = {
   projection?: HandlerProjection | null
 }
 
+const developmentIdentities = [
+  { slot: 'raider-one', name: 'Mira "Refund" Malone' },
+  { slot: 'raider-two', name: 'Dev "Wet Socks" Kowalski' },
+  { slot: 'raider-003', name: 'Desperanza Raider 003' },
+  { slot: 'raider-004', name: 'Desperanza Raider 004' },
+  { slot: 'raider-005', name: 'Desperanza Raider 005' },
+  { slot: 'raider-006', name: 'Desperanza Raider 006' },
+  { slot: 'raider-007', name: 'Desperanza Raider 007' },
+] as const
+type DevelopmentSlot = typeof developmentIdentities[number]['slot']
+
 const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
-const slot = ref<'raider-one' | 'raider-two'>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
+const slot = ref<DevelopmentSlot>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
 const session = shallowRef<HandlerAccess | null>(null)
 const handlerProjection = ref<HandlerProjection | null>(null)
 const projection = ref<Projection | null>(null)
@@ -258,11 +269,14 @@ const readyUpPending = ref(false)
 let readyUpIntent: { sessionKey: string; commandId: string } | null = null
 const authState = ref<AuthSession['state']>('anonymous')
 const providers = ref({ microsoft: false, google: false, development: false })
+const observationCohortPending = ref(false)
+const observationCohortStarted = ref(false)
 const ageConfirmed = ref(false)
 const serverReady = ref(false)
 const serverEnvironment = ref('UNKNOWN')
 const serverPersistence = ref('Unknown')
 const liveRaiderCap = ref(200)
+const worldRaidCapacity = ref(2)
 const gameplayEndpointsEnabled = ref(false)
 const gameplayAccessEnabled = ref(false)
 const gameplayMode = ref<'Off' | 'AllowList' | 'Everyone'>('Off')
@@ -750,6 +764,7 @@ async function verifyServerVersion(isCurrent: () => boolean = () => true) {
   serverEnvironment.value = status.environment.toUpperCase()
   serverPersistence.value = typeof status.statePersistence === 'string' ? status.statePersistence : 'Unknown'
   liveRaiderCap.value = typeof status.liveRaiderCap === 'number' ? status.liveRaiderCap : 200
+  worldRaidCapacity.value = typeof status.worldRaidCapacity === 'number' ? status.worldRaidCapacity : 2
   gameplayEndpointsEnabled.value = status.gameplayEndpointsEnabled
   gameplayMode.value = status.gameplayMode as 'Off' | 'AllowList' | 'Everyone'
 }
@@ -1283,6 +1298,19 @@ async function startDuty() {
   }
 }
 
+async function startObservationCohort() {
+  error.value = ''
+  observationCohortPending.value = true
+  try {
+    await request('/api/auth/development/observation-cohort', null, { method: 'POST' })
+    observationCohortStarted.value = true
+  } catch (cause) {
+    error.value = cause instanceof Error ? cause.message : 'Unable to start observation cohort'
+  } finally {
+    observationCohortPending.value = false
+  }
+}
+
 async function signInProvider(provider: 'microsoft' | 'google') {
   error.value = ''
   try {
@@ -1464,7 +1492,7 @@ function syncReducedMotion(event: MediaQueryListEvent) {
 }
 
 onMounted(async () => {
-  for (const oldSlot of ['raider-one', 'raider-two']) {
+  for (const { slot: oldSlot } of developmentIdentities) {
     localStorage.removeItem(`afk-raiders-handler-session:${oldSlot}`)
     sessionStorage.removeItem(`afk-raiders-handler-enrollment-request:${oldSlot}`)
   }
@@ -1569,12 +1597,18 @@ onBeforeUnmount(() => {
             <template v-if="providers.development">
               <label for="identity">Development test identity</label>
               <select id="identity" v-model="slot">
-                <option value="raider-one">Mira "Refund" Malone</option>
-                <option value="raider-two">Dev "Wet Socks" Kowalski</option>
+                <option v-for="identity in developmentIdentities" :key="identity.slot" :value="identity.slot">
+                  {{ identity.name }}
+                </option>
               </select>
               <button class="primary" :disabled="connecting || !serverReady" @click="startDuty">Development sign-in</button>
+              <button class="secondary" :disabled="observationCohortPending || observationCohortStarted || !serverReady"
+                @click="startObservationCohort">
+                {{ observationCohortStarted ? '5 observation Raiders started' : 'Start 5 observation Raiders' }}
+              </button>
+              <p class="panel-note">Local Development only. The extra accounts use the normal autonomous cycle; Development raids still admit at most two Raiders at once.</p>
             </template>
-            <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. The alpha live-Raider cap is {{ liveRaiderCap }}; raid worlds retain the frozen two-Raider gameplay limit.</p>
+            <p v-if="gameplayEnabled" class="panel-note">Closing this page does not withdraw your Raider. The alpha live-Raider cap is {{ liveRaiderCap }}; each active raid admits up to {{ worldRaidCapacity }} Raiders in this environment.</p>
             <p v-else-if="gameplayMode === 'AllowList'" class="panel-note">Alpha testing is invite-only right now. The server will show whether this signed-in account is allowed.</p>
             <p v-else class="panel-note">The alpha live-Raider cap is {{ liveRaiderCap }}. Sign in to verify your own account and session controls.</p>
           </template>
