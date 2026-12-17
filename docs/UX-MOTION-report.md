@@ -91,22 +91,9 @@ Negative coverage asserts:
 
 ## 390 px evidence
 
-- Combined items 1-6 recording:
-  [items-1-6-390.webm](screenshots/ux-motion/items-1-6-390.webm)
-- Condition, shield, weapon, robot and Backpack:
-  [items-1-4-390.png](screenshots/ux-motion/items-1-4-390.png)
-- Courtesy Flash `Inbound`:
-  [courtesy-flash-inbound-390.png](screenshots/ux-motion/courtesy-flash-inbound-390.png)
-- Extraction:
-  [extraction-390.png](screenshots/ux-motion/extraction-390.png)
-- New Diary entry:
-  [diary-entry-390.png](screenshots/ux-motion/diary-entry-390.png)
-- Expanded fight receipt:
-  [receipt-expanded-390.png](screenshots/ux-motion/receipt-expanded-390.png)
-- Knockout order:
-  [knockout-390.png](screenshots/ux-motion/knockout-390.png)
-- Reduced motion:
-  [reduced-motion-390.png](screenshots/ux-motion/reduced-motion-390.png)
+The recording and captures for motion items 1-6, Courtesy Flash, extraction,
+Diary insertion, receipts, knockout and reduced motion are archived in PR
+#TBD.
 
 ## Performance
 
@@ -128,5 +115,5 @@ in [performance-390.json](screenshots/ux-motion/performance-390.json).
 - Historical fight receipts remain immutable; the motion never recomputes
   receipt facts from later raid state.
 - Existing pre-recorded screenshots from prior slices were not promoted as
-  UX-MOTION evidence; only the `docs/screenshots/ux-motion/` assets are used.
+  UX-MOTION evidence; only the UX-MOTION-specific captures were used.
 

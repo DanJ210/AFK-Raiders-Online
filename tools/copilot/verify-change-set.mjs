@@ -8,6 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const scriptPath = fileURLToPath(import.meta.url);
 export const repositoryRoot = path.resolve(path.dirname(scriptPath), "..", "..");
 export const MAX_STAGED_FILE_BYTES = 5 * 1024 * 1024;
+export const MAX_NON_REFERENCE_IMAGE_BYTES = 500_000;
+export const MAX_UI_REFERENCE_IMAGE_BYTES = 300_000;
 
 function outputLines(value) {
   return String(value ?? "")
@@ -401,6 +403,23 @@ export function isBuildOutputPath(file) {
     segments.some((segment) => generatedPathSegments.has(segment));
 }
 
+const videoExtensions = new Set([".webm", ".mp4"]);
+const imageExtensions = new Set([
+  ".avif",
+  ".bmp",
+  ".gif",
+  ".jpeg",
+  ".jpg",
+  ".png",
+  ".webp",
+]);
+
+function fileExtension(file) {
+  const normalized = String(file ?? "").replaceAll("\\", "/").toLowerCase();
+  const dot = normalized.lastIndexOf(".");
+  return dot >= 0 ? normalized.slice(dot) : "";
+}
+
 export function repositoryHygieneViolations(entries, maximumBytes = MAX_STAGED_FILE_BYTES) {
   const violations = [];
   for (const entry of entries) {
@@ -409,8 +428,32 @@ export function repositoryHygieneViolations(entries, maximumBytes = MAX_STAGED_F
     }
 
     const normalized = String(entry.path ?? "").replaceAll("\\", "/");
+    const extension = fileExtension(normalized);
     if (isBuildOutputPath(normalized)) {
       violations.push(`${normalized}: generated build/test output cannot be committed`);
+    }
+    if (videoExtensions.has(extension)) {
+      violations.push(`${normalized}: video evidence cannot be committed; attach it to a PR`);
+    }
+    if (
+      imageExtensions.has(extension) &&
+      Number.isFinite(entry.size) &&
+      !normalized.toLowerCase().startsWith("docs/ui-reference/") &&
+      entry.size > MAX_NON_REFERENCE_IMAGE_BYTES
+    ) {
+      violations.push(
+        `${normalized}: ${entry.size} bytes exceeds the 500 KB limit outside docs/ui-reference`,
+      );
+    }
+    if (
+      imageExtensions.has(extension) &&
+      Number.isFinite(entry.size) &&
+      normalized.toLowerCase().startsWith("docs/ui-reference/") &&
+      entry.size >= MAX_UI_REFERENCE_IMAGE_BYTES
+    ) {
+      violations.push(
+        `${normalized}: ${entry.size} bytes is not under the 300 KB UI reference limit`,
+      );
     }
     if (Number.isFinite(entry.size) && entry.size > maximumBytes) {
       violations.push(`${normalized}: ${entry.size} bytes exceeds the 5 MiB limit`);
@@ -427,7 +470,7 @@ function repositoryHygieneCheck(mode) {
 
   const violations = repositoryHygieneViolations(entries);
   return {
-    label: "repository hygiene (generated paths and 5 MiB limit)",
+    label: "repository hygiene (generated paths, media and file-size limits)",
     code: violations.length ? 1 : 0,
     detail: violations.join("\n"),
   };

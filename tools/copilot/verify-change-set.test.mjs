@@ -7,7 +7,9 @@ import {
   classifyChangedFiles,
   extractHookCommand,
   isolatedTestEnvironment,
+  MAX_NON_REFERENCE_IMAGE_BYTES,
   MAX_STAGED_FILE_BYTES,
+  MAX_UI_REFERENCE_IMAGE_BYTES,
   parseServerTier,
   releaseVerificationMode,
   repositoryHygieneViolations,
@@ -73,6 +75,62 @@ test("repository hygiene allows output deletions but rejects staged additions an
   ]);
   assert.equal(violations.length, 2);
   assert.ok(violations.every((violation) => /generated build\/test output/u.test(violation)));
+});
+
+test("repository hygiene rejects tracked videos and large non-reference images", () => {
+  const violations = repositoryHygieneViolations([
+    { status: "A", path: "docs/evidence/demo.webm", size: 12 },
+    { status: "M", path: "docs/evidence/demo.MP4", size: 12 },
+    {
+      status: "A",
+      path: "docs/evidence/capture.png",
+      size: MAX_NON_REFERENCE_IMAGE_BYTES + 1,
+    },
+  ]);
+
+  assert.equal(violations.length, 3);
+  assert.match(violations[0], /video evidence cannot be committed/u);
+  assert.match(violations[1], /video evidence cannot be committed/u);
+  assert.match(violations[2], /exceeds the 500 KB limit/u);
+});
+
+test("repository hygiene applies curated UI reference image limits", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      {
+        status: "A",
+        path: "docs/capture.png",
+        size: MAX_NON_REFERENCE_IMAGE_BYTES,
+      },
+      {
+        status: "A",
+        path: "docs/ui-reference/home.webp",
+        size: MAX_UI_REFERENCE_IMAGE_BYTES - 1,
+      },
+    ]),
+    []
+  );
+
+  assert.match(
+    repositoryHygieneViolations([
+      {
+        status: "A",
+        path: "docs/ui-reference/home.webp",
+        size: MAX_UI_REFERENCE_IMAGE_BYTES,
+      },
+    ])[0],
+    /not under the 300 KB UI reference limit/u
+  );
+});
+
+test("repository hygiene allows deletion of legacy media evidence", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      { status: "D", path: "docs/screenshots/demo.webm", size: null },
+      { status: "D", path: "docs/screenshots/capture.png", size: null },
+    ]),
+    []
+  );
 });
 
 test("extractHookCommand reads shell hook commands", () => {

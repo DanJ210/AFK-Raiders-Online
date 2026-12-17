@@ -287,16 +287,9 @@ pattern such as `desperanza_gate`. The test fixture also verifies
 
 ### 390 px screenshots
 
-| Hub | Gate |
-|---|---|
-| ![Hub Now](screenshots/fix1/hub-390.png) | ![Gate Now](screenshots/fix1/gate-390.png) |
-
-| Searching | Encounter | Extracting |
-|---|---|---|
-| ![Searching Now](screenshots/fix1/searching-390.png) | ![Encounter Now](screenshots/fix1/encounter-390.png) | ![Extracting Now](screenshots/fix1/extracting-390.png) |
-
-Screenshots use a 390 px viewport and the real `NowStrip.vue` component with
-representative committed DTOs.
+Screenshot evidence for Hub, Gate, Searching, Encounter and Extracting at
+390 px is archived in PR #TBD. The captures used the real `NowStrip.vue`
+component with representative committed DTOs.
 
 ## Part E - encounter timing
 

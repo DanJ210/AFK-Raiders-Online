@@ -54,12 +54,8 @@ UI-FIX-4 restores the presentation gaps recorded as L-8, L-9 and D-3 in
   inline Diary details, expanded `More` stats, forbidden-field omission and no
   horizontal overflow.
 
-Screenshots:
-
-- [Extraction settlement, 390 px](screenshots/ui-fix-4/extraction-settlement-390.png)
-- [Extraction settlement, 1280 px](screenshots/ui-fix-4/extraction-settlement-1280.png)
-- [Knockout settlement, 390 px](screenshots/ui-fix-4/ko-settlement-390.png)
-- [Knockout settlement, 1280 px](screenshots/ui-fix-4/ko-settlement-1280.png)
+Extraction and knockout settlement evidence at 390 px and 1280 px is archived
+in PR #TBD.
 
 ## Files
 

@@ -39,6 +39,13 @@ frozen behavior, prerequisites, unresolved decisions, planned files, tests and
 stop conditions. Correct that plan before implementation instead of correcting
 the same multi-hour session after it has crossed slice or branch boundaries.
 
+Slice screenshots, browser recordings and other review media belong on the
+pull request as attachments, not in the repository. Retain prose verification
+results and deterministic artifacts in reports. The only tracked review images
+are the curated 390 px WebP references in
+[`docs/ui-reference/`](ui-reference/), each below 300 KB; update them only when
+the current UI meaningfully changes.
+
 Keep one branch and one active objective per CLI session. If the next request
 is a different stable step, PR, incident or design slice, start a new session
 rather than changing the purpose of a long one.
@@ -72,6 +79,8 @@ The verifier inspects staged, unstaged and untracked files:
   `node_modules`) or in a `.trx` file;
 - staged or branch-new files larger than 5 MiB (`5,242,880` bytes) also fail;
   deletions are allowed so generated output can be removed from history;
+- staged or branch-new WebM/MP4 files fail anywhere; images over 500 KB fail
+  outside `docs/ui-reference/`, whose curated images must remain below 300 KB;
 - server or test changes run the server test project in Release (the tier is
   described below);
 - web changes run the production build;

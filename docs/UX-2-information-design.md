@@ -611,15 +611,8 @@ The static files are viewable directly; no build step or JavaScript is needed:
 
 ### Captures
 
-![Handler mockup](screenshots/ux2-mockups/handler.png)
-
-![Diary mockup](screenshots/ux2-mockups/diary.png)
-
-![Raider mockup](screenshots/ux2-mockups/raider.png)
-
-![Gear mockup](screenshots/ux2-mockups/gear.png)
-
-![Records mockup](screenshots/ux2-mockups/records.png)
+Handler, Diary, Raider, Gear and Records mockup captures are archived in PR
+#TBD.
 
 ## 8. Data gaps
 

@@ -68,39 +68,11 @@ technical-log list styling remains independently scoped.
 
 ## Before / after screenshots
 
-The "before" captures were generated from detached `origin/main`
-`bbbd0e7` with the same committed seed-101 fixture, before UI-FIX-1 source was
-applied.
+The "before" captures were generated from detached `origin/main` `bbbd0e7`
+with the same committed seed-101 fixture, before UI-FIX-1 source was applied.
 
-### Home after a knockout
-
-| Before: completed raid displayed as current, with live meter | After: historical KO label, muted, no meter |
-|---|---|
-| ![Before Home after knockout](screenshots/ui-fix-1/before-home-after-ko-390.png) | ![After Home after knockout](screenshots/ui-fix-1/home-after-ko-390.png) |
-
-### Home after extraction
-
-| Before: completed raid value displayed as current | After: explicit last-raid value |
-|---|---|
-| ![Before Home after extraction](screenshots/ui-fix-1/before-home-after-extraction-390.png) | ![After Home after extraction](screenshots/ui-fix-1/home-after-extraction-390.png) |
-
-### Hub roster populated
-
-| Before: stale completed-raid Raider | After: `hubResidents` callsign plus status |
-|---|---|
-| ![Before populated Hub roster](screenshots/ui-fix-1/before-hub-roster-populated-390.png) | ![After populated Hub roster](screenshots/ui-fix-1/home-hub-roster-populated-390.png) |
-
-### Hub roster empty
-
-| Before: stale completed-raid Raider remains | After: approved quiet empty state |
-|---|---|
-| ![Before empty Hub roster](screenshots/ui-fix-1/before-hub-roster-empty-390.png) | ![After empty Hub roster](screenshots/ui-fix-1/home-hub-roster-empty-390.png) |
-
-### Diary settlement card at 390 px
-
-| Before: nested bullets inherit Diary-row grid | After: ordinary bullet list layout |
-|---|---|
-| ![Before Diary settlement](screenshots/ui-fix-1/before-diary-settlement-390.png) | ![After Diary settlement](screenshots/ui-fix-1/diary-settlement-390.png) |
+Home-after-knockout, Home-after-extraction, populated/empty Hub roster and
+Diary-settlement before/after captures at 390 px are archived in PR #TBD.
 
 ## UI surface manifest and guard
 

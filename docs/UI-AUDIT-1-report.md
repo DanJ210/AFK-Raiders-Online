@@ -494,82 +494,9 @@ Findings:
 
 ## 8. Screenshot evidence
 
-### 8.1 Current main - Home
-
-| Width | Handler | Diary | Raider | Gear | Records |
-|---|---|---|---|---|---|
-| 1280 | ![Handler](screenshots/ui-audit-1/main-home-desktop-handler.png) | ![Diary](screenshots/ui-audit-1/main-home-desktop-diary.png) | ![Raider](screenshots/ui-audit-1/main-home-desktop-raider.png) | ![Gear](screenshots/ui-audit-1/main-home-desktop-gear.png) | ![Records](screenshots/ui-audit-1/main-home-desktop-records.png) |
-| 390 | ![Handler](screenshots/ui-audit-1/main-home-mobile-handler.png) | ![Diary](screenshots/ui-audit-1/main-home-mobile-diary.png) | ![Raider](screenshots/ui-audit-1/main-home-mobile-raider.png) | ![Gear](screenshots/ui-audit-1/main-home-mobile-gear.png) | ![Records](screenshots/ui-audit-1/main-home-mobile-records.png) |
-
-### 8.2 Current main - in raid
-
-| Width | Handler | Diary | Raider | Gear | Records |
-|---|---|---|---|---|---|
-| 1280 | ![Handler](screenshots/ui-audit-1/main-raid-desktop-handler.png) | ![Diary](screenshots/ui-audit-1/main-raid-desktop-diary.png) | ![Raider](screenshots/ui-audit-1/main-raid-desktop-raider.png) | ![Gear](screenshots/ui-audit-1/main-raid-desktop-gear.png) | ![Records](screenshots/ui-audit-1/main-raid-desktop-records.png) |
-| 390 | ![Handler](screenshots/ui-audit-1/main-raid-mobile-handler.png) | ![Diary](screenshots/ui-audit-1/main-raid-mobile-diary.png) | ![Raider](screenshots/ui-audit-1/main-raid-mobile-raider.png) | ![Gear](screenshots/ui-audit-1/main-raid-mobile-gear.png) | ![Records](screenshots/ui-audit-1/main-raid-mobile-records.png) |
-
-### 8.3 BASELINE - Home and in raid
-
-BASELINE desktop had no tab navigation, so all sections are visible in one
-capture:
-
-- [BASELINE Home desktop, all panels](screenshots/ui-audit-1/baseline-home-desktop-all-panels.png)
-- [BASELINE in-raid desktop, all panels](screenshots/ui-audit-1/baseline-raid-desktop-all-panels.png)
-
-BASELINE 390 px Home:
-
-| Hub | Raider | Comms | Signal | Stash |
-|---|---|---|---|---|
-| ![Hub](screenshots/ui-audit-1/baseline-home-mobile-hub.png) | ![Raider](screenshots/ui-audit-1/baseline-home-mobile-raider.png) | ![Comms](screenshots/ui-audit-1/baseline-home-mobile-comms.png) | ![Signal](screenshots/ui-audit-1/baseline-home-mobile-signal.png) | ![Stash](screenshots/ui-audit-1/baseline-home-mobile-stash.png) |
-
-BASELINE 390 px in raid:
-
-| Hub | Raider | Comms | Signal | Stash |
-|---|---|---|---|---|
-| ![Hub](screenshots/ui-audit-1/baseline-raid-mobile-hub.png) | ![Raider](screenshots/ui-audit-1/baseline-raid-mobile-raider.png) | ![Comms](screenshots/ui-audit-1/baseline-raid-mobile-comms.png) | ![Signal](screenshots/ui-audit-1/baseline-raid-mobile-signal.png) | ![Stash](screenshots/ui-audit-1/baseline-raid-mobile-stash.png) |
-
-### 8.4 Sign-in/account entry
-
-| Revision | 1280 | 390 |
-|---|---|---|
-| BASELINE | ![BASELINE sign-in](screenshots/ui-audit-1/baseline-signin-desktop.png) | ![BASELINE sign-in](screenshots/ui-audit-1/baseline-signin-mobile.png) |
-| Main | ![Main sign-in](screenshots/ui-audit-1/main-signin-desktop.png) | ![Main sign-in](screenshots/ui-audit-1/main-signin-mobile.png) |
-
-### 8.5 Regression close-ups
-
-- Home stale Condition:
-  [main](screenshots/ui-audit-1/closeup-main-stale-home-condition.png)
-- Home stale Nearby Raider:
-  [main](screenshots/ui-audit-1/closeup-main-stale-home-nearby.png)
-- Records at 390 px (not blank):
-  [main](screenshots/ui-audit-1/closeup-main-mobile-records.png)
-- Shared Raiders:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-shared-raiders.png) /
-  [main remaining card](screenshots/ui-audit-1/closeup-main-world-content-lost.png)
-- Shared map/opportunities:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-shared-map-opportunities.png)
-- In-raid vitals/world state:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-vitals-world-state.png) /
-  [main retained loadout](screenshots/ui-audit-1/closeup-main-loadout-retained.png)
-- Backpack/Pocket:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-backpack-pocket.png)
-- Handler actions:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-handler-actions.png) /
-  [main](screenshots/ui-audit-1/closeup-main-handler-actions.png)
-- Preparation/trader stock:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-preparation-trader.png)
-- Stash/Appraise:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-stash-appraisal.png)
-- Simplified Gear:
-  [main](screenshots/ui-audit-1/closeup-main-gear-simplified.png)
-- Settlement:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-settlement-detail.png)
-- Career stats:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-career-stats.png)
-- Encounter receipt:
-  [BASELINE](screenshots/ui-audit-1/closeup-baseline-encounter-receipt.png)
-- Mobile Diary settlement wrapping defect:
-  [main](screenshots/ui-audit-1/closeup-main-mobile-diary-settlement-broken.png)
+The 54 Home, in-raid, baseline, sign-in and regression close-up captures
+recorded at 390 px and 1280 px are archived in PR #TBD. They are retained as
+review evidence there rather than as tracked slice media in the repository.
 
 ## 9. Verification
 
@@ -578,8 +505,8 @@ Documentation-only validation performed:
 - `main` and BASELINE clean worktrees were both used; FIX-1 dirty source files
   were not touched.
 - Seeded BASELINE/main Home outcomes and active raid identity matched.
-- All 54 screenshots exist under
-  `docs/screenshots/ui-audit-1/`.
+- All 54 screenshots were generated and reviewed before being archived in PR
+  #TBD.
 - 390 px and 1280 px active-tab measurements were non-empty for all five
   current tabs.
 - No horizontal overflow was measured at either current-main width.
@@ -592,8 +519,8 @@ Documentation-only validation performed:
   storage rather than the repository. Same-world facts, dimensions and
   screenshots are reported evidence; making them independently rerunnable is
   the UI-FIX-6 proposal.
-- `git diff --check` passed for all UI-AUDIT-1 documents and all 54 linked
-  screenshots resolved. The changed-set verifier also passed whitespace and
+- `git diff --check` passed for all UI-AUDIT-1 documents and all 54 captures
+  resolved. The changed-set verifier also passed whitespace and
   the web production build. Its server-test phase did not run to completion
   because a pre-existing `testhost` process from the parallel shared
   environment held the test DLL open; that is not a UI-AUDIT-1 test failure.

@@ -123,7 +123,7 @@ F5-06 for:
   run-ins;
 - nested Diary settlement layout.
 
-Generated captures are in [screenshots/ui-fix-5](screenshots/ui-fix-5):
+Generated captures are archived in PR #TBD:
 
 - All / Raids / Fights / Loot / Hub / Handler at 390 and 1280;
 - solo and shared receipts at 390 and 1280;
