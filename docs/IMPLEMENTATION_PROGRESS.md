@@ -44,7 +44,13 @@ Last updated: 2026-12-17
   individual ceilings also remain deferred.
 - **Review fixes, 2026-12-17:** [the plan](ACTIVITY-1-plan.md) requires an
   explicit `oncePerRun`, excludes multi-item settlements from the one-item
-  activity loot policy, and records the Home healing blocker. The embedded
+  activity loot policy, and records the Home healing blocker. Its cadence
+  contract now gives an active staged activity exclusive Diary filler
+  ownership, disables competing legacy quiet-cap rows, resets pacing on
+  completion/interruption and preserves the 10-minute Medical Wing safeguard.
+  The `ACTIVITY-KO-0` cohort is pinned to seeds 1-64, two Raiders per seed,
+  balanced 32-Raider samples for all four traits, fresh state per profile and
+  cumulative 4h/8h/24h measurements plus half-open windows. The embedded
   schema parsed, the nine-arm matrix and cross-document claims were checked,
   and the change-set verifier passed. No runtime tests were run for these
   documentation-only corrections.

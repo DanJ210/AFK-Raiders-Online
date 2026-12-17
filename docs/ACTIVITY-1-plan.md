@@ -1074,13 +1074,32 @@ tick.
 
 ### 5.2 Activity Diary cadence
 
-Activity Diary lines propose a 6-10 minute silence window; this is not the
-existing quiet-cap contract. Current pacing uses a 180-second Home cap and a
-240-second hard cap, with 360-600 seconds between subsequent filler lines.
-Before enabling activity cadence, specify and test how it coordinates with
-`MaybeQuietCap`, including Medical Wing's 6-9 minute window, so the two paths
-do not emit competing quiet lines. In addition to the proposed silence
-release, one line is emitted for:
+The existing `MaybeQuietCap` path uses a 180-second Home cap and a 240-second
+non-Home hard cap, followed by 360-600 seconds between filler lines. The
+staged-activity Diary cadence deliberately replaces that filler owner while a
+staged activity is active; it does not run beside it.
+
+An activity start line is committed immediately, so it satisfies the initial
+silence need. While that activity remains active, `MaybeQuietCap` must yield no
+row for the same Handler: the activity pacing owner alone schedules the next
+ordinary Diary line 6-10 minutes after the previous visible activity line.
+Committed effects, completion and interruption are immediate exceptions that
+reset the activity pacing clock. Stage-caption changes are presentation-only
+and do not create Diary rows or reset that clock. Medical Wing uses the narrower
+approved 6-9 minute window with a 10-minute safety deadline.
+
+When an activity completes or is interrupted, its final line becomes the
+`lastVisibleAt` value used by the next owner. The previous `nextQuietAt`
+deadline is discarded; ordinary quiet filler may resume only after the
+configured 360-600 second gap from that final line. There must be no stale
+pre-activity timer, duplicate quiet row or competing Home/raid filler row.
+ACTIVITY-1b/c tests must cover a Hub start, an in-progress 3-minute/5-minute
+check, a committed-effect exception, completion, interruption and a
+post-activity resume. They must also verify the Medical Wing 10-minute safety
+deadline. This is an explicit presentation cadence/fingerprint change, not a
+change to gameplay timing or outcomes.
+
+In addition to the scheduled 6-10 minute release, one line is emitted for:
 
 - activity start;
 - every committed effect;
@@ -1243,8 +1262,27 @@ effect-policy enum remains a whitelist; authors cannot add `foundCredits`,
 
 ### 8.1 ACTIVITY-KO simulator matrix
 
-Before `ACTIVITY-KO-1`, run the same fixed seeds/traits and measurement horizon
-used by the balance harness for all nine arms:
+Before `ACTIVITY-KO-1`, run a matched 24-hour simulation for all nine core arms
+and record cumulative measurements at exactly 4h, 8h and 24h. All arms use:
+
+- fixed seed set 1-64;
+- two Raiders per seed, for 128 Raider runs per arm, profile and horizon;
+- one world and pinned identities/trader seed/IDs per seed, five-second
+  scheduling and the current recurring autonomous economy;
+- `TraitSeed = seed` for `raider-one` and `seed + 1` for `raider-two`; this
+  gives 32 Raider runs of each Cautious, Hoarder, Brawler and Gadgeteer trait
+  per arm/profile;
+- the current served Arm 3 rules, no Signal economy nudge other than the
+  named Revive action, and the same unattended baseline inputs;
+- fresh deterministic state for each profile, not a continuation of another
+  arm.
+
+Each matched 24h run supplies the 4h and 8h cumulative frames; the harness must
+also emit the separate `[0,4)`, `[4,8)` and `[8,24)` windows so the 4h lockout
+is not compared only through a 24h extrapolation. For rates such as raids/day
+and Credits/day, report both raw totals and the normalized per-24h value at
+every cumulative checkpoint. The 4h, 8h and 24h timeout values are therefore
+compared on the same seed, trait, starting-state and scheduler protocol.
 
 | Timeout | Revive policy | Notes |
 |---:|---|---|
@@ -1258,14 +1296,18 @@ used by the balance harness for all nine arms:
 | 4 h | 3 Signal when affordable | lower-cost Revive arm |
 | 4 h | 5 Signal when affordable | higher-cost Revive arm |
 
-For Revive arms, also sample an immediate request and delayed 2h/6h/12h or
-never requests. A request waits for the arm's 3- or 5-Signal cost only if the
-policy says to retry; insufficient Signal is rejected, not debt.
+For each 3-Signal and 5-Signal Revive arm, rerun the full 64-seed/128-Raider
+cohort for five Handler request profiles: one attempt at KO, or at 2h, 6h or
+12h after KO, or never. A request is a single explicit attempt in that profile:
+insufficient Signal is rejected, is not debt and does not implicitly retry.
+This preserves the nine core timeout/cost arms while adding a reproducible
+timing sensitivity check. The no-Revive arm supplies the unattended control
+for the `never` profile.
 
 Required report:
 
-- raids/day;
-- Credits/day and net assets/day;
+- raids/day, with raw raids and normalized rates at 4h, 8h and 24h;
+- Credits/day and net assets/day at the same checkpoints;
 - idle hours/day, separated into Home, Medical Wing and raid-free time;
 - Signal balance immediately before and after a successful Revive;
 - successful Revive rate, insufficient-Signal rate and time to affordability;
@@ -1273,6 +1315,10 @@ Required report:
 - trades, repairs and supplies used per day;
 - extraction/KO rates by danger and trait;
 - 5%/50%/95% distributions, not means alone.
+
+The result must retain per-seed, per-trait, per-profile and per-checkpoint
+values as simulation evidence. Aggregate comparisons alone are insufficient to
+hide a trait-specific or request-timing regression.
 
 Use an overlay against identical authoritative gameplay for the first
 comparison, then rerun the actual KO implementation against the baseline if
@@ -1310,8 +1356,11 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
   overhearing other Raiders;
 - have no Credits, inventory, HP, Mood, trader or readiness effect;
 - continue through an absent Handler;
+- remain exclusively owned by the staged-activity pacing lane until recovery
+  completes, so the legacy Home quiet cap cannot emit competing medical
+  filler;
 - use the normal 10-minute hard-silence safeguard only if the selected
-  6-9 minute line is delayed.
+  6-9 minute line is delayed, then resume Hub pacing from the recovery line.
 
 ## 9. Risks and designer decisions
 
