@@ -1,4 +1,5 @@
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Content;
 using AFKRaiders.Server.Identity;
 using AFKRaiders.Server.Realtime;
 using AFKRaiders.Server.Hosting;
@@ -17,6 +18,23 @@ namespace AFKRaiders.Server.Tests;
 
 public sealed class HostingGuardTests
 {
+    [Fact]
+    public async Task StartupValidatesActivityCatalogAndKeepsSelectionOff()
+    {
+        await using var factory = new GuardedApplicationFactory("Development", false);
+        using var client = factory.CreateClient();
+
+        var content = factory.Services.GetRequiredService<ActivityContent>();
+        var selector = factory.Services.GetRequiredService<ActivitySelector>();
+
+        Assert.Single(content.Activities);
+        Assert.Null(selector.TrySelect(new ActivitySelectionRequest(
+            "startup-disabled",
+            "HUB",
+            HubPlaceId: "handler-certification-office")));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/health")).StatusCode);
+    }
+
     [Fact]
     public void LiveTestingWorldCapacityIsSnapshottedForThePolicyLifetime()
     {
