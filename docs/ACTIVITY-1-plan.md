@@ -10,25 +10,52 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 ## Decision summary
 
 - ACTIVITY-1 is a presentation/content adapter around existing authoritative
-  state, not a second simulation or timer.
+  state, not a second simulation or timer. **Approved.**
 - Every activity belongs to exactly one context: `HUB`, `RAID`, `EXTRACTING` or
-  `KNOCKED_OUT`. Selection never falls back across contexts.
+  `KNOCKED_OUT`. Selection never falls back across contexts. Exact
+  `LocationId` controls RAID participation. `ZoneId` is presentation and
+  authored-copy metadata only. **Approved.**
 - ACTIVITY-1a-c are display-only unless explicitly identified as **GAMEPLAY**.
   They preserve timing, outcomes, ownership and the S6-1 parity hash.
 - JSON may request only whitelisted server-side policies. It cannot create
   items, mint Credits, choose a purchase target, change HP directly or bypass
   settlement.
-- The one-minute tube ride is intended to describe the first minute after an
-  existing successful extraction settlement. It must not add time to the
-  current ten-minute Home interval.
+- The one-minute tube ride describes the first minute after an existing
+  successful extraction settlement. It does not add time to the current
+  ten-minute Home interval. **Approved.**
 - Medical Wing and Revive are separate **GAMEPLAY** work under `ACTIVITY-KO`.
-  The timeout is undecided until a 24-hour/8-hour/4-hour simulation compares
-  each option with and without Revive.
-- The approved Medical Wing Diary cadence is 6-9 minutes, with the existing
-  hard-silence guard retained.
-- Revive at 5 Signal is provisional. Signal regenerates once per 60 minutes, so
-  5 Signal represents five hours of natural regeneration before considering
-  the current cap and starting balance.
+  The timeout (24h, 8h or 4h) and Revive cost (3 or 5 Signal) remain deferred
+  until the `ACTIVITY-KO-0` matrix compares every combination.
+- The approved Medical Wing Diary cadence is 6-9 minutes within the general
+  6-10 minute activity silence rule.
+- The section 2.3 per-tick and per-activity limits are the approved
+  **ACTIVITY-1d ceiling**, not targets. In 1d, Medbay healing is allowed only
+  through the existing medical-consumption policy.
+- The six proposed starter names are approved. Medbay, trader and gate-queue
+  activities require at least 8 lines per stage; other starter activities
+  require at least 5.
+- `EXTRACT-RECIPIENT-1` is a separate prerequisite before ACTIVITY-1c. It
+  corrects extraction recipient/co-presence narration and projections without
+  borrowing ACTIVITY-1c's display-only scope.
+- A future ACTIVITY-1e may add only designer-approved, hard-bounded and
+  sim-measured small effect policies. JSON remains unable to invent an effect.
+
+## Designer rulings recorded 2026-12-17
+
+1. The wrap/adapter architecture is approved.
+2. The one-minute tube mapping is approved as the existing first post-return
+   minute, with no lifecycle extension.
+3. Extraction platform copy may be interrupted only by an encounter current
+   rules already allow.
+4. Medical Wing timeout remains deferred to `ACTIVITY-KO-0`.
+5. Revive cost remains deferred to `ACTIVITY-KO-0`; measure both 3 and 5 Signal.
+6. Section 2.3 is the approved ACTIVITY-1d ceiling.
+7. Medbay healing is allowed in ACTIVITY-1d only through existing medical
+   consumption, with the same bounds and guards.
+8. Exact `LocationId` eligibility is approved; `ZoneId` is not co-presence.
+9. `EXTRACT-RECIPIENT-1` must land before ACTIVITY-1c.
+10. Starter names are approved, with 8-line minimums for Medbay, trader and
+    gate-queue stages.
 
 ## Context state machine
 
@@ -546,8 +573,10 @@ Semantic validation beyond JSON Schema must reject:
 
 ### 2.3 Effect whitelist and hard server bounds
 
-These are proposed server constants for ACTIVITY-1d. Content cannot raise them.
-Changing them requires a new GAMEPLAY review and parity/balance measurement.
+These server constants are the approved ACTIVITY-1d ceiling. Content cannot
+raise them. ACTIVITY-1d may invoke only an existing policy through these
+limits; changing a limit or adding a policy requires a new GAMEPLAY review and
+parity/balance measurement.
 
 | Kind | Server policy | Maximum per tick | Maximum per activity/run | Additional hard guard |
 |---|---|---:|---:|---|
@@ -563,6 +592,11 @@ Changing them requires a new GAMEPLAY review and parity/balance measurement.
 same transaction. `loot` is not a reusable source of free draws: if the current
 opportunity can award two units, both belong to its one existing settlement,
 not two activity ticks.
+
+The approved Medbay use of `heal` in ACTIVITY-1d is limited to
+`existing-medical-consumption`: it consumes an actually held/available medical
+unit through the existing economy/supply path, may heal at most 5 Condition on
+a tick and 10 per run, and can never synthesize a free heal or medical item.
 
 ### 2.4 Loader and content lint
 
@@ -587,6 +621,13 @@ A `tools/validate-activity-content.mjs` check should:
   `absoluteCondition`, `routeId` and `handlerCommand`;
 - verify map/zone/location/place references;
 - verify stage ordering and fixed tube timing;
+- reject any two-minute-or-shorter Hub definition with more than one possible
+  committed effect event, because the cadence contract allows at most start,
+  one effect and completion/interruption in that window;
+- include a server/presentation test that advances a two-minute Hub activity
+  with stage changes every tick and proves the private/Diary stream contains at
+  most three rows: start, at most one committed effect and
+  completion/interruption;
 - report file, activity, stage and field for every error.
 
 The verifier runs this linter for content/schema changes. Server content and
@@ -970,6 +1011,7 @@ interruption fact. It cannot damage, heal, spend or award after settlement.
 | ACTIVITY-1b display-only Hub | unchanged | intentional change after approved content | unchanged |
 | ACTIVITY-1c display-only RAID/EXTRACTING | unchanged if all outputs stay byte-identical | intentional change | unchanged |
 | ACTIVITY-1d effect-bearing, **GAMEPLAY** | old/new hash and byte size disclosed | intentional change | new rules version |
+| ACTIVITY-1e new approved small effects, **GAMEPLAY** | matched comparison and hash disclosure | intentional change | new rules version |
 | ACTIVITY-KO, **GAMEPLAY** | old/new hash and byte size disclosed | intentional change | new rules version |
 
 ## 5. Presentation plan
@@ -1003,22 +1045,45 @@ The strip order is:
 The browser may animate only from accepted server value A to B. It never
 advances the underlying percentage from local time.
 
-### 5.2 Medical Wing UI
+Stage captions may change on every server-confirmed activity tick. Those
+caption updates are visible only in Now; they do not create one Diary row per
+tick.
+
+### 5.2 Activity Diary cadence
+
+Activity Diary lines follow the existing 6-10 minute silence rule. In addition
+to the ordinary silence release, one line is emitted for:
+
+- activity start;
+- every committed effect;
+- completion or interruption.
+
+Stage changes alone produce no Diary row. If a long line or thread update
+changes in Now before the silence window, the current caption still updates
+server-side without flooding Diary.
+
+The 2-minute Hub guard is the deterministic boundary test for this rule: its
+stage captions may change every tick, but the visible Diary gets at most three
+entries (start, no more than one committed effect and completion or
+interruption). The catalog linter rejects a two-minute-or-shorter Hub
+definition that declares more than one possible committed effect.
+
+### 5.3 Medical Wing UI
 
 Home and Now show:
 
 - `Carried to the Medical Wing`;
 - `Desperanza Medical Wing`;
 - the approved recovery timeout bar in 5% steps;
-- `Revive · 5 Signal`;
+- `Revive · [approved Signal cost]`;
 - available/insufficient/inapplicable/already-recovered states.
 
 During recovery there is no raid, trader, repair or loadout decision. The
-Diary continues every 6-9 minutes and all lines reflect being too weak to
-leave: IV drips, A.R.C. forms, the ceiling and overheard Raiders. It has no
-mechanical effect.
+Diary continues on the approved 6-9 minute cadence, within the 6-10 minute
+activity rule, and all lines reflect being too weak to leave: IV drips, A.R.C.
+forms, the ceiling and overheard Raiders. It has no mechanical effect.
 
-### 5.3 Diary bucket mapping
+### 5.4 Diary bucket mapping
 
 | Context/effect | Bucket |
 |---|---|
@@ -1032,7 +1097,7 @@ mechanical effect.
 Bucket labels do not turn presentation lines into receipts. A failed effect
 cannot appear as a successful loot, damage, heal or purchase story.
 
-### 5.4 UI manifest and Playwright
+### 5.5 UI manifest and Playwright
 
 Add fixtures at 390 and 1280 px for:
 
@@ -1049,21 +1114,28 @@ Guards assert:
 - 52-character longest caption fits;
 - hidden fields are absent from DOM text;
 - progress changes only after a server revision;
+- a tick can change the Now caption without adding a Diary row;
+- a two-minute Hub fixture cannot exceed three Diary entries;
 - reduced-motion and normal-motion consume the same value;
 - a countdown-only update never completes an activity.
 
 ## 6. Starter Hub content
 
-The six proposed display-only Hub activities are:
+The six approved display-only Hub activity names are:
 
 | Activity | Stage line counts | Phase A effect | Later GAMEPLAY scope |
 |---|---:|---|---|
-| Patching up at the Hub Medbay | 3 stages x 5 lines | none | possible existing healing policy only; separately approved |
-| Haggling at Coupon Barons | 4 x 5 lines | none | narrate one existing autonomous trade; no JSON item choice |
+| Patching up at the Hub Medbay | 3 stages x 8 lines | none | ACTIVITY-1d healing through existing medical consumption only |
+| Haggling at Coupon Barons | 4 x 8 lines | none | narrate one existing autonomous trade; no JSON item choice |
 | Tinkering at Gear Weirdos | 4 x 5 lines | none | narrate one existing repair/equip; no free durability |
 | A.R.C. paperwork queue | 3 x 5 lines; complete example above | none | none planned |
 | Reading the rumor board | 3 x 5 lines | none | none planned |
-| Waiting in the gate queue | 4 x 5 lines | none | none; admission/watchdog unchanged |
+| Waiting in the gate queue | 4 x 8 lines | none | none; admission/watchdog unchanged |
+
+The content linter treats the 8-line minimum as a named approval for the
+Medbay, Coupon Barons trader and gate-queue definitions; it is not an optional
+style target. The complete five-line paperwork example remains valid because
+that activity is covered by the ordinary 5-line schema minimum.
 
 All content must:
 
@@ -1126,28 +1198,41 @@ part of ACTIVITY-1.
 |---|---|---|---|---|
 | `ACTIVITY-1a` | strict schema, loader, content linter, verifier hook, feature off | Infrastructure | Fast first, Full if verifier classification requires | no gameplay, hash or fingerprint change |
 | `ACTIVITY-1b` | staged display-only Hub preparation/leisure | Presentation | Full + web | S6-1 unchanged; intentional narration fingerprint change |
+| `EXTRACT-RECIPIENT-1` | fix extraction recipient/co-presence truth and projections before any ACTIVITY-1c copy treats recipients as platform participants | Contract correction | Full + shared-world projection tests | disclose any changed event/projection fingerprints; verify before 1c |
 | `ACTIVITY-1c` | staged display-only RAID, platform and tube | Presentation | Full + 390/1280 Playwright | S6-1 unchanged only if timing/outcomes stay byte-identical; narration fingerprints change |
-| `ACTIVITY-1d` | bounded server effects behind feature gate | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
+| `ACTIVITY-1d` | bounded existing server effects behind feature gate, including approved Medbay medical consumption | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
+| `ACTIVITY-1e` | designer-approved list of small new effect policies, for example found Credits or minor state bumps, each hard-bounded and separately sim-measured | **GAMEPLAY** | Full + policy-by-policy matched sim | no runtime JSON invention; hash/rules/fingerprint impact disclosed per approved policy |
 | `ACTIVITY-KO-0` | simulation and decision gate | **GAMEPLAY MEASUREMENT** | Full measurement | no served change |
 | `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Revive | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
+
+ACTIVITY-1c is blocked until `EXTRACT-RECIPIENT-1` is separately verified.
+
+ACTIVITY-1e is not a generic effect escape hatch. A policy must be named by the
+designer, implemented in server C#, assigned its own per-tick/per-run ceilings,
+and approved after a matched simulation before JSON may reference it. The JSON
+effect-policy enum remains a whitelist; authors cannot add `foundCredits`,
+`minorBump` or any other policy by editing data alone.
 
 ### 8.1 ACTIVITY-KO simulator matrix
 
 Before `ACTIVITY-KO-1`, run the same fixed seeds/traits and measurement horizon
-used by the balance harness for all six arms:
+used by the balance harness for all nine arms:
 
-| Timeout | Revive | Notes |
+| Timeout | Revive policy | Notes |
 |---:|---|---|
-| 24 h | no | unattended natural timeout |
-| 24 h | yes, 5 Signal when affordable | provisional Revive arm |
-| 8 h | no | shorter natural timeout |
-| 8 h | yes, 5 Signal when affordable | provisional Revive arm |
-| 4 h | no | shortest comparison timeout |
-| 4 h | yes, 5 Signal when affordable | provisional Revive arm |
+| 24 h | no Revive | unattended natural timeout |
+| 24 h | 3 Signal when affordable | lower-cost Revive arm |
+| 24 h | 5 Signal when affordable | higher-cost Revive arm |
+| 8 h | no Revive | unattended natural timeout |
+| 8 h | 3 Signal when affordable | lower-cost Revive arm |
+| 8 h | 5 Signal when affordable | higher-cost Revive arm |
+| 4 h | no Revive | unattended natural timeout |
+| 4 h | 3 Signal when affordable | lower-cost Revive arm |
+| 4 h | 5 Signal when affordable | higher-cost Revive arm |
 
 For Revive arms, also sample an immediate request and delayed 2h/6h/12h or
-never requests. A request waits for 5 Signal only if the policy says to retry;
-insufficient Signal is rejected, not debt.
+never requests. A request waits for the arm's 3- or 5-Signal cost only if the
+policy says to retry; insufficient Signal is rejected, not debt.
 
 Required report:
 
@@ -1163,17 +1248,18 @@ Required report:
 
 Use an overlay against identical authoritative gameplay for the first
 comparison, then rerun the actual KO implementation against the baseline if
-approved. The timeout remains undecided until results are reviewed.
+approved. The timeout and cost remain undecided until all timeout/cost results
+are reviewed.
 
 ### 8.2 Revive proposal and Signal economics
 
-- Cost: **5 Signal, provisional**.
+- Cost candidates: **3 Signal or 5 Signal**, deferred to the nine-arm sim.
 - Regeneration: the implemented rate is 1 Signal per 60 minutes.
-- Recovery cost: 5 Signal equals five hours of natural regeneration, subject
-  to the current 9-Signal cap and balance at KO time.
+- Recovery cost: 3 and 5 Signal equal three and five hours of natural
+  regeneration, subject to the current 9-Signal cap and balance at KO time.
 - No Credit cost and no item consumption.
 - Availability: owner, gameplay-authorized account, `KNOCKED_OUT/medical-wing`,
-  5 Signal, and not already recovered.
+  the approved cost and not already recovered.
 - Cooldown: none beyond one completed action per recovery instance.
 - Same `commandId`: replay original result.
 - Different command after apply: `already_recovered`.
@@ -1181,10 +1267,11 @@ approved. The timeout remains undecided until results are reviewed.
 - Transaction: Signal debit, command receipt, recovery transition and journal
   fact commit together and are restart-safe.
 
-At the provisional cost, an unattended Handler has no free rescue and may be
-unable to Revive when the current 3-Signal starting balance is unchanged. The
-sim must report actual affordability across returns and current regeneration,
-not assume the Raider starts recovery with 5 or 9 Signal.
+At 5 Signal, an unattended Handler may be unable to Revive when the current
+3-Signal starting balance is unchanged; at 3 Signal the immediate affordability
+is materially different. The sim must report actual affordability, balance
+immediately before/after Revive, throughput and Signal recovery across both
+cost candidates rather than assume the Raider starts with 5 or 9 Signal.
 
 ### 8.3 Medical Wing cadence and effects
 
@@ -1210,7 +1297,8 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
    the overlap.
 4. Existing extraction-recipient projection can be broader than exact
    co-presence. A world-visible recipient must not be narrated as an
-   extraction-platform participant.
+   extraction-platform participant. `EXTRACT-RECIPIENT-1` is a prerequisite
+   before ACTIVITY-1c.
 5. Data-driven effects can become an economy or balance channel unless every
    policy is whitelisted and hard-bounded.
 6. Narration can become stale between selection and delivery; success copy must
@@ -1221,27 +1309,27 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
    choice is blocked on simulation.
 9. Active runs need stable content-version references. Removing an ID or
    changing fixed tube duration is not a harmless edit.
-10. A.R.C. spelling and legal/tone requirements need automated lint plus human
+10. ACTIVITY-1e could become an unreviewed effect channel unless each new
+    policy has its own designer approval, server implementation, ceiling and
+    matched simulation.
+11. A.R.C. spelling and legal/tone requirements need automated lint plus human
     review; schema alone cannot enforce them.
 
-### Explicit decisions needed
+### Decision status after designer review
 
-1. Approve the wrap/adapter architecture for ACTIVITY-1a-c.
-2. Confirm the one-minute tube ride maps onto the existing first post-return
-   minute and does not extend the Home interval.
-3. Confirm platform content can be interrupted only by an encounter current
-   rules already allow.
-4. Select 24, 8 or 4 hours after the ACTIVITY-KO matrix; do not preselect one.
-5. Approve or change provisional 5-Signal Revive after the Signal and
-   throughput reports.
-6. Approve the proposed hard effect bounds in section 2.3 before ACTIVITY-1d.
-7. Decide whether Hub Medbay healing remains permanently display-only.
-8. Approve exact `LocationId` eligibility while reserving `ZoneId` for authored
-   copy, not co-presence.
-9. Decide whether the extraction-recipient ambiguity is fixed in a separate
-   slice before ACTIVITY-1c.
-10. Approve the six starter Hub activity names and line directions before
-    runtime loading.
+| Decision | Status |
+|---|---|
+| Wrap/adapter architecture | Approved for ACTIVITY-1a-c |
+| One-minute tube mapping, no added duration | Approved |
+| Platform interruption only by currently legal encounter | Approved |
+| Section 2.3 ACTIVITY-1d effect ceiling | Approved |
+| Medbay healing through existing medical consumption in 1d | Approved |
+| Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
+| Six starter names and 8-line Medbay/trader/gate quotas | Approved |
+| `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |
+| Medical Wing timeout: 24h, 8h or 4h | Deferred to ACTIVITY-KO-0 |
+| Revive cost: 3 or 5 Signal | Deferred to ACTIVITY-KO-0 |
+| ACTIVITY-1e policy list and individual ceilings | Deferred to a future GAMEPLAY design decision |
 
 ## Documentation validation and stop
 
