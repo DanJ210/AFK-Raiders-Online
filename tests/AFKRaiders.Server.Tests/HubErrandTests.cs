@@ -74,7 +74,8 @@ public sealed class HubErrandTests
         }
         Assert.Single(errands, e => e.Kind == "PreparationReady");
         Assert.StartsWith("Resting at the ", view.HubErrand);
-        Assert.Contains(view.HubResidents!, r => r.Slot == "raider-one" && r.Status == view.HubErrand);
+        Assert.Contains(view.HubResidents!, r =>
+            r.Slot == "raider-one" && r.Status == view.HubErrand);
         Assert.DoesNotContain(view.FullJournal!, e => e.Kind == "HubActivity" && e.At > arrivedAt && e.At <= errands[^1].At);
 
         var count = view.FullJournal!.Count;

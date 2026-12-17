@@ -319,6 +319,7 @@ public sealed class DiaryVarietyTests
         if (normalizeLaterPresentation)
         {
             NormalizeDeadlineStageBeats(node);
+            NormalizeContinuousActivityPresentation(node);
         }
         // Only free starter IDs are GUID-derived; retain their reference relationships.
         var weaponIds = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -385,6 +386,58 @@ public sealed class DiaryVarietyTests
 
     private static bool IsDeadlineBeat(JsonObject entry) =>
         entry["Kind"]?.GetValue<string>() == "DeadlineStage";
+
+    private static void NormalizeContinuousActivityPresentation(JsonNode root)
+    {
+        if (root is not JsonObject projection)
+            return;
+
+        projection.Remove("CurrentThread");
+        projection.Remove("RecentThreads");
+        if (projection["HubResidents"] is JsonArray residents)
+        {
+            foreach (var resident in residents.OfType<JsonObject>())
+            {
+                var dutyEnabled = projection["DutyEnabled"]?.GetValue<bool>() ?? false;
+                var homeAvailableAt = resident["HomeAvailableAt"]?.GetValue<DateTimeOffset?>();
+                var serverTime = projection["ServerTime"]?.GetValue<DateTimeOffset>() ?? default;
+                resident["Status"] =
+                    dutyEnabled && homeAvailableAt is { } availableAt
+                        ? availableAt > serverTime
+                            ? projection["HubErrand"]?.GetValue<string>() ??
+                              "Hanging out in Desperanza"
+                            : "Ready for duty in Desperanza"
+                        : "At home in Desperanza / duty paused";
+            }
+        }
+        RemoveActivityLifecycleEntries(projection["FullJournal"] as JsonArray);
+        RemoveActivityLifecycleEntries(projection["Comms"] as JsonArray);
+    }
+
+    private static void RemoveActivityLifecycleEntries(JsonArray? entries)
+    {
+        if (entries is null)
+            return;
+
+        var lifecycleKinds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "HubVisitStarted",
+            "HubVisitServiceCharge",
+            "HubActivityStarted",
+            "HubActivityCompleted",
+            "HubActivityInterrupted"
+        };
+        foreach (var entry in entries.OfType<JsonObject>().ToArray())
+        {
+            if (lifecycleKinds.Contains(entry["Kind"]?.GetValue<string>() ?? string.Empty))
+                entries.Remove(entry);
+        }
+        for (var index = 0; index < entries.Count; index++)
+        {
+            if (entries[index] is JsonObject entry)
+                entry["Sequence"] = index + 1;
+        }
+    }
 
     private static readonly Regex RaidEventId = new(@"^(raid:.+):(\d+)$", RegexOptions.Compiled);
 

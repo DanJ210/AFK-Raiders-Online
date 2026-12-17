@@ -93,6 +93,62 @@ Last updated: 2026-12-16
   the enlarged Hub roster and normal admission rotation. Active
   implementation is cleared.
 
+### ACTIVITY-LIFE-1 - Continuous Home activity and slower presentation
+(2026-12-15)
+
+- **Status:** **Implemented, merged with current main and review fixes verified
+  locally on 2026-12-16; PR #51 review remains open.**
+- **Authority:** the bounded request to slow activity pacing, keep a readable
+  current activity active throughout the Raider lifecycle, and make Hub place
+  visits autonomous with meaningful time and a Canteen cost during paused duty.
+- **Bounded scope:** existing Hub-thread presentation, additional canon place
+  choices, an exactly-once 5-credit Last Call Canteen charge, slower optional
+  Diary pacing and focused deterministic tests.
+  No item, health, Mood, Greed, gear, readiness, raid outcome or perk is added.
+- **Prerequisites:** the existing server-owned Hub activity thread, paced
+  `Now` projection, committed domain ledger and durable Raider checkpoint.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`, raid
+  timing, admission, combat, ownership, settlement, privacy, S6-1 parity and
+  Handler Signal controls.
+- **Unresolved decisions:** none for this bounded slice. The paid Canteen path
+  is limited to paused duty so the verified active-raider economy remains
+  unchanged.
+- **Stop conditions:** duplicate or replayed charge, Canteen debt, client-driven
+  activity completion, a required rules-version change, or a material economy
+  regression.
+- **Implemented:** Paid Canteen visits are limited to paused-duty Home life,
+  current Home-preparation completion and active gameplay authorization so the
+  approved 5-credit cost cannot perturb pending preparation, active raids or
+  removed/unauthorized accounts. The charge, ledger marker, visit state and
+  private receipt roll back together; insufficient funds select another
+  eligible activity. Paused Home activity has a rolling visit horizon and place
+  rotation independent of admission deadlines. Missing/expired threads,
+  minute receipts and readiness schedule through one paced-independent path;
+  unpaced interruptions retain private Details. Service charges have explicit
+  owner-private activity routing, and runtime/durable commit history is bounded
+  to 200 entries. Water Ration Desk, Hydroponic Arguments and Hatch Outpost
+  board activities expand the current Home cycle. Optional narration defaults
+  to 120-second ordinary, 120-180-second quiet and 180-second Home silence
+  pacing; authoritative gameplay timing is unchanged.
+- **Review-fix verification (2026-12-16):** **58/58** pacing/lifecycle tests,
+  **16/16** Hub errand/residence tests and **53/53** diary-variety/fingerprint
+  tests pass after merging current main. The active-duty 12-case 24-hour matrix
+  remains gap/balance stable; a separate four-trait paused-duty matrix requires
+  unique Canteen charges and exact 5-credit balance deltas. Rollback/retry,
+  durable restart, account revocation, renewable paused visits, private
+  interruption receipt and 200-entry retention coverage pass. The post-review
+  Full changed-set run passed **892/892 server tests**, the exact S6-1 parity
+  hash and the production Vue build. Verifier-driven UI capture hit four
+  90-second fixture timeouts after the Full run and one on a later build-only
+  retry; the exact isolated UI command passed **28 tests with 2 expected skips**.
+  The twelve eight-hour gameplay fingerprints remain unchanged. This leaves a
+  verifier-only capture flake, not a reproduced UI assertion failure.
+- **Limitations:** the 5-credit visit is an experimental paused-duty economy
+  sink, not balance certification. No live server, deployment or restart was
+  changed.
+- **Next action:** update PR #51 with the verified merge/review commit and stop
+  for review. No deploy, migration or restart is included.
+
 ### REPO-HYGIENE-1 - Stop tracking generated build and test output (2026-12-15)
 
 - **Status:** **Implemented and verified locally** on branch
@@ -1823,8 +1879,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **Combined 2026-12-15 verification:** LIVE-TEST-CAP-1 verified LiveTesting capacity locally, DEV-COHORT-1 verified five observation identities locally, and REPO-HYGIENE-1 verified repository cleanup; 75 focused tests, the full verifier and S6-1 parity pass. |
-| Active implementation | **None after the 2026-12-15 local slices.** PR #49 is open for REPO-HYGIENE-1 review. The LiveTesting and Development cohort changes remain uncommitted and stopped without push, PR, deployment or restart. UX-MOTION-CI-1 remains separately stopped. |
+| Last verified step | **ACTIVITY-LIFE-1 review fixes verified locally on 2026-12-16 and merged with current main.** The Full server tier passed 892/892 with exact S6-1 parity; the production build passed; the isolated UI guard passed 28 with 2 expected skips after one combined-run timeout under Full-suite load. |
+| Active implementation | **PR #51 review and merge-resolution work, verified and ready to update the PR branch.** No deployment or restart is authorized. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1844,9 +1900,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | After DEV-COHORT-1 verification, return to the verified UX-MOTION PR review. G6-DETERMINISM and the UI-FIX-3 follow-up PR review remain independent checkpoints. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Complete PR #51 review and merge resolution, then return to the verified UX-MOTION, G6-DETERMINISM and UI-FIX-3 reviews. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Use the Development-only observation action when a larger local Hub/rotation sample is needed, then return to review of UX-MOTION-CI-1. No commit, merge, migration, deployment or restart is authorized. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Resolve and verify PR #51 after the review findings. No deployment or restart is authorized. Do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

@@ -52,6 +52,8 @@ internal static class DiaryEventRouting
 
     private static readonly HashSet<string> HubDetails = new(StringComparer.Ordinal)
     {
+        "HubActivityInterrupted",
+        "HubVisitServiceCharge",
         "ItemAppraisal",
         "PreparationVisitRecoveredAsIs",
         "RaidWorldClosed"
@@ -76,8 +78,9 @@ internal static class DiaryEventRouting
     internal static readonly string[] HubKinds =
     [
         "DutyEnabled", "DutyPaused", "HandlerReadyUp", "HandlerSupportAction",
-        "HiddenPocketDesignated", "FoundWeapon", "HubActivity", "HubActivityInterrupted", "HubReady",
-        "HubVisitStarted", "ItemAppraisal", "KnockedOutReturn", "PreparationPurchaseSubstitute",
+        "HiddenPocketDesignated", "FoundWeapon", "HubActivity", "HubActivityCompleted",
+        "HubActivityInterrupted", "HubReady", "HubVisitServiceCharge", "HubVisitStarted",
+        "ItemAppraisal", "KnockedOutReturn", "PreparationPurchaseSubstitute",
         "PreparationPurchaseUnavailable", "PreparationReady", "PreparationRecover",
         "PreparationRepair", "PreparationRest", "PreparationSale", "PreparationShieldPurchase",
         "PreparationShieldRepair", "PreparationShieldUnaffordable", "PreparationSuppliesStaged",
@@ -165,7 +168,8 @@ internal static class DiaryEventRouting
                 "RobotCombatStarted" or "RobotRound" or "HazardWarning" or
                 "ExtractionDecision" or "ExtractionStarted" or
                 "ExtractionVehicleArrived" or "Deployment" or "DutyAdmission" or
-                "RaidAdmission" or "HubReady" or "HubVisitStarted" or
+                "RaidAdmission" or "HubReady" or "HubActivityCompleted" or
+                "HubActivityInterrupted" or "HubVisitServiceCharge" or "HubVisitStarted" or
                 "PreparationReady" or "PreparationRecover" or "PreparationRest" or
                 "PreparationRepair" or "PreparationSale" or
                 "PreparationShieldPurchase" or "PreparationShieldRepair" or

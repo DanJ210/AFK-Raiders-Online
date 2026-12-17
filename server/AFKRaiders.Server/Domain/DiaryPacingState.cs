@@ -7,16 +7,16 @@ namespace AFKRaiders.Server.Domain;
 
 internal sealed record DiaryPacingOptions(
     double OrdinaryReleaseThreshold = 1.00,
-    int OrdinaryMinimumGapSeconds = 90,
-    int QuietGapMinimumSeconds = 90,
-    int QuietGapMaximumSeconds = 150,
+    int OrdinaryMinimumGapSeconds = 120,
+    int QuietGapMinimumSeconds = 120,
+    int QuietGapMaximumSeconds = 180,
     int HardSilenceCapSeconds = 240,
     int BigFollowUpMinimumSeconds = 8,
     int BigFollowUpMaximumSeconds = 15,
     int BurstWindowSeconds = 45,
     int MaximumBurstEntries = 1,
     int FastMinimumGapSeconds = 45,
-    int HomeSilenceCapSeconds = 150,
+    int HomeSilenceCapSeconds = 180,
     int MergeWindowSeconds = 45,
     int FillerMinimumGapSeconds = 360,
     int FillerMaximumGapSeconds = 600)
