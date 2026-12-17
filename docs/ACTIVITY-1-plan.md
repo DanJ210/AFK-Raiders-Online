@@ -29,8 +29,8 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
-  **ACTIVITY-1d ceiling**, not targets. In 1d, Medbay healing is allowed only
-  through the existing medical-consumption policy.
+  **ACTIVITY-1d ceiling**, not targets. The Medbay healing ruling is conditional:
+  Home healing is blocked pending a separately approved gameplay design.
 - The six proposed starter names are approved. Medbay, trader and gate-queue
   activities require at least 8 lines per stage; other starter activities
   require at least 5.
@@ -50,8 +50,9 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 4. Medical Wing timeout remains deferred to `ACTIVITY-KO-0`.
 5. Revive cost remains deferred to `ACTIVITY-KO-0`; measure both 3 and 5 Signal.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
-7. Medbay healing is allowed in ACTIVITY-1d only through existing medical
-   consumption, with the same bounds and guards.
+7. The Medbay healing ruling allowed only existing medical consumption, with
+   the same bounds and guards. Since that policy has no Home healing target,
+   Home healing remains blocked pending the separate design in section 2.3.
 8. Exact `LocationId` eligibility is approved; `ZoneId` is not co-presence.
 9. `EXTRACT-RECIPIENT-1` must land before ACTIVITY-1c.
 10. Starter names are approved, with 8-line minimums for Medbay, trader and
@@ -396,7 +397,7 @@ The example below is JSON Schema 2020-12.
     "effect": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+      "required": ["id", "kind", "oncePerRun", "chancePermille", "serverPolicy", "guards"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "kind": {
@@ -411,7 +412,7 @@ The example below is JSON Schema 2020-12.
           ]
         },
         "atTick": { "type": "integer", "minimum": 1 },
-        "oncePerRun": { "type": "boolean", "default": true },
+        "oncePerRun": { "type": "boolean" },
         "chancePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "magnitudeBand": {
           "type": "object",
@@ -578,6 +579,10 @@ Semantic validation beyond JSON Schema must reject:
 - a `tube` activity whose duration is not exactly one minute;
 - effect-bearing definitions unless an approved GAMEPLAY feature gate is on.
 
+Every effect must explicitly specify `oncePerRun`; the loader rejects omission
+rather than relying on a JSON Schema `default` annotation. Loader tests must
+cover omitted, `true` and `false` values.
+
 ### 2.3 Effect whitelist and hard server bounds
 
 These server constants are the approved ACTIVITY-1d ceiling. Content cannot
@@ -590,20 +595,30 @@ parity/balance measurement.
 | `none` | `none` | 0 | 0 | No state mutation |
 | `damage` | existing hazard/encounter damage pipeline | 5 Condition | 10 Condition | Must use existing shield, Condition, Downed and KO paths; never set HP/Condition directly |
 | `heal` | existing medical consumption/policy | 5 Condition | 10 Condition | Cannot exceed max Condition; must pass existing supply/ledger rules |
-| `loot` | existing finite world opportunity | 1 item instance | 2 item instances | Must reference an already open authoritative opportunity; JSON cannot create or choose an item |
+| `loot` | existing finite world opportunity | 1 item instance | 2 item instances | Must reference an already open authoritative opportunity whose whole settlement fits the remaining bounds; JSON cannot create or choose an item |
 | `creditsSpend` | existing autonomous trader/service cost | 5 cr | 10 cr | Existing affordability and exactly-once ledger rules; no debt and no direct balance write |
 | `purchase` | existing autonomous trader policy | 1 unit; up to 300 cr | 1 unit; up to 300 cr | Catalog/server policy selects the legal item and price; finite stock and reserve rules remain authoritative |
 | `signalHook` | existing Handler Signal eligibility hook | 0 Signal granted; 1 hook attempt | 0 Signal granted; 1 applied hook | Cannot grant Signal, bypass cost, repeat an action or name a target |
 
 `purchase` must not be combined with a separate `creditsSpend` request in the
 same transaction. `loot` is not a reusable source of free draws: if the current
-opportunity can award two units, both belong to its one existing settlement,
-not two activity ticks.
+opportunity would award more than one item, it is ineligible for the activity
+loot policy. Its normal settlement still awards the entire bundle atomically on
+the existing schedule; it is never suppressed, partially awarded or split
+across ticks. Recheck the whole settlement against both bounds before invoking
+the policy. Test single-item eligibility, two-item exclusion, interruption and
+retry without duplicate allocation.
 
-The approved Medbay use of `heal` in ACTIVITY-1d is limited to
-`existing-medical-consumption`: it consumes an actually held/available medical
-unit through the existing economy/supply path, may heal at most 5 Condition on
-a tick and 10 per run, and can never synthesize a free heal or medical item.
+The Medbay ruling permits healing only through existing medical consumption,
+but that policy acts on an in-raid `SimRaider` and its `FieldSupplies`.
+Home's retained terminal Condition is historical, not a live healing target.
+Therefore Hub Medbay healing is excluded from ACTIVITY-1d unless a separate
+GAMEPLAY design is approved. That design must define an authoritative Home
+Condition target, medical supply ownership and atomic consumption, persistence
+and restart recovery, admission and raid initialization, and tests for those
+boundaries. It must not mutate a settled raid or grant free healing or supplies.
+The existing 5-per-tick and 10-per-run ceilings remain limits, not permission
+to invent that target or a new policy.
 
 ### 2.4 Loader and content lint
 
@@ -989,7 +1004,8 @@ instead of invoking the policy again.
 
 Effects call only existing owners:
 
-- damage/heal -> Condition, shield and supply pipeline;
+- damage/heal -> existing in-raid Condition, shield and supply pipeline;
+  Hub healing remains blocked as described in section 2.3;
 - loot -> finite opportunity/reward allocation;
 - Credits spend/purchase -> autonomous economy, finite stock and ledger;
 - signalHook -> existing Signal eligibility/action path.
@@ -1137,7 +1153,7 @@ The six approved display-only Hub activity names are:
 
 | Activity | Stage line counts | Phase A effect | Later GAMEPLAY scope |
 |---|---:|---|---|
-| Patching up at the Hub Medbay | 3 stages x 8 lines | none | ACTIVITY-1d healing through existing medical consumption only |
+| Patching up at the Hub Medbay | 3 stages x 8 lines | none | Home healing blocked pending separate GAMEPLAY design and approval |
 | Haggling at Coupon Barons | 4 x 8 lines | none | narrate one existing autonomous trade; no JSON item choice |
 | Tinkering at Gear Weirdos | 4 x 5 lines | none | narrate one existing repair/equip; no free durability |
 | A.R.C. paperwork queue | 3 x 5 lines; complete example above | none | none planned |
@@ -1212,7 +1228,7 @@ part of ACTIVITY-1.
 | `ACTIVITY-1b` | staged display-only Hub preparation/leisure | Presentation | Full + web | S6-1 unchanged; intentional narration fingerprint change |
 | `EXTRACT-RECIPIENT-1` | fix extraction recipient/co-presence truth and projections before any ACTIVITY-1c copy treats recipients as platform participants | Contract correction | Full + shared-world projection tests | disclose any changed event/projection fingerprints; verify before 1c |
 | `ACTIVITY-1c` | staged display-only RAID, platform and tube | Presentation | Full + 390/1280 Playwright | S6-1 unchanged only if timing/outcomes stay byte-identical; narration fingerprints change |
-| `ACTIVITY-1d` | bounded existing server effects behind feature gate, including approved Medbay medical consumption | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
+| `ACTIVITY-1d` | bounded existing server effects behind feature gate; Hub Medbay healing excluded pending separate design and approval | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
 | `ACTIVITY-1e` | designer-approved list of small new effect policies, for example found Credits or minor state bumps, each hard-bounded and separately sim-measured | **GAMEPLAY** | Full + policy-by-policy matched sim | no runtime JSON invention; hash/rules/fingerprint impact disclosed per approved policy |
 | `ACTIVITY-KO-0` | simulation and decision gate | **GAMEPLAY MEASUREMENT** | Full measurement | no served change |
 | `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Revive | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
@@ -1335,7 +1351,7 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
 | One-minute tube mapping, no added duration | Approved |
 | Platform interruption only by currently legal encounter | Approved |
 | Section 2.3 ACTIVITY-1d effect ceiling | Approved |
-| Medbay healing through existing medical consumption in 1d | Approved |
+| Medbay healing only through existing medical consumption | Conditional ruling; Home healing blocked pending separate GAMEPLAY design and approval |
 | Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
 | Six starter names and 8-line Medbay/trader/gate quotas | Approved |
 | `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |

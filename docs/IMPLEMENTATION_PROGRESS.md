@@ -27,17 +27,27 @@ Last updated: 2026-12-17
   current extraction/KO/pocket rules, ownership, finite stock, once-only
   settlement, trader-only Temptrest, once-per-raid wear, exact-location shared
   participation, no Handler economy controls and no client simulation.
-- **Approved planning amendments:** Medical Wing Diary cadence is 6-9 minutes.
-  Revive costs **5 Signal provisionally** and the timeout remains undecided
-  until a six-arm sim compares 24h, 8h and 4h recovery with and without Revive.
-  Each arm reports raids/day, Credits/day, idle hours/day and Signal before and
-  after Revive. Every JSON effect kind now has proposed per-tick and
-  per-activity server maxima; starter content includes per-stage line counts
-  and A.R.C./voice/legal checks.
-- **Unresolved decisions:** adapter-boundary approval; one-minute tube mapping
-  to the existing post-return minute; the Medical Wing timeout; final Revive
-  cost; effect-bound approval; whether Medbay healing is ever enabled; and
-  whether the extraction-recipient/co-presence ambiguity is fixed first.
+- **Approved planning amendments:** the existing-state adapter, one-minute
+  post-return tube mapping without extended lifecycle, section 2.3 effect
+  ceilings, exact-location eligibility, starter names and line quotas, and
+  `EXTRACT-RECIPIENT-1` before ACTIVITY-1c are recorded as approved in the
+  plan. Medical Wing Diary cadence is 6-9 minutes. The Medbay ruling permits
+  only existing medical consumption, but there is no live Home healing target;
+  Home healing is blocked pending a separately approved GAMEPLAY design.
+  Starter content also includes A.R.C./voice/legal checks.
+- **Unresolved decisions:** Medical Wing timeout (24h, 8h or 4h) and Revive
+  cost (3 or 5 Signal) remain deferred to the nine-arm `ACTIVITY-KO-0`
+  comparison: each timeout with no Revive, 3 Signal and 5 Signal. The report
+  includes raids/day, Credits/day, idle hours/day and Signal before and after
+  Revive. Home healing's target, supply ownership and recovery/admission
+  behavior require separate design and approval; ACTIVITY-1e policies and
+  individual ceilings also remain deferred.
+- **Review fixes, 2026-12-17:** [the plan](ACTIVITY-1-plan.md) requires an
+  explicit `oncePerRun`, excludes multi-item settlements from the one-item
+  activity loot policy, and records the Home healing blocker. The embedded
+  schema parsed, the nine-arm matrix and cross-document claims were checked,
+  and the change-set verifier passed. No runtime tests were run for these
+  documentation-only corrections.
 - **Stop conditions:** any implementation without a separately approved named
   slice; cross-context fallback; a JSON-defined item/Credit/Condition write;
   a client-owned progress tick; changed extraction or KO duration without a
