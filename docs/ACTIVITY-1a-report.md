@@ -110,6 +110,7 @@ and runs both the linter and its fixture suite.
 - no cross-context fallback is possible;
 - cooldown IDs are excluded;
 - the last 30 normalized lines and last 5 families are excluded;
+- a requested `StageId` filters activity candidates before weighted selection;
 - an exhausted pool uses the least-recent eligible line.
 
 The selector is registered with the server but defaults off. There are no
@@ -119,8 +120,9 @@ runtime call sites.
 
 Focused verification:
 
-- ACTIVITY-1a loader/selector/startup tests: **46/46 passed**.
-- Node linter and verifier tests: **61/61 passed**.
+- ACTIVITY-1a loader/selector/startup tests after the PR review fix:
+  **51/51 passed**.
+- Node linter and verifier tests: **69/69 passed**.
 - Fast server tier: **889/889 passed**.
 - The MSBuild target printed `PASS activity content` before compiling the
   server.
@@ -144,5 +146,4 @@ Final release verification:
 - ACTIVITY-1b must separately authorize and wire staged Hub presentation.
 - `EXTRACT-RECIPIENT-1` remains a prerequisite before ACTIVITY-1c.
 
-Next action: run final Full changed-set verification, record exact parity and
-fingerprint evidence, then open the ACTIVITY-1a pull request for review.
+Next action: finish review resolution on PR #58, then merge it into `main`.

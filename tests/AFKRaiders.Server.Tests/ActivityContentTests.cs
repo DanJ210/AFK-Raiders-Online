@@ -27,6 +27,41 @@ public sealed class ActivityContentTests
         Assert.Equal("taking-a-number", first.Stage.Id);
     }
 
+    [Fact]
+    public void StageSpecificSelectionFiltersCandidatesBeforeChoosingAnActivity()
+    {
+        var document = BundledDocument();
+        var normal = Activity(document);
+        normal["isFallback"] = false;
+        var fallback = normal.DeepClone().AsObject();
+        fallback["id"] = "hub-arc-paperwork-fallback";
+        fallback["displayName"] = "A.R.C. paperwork fallback";
+        fallback["isFallback"] = true;
+
+        foreach (var stageNode in fallback["stages"]!.AsArray())
+        {
+            var stage = stageNode!.AsObject();
+            stage["id"] = $"{stage["id"]!.GetValue<string>()}-fallback";
+            MakeLinesUnique(stage["lines"]!.AsArray(), "fallback");
+        }
+
+        var outcomes = fallback["outcomes"]!.AsObject();
+        MakeLinesUnique(outcomes["completed"]!["lines"]!.AsArray(), "fallback");
+        foreach (var interruption in outcomes["interrupted"]!.AsArray())
+            MakeLinesUnique(interruption!["outcome"]!["lines"]!.AsArray(), "fallback");
+        document["activities"]!.AsArray().Add(fallback);
+
+        var content = Read(document.ToJsonString(), gameplayEffectsEnabled: false);
+        var selector = new ActivitySelector(content, enabled: true);
+        var requestedStageId = fallback["stages"]![0]!["id"]!.GetValue<string>();
+
+        var result = selector.TrySelect(Request("stage-specific", requestedStageId));
+
+        Assert.NotNull(result);
+        Assert.Equal("hub-arc-paperwork-fallback", result.Activity.Id);
+        Assert.Equal(requestedStageId, result.Stage.Id);
+    }
+
     [Theory]
     [InlineData("{")]
     [InlineData("null")]
@@ -365,6 +400,20 @@ public sealed class ActivityContentTests
             CooledDownActivityIds: cooledDownActivityIds,
             RemainingSeconds: remainingSeconds,
             StageId: stageId);
+
+    private static void MakeLinesUnique(JsonArray lines, string suffix)
+    {
+        foreach (var node in lines)
+        {
+            var line = node!.AsObject();
+            line["id"] = $"{line["id"]!.GetValue<string>()}-{suffix}";
+            line["family"] = $"{line["family"]!.GetValue<string>()}-{suffix}";
+            var text = line["text"]!.GetValue<string>();
+            line["text"] = text.EndsWith(".", StringComparison.Ordinal)
+                ? $"{text[..^1]} again."
+                : $"{text} again";
+        }
+    }
 
     private static void Read(string json)
     {

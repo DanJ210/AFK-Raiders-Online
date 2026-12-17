@@ -840,6 +840,11 @@ internal sealed class ActivitySelector
             && DurationFits(activity.Duration, request.RemainingSeconds)
             && !(request.CooledDownActivityIds ?? []).Contains(activity.Id, StringComparer.Ordinal))
             .ToArray();
+        if (request.StageId is { } requestedStageId)
+        {
+            eligible = eligible.Where(activity =>
+                activity.Stages.Any(stage => stage.Id == requestedStageId)).ToArray();
+        }
         var normal = eligible.Where(activity => !activity.IsFallback).ToArray();
         var candidates = normal;
         if (candidates.Length == 0)
