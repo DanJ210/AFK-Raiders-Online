@@ -1058,8 +1058,13 @@ tick.
 
 ### 5.2 Activity Diary cadence
 
-Activity Diary lines follow the existing 6-10 minute silence rule. In addition
-to the ordinary silence release, one line is emitted for:
+Activity Diary lines propose a 6-10 minute silence window; this is not the
+existing quiet-cap contract. Current pacing uses a 180-second Home cap and a
+240-second hard cap, with 360-600 seconds between subsequent filler lines.
+Before enabling activity cadence, specify and test how it coordinates with
+`MaybeQuietCap`, including Medical Wing's 6-9 minute window, so the two paths
+do not emit competing quiet lines. In addition to the proposed silence
+release, one line is emitted for:
 
 - activity start;
 - every committed effect;
