@@ -69,6 +69,13 @@ stateDiagram-v2
     RAID --> EXTRACTING_PLATFORM: existing extraction intent reaches platform
     EXTRACTING_PLATFORM --> EXTRACTING_TUBE: existing vehicle settles extraction
     EXTRACTING_TUBE --> HUB: one minute, display and narration only
+    EXTRACTING_TUBE --> RAID: earlier authoritative admission interrupts presentation
+    note right of EXTRACTING_TUBE
+        Underlying Home and Ready Up eligibility remain unchanged.
+        Admission takes precedence over tube completion at a timing tie.
+        Persist interruption and admission atomically, as for a Hub run.
+        Restart must not resume or complete the interrupted tube.
+    end note
 
     RAID --> KO_CARRIED: existing terminal KO settles
     KO_CARRIED --> MEDICAL_WING: short carried-home activity completes
