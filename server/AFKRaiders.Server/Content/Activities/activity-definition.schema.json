@@ -166,7 +166,7 @@
     "effect": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+      "required": ["id", "kind", "oncePerRun", "chancePermille", "serverPolicy", "guards"],
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "kind": {
@@ -181,7 +181,7 @@
           ]
         },
         "atTick": { "type": "integer", "minimum": 1 },
-        "oncePerRun": { "type": "boolean", "default": true },
+        "oncePerRun": { "type": "boolean" },
         "chancePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
         "magnitudeBand": {
           "type": "object",

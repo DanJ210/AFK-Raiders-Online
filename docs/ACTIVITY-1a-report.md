@@ -70,6 +70,8 @@ Semantic checks cover:
 - stable Hub/map/zone/location references;
 - exact 60-second tube duration;
 - effect kind/policy compatibility, magnitude order and `atTick` bounds;
+- explicit required `oncePerRun`, approved context compatibility and per-effect
+  per-tick/per-run ceilings;
 - feature-off rejection of effect-bearing definitions and effect transitions;
 - at most one possible effect for a two-minute-or-shorter Hub definition;
 - the named 8-line stage quotas;
@@ -92,10 +94,16 @@ live fallback.
 - estimates caption fit within the 390px Now-strip budget;
 - validates Hub place and World Map Schema references.
 
-`tools/validate-activity-content.test.mjs` currently contains 42
+`tools/validate-activity-content.test.mjs` currently contains 46
 failing-fixture tests, including malformed/duplicate JSON, each content rule,
 the 8-line quotas, the feature-off effect gate, exact 60-second tube duration
 and the two-minute Hub effect guard.
+
+Home Medbay healing is not treated as a valid target: the authoritative plan
+clarifies that the existing medical policy is field-only and that Home healing
+needs a separate GAMEPLAY design. ACTIVITY-1a therefore accepts schema
+infrastructure only and rejects a Home `heal` effect if one is tested with the
+GAMEPLAY validation flag.
 
 `verify-change-set.mjs` recognizes activity schema/sample/loader/linter paths
 and runs both the linter and its fixture suite.
@@ -119,9 +127,10 @@ runtime call sites.
 
 Focused verification:
 
-- ACTIVITY-1a loader/selector/startup tests: **46/46 passed**.
-- Node linter and verifier tests: **61/61 passed**.
-- Fast server tier: **889/889 passed**.
+- ACTIVITY-1a loader/selector/startup tests: **50/50 passed**.
+- Node linter and verifier tests: **68/68 passed**.
+- Fast server tier: passed before the final plan-alignment review; final rerun
+  is part of the release verifier below.
 - The MSBuild target printed `PASS activity content` before compiling the
   server.
 

@@ -107,11 +107,13 @@ public sealed class ActivityContentTests
                 firstStage["effects"]!.AsArray().Add(wrongPolicy);
                 break;
             case "invertedMagnitude":
+                MakeRaid(activity);
                 var inverted = Effect();
                 inverted["magnitudeBand"] = new JsonObject { ["min"] = 5, ["max"] = 1 };
                 firstStage["effects"]!.AsArray().Add(inverted);
                 break;
             case "effectAfterDuration":
+                MakeRaid(activity);
                 var late = Effect();
                 late["atTick"] = 4;
                 firstStage["effects"]!.AsArray().Add(late);
@@ -129,11 +131,13 @@ public sealed class ActivityContentTests
                 firstStage["effects"]!.AsArray().Add(loot);
                 break;
             case "effectTickCeiling":
+                MakeRaid(activity);
                 var tooLargeTick = Effect();
                 tooLargeTick["magnitudeBand"] = new JsonObject { ["min"] = 1, ["max"] = 6 };
                 firstStage["effects"]!.AsArray().Add(tooLargeTick);
                 break;
             case "effectActivityCeiling":
+                MakeRaid(activity);
                 var firstRunEffect = Effect();
                 firstRunEffect["id"] = "test-heal-one";
                 firstRunEffect["magnitudeBand"] = new JsonObject { ["min"] = 4, ["max"] = 4 };
@@ -195,17 +199,22 @@ public sealed class ActivityContentTests
     }
 
     [Fact]
-    public void OptionalEffectFieldsUseTheDocumentedDefaultsWhenGameplayIsExplicitlyEnabled()
+    public void EffectRequiresExplicitOncePerRunWhenGameplayIsExplicitlyEnabled()
     {
         var document = BundledDocument();
         var effect = Effect();
         effect.Remove("atTick");
         effect.Remove("oncePerRun");
+        MakeRaid(Activity(document));
         Stage(document, 0)["effects"]!.AsArray().Add(effect);
 
+        Assert.Throws<InvalidDataException>(() =>
+            Read(document.ToJsonString(), gameplayEffectsEnabled: true));
+
+        effect["oncePerRun"] = false;
         var content = Read(document.ToJsonString(), gameplayEffectsEnabled: true);
         var loaded = Assert.Single(content.Activities).Stages[0].Effects.Single();
-        Assert.True(loaded.OncePerRun);
+        Assert.False(loaded.OncePerRun);
         Assert.Null(loaded.AtTick);
     }
 
@@ -326,6 +335,15 @@ public sealed class ActivityContentTests
 
     private static JsonObject Stage(JsonObject document, int index) =>
         Activity(document)["stages"]![index]!.AsObject();
+
+    private static void MakeRaid(JsonObject activity) =>
+        activity["context"] = new JsonObject
+        {
+            ["kind"] = "RAID",
+            ["mapId"] = "desperanza-surface-route-v1",
+            ["zoneIds"] = new JsonArray("damp_battlegrounds"),
+            ["locationIds"] = new JsonArray("market")
+        };
 
     private static JsonObject Effect() => new()
     {

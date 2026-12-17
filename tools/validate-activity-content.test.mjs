@@ -18,6 +18,14 @@ const clone = value => structuredClone(value);
 const sampleActivity = document => document.activities[0];
 const firstStage = document => sampleActivity(document).stages[0];
 const firstLine = document => firstStage(document).lines[0];
+const makeRaid = document => {
+  sampleActivity(document).context = {
+    kind: "RAID",
+    mapId: "desperanza-surface-route-v1",
+    zoneIds: ["damp_battlegrounds"],
+    locationIds: ["market"],
+  };
+};
 
 function assertInvalid(label, mutate, expected, options = {}) {
   test(`${label} failing fixture is rejected`, () => {
@@ -318,8 +326,29 @@ assertInvalid(
 );
 assertInvalid(
   "effect-bearing while feature off",
-  document => { firstStage(document).effects.push(validEffect()); },
+  document => {
+    makeRaid(document);
+    firstStage(document).effects.push(validEffect());
+  },
   /GAMEPLAY gate is off/u,
+);
+assertInvalid(
+  "effect oncePerRun required",
+  document => {
+    const effect = validEffect();
+    delete effect.oncePerRun;
+    firstStage(document).effects.push(effect);
+  },
+  /missing required field 'oncePerRun'/u,
+  { gameplayEffectsEnabled: true },
+);
+assertInvalid(
+  "Home heal context",
+  document => {
+    firstStage(document).effects.push(validEffect());
+  },
+  /incompatible with HUB/u,
+  { gameplayEffectsEnabled: true },
 );
 assertInvalid(
   "effect policy mismatch",
@@ -334,6 +363,7 @@ assertInvalid(
 assertInvalid(
   "inverted effect magnitude",
   document => {
+    makeRaid(document);
     firstStage(document).effects.push(validEffect({
       magnitudeBand: { min: 5, max: 1 },
     }));
@@ -344,6 +374,7 @@ assertInvalid(
 assertInvalid(
   "effect tick beyond duration",
   document => {
+    makeRaid(document);
     firstStage(document).effects.push(validEffect({ atTick: 4 }));
   },
   /exceeds the activity duration/u,
@@ -352,6 +383,7 @@ assertInvalid(
 assertInvalid(
   "effect tick ceiling",
   document => {
+    makeRaid(document);
     firstStage(document).effects.push(validEffect({
       magnitudeBand: { min: 1, max: 6 },
     }));
@@ -362,6 +394,7 @@ assertInvalid(
 assertInvalid(
   "effect activity ceiling",
   document => {
+    makeRaid(document);
     const stages = sampleActivity(document).stages;
     for (let index = 0; index < 3; index += 1) {
       stages[index].effects.push(validEffect({
@@ -394,8 +427,18 @@ assertInvalid(
     activity.duration.minTicks = 2;
     activity.duration.maxTicks = 2;
     firstStage(document).effects.push(
-      validEffect({ id: "test-effect-one" }),
-      validEffect({ id: "test-effect-two" }),
+      validEffect({
+        id: "test-effect-one",
+        kind: "creditsSpend",
+        serverPolicy: "existing-autonomous-trader-sale",
+        magnitudeBand: { min: 1, max: 1 },
+      }),
+      validEffect({
+        id: "test-effect-two",
+        kind: "creditsSpend",
+        serverPolicy: "existing-autonomous-trader-sale",
+        magnitudeBand: { min: 1, max: 1 },
+      }),
     );
   },
   /two-minute-or-shorter Hub activity/u,

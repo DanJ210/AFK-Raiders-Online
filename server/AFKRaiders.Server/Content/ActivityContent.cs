@@ -85,7 +85,7 @@ internal sealed class ActivityEffectDefinition
     public required string Id { get; init; }
     public required string Kind { get; init; }
     public int? AtTick { get; init; }
-    public bool OncePerRun { get; init; } = true;
+    public required bool OncePerRun { get; init; }
     public required int ChancePermille { get; init; }
     public ActivityMagnitudeDefinition? MagnitudeBand { get; init; }
     public required string ServerPolicy { get; init; }
@@ -665,7 +665,7 @@ internal sealed class ActivityContent
             "damage" => activity.Context.Kind == "RAID"
                 || activity.Context.Kind == "EXTRACTING"
                     && activity.Context.Subphase == "platform",
-            "heal" => activity.Context.Kind is "HUB" or "RAID"
+            "heal" => activity.Context.Kind == "RAID"
                 || activity.Context.Kind == "EXTRACTING"
                     && activity.Context.Subphase == "platform",
             "loot" => activity.Context.Kind == "RAID",

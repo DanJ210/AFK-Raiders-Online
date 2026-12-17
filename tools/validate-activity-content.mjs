@@ -361,7 +361,7 @@ export function validateActivitySchema(schema, source = "activity-definition.sch
     [...deadlines], "$defs.duration deadlines");
 
   expectClosedObject("effect",
-    ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+    ["id", "kind", "oncePerRun", "chancePermille", "serverPolicy", "guards"],
     ["id", "kind", "atTick", "oncePerRun", "chancePermille",
       "magnitudeBand", "serverPolicy", "guards"]);
   expectEqual(schema.$defs.effect.properties.kind.enum,
@@ -569,7 +569,7 @@ function validateLines(lines, minimum, activity, state, scope) {
 }
 
 function validateEffect(effect, activity, duration, state, scope, options) {
-  assertKeys(effect, ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+  assertKeys(effect, ["id", "kind", "oncePerRun", "chancePermille", "serverPolicy", "guards"],
     new Set(["id", "kind", "atTick", "oncePerRun", "chancePermille", "magnitudeBand", "serverPolicy", "guards"]),
     scope);
   validateId(effect.id, `${scope}.id`);
@@ -589,7 +589,7 @@ function validateEffect(effect, activity, duration, state, scope, options) {
     if (duration.mode === "ticks" && effect.atTick > duration.maxTicks)
       fail(`${scope}.atTick`, "exceeds the activity duration");
   }
-  if (effect.oncePerRun !== undefined && typeof effect.oncePerRun !== "boolean")
+  if (typeof effect.oncePerRun !== "boolean")
     fail(`${scope}.oncePerRun`, "must be boolean");
   if (effect.magnitudeBand !== undefined) {
     assertKeys(effect.magnitudeBand, ["min", "max"], new Set(["min", "max"]),
@@ -634,8 +634,7 @@ function validateEffect(effect, activity, duration, state, scope, options) {
         || activity.context.kind === "EXTRACTING"
           && activity.context.subphase === "platform")
     || effect.kind === "heal"
-      && (activity.context.kind === "HUB"
-        || activity.context.kind === "RAID"
+      && (activity.context.kind === "RAID"
         || activity.context.kind === "EXTRACTING"
           && activity.context.subphase === "platform")
     || effect.kind === "loot" && activity.context.kind === "RAID"

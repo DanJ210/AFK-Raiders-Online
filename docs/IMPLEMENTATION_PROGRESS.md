@@ -30,9 +30,10 @@ Last updated: 2026-12-17
   startup and MSBuild validation; semantic, voice, 390px, reference, 8-line and
   two-minute effect lint; default-off pure selection with 30-line/5-family
   recency; verifier wiring and focused fixtures.
-- **Verification (2026-12-17):** loader/selector/startup **46/46**, Node
-  linter/verifier **61/61**, Fast server tier **889/889** and the final changed-
-  set Full verifier all passed. Exact S6-1 parity remained
+- **Verification (2026-12-17):** loader/selector/startup **50/50** and Node
+  linter/verifier **68/68** passed after merging the latest plan rulings. The
+  final Fast/Full changed-set rerun is pending before PR creation. Exact S6-1
+  parity remained
   `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`; all
   narration compatibility fingerprints remained unchanged.
 - **Limitations:** the only shipped catalog is the A.R.C. paperwork sample and
@@ -64,17 +65,27 @@ Last updated: 2026-12-17
   current extraction/KO/pocket rules, ownership, finite stock, once-only
   settlement, trader-only Temptrest, once-per-raid wear, exact-location shared
   participation, no Handler economy controls and no client simulation.
-- **Approved planning amendments:** Medical Wing Diary cadence is 6-9 minutes.
-  Revive cost and timeout remain undecided until a nine-arm sim compares 24h,
-  8h and 4h recovery with no Revive, 3-Signal Revive and 5-Signal Revive.
-  Each arm reports raids/day, Credits/day, idle hours/day and Signal before and
-  after Revive. Every JSON effect kind now has proposed per-tick and
-  per-activity server maxima; starter content includes per-stage line counts
-  and A.R.C./voice/legal checks.
-- **Unresolved decisions:** adapter-boundary approval; one-minute tube mapping
-  to the existing post-return minute; the Medical Wing timeout; final Revive
-  cost; effect-bound approval; whether Medbay healing is ever enabled; and
-  whether the extraction-recipient/co-presence ambiguity is fixed first.
+- **Approved planning amendments:** the existing-state adapter, one-minute
+  post-return tube mapping without extended lifecycle, section 2.3 effect
+  ceilings, exact-location eligibility, starter names and line quotas, and
+  `EXTRACT-RECIPIENT-1` before ACTIVITY-1c are recorded as approved in the
+  plan. Medical Wing Diary cadence is 6-9 minutes. The Medbay ruling permits
+  only existing medical consumption, but there is no live Home healing target;
+  Home healing is blocked pending a separately approved GAMEPLAY design.
+  Starter content also includes A.R.C./voice/legal checks.
+- **Unresolved decisions:** Medical Wing timeout (24h, 8h or 4h) and Revive
+  cost (3 or 5 Signal) remain deferred to the nine-arm `ACTIVITY-KO-0`
+  comparison: each timeout with no Revive, 3 Signal and 5 Signal. The report
+  includes raids/day, Credits/day, idle hours/day and Signal before and after
+  Revive. Home healing's target, supply ownership and recovery/admission
+  behavior require separate design and approval; ACTIVITY-1e policies and
+  individual ceilings also remain deferred.
+- **Review fixes, 2026-12-17:** [the plan](ACTIVITY-1-plan.md) requires an
+  explicit `oncePerRun`, excludes multi-item settlements from the one-item
+  activity loot policy, and records the Home healing blocker. The embedded
+  schema parsed, the nine-arm matrix and cross-document claims were checked,
+  and the change-set verifier passed. No runtime tests were run for these
+  documentation-only corrections.
 - **Stop conditions:** any implementation without a separately approved named
   slice; cross-context fallback; a JSON-defined item/Credit/Condition write;
   a client-owned progress tick; changed extraction or KO duration without a
