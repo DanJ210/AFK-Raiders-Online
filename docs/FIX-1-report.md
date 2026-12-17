@@ -288,7 +288,7 @@ pattern such as `desperanza_gate`. The test fixture also verifies
 ### 390 px screenshots
 
 Screenshot evidence for Hub, Gate, Searching, Encounter and Extracting at
-390 px is archived in PR #TBD. The captures used the real `NowStrip.vue`
+390 px is archived in PR #55. The captures used the real `NowStrip.vue`
 component with representative committed DTOs.
 
 ## Part E - encounter timing

@@ -7,7 +7,7 @@ Last updated: 2026-12-16
 ### REPO-HYGIENE-2 - Retire slice-evidence media (2026-12-16)
 
 - **Status:** **Implemented and verified locally** on branch
-  `repo-hygiene-2`; PR creation pending.
+  `repo-hygiene-2`; PR #55 is open for review.
 - **Authority:** the explicit REPO-HYGIENE-2 implementation request authorizes
   repository-evidence cleanup, verifier/workflow documentation and a PR after
   verified completion. No product, gameplay, rules, persistence, deployment or
@@ -54,8 +54,8 @@ Last updated: 2026-12-16
   all five curated references are under 300 KB.
 - **Limitations:** PR attachments are outside Git's object database and
   depend on the pull request remaining available. No history was rewritten.
-- **Next action:** create the authorized PR, replace archive placeholders with
-  its number, push the final reference commit and stop for review.
+- **Next action:** review PR #55, then stop. No history rewrite, deployment or
+  runtime change is included.
 
 ### LIVE-TEST-CAP-1 - Expanded LiveTesting raid capacity (2026-12-15)
 
@@ -312,7 +312,7 @@ Last updated: 2026-12-16
   surface guard **28 passed, 2 expected 1280 px project skips**; no unexpected
   console errors in the motion fixture; no 390 px overflow; the complete
   changed-set verifier passed whitespace, UI guard and web build. Motion
-  evidence is archived in PR #TBD, and the committed-state/replay report is
+  evidence is archived in PR #55, and the committed-state/replay report is
   [UX-MOTION-report.md](UX-MOTION-report.md).
   The refreshed screenshot-inclusive development measurement recorded a
   141 ms maximum long task and no task above 200 ms or 1 s.
@@ -631,7 +631,7 @@ Last updated: 2026-12-16
   `ux3.test.mjs`, `ui-surface.spec.ts`, `ui-surface-manifest.json`,
   `fixtures/ui-surface-fixture.json`; docs `UI-FIX-2-report.md` (new),
   `UX-2-information-design.md`, `README.md`, `START-HERE.md` and 26 PNGs
-  archived in PR #TBD. Residual PR36 review corrections are now only on local
+  archived in PR #55. Residual PR36 review corrections are now only on local
   `pr36-review`.
 - **Verification (2026-12-13/14):** gameplay parity byte-identical to the
   same-machine baseline (`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
@@ -1098,7 +1098,7 @@ Last updated: 2026-12-16
   BROKEN case is confirmed: nested settlement bullets in the 390 px Diary
   inherit the outer Diary-row grid. UX-2-forbidden IDs, hidden modifiers and
   probabilities were correctly omitted.
-- **Evidence:** 54 screenshots archived in PR #TBD, the full
+- **Evidence:** 54 screenshots archived in PR #55, the full
   inventory/classification/root-cause/fix plan in
   [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md), and clean BASELINE/main
   coordinator fact parity. REST payloads were verified; a real deployed
@@ -1474,7 +1474,7 @@ Last updated: 2026-12-16
   frozen gameplay outcome fixtures passed. No gameplay fixture was changed to
   hide either discrepancy.
 - **Next action:** designer reviews [UX-1-report.md](UX-1-report.md), the
-  responsive captures archived in PR #TBD, the tab/level/rare-compression
+  responsive captures archived in PR #55, the tab/level/rare-compression
   questions and the parity-hash environment discrepancy.
 
 ### NARRATOR-SPIKE - blind offline model sample (2026-12-08)
@@ -1933,7 +1933,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **REPO-HYGIENE-2 verified locally on 2026-12-16.** Verifier tests passed 21/21, the 390 px UI guard passed 15/15, the staged changed-set verifier and production web build passed, and Fast server passed 857/857. The tracked snapshot fell from 49.82 MiB to 6.63 MiB. |
-| Active implementation | **None after local verification.** REPO-HYGIENE-2 PR creation and final archive-number update remain. No deployment or restart is authorized. |
+| Active implementation | **None after local verification.** REPO-HYGIENE-2 PR #55 is open for review. No deployment or restart is authorized. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -1955,7 +1955,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
 | Next proposed step | Complete PR #51 review and merge resolution, then return to the verified UX-MOTION, G6-DETERMINISM and UI-FIX-3 reviews. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Create the authorized REPO-HYGIENE-2 PR, update its report archive references and stop for review. Product work remains with PR #51 review; do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Review REPO-HYGIENE-2 PR #55, then stop. Product work remains with PR #51 review; do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

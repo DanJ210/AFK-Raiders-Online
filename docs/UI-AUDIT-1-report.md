@@ -495,7 +495,7 @@ Findings:
 ## 8. Screenshot evidence
 
 The 54 Home, in-raid, baseline, sign-in and regression close-up captures
-recorded at 390 px and 1280 px are archived in PR #TBD. They are retained as
+recorded at 390 px and 1280 px are archived in PR #55. They are retained as
 review evidence there rather than as tracked slice media in the repository.
 
 ## 9. Verification
@@ -506,7 +506,7 @@ Documentation-only validation performed:
   were not touched.
 - Seeded BASELINE/main Home outcomes and active raid identity matched.
 - All 54 screenshots were generated and reviewed before being archived in PR
-  #TBD.
+  #55.
 - 390 px and 1280 px active-tab measurements were non-empty for all five
   current tabs.
 - No horizontal overflow was measured at either current-main width.

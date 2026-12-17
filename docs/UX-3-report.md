@@ -206,7 +206,7 @@ Integrated-browser verification was run at 360, 390 and 1440 CSS widths:
 ## Screenshots
 
 Before/after tab captures, Handler states, Diary categories, loadout states and
-raid-result captures at 390 px and 1440 px are archived in PR #TBD.
+raid-result captures at 390 px and 1440 px are archived in PR #55.
 
 ## PR #27 review remediation
 

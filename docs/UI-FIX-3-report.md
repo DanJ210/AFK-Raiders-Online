@@ -82,7 +82,7 @@ provenance are omitted.
   value and owned-stock receipt fields.
 
 Gear, trader and Appraise evidence at 390 px and 1280 px is archived in PR
-#TBD.
+#55.
 
 ## Limitations
 

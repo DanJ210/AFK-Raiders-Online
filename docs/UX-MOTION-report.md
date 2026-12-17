@@ -93,7 +93,7 @@ Negative coverage asserts:
 
 The recording and captures for motion items 1-6, Courtesy Flash, extraction,
 Diary insertion, receipts, knockout and reduced motion are archived in PR
-#TBD.
+#55.
 
 ## Performance
 

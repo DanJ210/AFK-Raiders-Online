@@ -55,7 +55,7 @@ UI-FIX-4 restores the presentation gaps recorded as L-8, L-9 and D-3 in
   horizontal overflow.
 
 Extraction and knockout settlement evidence at 390 px and 1280 px is archived
-in PR #TBD.
+in PR #55.
 
 ## Files
 

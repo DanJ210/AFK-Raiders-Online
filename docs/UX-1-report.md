@@ -102,7 +102,7 @@ once the local candidate set has been used recently.
 ## Responsive evidence
 
 Baseline and after-state captures at 390 px and 1440 px are archived in PR
-#TBD. The pre-redesign desktop layout is represented by one all-panels
+#55. The pre-redesign desktop layout is represented by one all-panels
 baseline; mobile and post-redesign tab states were captured separately.
 
 ## Validation
