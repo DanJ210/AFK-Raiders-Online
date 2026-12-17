@@ -2,7 +2,65 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
+
+### ACTIVITY-1 - Staged, data-driven activity plan (2026-12-17)
+
+- **Status:** **Docs-only proposal; awaiting designer review.** No runtime,
+  gameplay, rules, persistence, migration, content-loading or deployment work
+  is implemented or authorized by this entry.
+- **Authority:** the bounded request to write
+  [ACTIVITY-1-plan.md](ACTIVITY-1-plan.md), update the documentation index and
+  progress ledger, validate it, and open a docs-only pull request on
+  `activity-1-plan`. The implementation remains gated on later slice approvals.
+- **Bounded scope:** map the existing Hub/raid/extraction/KO activity surfaces;
+  define exactly-one-context selection; draft strict JSON Schema and content
+  lint; list whitelisted effect policies and hard server bounds; plan
+  presentation and 390/1280 Playwright guards; provide six starter Hub
+  activities and one complete A.R.C. paperwork example; define parity-aware
+  slices and isolate Medical Wing/Revive as `ACTIVITY-KO`.
+- **Prerequisites:** the implemented continuous activity lifecycle, preparation
+  watchdog/recovery, durable ledger/checkpoint paths, current world/map schema,
+  Diary routing, Now projection and UI surface manifest remain authoritative.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`, S6-1
+  gameplay parity `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
+  current extraction/KO/pocket rules, ownership, finite stock, once-only
+  settlement, trader-only Temptrest, once-per-raid wear, exact-location shared
+  participation, no Handler economy controls and no client simulation.
+- **Approved planning amendments:** the existing-state adapter, one-minute
+  post-return tube mapping without extended lifecycle, section 2.3 effect
+  ceilings, exact-location eligibility, starter names and line quotas, and
+  `EXTRACT-RECIPIENT-1` before ACTIVITY-1c are recorded as approved in the
+  plan. Medical Wing Diary cadence is 6-9 minutes. The Medbay ruling permits
+  only existing medical consumption, but there is no live Home healing target;
+  Home healing is blocked pending a separately approved GAMEPLAY design.
+  Starter content also includes A.R.C./voice/legal checks.
+- **Unresolved decisions:** Medical Wing timeout (24h, 8h or 4h) and Revive
+  cost (3 or 5 Signal) remain deferred to the nine-arm `ACTIVITY-KO-0`
+  comparison: each timeout with no Revive, 3 Signal and 5 Signal. The report
+  includes raids/day, Credits/day, idle hours/day and Signal before and after
+  Revive. Home healing's target, supply ownership and recovery/admission
+  behavior require separate design and approval; ACTIVITY-1e policies and
+  individual ceilings also remain deferred.
+- **Review fixes, 2026-12-17:** [the plan](ACTIVITY-1-plan.md) requires an
+  explicit `oncePerRun`, excludes multi-item settlements from the one-item
+  activity loot policy, and records the Home healing blocker. Its cadence
+  contract now gives an active staged activity exclusive Diary filler
+  ownership, disables competing legacy quiet-cap rows, resets pacing on
+  completion/interruption and preserves the 10-minute Medical Wing safeguard.
+  The `ACTIVITY-KO-0` cohort is pinned to seeds 1-64, two Raiders per seed,
+  balanced 32-Raider samples for all four traits, fresh state per profile and
+  cumulative 4h/8h/24h measurements plus half-open windows. The embedded
+  schema parsed, the nine-arm matrix and cross-document claims were checked,
+  and the change-set verifier passed. No runtime tests were run for these
+  documentation-only corrections.
+- **Stop conditions:** any implementation without a separately approved named
+  slice; cross-context fallback; a JSON-defined item/Credit/Condition write;
+  a client-owned progress tick; changed extraction or KO duration without a
+  GAMEPLAY rules/hash plan; or Medical Wing work before its matched simulation.
+- **Next action:** review the docs-only PR, select ACTIVITY-1a boundaries and
+  order the ACTIVITY-KO simulation. Do not implement, migrate, deploy, restart
+  or change rules from this planning entry.
 
 ### REPO-HYGIENE-2 - Retire slice-evidence media (2026-12-16)
 
