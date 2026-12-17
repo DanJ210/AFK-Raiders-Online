@@ -117,6 +117,12 @@ _ = RobotAttackCatalog.Default;
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
+var activityContent = AFKRaiders.Server.Content.ActivityContent.LoadBundled(
+    builder.Configuration.GetValue("Activities:GameplayEffectsEnabled", false));
+builder.Services.AddSingleton(activityContent);
+builder.Services.AddSingleton(new AFKRaiders.Server.Content.ActivitySelector(
+    activityContent,
+    builder.Configuration.GetValue("Activities:Enabled", false)));
 var diaryPacingOptions = new DiaryPacingOptions(
     builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 1.00),
     builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 120),

@@ -15,6 +15,8 @@
     <InternalsVisibleTo Include="DiaryVarietyReadOnlyAnalysis" />
     <Content Remove="Content\*-catalog.json" />
     <EmbeddedResource Include="Content\*-catalog.json" />
+    <Content Remove="Content\Activities\**\*.json" />
+    <EmbeddedResource Include="Content\Activities\**\*.json" />
   </ItemGroup>
 
   <ItemGroup>
@@ -31,7 +33,14 @@
 
   <PropertyGroup>
     <WebClientDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\web'))</WebClientDirectory>
+    <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</RepositoryRoot>
   </PropertyGroup>
+
+  <Target Name="ValidateActivityContent" BeforeTargets="CoreCompile"
+          Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec WorkingDirectory="$(RepositoryRoot)"
+          Command="node tools/validate-activity-content.mjs" />
+  </Target>
 
   <Target Name="BuildWebClient" BeforeTargets="Publish"
           Condition="'$(BuildWebClient)' != 'false'">

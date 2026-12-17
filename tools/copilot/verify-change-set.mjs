@@ -529,6 +529,12 @@ export function serverTestTier(categories, tier = "auto") {
 
 export function classifyChangedFiles(files, readContent = () => undefined) {
   const normalized = mergeUnique(files);
+  const activityContent = normalized.some((file) =>
+    /^server\/AFKRaiders\.Server\/Content\/Activities\//u.test(file) ||
+    file === "server/AFKRaiders.Server/Content/ActivityContent.cs" ||
+    file === "tools/validate-activity-content.mjs" ||
+    file === "tools/validate-activity-content.test.mjs"
+  );
   const presentationDtoFiles = new Set([
     "server/AFKRaiders.Server/Domain/Equipment.cs",
     "server/AFKRaiders.Server/Domain/HomeStash.cs",
@@ -552,6 +558,7 @@ export function classifyChangedFiles(files, readContent = () => undefined) {
   );
   return {
     files: normalized,
+    activityContent,
     server: normalized.some((file) =>
       /^(server|tests)\//u.test(file) ||
       /^(?:[^/]+\.slnx|global\.json)$/u.test(file) ||
@@ -564,7 +571,9 @@ export function classifyChangedFiles(files, readContent = () => undefined) {
     web: normalized.some((file) => /^web\//u.test(file)),
     tooling: normalized.some((file) =>
       /^\.github\/(?:skills|agents|hooks)\//u.test(file) ||
-      /^tools\/copilot\//u.test(file)
+      /^tools\/copilot\//u.test(file) ||
+      file === "tools/validate-activity-content.mjs" ||
+      file === "tools/validate-activity-content.test.mjs"
     ),
     uiSurface,
     customizations: normalized.filter((file) =>
@@ -724,6 +733,18 @@ export function verifyChangeSet(mode = "all", options = {}) {
       check("Copilot verifier tests", "node", [
         "--test",
         path.join("tools", "copilot", "verify-change-set.test.mjs"),
+      ])
+    );
+  }
+
+  if (categories.activityContent) {
+    checks.push(
+      check("activity content lint", "node", [
+        path.join("tools", "validate-activity-content.mjs"),
+      ]),
+      check("activity content lint tests", "node", [
+        "--test",
+        path.join("tools", "validate-activity-content.test.mjs"),
       ])
     );
   }
