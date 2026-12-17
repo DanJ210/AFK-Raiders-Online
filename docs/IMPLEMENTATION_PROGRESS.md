@@ -2,7 +2,49 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-16
+Last updated: 2026-12-17
+
+### ACTIVITY-1 - Staged, data-driven activity plan (2026-12-17)
+
+- **Status:** **Docs-only proposal; awaiting designer review.** No runtime,
+  gameplay, rules, persistence, migration, content-loading or deployment work
+  is implemented or authorized by this entry.
+- **Authority:** the bounded request to write
+  [ACTIVITY-1-plan.md](ACTIVITY-1-plan.md), update the documentation index and
+  progress ledger, validate it, and open a docs-only pull request on
+  `activity-1-plan`. The implementation remains gated on later slice approvals.
+- **Bounded scope:** map the existing Hub/raid/extraction/KO activity surfaces;
+  define exactly-one-context selection; draft strict JSON Schema and content
+  lint; list whitelisted effect policies and hard server bounds; plan
+  presentation and 390/1280 Playwright guards; provide six starter Hub
+  activities and one complete A.R.C. paperwork example; define parity-aware
+  slices and isolate Medical Wing/Revive as `ACTIVITY-KO`.
+- **Prerequisites:** the implemented continuous activity lifecycle, preparation
+  watchdog/recovery, durable ledger/checkpoint paths, current world/map schema,
+  Diary routing, Now projection and UI surface manifest remain authoritative.
+- **Frozen behavior:** rules version `desperanza-bal-4-arm3-econ3b-v1`, S6-1
+  gameplay parity `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
+  current extraction/KO/pocket rules, ownership, finite stock, once-only
+  settlement, trader-only Temptrest, once-per-raid wear, exact-location shared
+  participation, no Handler economy controls and no client simulation.
+- **Approved planning amendments:** Medical Wing Diary cadence is 6-9 minutes.
+  Revive costs **5 Signal provisionally** and the timeout remains undecided
+  until a six-arm sim compares 24h, 8h and 4h recovery with and without Revive.
+  Each arm reports raids/day, Credits/day, idle hours/day and Signal before and
+  after Revive. Every JSON effect kind now has proposed per-tick and
+  per-activity server maxima; starter content includes per-stage line counts
+  and A.R.C./voice/legal checks.
+- **Unresolved decisions:** adapter-boundary approval; one-minute tube mapping
+  to the existing post-return minute; the Medical Wing timeout; final Revive
+  cost; effect-bound approval; whether Medbay healing is ever enabled; and
+  whether the extraction-recipient/co-presence ambiguity is fixed first.
+- **Stop conditions:** any implementation without a separately approved named
+  slice; cross-context fallback; a JSON-defined item/Credit/Condition write;
+  a client-owned progress tick; changed extraction or KO duration without a
+  GAMEPLAY rules/hash plan; or Medical Wing work before its matched simulation.
+- **Next action:** review the docs-only PR, select ACTIVITY-1a boundaries and
+  order the ACTIVITY-KO simulation. Do not implement, migrate, deploy, restart
+  or change rules from this planning entry.
 
 ### LIVE-TEST-CAP-1 - Expanded LiveTesting raid capacity (2026-12-15)
 

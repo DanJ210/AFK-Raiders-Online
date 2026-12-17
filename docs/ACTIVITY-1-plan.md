@@ -1,0 +1,1259 @@
+# ACTIVITY-1 - staged, data-driven activity plan
+
+Status: **proposal for designer review**. This document does not implement or
+authorize runtime, gameplay, content, migration or rules changes.
+
+Branch: `activity-1-plan`
+Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
+`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+
+## Decision summary
+
+- ACTIVITY-1 is a presentation/content adapter around existing authoritative
+  state, not a second simulation or timer.
+- Every activity belongs to exactly one context: `HUB`, `RAID`, `EXTRACTING` or
+  `KNOCKED_OUT`. Selection never falls back across contexts.
+- ACTIVITY-1a-c are display-only unless explicitly identified as **GAMEPLAY**.
+  They preserve timing, outcomes, ownership and the S6-1 parity hash.
+- JSON may request only whitelisted server-side policies. It cannot create
+  items, mint Credits, choose a purchase target, change HP directly or bypass
+  settlement.
+- The one-minute tube ride is intended to describe the first minute after an
+  existing successful extraction settlement. It must not add time to the
+  current ten-minute Home interval.
+- Medical Wing and Revive are separate **GAMEPLAY** work under `ACTIVITY-KO`.
+  The timeout is undecided until a 24-hour/8-hour/4-hour simulation compares
+  each option with and without Revive.
+- The approved Medical Wing Diary cadence is 6-9 minutes, with the existing
+  hard-silence guard retained.
+- Revive at 5 Signal is provisional. Signal regenerates once per 60 minutes, so
+  5 Signal represents five hours of natural regeneration before considering
+  the current cap and starting balance.
+
+## Context state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> HUB
+    HUB --> RAID: authoritative admission
+    HUB --> HUB: preparation or Hub visit completes
+
+    RAID --> RAID: existing travel/search/encounter
+    RAID --> EXTRACTING_PLATFORM: existing extraction intent reaches platform
+    EXTRACTING_PLATFORM --> EXTRACTING_TUBE: existing vehicle settles extraction
+    EXTRACTING_TUBE --> HUB: one minute, display and narration only
+
+    RAID --> KO_CARRIED: existing terminal KO settles
+    KO_CARRIED --> MEDICAL_WING: short carried-home activity completes
+    MEDICAL_WING --> HUB: Revive succeeds or recovery timeout expires
+```
+
+Context variants are:
+
+- `HUB`: one canonical Hub place;
+- `RAID`: one map, allowed `ZoneId` values and exact `LocationId` values;
+- `EXTRACTING`: `platform` or `tube`;
+- `KNOCKED_OUT`: `carried` or `medical-wing`.
+
+`ZoneId` and zone display name may choose authored copy. They never broaden
+shared-event participation beyond exact `LocationId`.
+
+### Persistence and restart recovery
+
+| Context or transition | Persistent fields | Restart rule |
+|---|---|---|
+| Every run | `runId`, `activityId`, `contentVersion`, `context`, `subphase`, `stageId`, `startedAt`, `expectedEndAt`, `tickOrdinal`, `lastSettledTick`, `nextTickAt`, stable seed key, interruption reason | Start, stage, tick, interruption and completion each have a stable source key. Recover overdue persisted deadlines in coordinator order; never reroll or repeat a settled tick. |
+| `HUB` | place ID, existing visit/errand identity, line/family recency, cooldown, preparation visit reference | Wrap the existing visit or errand deadline. Admission atomically interrupts the run; a committed Canteen or economy transaction is never undone or refunded by interruption. Preserve FIX-1b complete-as-is preparation recovery and the gate watchdog. |
+| `HUB -> RAID` | interrupted run ID, admission identity, Raider/world revision | Commit either the old Home snapshot or the admitted raid snapshot, plus the interruption receipt, in one transaction. Restart cannot observe a half-transition. |
+| `RAID` | world, map, zone, exact location, authoritative activity/encounter identity, deadline stage, line recency | Derive stage/progress from existing simulation deadlines. Do not choose routes, opportunities, robots, rewards or encounters. |
+| `RAID -> EXTRACTING/platform` | existing vehicle identity, call/arrival/boarding deadlines, terminal flag | Resume the existing 60-second arrival and 30-second boarding window from persisted world state. A robot interruption is included only if current rules produce one. |
+| platform -> `EXTRACTING/tube` | `departureAt`, settlement ID, tube start/end | Start the tube in the same commit as existing extraction settlement. Recovery cannot settle Backpack, Credits or items again. |
+| tube -> `HUB` | existing `HomeAvailableAt`, optional projection subphase | Reclassify the first minute of the existing Home return as the tube ride. Keep the original Home deadline. If implementation would extend the lifecycle, stop and reclassify the slice as GAMEPLAY. |
+| `RAID -> KO/carried` | existing raid settlement ID, KO time, recovery ID, carry end | Existing KO loss/pocket/weapon/shield settlement commits first and once. Carry-home is display/narration over that result. |
+| carried -> Medical Wing | recovery timeout, next Diary deadline, content version | The recovery clock starts at the KO commit; carry time is inside it. Startup uses persisted wall-clock deadlines, not browser catch-up. |
+| Medical Wing Revive | recovery ID, command ID, action receipt, Signal charge marker, recovered-at | Owner, state and Signal validation plus the debit, receipt and transition share one coordinator/store transaction. Same command ID replays; a later second command reports `already_recovered`; neither spends twice. |
+
+ACTIVITY-1a-c should add only optional, backward-compatible fields to existing
+JSON snapshots, so no SQL migration is expected. ACTIVITY-KO may still use
+`RaiderStates.StateJson`, but a later design must add indexed due-recovery
+columns or a due-work table if startup cannot efficiently find Medical Wing
+deadlines. A rules-version bump requires an explicit active-checkpoint
+void/migration policy because current world restore rejects a rules mismatch.
+
+## 1. Current-code map and replacement boundary
+
+### 1.1 `RaidSimulation`
+
+`server/AFKRaiders.Server/Domain/RaidSimulation.cs` owns the authoritative raid
+timeline, including:
+
+- queued intents and deterministic same-time ordering;
+- travel, arrivals, searches, robot rounds and Raider completions;
+- the existing 60-second vehicle arrival and 30-second boarding window;
+- the 1,320-second world deadline and Deadline Stage/The Courtesy Flash;
+- unique item ownership, robot state, opportunities and extraction/KO settlement.
+
+ACTIVITY-1 wraps existing activity IDs and deadlines. It does not replace
+`SimRaider.Activity`, add a second `Advance`, or let a browser-computed bar
+complete a phase.
+
+### 1.2 `RaidCoordinator` and Home state
+
+`server/AFKRaiders.Server/Domain/RaidCoordinator.cs` owns:
+
+- the ten-minute Home interval and 30-second admission pulse;
+- durable preparation planning and paced sale/repair/purchase/staging errands;
+- Ready Up's once-only hurry of remaining required errands;
+- `HubActivityThreadState`;
+- the 5-credit paused-duty Canteen charge;
+- the admission watchdog and FIX-1b orphaned-visit recovery.
+
+ACTIVITY-1 may replace hard-coded Hub presentation definitions, but it wraps
+existing deadlines and commits. It cannot delay admission, rerun a sale, refund
+an already committed Canteen charge, or create a parallel Hub timer.
+
+### 1.3 `DiaryEventRouting`
+
+`server/AFKRaiders.Server/Domain/DiaryEventRouting.cs` assigns each committed
+event a tier, class, scope and privacy policy. The coordinator then source-ID
+upserts the private journal.
+
+Proposed activity event kinds are:
+
+- `ActivityStarted`;
+- `ActivityStageChanged`;
+- `ActivityTick`;
+- `ActivityCompleted`;
+- `ActivityInterrupted`;
+- `MedicalWingStarted`;
+- `MedicalWingReviveApplied`.
+
+Each kind must be registered in routing, `PresentationViews`, server filter
+buckets and `web/src/journal.ts`. A stage line does not replace its committed
+receipt, especially for damage, healing, trade or loot.
+
+### 1.4 `PresentationViews` and the web client
+
+Current presentation flows through:
+
+- `HandlerProjection.CurrentThread`;
+- `ProjectNow` and `NowView`;
+- `web/src/components/NowStrip.vue`;
+- `web/src/components/ActivitiesEventsPanel.vue`;
+- `web/src/journal.ts`;
+- `web/tests/ui-surface-manifest.json` and Playwright fixtures.
+
+ACTIVITY-1 adds an owner-safe `ActivityView` and reuses the Now strip. Existing
+raid, settlement and receipt views remain the source of committed facts.
+
+### 1.5 Wrap versus replace
+
+| Surface | Decision |
+|---|---|
+| Hub stage/caption/line definitions | Replace hard-coded presentation data with JSON |
+| `HubActivityThreadState` deadlines | Wrap |
+| Preparation errand commits | Wrap; never duplicate |
+| `RaidSimulation` events/state/settlement | Keep |
+| World loot, inventory, trader stock and ledger | Keep |
+| `BuildActiveThread`/`ProjectNow` | Extend with server-derived activity fields |
+| Client progress | Animate between confirmed values only |
+| Handler economy controls | Do not add |
+
+## 2. Final proposed JSON contract
+
+### 2.1 Authoring and trust boundary
+
+JSON may contain:
+
+- IDs, display name, context and tags;
+- eligibility and selection weight/cooldown;
+- duration references, ordered stages and captions;
+- factual line pools and narrative families;
+- bounded requests for whitelisted existing effect policies;
+- completion/interruption copy.
+
+JSON may not:
+
+- create or name a guaranteed item instance;
+- mint or grant Credits;
+- select an item, route, opportunity, robot, target or winner;
+- bypass trader stock, ownership, Condition, inventory or ledger paths;
+- expose odds, chance, magnitude or selection weights in normal UI;
+- name arbitrary code or a Handler command;
+- override raid, extraction or KO deadlines.
+
+Every effect is a server policy request. A server guard revalidates the
+context, bounds, current owner state and authoritative target immediately
+before commit. Failure emits an explicit details reason; it never falls back
+to prose that claims success.
+
+### 2.2 Draft JSON Schema
+
+The proposed runtime schema file is
+`server/AFKRaiders.Server/Content/Activities/activity-definition.schema.json`.
+The example below is JSON Schema 2020-12.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://afk-raiders.local/schemas/activity-definition.schema.json",
+  "title": "AFK Raiders staged activity definition catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "contentVersion", "activities"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "contentVersion": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "activities": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/activity" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$",
+      "maxLength": 96
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "family", "weight", "tags"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string", "minLength": 8, "maxLength": 180 },
+        "family": { "$ref": "#/$defs/id" },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 5,
+      "items": { "$ref": "#/$defs/line" }
+    },
+    "eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minConditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "maxConditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minCredits": { "type": "integer", "minimum": 0 },
+        "maxCredits": { "type": "integer", "minimum": 0 },
+        "traits": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["Brawler", "Cautious", "Gadgeteer", "Hoarder"] }
+        },
+        "gearNeeds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "any",
+              "pending-repair",
+              "pending-purchase",
+              "missing-shield",
+              "worn-weapon",
+              "carried-supplies"
+            ]
+          }
+        },
+        "deadlineStageMin": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "deadlineStageMax": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "context": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "hubPlaceId"],
+          "properties": {
+            "kind": { "const": "HUB" },
+            "hubPlaceId": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "mapId", "zoneIds", "locationIds"],
+          "properties": {
+            "kind": { "const": "RAID" },
+            "mapId": { "$ref": "#/$defs/id" },
+            "zoneIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/id" }
+            },
+            "locationIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/id" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "subphase"],
+          "properties": {
+            "kind": { "const": "EXTRACTING" },
+            "subphase": { "enum": ["platform", "tube"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "subphase"],
+          "properties": {
+            "kind": { "const": "KNOCKED_OUT" },
+            "subphase": { "enum": ["carried", "medical-wing"] }
+          }
+        }
+      ]
+    },
+    "duration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "tickSeconds", "minTicks", "maxTicks"],
+          "properties": {
+            "mode": { "const": "ticks" },
+            "tickSeconds": { "type": "integer", "minimum": 5, "maximum": 600 },
+            "minTicks": { "type": "integer", "minimum": 1 },
+            "maxTicks": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "deadline"],
+          "properties": {
+            "mode": { "const": "server-owned" },
+            "deadline": {
+              "enum": [
+                "current-activity",
+                "preparation-errand",
+                "world-deadline",
+                "extraction-vehicle",
+                "robot-round-set",
+                "medical-wing-recovery"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": {
+          "enum": [
+            "damage",
+            "heal",
+            "loot",
+            "creditsSpend",
+            "purchase",
+            "signalHook",
+            "none"
+          ]
+        },
+        "atTick": { "type": "integer", "minimum": 1 },
+        "oncePerRun": { "type": "boolean", "default": true },
+        "chancePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "magnitudeBand": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "integer", "minimum": 0 },
+            "max": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "serverPolicy": {
+          "enum": [
+            "existing-hazard-damage",
+            "existing-medical-consumption",
+            "existing-world-opportunity",
+            "existing-autonomous-trader-purchase",
+            "existing-autonomous-trader-sale",
+            "existing-handler-signal-hook",
+            "none"
+          ]
+        },
+        "guards": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "active-owner",
+              "current-context",
+              "not-terminal",
+              "sufficient-credits",
+              "trader-stock-available",
+              "item-owned",
+              "existing-settlement-open",
+              "handler-present"
+            ]
+          }
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "caption",
+        "progressFromPermille",
+        "progressToPermille",
+        "lines",
+        "effects"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "caption": { "type": "string", "minLength": 4, "maxLength": 52 },
+        "progressFromPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "progressToPermille": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "lines": { "$ref": "#/$defs/lines" },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/effect" }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines", "transitionPolicy"],
+      "properties": {
+        "lines": { "$ref": "#/$defs/lines" },
+        "transitionPolicy": {
+          "enum": [
+            "presentation-only-complete",
+            "existing-economy-commit",
+            "existing-extraction-settlement",
+            "existing-ko-settlement",
+            "medical-recovery-complete",
+            "none"
+          ]
+        }
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayName",
+        "context",
+        "eligibility",
+        "duration",
+        "weight",
+        "cooldownTicks",
+        "isFallback",
+        "stages",
+        "outcomes"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "displayName": { "type": "string", "minLength": 4, "maxLength": 36 },
+        "context": { "$ref": "#/$defs/context" },
+        "eligibility": { "$ref": "#/$defs/eligibility" },
+        "duration": { "$ref": "#/$defs/duration" },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "cooldownTicks": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "isFallback": { "type": "boolean" },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/stage" }
+        },
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["completed", "interrupted"],
+          "properties": {
+            "completed": { "$ref": "#/$defs/outcome" },
+            "interrupted": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["reason", "outcome"],
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "raid-admission",
+                      "deadline",
+                      "the-courtesy-flash",
+                      "knocked-out",
+                      "robot-encounter",
+                      "revive",
+                      "invalidated"
+                    ]
+                  },
+                  "outcome": { "$ref": "#/$defs/outcome" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+Semantic validation beyond JSON Schema must reject:
+
+- duplicate IDs or normalized text;
+- overlapping, missing or unordered stage spans;
+- `minTicks > maxTicks` or ordered bands with reversed bounds;
+- `magnitudeBand.min > max`;
+- zero or multiple fallbacks in one selectable context key;
+- incompatible effect kind/server policy/context;
+- a `tube` activity whose duration is not exactly one minute;
+- effect-bearing definitions unless an approved GAMEPLAY feature gate is on.
+
+### 2.3 Effect whitelist and hard server bounds
+
+These are proposed server constants for ACTIVITY-1d. Content cannot raise them.
+Changing them requires a new GAMEPLAY review and parity/balance measurement.
+
+| Kind | Server policy | Maximum per tick | Maximum per activity/run | Additional hard guard |
+|---|---|---:|---:|---|
+| `none` | `none` | 0 | 0 | No state mutation |
+| `damage` | existing hazard/encounter damage pipeline | 5 Condition | 10 Condition | Must use existing shield, Condition, Downed and KO paths; never set HP/Condition directly |
+| `heal` | existing medical consumption/policy | 5 Condition | 10 Condition | Cannot exceed max Condition; must pass existing supply/ledger rules |
+| `loot` | existing finite world opportunity | 1 item instance | 2 item instances | Must reference an already open authoritative opportunity; JSON cannot create or choose an item |
+| `creditsSpend` | existing autonomous trader/service cost | 5 cr | 10 cr | Existing affordability and exactly-once ledger rules; no debt and no direct balance write |
+| `purchase` | existing autonomous trader policy | 1 unit; up to 300 cr | 1 unit; up to 300 cr | Catalog/server policy selects the legal item and price; finite stock and reserve rules remain authoritative |
+| `signalHook` | existing Handler Signal eligibility hook | 0 Signal granted; 1 hook attempt | 0 Signal granted; 1 applied hook | Cannot grant Signal, bypass cost, repeat an action or name a target |
+
+`purchase` must not be combined with a separate `creditsSpend` request in the
+same transaction. `loot` is not a reusable source of free draws: if the current
+opportunity can award two units, both belong to its one existing settlement,
+not two activity ticks.
+
+### 2.4 Loader and content lint
+
+The future C# loader should use strict `System.Text.Json` options:
+camel-case naming, required members, duplicate-property rejection, nullable
+validation and `UnmappedMemberHandling.Disallow`.
+
+The catalog is embedded in the server assembly and loaded by `Program` before
+requests are accepted. An invalid file fails build/startup; it is never a live
+fallback.
+
+A `tools/validate-activity-content.mjs` check should:
+
+- validate every file and the schema shape;
+- reject duplicate normalized IDs/text;
+- enforce first-person deadpan voice, one beat, at most 25 words and 180
+  characters;
+- reject raw `ARC` and require `A.R.C.` for the AFK-original acronym;
+- enforce display-name 36 characters, caption 52 characters and 390 px fit;
+- reject control characters, malformed/unknown slots and multiline prose;
+- reject forbidden fields such as `itemId`, `creditGrant`, `absoluteCredits`,
+  `absoluteCondition`, `routeId` and `handlerCommand`;
+- verify map/zone/location/place references;
+- verify stage ordering and fixed tube timing;
+- report file, activity, stage and field for every error.
+
+The verifier runs this linter for content/schema changes. Server content and
+selection changes select the Full tier; `ACTIVITY-1a` can begin Fast while
+tooling is feature-off. UI presentation also runs the web build and surface
+guard.
+
+### 2.5 Complete example activity file
+
+Proposed file:
+`server/AFKRaiders.Server/Content/Activities/hub/hub-arc-paperwork.json`.
+All three stages contain five lines; completion and interruption each contain
+five lines. Every line is original and follows the voice guide.
+
+```json
+{
+  "schemaVersion": 1,
+  "contentVersion": "desperanza-activities-v0",
+  "activities": [
+    {
+      "id": "hub-arc-paperwork",
+      "displayName": "A.R.C. paperwork queue",
+      "context": {
+        "kind": "HUB",
+        "hubPlaceId": "handler-certification-office"
+      },
+      "eligibility": {
+        "traits": ["Brawler", "Cautious", "Gadgeteer", "Hoarder"],
+        "gearNeeds": ["any"]
+      },
+      "duration": {
+        "mode": "ticks",
+        "tickSeconds": 60,
+        "minTicks": 3,
+        "maxTicks": 3
+      },
+      "weight": 12,
+      "cooldownTicks": 6,
+      "isFallback": false,
+      "stages": [
+        {
+          "id": "taking-a-number",
+          "caption": "Taking a number from the wrong wall",
+          "progressFromPermille": 0,
+          "progressToPermille": 333,
+          "lines": [
+            {
+              "id": "paperwork-number-lower",
+              "text": "I take a number. It is lower than the one called before mine.",
+              "family": "paperwork-number",
+              "weight": 10,
+              "tags": ["bureaucracy", "queue"]
+            },
+            {
+              "id": "paperwork-filing-cabinet",
+              "text": "The queue moves once. The filing cabinet moves twice.",
+              "family": "paperwork-motion",
+              "weight": 10,
+              "tags": ["bureaucracy", "queue"]
+            },
+            {
+              "id": "paperwork-unit-form",
+              "text": "My A.R.C. release form asks which A.R.C. unit. That seems like its department.",
+              "family": "paperwork-form",
+              "weight": 10,
+              "tags": ["arc-acronym", "bureaucracy"]
+            },
+            {
+              "id": "paperwork-clipboard",
+              "text": "I wait behind a clipboard with seniority over everyone present.",
+              "family": "paperwork-object",
+              "weight": 10,
+              "tags": ["bureaucracy", "queue"]
+            },
+            {
+              "id": "paperwork-future-condition",
+              "text": "The hatch clerk staples a future condition to my present paperwork.",
+              "family": "paperwork-form",
+              "weight": 10,
+              "tags": ["bureaucracy", "hatch"]
+            }
+          ],
+          "effects": []
+        },
+        {
+          "id": "proving-identity",
+          "caption": "Proving the Raider is the Raider",
+          "progressFromPermille": 333,
+          "progressToPermille": 667,
+          "lines": [
+            {
+              "id": "paperwork-thumbprint",
+              "text": "The thumbprint scanner recognizes the dust on my thumb. Identity work is becoming specific.",
+              "family": "paperwork-identity",
+              "weight": 10,
+              "tags": ["bureaucracy", "equipment"]
+            },
+            {
+              "id": "paperwork-callsign",
+              "text": "My callsign passes review. My handwriting is referred to committee.",
+              "family": "paperwork-identity",
+              "weight": 10,
+              "tags": ["bureaucracy", "identity"]
+            },
+            {
+              "id": "paperwork-return-box",
+              "text": "I check the box for expected return. The clerk circles the word as a hopeful act.",
+              "family": "paperwork-form",
+              "weight": 10,
+              "tags": ["bureaucracy", "extraction"]
+            },
+            {
+              "id": "paperwork-backpack-question",
+              "text": "The form asks what my Backpack contains. I request a narrower definition of today.",
+              "family": "paperwork-backpack",
+              "weight": 10,
+              "tags": ["bureaucracy", "backpack"]
+            },
+            {
+              "id": "paperwork-signature",
+              "text": "I sign the liability paragraph. My signature looks less liable than I expected.",
+              "family": "paperwork-form",
+              "weight": 10,
+              "tags": ["bureaucracy", "signature"]
+            }
+          ],
+          "effects": []
+        },
+        {
+          "id": "receiving-stamp",
+          "caption": "Receiving a stamp with conditions",
+          "progressFromPermille": 667,
+          "progressToPermille": 1000,
+          "lines": [
+            {
+              "id": "paperwork-final-stamp",
+              "text": "I receive the final stamp. It says approved in a tone that expects a correction.",
+              "family": "paperwork-stamp",
+              "weight": 10,
+              "tags": ["bureaucracy", "stamp"]
+            },
+            {
+              "id": "paperwork-carbon-copy",
+              "text": "The clerk keeps the carbon copy. The carbon appears to have drafted a complaint.",
+              "family": "paperwork-object",
+              "weight": 10,
+              "tags": ["bureaucracy", "paper"]
+            },
+            {
+              "id": "paperwork-window-closes",
+              "text": "The claims window closes for maintenance while holding my completed form.",
+              "family": "paperwork-window",
+              "weight": 10,
+              "tags": ["bureaucracy", "window"]
+            },
+            {
+              "id": "paperwork-arc-initials",
+              "text": "The last initials belong to an A.R.C. unit. Administration has diversified.",
+              "family": "paperwork-arc",
+              "weight": 10,
+              "tags": ["arc-acronym", "bureaucracy"]
+            },
+            {
+              "id": "paperwork-outcome-pending",
+              "text": "My form is finished. The process has asked me not to describe that as resolved.",
+              "family": "paperwork-form",
+              "weight": 10,
+              "tags": ["bureaucracy", "queue"]
+            }
+          ],
+          "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": {
+          "lines": [
+            {
+              "id": "paperwork-complete-stamp",
+              "text": "The queue releases me with a stamped form and no confidence boost.",
+              "family": "paperwork-complete",
+              "weight": 10,
+              "tags": ["bureaucracy", "completion"]
+            },
+            {
+              "id": "paperwork-complete-folder",
+              "text": "I leave the queue with one folder. The folder looks more qualified.",
+              "family": "paperwork-complete",
+              "weight": 10,
+              "tags": ["bureaucracy", "paper"]
+            },
+            {
+              "id": "paperwork-complete-copy",
+              "text": "The clerk gives me a copy. The copy is clearly the preferred person.",
+              "family": "paperwork-complete",
+              "weight": 10,
+              "tags": ["bureaucracy", "paper"]
+            },
+            {
+              "id": "paperwork-complete-window",
+              "text": "The next window accepts my form. The first window retains the memory.",
+              "family": "paperwork-complete",
+              "weight": 10,
+              "tags": ["bureaucracy", "window"]
+            },
+            {
+              "id": "paperwork-complete-queue",
+              "text": "I finish the queue. The queue files a request to remain open.",
+              "family": "paperwork-complete",
+              "weight": 10,
+              "tags": ["bureaucracy", "queue"]
+            }
+          ],
+          "transitionPolicy": "presentation-only-complete"
+        },
+        "interrupted": [
+          {
+            "reason": "raid-admission",
+            "outcome": {
+              "lines": [
+                {
+                  "id": "paperwork-interrupted-pod",
+                  "text": "The gate calls my pod. The paperwork and I agree to separate.",
+                  "family": "paperwork-interrupted",
+                  "weight": 10,
+                  "tags": ["admission", "bureaucracy"]
+                },
+                {
+                  "id": "paperwork-interrupted-stamp",
+                  "text": "Admission interrupts the queue. The stamp remains confident.",
+                  "family": "paperwork-interrupted",
+                  "weight": 10,
+                  "tags": ["admission", "stamp"]
+                },
+                {
+                  "id": "paperwork-interrupted-folder",
+                  "text": "I leave the folder mid-signature. It is now the most organized loose end.",
+                  "family": "paperwork-interrupted",
+                  "weight": 10,
+                  "tags": ["admission", "paper"]
+                },
+                {
+                  "id": "paperwork-interrupted-clerk",
+                  "text": "The clerk marks me deployed. The pen does not endorse the schedule.",
+                  "family": "paperwork-interrupted",
+                  "weight": 10,
+                  "tags": ["admission", "bureaucracy"]
+                },
+                {
+                  "id": "paperwork-interrupted-gate",
+                  "text": "The gate wins the argument with the queue. This is its established process.",
+                  "family": "paperwork-interrupted",
+                  "weight": 10,
+                  "tags": ["admission", "gate"]
+                }
+              ],
+              "transitionPolicy": "none"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
+```
+
+## 3. Selection model
+
+### 3.1 Eligibility order
+
+Build one immutable snapshot with the Raider's:
+
+- exact context and subphase;
+- Hub place or `WorldId`/`MapId`/`ZoneId`/`LocationId`;
+- committed trait, Condition/Credits bands and gear needs;
+- current authoritative activity/errand identity;
+- deadline stage and remaining authoritative time;
+- recent line and family history.
+
+Selection proceeds in this exact order:
+
+1. filter the exact context;
+2. filter map/zone/location/place tags;
+3. filter phase, Condition, Credits, gear and deadline bands;
+4. apply cooldown and minimum remaining-time guards;
+5. exclude lines used in the last 30 visible entries;
+6. exclude families used in the last 5 selected lines;
+7. make the stable weighted choice;
+8. use the pinned fallback for only that context if no normal candidate
+   remains.
+
+If a context has no legal fallback, fail content validation/startup rather
+than draw from another context.
+
+### 3.2 Deterministic stream
+
+The presentation roll uses a stable key:
+
+```text
+activity-v1:{hub-stay-or-world}:{raider}:{run-ordinal}:{choice-kind}
+```
+
+Display-only selection must use a presentation stream and never consume
+gameplay RNG. An effect-bearing run must persist its policy/roll result before
+commit and use a separate gameplay stream. Reconnect, polling and retry never
+reroll.
+
+Weights, chance and magnitude bands remain server-only authoring data. None is
+projected to players.
+
+### 3.3 No-repeat and cooldowns
+
+- Exact normalized line: excluded for the last 30 visible Diary entries.
+- Narrative family: excluded for the last 5 selected lines.
+- If the line pool is exhausted, reuse the least-recent eligible line; never
+  invent a line or switch context.
+- Activity and place cooldowns are persisted from committed
+  completion/interruption, not browser state.
+- All activity families participate in the same per-Raider repetition
+  governor.
+
+### 3.4 Deadline-aware copy
+
+Raid activities may use `deadlineStageMin`/`deadlineStageMax` to prefer
+ordinary, cautious or urgent presentation. Sky clear -> Siren testing ->
+Warheads warming -> Inbound can bias staged copy, but ACTIVITY-1c cannot change
+route, extraction intent, encounter, deadline or settlement.
+
+## 4. Effect execution and exactly-once settlement
+
+### 4.1 Commit pipeline
+
+```text
+due server deadline
+  -> transition/terminal guard
+  -> persisted activity run
+  -> lastSettledTick check
+  -> JSON policy/bounds validation
+  -> existing Condition/economy/opportunity/ledger path
+  -> source-keyed event and tick marker
+  -> factual line
+  -> one transaction
+```
+
+The tick key is:
+
+```text
+activity-tick:{runId}:{tickOrdinal}
+```
+
+Repeated scheduler, retry or startup recovery returns the committed marker
+instead of invoking the policy again.
+
+Effects call only existing owners:
+
+- damage/heal -> Condition, shield and supply pipeline;
+- loot -> finite opportunity/reward allocation;
+- Credits spend/purchase -> autonomous economy, finite stock and ledger;
+- signalHook -> existing Signal eligibility/action path.
+
+No success line is emitted before the effect transaction commits.
+
+### 4.2 Interruption precedence
+
+At one timestamp, process:
+
+1. existing successful extraction terminal transition;
+2. existing KO/Downed terminal transition;
+3. The Courtesy Flash/world deadline;
+4. raid admission ending a Hub run;
+5. an encounter interruption only if current rules already create one;
+6. normal completion.
+
+An effect due at or after terminal settlement is skipped with an explicit
+interruption fact. It cannot damage, heal, spend or award after settlement.
+
+### 4.3 Migration and parity
+
+| Slice | S6-1 hash | Narration fingerprints | Rules version |
+|---|---|---|---|
+| ACTIVITY-1a schema/loader off | unchanged | unchanged | unchanged |
+| ACTIVITY-1b display-only Hub | unchanged | intentional change after approved content | unchanged |
+| ACTIVITY-1c display-only RAID/EXTRACTING | unchanged if all outputs stay byte-identical | intentional change | unchanged |
+| ACTIVITY-1d effect-bearing, **GAMEPLAY** | old/new hash and byte size disclosed | intentional change | new rules version |
+| ACTIVITY-KO, **GAMEPLAY** | old/new hash and byte size disclosed | intentional change | new rules version |
+
+## 5. Presentation plan
+
+### 5.1 `ActivityView`
+
+Extend `Now` with an owner-safe view:
+
+```text
+header
+stageCaption
+contextLabel
+progressPercent       // floor-quantized to a multiple of 5
+stageIndex
+stageCount
+startedAt
+endsAt
+```
+
+Normal UI omits run/thread/item IDs, weights, chance, raw magnitudes, hidden
+eligibility, exact server ticks and private cooldown history.
+
+The strip order is:
+
+1. `Now`;
+2. activity header;
+3. changing stage caption;
+4. 5%-step progress bar;
+5. plain phase elapsed/remaining copy.
+
+The browser may animate only from accepted server value A to B. It never
+advances the underlying percentage from local time.
+
+### 5.2 Medical Wing UI
+
+Home and Now show:
+
+- `Carried to the Medical Wing`;
+- `Desperanza Medical Wing`;
+- the approved recovery timeout bar in 5% steps;
+- `Revive · 5 Signal`;
+- available/insufficient/inapplicable/already-recovered states.
+
+During recovery there is no raid, trader, repair or loadout decision. The
+Diary continues every 6-9 minutes and all lines reflect being too weak to
+leave: IV drips, A.R.C. forms, the ceiling and overheard Raiders. It has no
+mechanical effect.
+
+### 5.3 Diary bucket mapping
+
+| Context/effect | Bucket |
+|---|---|
+| Hub preparation/leisure | Hub |
+| Raid ordinary/zone/extraction | Raids |
+| Existing robot encounter | Fights |
+| Existing committed loot outcome | Loot |
+| Carried/Medical Wing | Hub |
+| Revive command receipt | Handler |
+
+Bucket labels do not turn presentation lines into receipts. A failed effect
+cannot appear as a successful loot, damage, heal or purchase story.
+
+### 5.4 UI manifest and Playwright
+
+Add fixtures at 390 and 1280 px for:
+
+- short and long Hub header/caption;
+- every extraction platform/tube stage;
+- RAID zone caption with all four deadline labels;
+- Medical Wing at 0%, 5%, 50% and 95%;
+- Revive available, insufficient, duplicate/pending and completed;
+- expanded/collapsed panels and short/long Diary text.
+
+Guards assert:
+
+- no clipping or overlap;
+- 52-character longest caption fits;
+- hidden fields are absent from DOM text;
+- progress changes only after a server revision;
+- reduced-motion and normal-motion consume the same value;
+- a countdown-only update never completes an activity.
+
+## 6. Starter Hub content
+
+The six proposed display-only Hub activities are:
+
+| Activity | Stage line counts | Phase A effect | Later GAMEPLAY scope |
+|---|---:|---|---|
+| Patching up at the Hub Medbay | 3 stages x 5 lines | none | possible existing healing policy only; separately approved |
+| Haggling at Coupon Barons | 4 x 5 lines | none | narrate one existing autonomous trade; no JSON item choice |
+| Tinkering at Gear Weirdos | 4 x 5 lines | none | narrate one existing repair/equip; no free durability |
+| A.R.C. paperwork queue | 3 x 5 lines; complete example above | none | none planned |
+| Reading the rumor board | 3 x 5 lines | none | none planned |
+| Waiting in the gate queue | 4 x 5 lines | none | none; admission/watchdog unchanged |
+
+All content must:
+
+- use A.R.C. with periods;
+- be original, deadpan and concrete;
+- use first-person Raider voice, usually present tense;
+- stay at one beat and no more than about 25 words;
+- use `Credits (cr)`, `Condition`, `Backpack`, `Stash`, `Knocked out`,
+  `Extraction` and `A.R.C. unit`;
+- avoid claiming an item, heal, repair, transaction, rescue or other Raider
+  without the corresponding committed fact;
+- pass legal/tone review and the raw-`ARC`/duplicate/length lints.
+
+The draft takes only concepts from the read-only AFK-original content at
+revision `f62d088a41da951a1fbe9ed7215d2957a933ce50`, specifically
+`src/content/hub_events.json`, `prep_events.json` and
+`knocked_out_events.json`. It imports no legacy line, effect, weight,
+condition, tick or balance.
+
+### RAID and EXTRACTING starters
+
+- RAID definitions are tagged to `desperanza-surface-route-v1`, zone and exact
+  location, and use `{zoneName}`/`{locationName}` only when validated.
+- Examples: a Market stall sweep, Salvage Yard shelter check and Service Depot
+  ridge scout; each is display-only unless separately approved.
+- Extraction `platform` has tense, deadline-aware stages tied to current
+  60-second arrival and 30-second boarding state.
+- Extraction `tube` has a fixed one-minute display/narration run, no effects,
+  then starts normal Hub presentation without changing settlement or timing.
+
+## 7. Robot encounter readiness
+
+A later robot encounter fits the schema without moving combat authority into
+JSON:
+
+1. The existing server opens shared robot HP and participant state.
+2. The adapter selects one RAID definition matching map, zone and exact
+   location.
+3. Each authoritative five-second round advances the display stage.
+4. The existing pinned attack catalog chooses the attack and value.
+5. Existing shield/Condition/supply and contribution paths commit damage.
+6. A round receipt records attack name, capped contributions, owner-private
+   effect, robot HP transition and participants.
+7. JSON supplies only approved captions/lines.
+
+Example stages:
+
+- `Contact`: `Roomba Prime files an objection.`
+- `Exchange`: `Trading arguments at five-second intervals.`
+- `Receipt`: `The robot and the paperwork disagree with measurable force.`
+
+An encounter's progress denominator is `server-owned` and resolves from round
+state, not a guessed duration. The schema cannot set robot HP, attack damage,
+rounds, participants, target, cargo or outcome. No encounter implementation is
+part of ACTIVITY-1.
+
+## 8. Slice breakdown and verification
+
+| Slice | Scope | Label | Test tier | Expected impact |
+|---|---|---|---|---|
+| `ACTIVITY-1a` | strict schema, loader, content linter, verifier hook, feature off | Infrastructure | Fast first, Full if verifier classification requires | no gameplay, hash or fingerprint change |
+| `ACTIVITY-1b` | staged display-only Hub preparation/leisure | Presentation | Full + web | S6-1 unchanged; intentional narration fingerprint change |
+| `ACTIVITY-1c` | staged display-only RAID, platform and tube | Presentation | Full + 390/1280 Playwright | S6-1 unchanged only if timing/outcomes stay byte-identical; narration fingerprints change |
+| `ACTIVITY-1d` | bounded server effects behind feature gate | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
+| `ACTIVITY-KO-0` | simulation and decision gate | **GAMEPLAY MEASUREMENT** | Full measurement | no served change |
+| `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Revive | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
+
+### 8.1 ACTIVITY-KO simulator matrix
+
+Before `ACTIVITY-KO-1`, run the same fixed seeds/traits and measurement horizon
+used by the balance harness for all six arms:
+
+| Timeout | Revive | Notes |
+|---:|---|---|
+| 24 h | no | unattended natural timeout |
+| 24 h | yes, 5 Signal when affordable | provisional Revive arm |
+| 8 h | no | shorter natural timeout |
+| 8 h | yes, 5 Signal when affordable | provisional Revive arm |
+| 4 h | no | shortest comparison timeout |
+| 4 h | yes, 5 Signal when affordable | provisional Revive arm |
+
+For Revive arms, also sample an immediate request and delayed 2h/6h/12h or
+never requests. A request waits for 5 Signal only if the policy says to retry;
+insufficient Signal is rejected, not debt.
+
+Required report:
+
+- raids/day;
+- Credits/day and net assets/day;
+- idle hours/day, separated into Home, Medical Wing and raid-free time;
+- Signal balance immediately before and after a successful Revive;
+- successful Revive rate, insufficient-Signal rate and time to affordability;
+- KO-to-next-raid delay;
+- trades, repairs and supplies used per day;
+- extraction/KO rates by danger and trait;
+- 5%/50%/95% distributions, not means alone.
+
+Use an overlay against identical authoritative gameplay for the first
+comparison, then rerun the actual KO implementation against the baseline if
+approved. The timeout remains undecided until results are reviewed.
+
+### 8.2 Revive proposal and Signal economics
+
+- Cost: **5 Signal, provisional**.
+- Regeneration: the implemented rate is 1 Signal per 60 minutes.
+- Recovery cost: 5 Signal equals five hours of natural regeneration, subject
+  to the current 9-Signal cap and balance at KO time.
+- No Credit cost and no item consumption.
+- Availability: owner, gameplay-authorized account, `KNOCKED_OUT/medical-wing`,
+  5 Signal, and not already recovered.
+- Cooldown: none beyond one completed action per recovery instance.
+- Same `commandId`: replay original result.
+- Different command after apply: `already_recovered`.
+- Insufficient Signal: reject before debit or transition.
+- Transaction: Signal debit, command receipt, recovery transition and journal
+  fact commit together and are restart-safe.
+
+At the provisional cost, an unattended Handler has no free rescue and may be
+unable to Revive when the current 3-Signal starting balance is unchanged. The
+sim must report actual affordability across returns and current regeneration,
+not assume the Raider starts recovery with 5 or 9 Signal.
+
+### 8.3 Medical Wing cadence and effects
+
+The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
+
+- never claim the Raider leaves the wing;
+- stay on IV drips, A.R.C. get-well forms, staring at the ceiling and
+  overhearing other Raiders;
+- have no Credits, inventory, HP, Mood, trader or readiness effect;
+- continue through an absent Handler;
+- use the normal 10-minute hard-silence safeguard only if the selected
+  6-9 minute line is delayed.
+
+## 9. Risks and designer decisions
+
+### Risks
+
+1. The authoritative adapter must not become a second activity engine.
+2. Current raid, preparation and Home visit states differ and must share one
+   transaction boundary rather than one composite timer.
+3. The original design describes Downed + Extracting overlap, while current
+   runtime uses one terminal activity. ACTIVITY-1 must not silently implement
+   the overlap.
+4. Existing extraction-recipient projection can be broader than exact
+   co-presence. A world-visible recipient must not be narrated as an
+   extraction-platform participant.
+5. Data-driven effects can become an economy or balance channel unless every
+   policy is whitelisted and hard-bounded.
+6. Narration can become stale between selection and delivery; success copy must
+   revalidate the committed source.
+7. Content enablement can change narration fingerprints while gameplay parity
+   remains unchanged. Disclose and approve it.
+8. A 24-hour KO lockout can drastically reduce raids and Credits; timeout
+   choice is blocked on simulation.
+9. Active runs need stable content-version references. Removing an ID or
+   changing fixed tube duration is not a harmless edit.
+10. A.R.C. spelling and legal/tone requirements need automated lint plus human
+    review; schema alone cannot enforce them.
+
+### Explicit decisions needed
+
+1. Approve the wrap/adapter architecture for ACTIVITY-1a-c.
+2. Confirm the one-minute tube ride maps onto the existing first post-return
+   minute and does not extend the Home interval.
+3. Confirm platform content can be interrupted only by an encounter current
+   rules already allow.
+4. Select 24, 8 or 4 hours after the ACTIVITY-KO matrix; do not preselect one.
+5. Approve or change provisional 5-Signal Revive after the Signal and
+   throughput reports.
+6. Approve the proposed hard effect bounds in section 2.3 before ACTIVITY-1d.
+7. Decide whether Hub Medbay healing remains permanently display-only.
+8. Approve exact `LocationId` eligibility while reserving `ZoneId` for authored
+   copy, not co-presence.
+9. Decide whether the extraction-recipient ambiguity is fixed in a separate
+   slice before ACTIVITY-1c.
+10. Approve the six starter Hub activity names and line directions before
+    runtime loading.
+
+## Documentation validation and stop
+
+This plan document is the stop point. After review, the first implementation
+plan must create:
+
+- an embedded schema and strict loader;
+- a build-time/startup linter;
+- deterministic selection and replay tests;
+- owner-safe presentation fixtures;
+- the 390/1280 UI guard;
+- the ACTIVITY-KO overlay simulation before any Medical Wing runtime work.
+
+No commit, push, migration, deployment or service restart is implied by the
+design content.
