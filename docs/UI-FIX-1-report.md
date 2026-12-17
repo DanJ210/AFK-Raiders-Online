@@ -72,7 +72,10 @@ The "before" captures were generated from detached `origin/main` `bbbd0e7`
 with the same committed seed-101 fixture, before UI-FIX-1 source was applied.
 
 Home-after-knockout, Home-after-extraction, populated/empty Hub roster and
-Diary-settlement before/after captures at 390 px are archived in PR #55.
+Diary-settlement before/after captures at 390 px are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-1).
 
 ## UI surface manifest and guard
 

@@ -495,8 +495,12 @@ Findings:
 ## 8. Screenshot evidence
 
 The 54 Home, in-raid, baseline, sign-in and regression close-up captures
-recorded at 390 px and 1280 px are archived in PR #55. They are retained as
-review evidence there rather than as tracked slice media in the repository.
+recorded at 390 px and 1280 px are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries preserved in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-audit-1).
+They are retained as review evidence there rather than as tracked slice media
+in the repository.
 
 ## 9. Verification
 
@@ -505,8 +509,9 @@ Documentation-only validation performed:
 - `main` and BASELINE clean worktrees were both used; FIX-1 dirty source files
   were not touched.
 - Seeded BASELINE/main Home outcomes and active raid identity matched.
-- All 54 screenshots were generated and reviewed before being archived in PR
-  #55.
+- All 54 screenshots were generated and reviewed before being archived in
+  [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55) with the
+  linked pre-deletion revision.
 - 390 px and 1280 px active-tab measurements were non-empty for all five
   current tabs.
 - No horizontal overflow was measured at either current-main width.

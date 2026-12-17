@@ -312,7 +312,11 @@ Last updated: 2026-12-16
   surface guard **28 passed, 2 expected 1280 px project skips**; no unexpected
   console errors in the motion fixture; no 390 px overflow; the complete
   changed-set verifier passed whitespace, UI guard and web build. Motion
-  evidence is archived in PR #55, and the committed-state/replay report is
+  evidence is archived in
+  [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+  original binaries in the
+  [pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux-motion),
+  and the committed-state/replay report is
   [UX-MOTION-report.md](UX-MOTION-report.md).
   The refreshed screenshot-inclusive development measurement recorded a
   141 ms maximum long task and no task above 200 ms or 1 s.
@@ -631,8 +635,11 @@ Last updated: 2026-12-16
   `ux3.test.mjs`, `ui-surface.spec.ts`, `ui-surface-manifest.json`,
   `fixtures/ui-surface-fixture.json`; docs `UI-FIX-2-report.md` (new),
   `UX-2-information-design.md`, `README.md`, `START-HERE.md` and 26 PNGs
-  archived in PR #55. Residual PR36 review corrections are now only on local
-  `pr36-review`.
+  archived in
+  [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+  original binaries in the
+  [pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-2).
+  Residual PR36 review corrections are now only on local `pr36-review`.
 - **Verification (2026-12-13/14):** gameplay parity byte-identical to the
   same-machine baseline (`520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`,
   55,767 bytes; 8 seeds, 24 h). Narration fingerprints changed (the new
@@ -1098,8 +1105,11 @@ Last updated: 2026-12-16
   BROKEN case is confirmed: nested settlement bullets in the 390 px Diary
   inherit the outer Diary-row grid. UX-2-forbidden IDs, hidden modifiers and
   probabilities were correctly omitted.
-- **Evidence:** 54 screenshots archived in PR #55, the full
-  inventory/classification/root-cause/fix plan in
+- **Evidence:** 54 screenshots archived in
+  [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+  original binaries in the
+  [pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-audit-1),
+  the full inventory/classification/root-cause/fix plan in
   [UI-AUDIT-1-report.md](UI-AUDIT-1-report.md), and clean BASELINE/main
   coordinator fact parity. REST payloads were verified; a real deployed
   SignalR/reconnect check remains a live-only follow-up. Documentation
@@ -1474,8 +1484,11 @@ Last updated: 2026-12-16
   frozen gameplay outcome fixtures passed. No gameplay fixture was changed to
   hide either discrepancy.
 - **Next action:** designer reviews [UX-1-report.md](UX-1-report.md), the
-  responsive captures archived in PR #55, the tab/level/rare-compression
-  questions and the parity-hash environment discrepancy.
+  responsive captures archived in
+  [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55) and its
+  [pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux1),
+  the tab/level/rare-compression questions and the parity-hash environment
+  discrepancy.
 
 ### NARRATOR-SPIKE - blind offline model sample (2026-12-08)
 

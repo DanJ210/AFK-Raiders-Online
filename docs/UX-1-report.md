@@ -101,8 +101,11 @@ once the local candidate set has been used recently.
 
 ## Responsive evidence
 
-Baseline and after-state captures at 390 px and 1440 px are archived in PR
-#55. The pre-redesign desktop layout is represented by one all-panels
+Baseline and after-state captures at 390 px and 1440 px are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux1).
+The pre-redesign desktop layout is represented by one all-panels
 baseline; mobile and post-redesign tab states were captured separately.
 
 ## Validation

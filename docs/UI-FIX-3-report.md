@@ -81,8 +81,10 @@ provenance are omitted.
   unavailable stock and ready-state thoughts; assertions reject raw catalog
   value and owned-stock receipt fields.
 
-Gear, trader and Appraise evidence at 390 px and 1280 px is archived in PR
-#55.
+Gear, trader and Appraise evidence at 390 px and 1280 px is archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-3).
 
 ## Limitations
 

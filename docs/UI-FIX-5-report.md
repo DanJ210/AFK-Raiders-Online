@@ -123,7 +123,10 @@ F5-06 for:
   run-ins;
 - nested Diary settlement layout.
 
-Generated captures are archived in PR #55:
+Generated captures are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-5):
 
 - All / Raids / Fights / Loot / Hub / Handler at 390 and 1280;
 - solo and shared receipts at 390 and 1280;

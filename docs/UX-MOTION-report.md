@@ -92,8 +92,10 @@ Negative coverage asserts:
 ## 390 px evidence
 
 The recording and captures for motion items 1-6, Courtesy Flash, extraction,
-Diary insertion, receipts, knockout and reduced motion are archived in PR
-#55.
+Diary insertion, receipts, knockout and reduced motion are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux-motion).
 
 ## Performance
 

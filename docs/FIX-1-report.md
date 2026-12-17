@@ -288,8 +288,11 @@ pattern such as `desperanza_gate`. The test fixture also verifies
 ### 390 px screenshots
 
 Screenshot evidence for Hub, Gate, Searching, Encounter and Extracting at
-390 px is archived in PR #55. The captures used the real `NowStrip.vue`
-component with representative committed DTOs.
+390 px is archived in [PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55),
+with the original binaries preserved in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/fix1).
+The captures used the real `NowStrip.vue` component with representative
+committed DTOs.
 
 ## Part E - encounter timing
 

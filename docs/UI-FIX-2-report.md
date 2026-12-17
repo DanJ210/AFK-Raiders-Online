@@ -209,8 +209,11 @@ surface. The words "nuke" and "lift" are not used in player copy.
 ## Screenshots
 
 Evidence for solo, shared, robot, deadline-stage and post-raid states at 390 px
-and 1280 px is archived in PR #55. The captures include the Raider tab/Around
-me card and the Now strip.
+and 1280 px is archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-2).
+The captures include the Raider tab/Around me card and the Now strip.
 
 Stage 0 ("Sky clear") is the default state shown by the solo, shared and robot
 captures. The shared capture includes a Raider on the way (`Mara "Passing
