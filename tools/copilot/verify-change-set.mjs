@@ -408,9 +408,13 @@ const imageExtensions = new Set([
   ".avif",
   ".bmp",
   ".gif",
+  ".ico",
   ".jpeg",
   ".jpg",
   ".png",
+  ".svg",
+  ".tif",
+  ".tiff",
   ".webp",
 ]);
 

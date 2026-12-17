@@ -86,12 +86,18 @@ test("repository hygiene rejects tracked videos and large non-reference images",
       path: "docs/evidence/capture.png",
       size: MAX_NON_REFERENCE_IMAGE_BYTES + 1,
     },
+    {
+      status: "A",
+      path: "docs/evidence/diagram.svg",
+      size: MAX_NON_REFERENCE_IMAGE_BYTES + 1,
+    },
   ]);
 
-  assert.equal(violations.length, 3);
+  assert.equal(violations.length, 4);
   assert.match(violations[0], /video evidence cannot be committed/u);
   assert.match(violations[1], /video evidence cannot be committed/u);
   assert.match(violations[2], /exceeds the 500 KB limit/u);
+  assert.match(violations[3], /exceeds the 500 KB limit/u);
 });
 
 test("repository hygiene applies curated UI reference image limits", () => {
