@@ -81,16 +81,10 @@ provenance are omitted.
   unavailable stock and ready-state thoughts; assertions reject raw catalog
   value and owned-stock receipt fields.
 
-Screenshots:
-
-- [Gear at Home, 390 px](screenshots/ui-fix-3/gear-home-390.png)
-- [Gear at Home, 1280 px](screenshots/ui-fix-3/gear-home-1280.png)
-- [Gear in a raid, 390 px](screenshots/ui-fix-3/gear-raid-390.png)
-- [Gear in a raid, 1280 px](screenshots/ui-fix-3/gear-raid-1280.png)
-- [Temptrest trader, 390 px](screenshots/ui-fix-3/trader-390.png)
-- [Temptrest trader, 1280 px](screenshots/ui-fix-3/trader-1280.png)
-- [Appraise result, 390 px](screenshots/ui-fix-3/appraise-result-390.png)
-- [Appraise result, 1280 px](screenshots/ui-fix-3/appraise-result-1280.png)
+Gear, trader and Appraise evidence at 390 px and 1280 px is archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-3).
 
 ## Limitations
 

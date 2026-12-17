@@ -611,15 +611,10 @@ The static files are viewable directly; no build step or JavaScript is needed:
 
 ### Captures
 
-![Handler mockup](screenshots/ux2-mockups/handler.png)
-
-![Diary mockup](screenshots/ux2-mockups/diary.png)
-
-![Raider mockup](screenshots/ux2-mockups/raider.png)
-
-![Gear mockup](screenshots/ux2-mockups/gear.png)
-
-![Records mockup](screenshots/ux2-mockups/records.png)
+Handler, Diary, Raider, Gear and Records mockup captures are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux2-mockups).
 
 ## 8. Data gaps
 

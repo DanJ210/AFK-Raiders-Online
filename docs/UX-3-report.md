@@ -205,57 +205,11 @@ Integrated-browser verification was run at 360, 390 and 1440 CSS widths:
 
 ## Screenshots
 
-### UX-1 baseline ("before") vs UX-3
-
-#### 390 px
-
-| Handler | Diary | Raider | Gear | Records |
-|---|---|---|---|---|
-| ![Before Handler](screenshots/ux1/after-mobile-handler.png) | ![Before Diary](screenshots/ux1/after-mobile-diary.png) | ![Before Raider](screenshots/ux1/after-mobile-raider.png) | ![Before Gear](screenshots/ux1/after-mobile-gear.png) | ![Before Records](screenshots/ux1/after-mobile-records.png) |
-| ![After Handler](screenshots/ux3/after-mobile-handler.png) | ![After Diary](screenshots/ux3/after-mobile-diary.png) | ![After Raider](screenshots/ux3/after-mobile-raider.png) | ![After Gear](screenshots/ux3/after-mobile-gear.png) | ![After Records](screenshots/ux3/after-mobile-records.png) |
-
-#### 1440 px
-
-| Handler | Diary | Raider | Gear | Records |
-|---|---|---|---|---|
-| ![Before Handler](screenshots/ux1/after-desktop-handler.png) | ![Before Diary](screenshots/ux1/after-desktop-diary.png) | ![Before Raider](screenshots/ux1/after-desktop-raider.png) | ![Before Gear](screenshots/ux1/after-desktop-gear.png) | ![Before Records](screenshots/ux1/after-desktop-records.png) |
-| ![After Handler](screenshots/ux3/after-desktop-handler.png) | ![After Diary](screenshots/ux3/after-desktop-diary.png) | ![After Raider](screenshots/ux3/after-desktop-raider.png) | ![After Gear](screenshots/ux3/after-desktop-gear.png) | ![After Records](screenshots/ux3/after-desktop-records.png) |
-
-### Handler action states
-
-| Available | Insufficient Signal | Field-only at Home |
-|---|---|---|
-| ![Available](screenshots/ux3/handler-state-available.png) | ![Insufficient](screenshots/ux3/handler-state-insufficient.png) | ![Field-only at home](screenshots/ux3/handler-state-field-only-home.png) |
-
-| Pending | Applied | Rejected | Expired |
-|---|---|---|---|
-| ![Pending](screenshots/ux3/handler-state-pending.png) | ![Applied](screenshots/ux3/handler-state-applied.png) | ![Rejected](screenshots/ux3/handler-state-rejected.png) | ![Expired](screenshots/ux3/handler-state-expired.png) |
-
-### Diary categories
-
-| Routine | Loot | Rare | Handler |
-|---|---|---|---|
-| ![Routine](screenshots/ux3/diary-category-routine.png) | ![Loot](screenshots/ux3/diary-category-loot.png) | ![Rare](screenshots/ux3/diary-category-rare.png) | ![Handler](screenshots/ux3/diary-category-handler.png) |
-
-| Danger | Extraction | Knocked out | Settlement |
-|---|---|---|---|
-| ![Danger](screenshots/ux3/diary-category-danger.png) | ![Extraction](screenshots/ux3/diary-category-extraction.png) | ![Knocked out](screenshots/ux3/diary-category-knockedout.png) | ![Settlement](screenshots/ux3/diary-category-settlement.png) |
-
-### In-raid loadout states
-
-| Normal | Low charge | Shield down |
-|---|---|---|
-| ![Normal](screenshots/ux3/loadout-normal.png) | ![Low charge](screenshots/ux3/loadout-low-charge.png) | ![Shield down](screenshots/ux3/loadout-shield-down.png) |
-
-| No shield | Weapon broken (defensive render fixture) | Collapsed |
-|---|---|---|
-| ![No shield](screenshots/ux3/loadout-no-shield.png) | ![Weapon broken](screenshots/ux3/loadout-weapon-broken.png) | ![Collapsed](screenshots/ux3/loadout-collapsed.png) |
-
-### Raid results
-
-| Extracted | Knocked out | Nothing secured | Missing optional fields |
-|---|---|---|---|
-| ![Extracted](screenshots/ux3/raid-result-extracted.png) | ![Knocked out](screenshots/ux3/raid-result-knocked-out.png) | ![Nothing secured](screenshots/ux3/raid-result-nothing-secured.png) | ![Missing optional](screenshots/ux3/raid-result-missing-optional.png) |
+Before/after tab captures, Handler states, Diary categories, loadout states and
+raid-result captures at 390 px and 1440 px are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux3).
 
 ## PR #27 review remediation
 

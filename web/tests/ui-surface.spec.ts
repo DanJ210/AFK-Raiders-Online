@@ -43,18 +43,22 @@ const fixture = JSON.parse(readFileSync(
 const manifest = JSON.parse(readFileSync(
   path.join(testsDirectory, 'ui-surface-manifest.json'), 'utf8',
 )) as Manifest
-const screenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-1')
-const aroundScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-2')
-const gearScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-3')
-const settlementScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-4')
-const uiFix5ScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ui-fix-5')
-const uxMotionScreenshotDirectory = path.join(repositoryRoot, 'docs', 'screenshots', 'ux-motion')
+// Capture evidence in ignored Playwright output for manual PR attachment.
+const evidenceDirectory = path.join(repositoryRoot, 'web', 'test-results', 'ui-evidence')
+const screenshotDirectory = path.join(evidenceDirectory, 'ui-fix-1')
+const aroundScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-2')
+const gearScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-3')
+const settlementScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-4')
+const uiFix5ScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-5')
+const uxMotionScreenshotDirectory = path.join(evidenceDirectory, 'ux-motion')
+const uiReferenceEvidenceDirectory = path.join(evidenceDirectory, 'ui-reference')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
 mkdirSync(gearScreenshotDirectory, { recursive: true })
 mkdirSync(settlementScreenshotDirectory, { recursive: true })
 mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
 mkdirSync(uxMotionScreenshotDirectory, { recursive: true })
+mkdirSync(uiReferenceEvidenceDirectory, { recursive: true })
 
 const tabLabels = {
   handler: 'Handler',
@@ -669,6 +673,15 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
     await assertNoOverflow(page)
     await assertManifestTab(page, 'home', tab, width)
     if (tab === 'gear') await assertGearValues(page, 'home')
+    if (width === 390 && ['diary', 'raider', 'gear', 'records'].includes(tab)) {
+      await page.screenshot({
+        path: path.join(
+          uiReferenceEvidenceDirectory,
+          `${tab === 'raider' ? 'home' : tab}-390.png`,
+        ),
+        fullPage: true,
+      })
+    }
 
     if (tab === 'records' && width === 390) {
       const panel = page.locator('.mobile-tab-panel.is-mobile-active')
@@ -743,6 +756,12 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
     await assertNoOverflow(page)
     await assertManifestTab(page, 'raid', tab, width)
     if (tab === 'gear') await assertGearValues(page, 'raid')
+    if (tab === 'raider' && width === 390) {
+      await page.screenshot({
+        path: path.join(uiReferenceEvidenceDirectory, 'raid-390.png'),
+        fullPage: true,
+      })
+    }
   }
 
   await selectTab(page, 'raider')

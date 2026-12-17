@@ -208,18 +208,12 @@ surface. The words "nuke" and "lift" are not used in player copy.
 
 ## Screenshots
 
-Files are in [docs/screenshots/ui-fix-2](screenshots/ui-fix-2/) at 390 px and
-1280 px. `-raider` is the Raider tab (Around me card), `-now` is the Now strip.
-
-| State | 390 px | 1280 px |
-|---|---|---|
-| Solo raid (Sky clear) | [raider](screenshots/ui-fix-2/raid-solo-raider-390.png), [now](screenshots/ui-fix-2/raid-solo-now-390.png) | [raider](screenshots/ui-fix-2/raid-solo-raider-1280.png), [now](screenshots/ui-fix-2/raid-solo-now-1280.png) |
-| Two-Raider shared raid | [raider](screenshots/ui-fix-2/raid-shared-raider-390.png), [now](screenshots/ui-fix-2/raid-shared-now-390.png) | [raider](screenshots/ui-fix-2/raid-shared-raider-1280.png), [now](screenshots/ui-fix-2/raid-shared-now-1280.png) |
-| Robot fight mid-Condition | [raider](screenshots/ui-fix-2/raid-robot-raider-390.png), [now](screenshots/ui-fix-2/raid-robot-now-390.png) | [raider](screenshots/ui-fix-2/raid-robot-raider-1280.png), [now](screenshots/ui-fix-2/raid-robot-now-1280.png) |
-| Stage 1 - Siren testing | [raider](screenshots/ui-fix-2/raid-stage-1-raider-390.png), [now](screenshots/ui-fix-2/raid-stage-1-now-390.png) | [raider](screenshots/ui-fix-2/raid-stage-1-raider-1280.png), [now](screenshots/ui-fix-2/raid-stage-1-now-1280.png) |
-| Stage 2 - Warheads warming | [raider](screenshots/ui-fix-2/raid-stage-2-raider-390.png), [now](screenshots/ui-fix-2/raid-stage-2-now-390.png) | [raider](screenshots/ui-fix-2/raid-stage-2-raider-1280.png), [now](screenshots/ui-fix-2/raid-stage-2-now-1280.png) |
-| Stage 3 - Inbound | [raider](screenshots/ui-fix-2/raid-stage-3-raider-390.png), [now](screenshots/ui-fix-2/raid-stage-3-now-390.png) | [raider](screenshots/ui-fix-2/raid-stage-3-raider-1280.png), [now](screenshots/ui-fix-2/raid-stage-3-now-1280.png) |
-| Home after a raid | [raider](screenshots/ui-fix-2/home-after-raid-raider-390.png) | [raider](screenshots/ui-fix-2/home-after-raid-raider-1280.png) |
+Evidence for solo, shared, robot, deadline-stage and post-raid states at 390 px
+and 1280 px is archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ui-fix-2).
+The captures include the Raider tab/Around me card and the Now strip.
 
 Stage 0 ("Sky clear") is the default state shown by the solo, shared and robot
 captures. The shared capture includes a Raider on the way (`Mara "Passing

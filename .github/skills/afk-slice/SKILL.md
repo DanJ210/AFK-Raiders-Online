@@ -87,6 +87,12 @@ absent-Handler, ownership, ordering/tie, authorization and repeat-settlement
 cases. For Vue layout changes, verify representative populated states,
 equipment variants and expanded/collapsed states at the affected viewport.
 
+Keep slice screenshots, recordings and other visual evidence as pull request
+attachments. Do not add them to repository evidence folders. The only tracked
+review images are the curated 390 px WebP files in `docs/ui-reference/`; keep
+each below 300 KB and update the set only for meaningful current-main UI
+changes.
+
 ## 5. Update the durable handoff
 
 After implementation:

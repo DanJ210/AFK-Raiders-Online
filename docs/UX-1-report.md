@@ -101,14 +101,12 @@ once the local candidate set has been used recently.
 
 ## Responsive evidence
 
-The pre-redesign desktop layout had no tab navigation, so it is represented by
-one all-panels baseline image. The mobile baseline and every after-state tab are
-captured separately at 390 px; every new desktop tab is captured at 1440 px.
-
-| Width | Before | After |
-|---|---|---|
-| 390 px | [Comms](screenshots/ux1/before-mobile-comms.png), [Hub](screenshots/ux1/before-mobile-hub.png), [Raider](screenshots/ux1/before-mobile-raider.png), [Signal](screenshots/ux1/before-mobile-signal.png), [Stash](screenshots/ux1/before-mobile-stash.png) | [Diary](screenshots/ux1/after-mobile-diary.png), [Handler](screenshots/ux1/after-mobile-handler.png), [Raider](screenshots/ux1/after-mobile-raider.png), [Gear](screenshots/ux1/after-mobile-gear.png), [Records](screenshots/ux1/after-mobile-records.png) |
-| 1440 px | [All panels](screenshots/ux1/before-desktop-all-tabs.png) | [Diary](screenshots/ux1/after-desktop-diary.png), [Handler](screenshots/ux1/after-desktop-handler.png), [Raider](screenshots/ux1/after-desktop-raider.png), [Gear](screenshots/ux1/after-desktop-gear.png), [Records](screenshots/ux1/after-desktop-records.png) |
+Baseline and after-state captures at 390 px and 1440 px are archived in
+[PR #55](https://github.com/DanJ210/AFK-Raiders-Online/pull/55), with the
+original binaries in the
+[pre-deletion `55654c6` evidence tree](https://github.com/DanJ210/AFK-Raiders-Online/tree/55654c630bcff73decc2e70420549291e9dfec92/docs/screenshots/ux1).
+The pre-redesign desktop layout is represented by one all-panels
+baseline; mobile and post-redesign tab states were captured separately.
 
 ## Validation
 
