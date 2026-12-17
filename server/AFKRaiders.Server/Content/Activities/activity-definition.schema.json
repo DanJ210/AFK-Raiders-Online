@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://afk-raiders.local/schemas/activity-definition.schema.json",
+  "title": "AFK Raiders staged activity definition catalog",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "contentVersion", "activities"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "contentVersion": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    },
+    "activities": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/activity" }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$",
+      "maxLength": 96
+    },
+    "line": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "text", "family", "weight", "tags"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "text": { "type": "string", "minLength": 8, "maxLength": 180 },
+        "family": { "$ref": "#/$defs/id" },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+          }
+        }
+      }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 5,
+      "items": { "$ref": "#/$defs/line" }
+    },
+    "eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "minConditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "maxConditionPermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "minCredits": { "type": "integer", "minimum": 0 },
+        "maxCredits": { "type": "integer", "minimum": 0 },
+        "traits": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "enum": ["Brawler", "Cautious", "Gadgeteer", "Hoarder"] }
+        },
+        "gearNeeds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "any",
+              "pending-repair",
+              "pending-purchase",
+              "missing-shield",
+              "worn-weapon",
+              "carried-supplies"
+            ]
+          }
+        },
+        "deadlineStageMin": { "type": "integer", "minimum": 0, "maximum": 3 },
+        "deadlineStageMax": { "type": "integer", "minimum": 0, "maximum": 3 }
+      }
+    },
+    "context": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "hubPlaceId"],
+          "properties": {
+            "kind": { "const": "HUB" },
+            "hubPlaceId": { "$ref": "#/$defs/id" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "mapId", "zoneIds", "locationIds"],
+          "properties": {
+            "kind": { "const": "RAID" },
+            "mapId": { "$ref": "#/$defs/id" },
+            "zoneIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/id" }
+            },
+            "locationIds": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "$ref": "#/$defs/id" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "subphase"],
+          "properties": {
+            "kind": { "const": "EXTRACTING" },
+            "subphase": { "enum": ["platform", "tube"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "subphase"],
+          "properties": {
+            "kind": { "const": "KNOCKED_OUT" },
+            "subphase": { "enum": ["carried", "medical-wing"] }
+          }
+        }
+      ]
+    },
+    "duration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "tickSeconds", "minTicks", "maxTicks"],
+          "properties": {
+            "mode": { "const": "ticks" },
+            "tickSeconds": { "type": "integer", "minimum": 5, "maximum": 600 },
+            "minTicks": { "type": "integer", "minimum": 1 },
+            "maxTicks": { "type": "integer", "minimum": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["mode", "deadline"],
+          "properties": {
+            "mode": { "const": "server-owned" },
+            "deadline": {
+              "enum": [
+                "current-activity",
+                "preparation-errand",
+                "world-deadline",
+                "extraction-vehicle",
+                "robot-round-set",
+                "medical-wing-recovery"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "chancePermille", "serverPolicy", "guards"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": {
+          "enum": [
+            "damage",
+            "heal",
+            "loot",
+            "creditsSpend",
+            "purchase",
+            "signalHook",
+            "none"
+          ]
+        },
+        "atTick": { "type": "integer", "minimum": 1 },
+        "oncePerRun": { "type": "boolean", "default": true },
+        "chancePermille": { "type": "integer", "minimum": 0, "maximum": 1000 },
+        "magnitudeBand": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["min", "max"],
+          "properties": {
+            "min": { "type": "integer", "minimum": 0 },
+            "max": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "serverPolicy": {
+          "enum": [
+            "existing-hazard-damage",
+            "existing-medical-consumption",
+            "existing-world-opportunity",
+            "existing-autonomous-trader-purchase",
+            "existing-autonomous-trader-sale",
+            "existing-handler-signal-hook",
+            "none"
+          ]
+        },
+        "guards": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "active-owner",
+              "current-context",
+              "not-terminal",
+              "sufficient-credits",
+              "trader-stock-available",
+              "item-owned",
+              "existing-settlement-open",
+              "handler-present"
+            ]
+          }
+        }
+      }
+    },
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "caption",
+        "progressFromPermille",
+        "progressToPermille",
+        "lines",
+        "effects"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "caption": { "type": "string", "minLength": 4, "maxLength": 52 },
+        "progressFromPermille": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 999
+        },
+        "progressToPermille": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "lines": { "$ref": "#/$defs/lines" },
+        "effects": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/effect" }
+        }
+      }
+    },
+    "outcome": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lines", "transitionPolicy"],
+      "properties": {
+        "lines": { "$ref": "#/$defs/lines" },
+        "transitionPolicy": {
+          "enum": [
+            "presentation-only-complete",
+            "existing-economy-commit",
+            "existing-extraction-settlement",
+            "existing-ko-settlement",
+            "medical-recovery-complete",
+            "none"
+          ]
+        }
+      }
+    },
+    "activity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "displayName",
+        "context",
+        "eligibility",
+        "duration",
+        "weight",
+        "cooldownTicks",
+        "isFallback",
+        "stages",
+        "outcomes"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "displayName": { "type": "string", "minLength": 4, "maxLength": 36 },
+        "context": { "$ref": "#/$defs/context" },
+        "eligibility": { "$ref": "#/$defs/eligibility" },
+        "duration": { "$ref": "#/$defs/duration" },
+        "weight": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "cooldownTicks": { "type": "integer", "minimum": 0, "maximum": 10000 },
+        "isFallback": { "type": "boolean" },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": { "$ref": "#/$defs/stage" }
+        },
+        "outcomes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["completed", "interrupted"],
+          "properties": {
+            "completed": { "$ref": "#/$defs/outcome" },
+            "interrupted": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["reason", "outcome"],
+                "properties": {
+                  "reason": {
+                    "enum": [
+                      "raid-admission",
+                      "deadline",
+                      "the-courtesy-flash",
+                      "knocked-out",
+                      "robot-encounter",
+                      "revive",
+                      "invalidated"
+                    ]
+                  },
+                  "outcome": { "$ref": "#/$defs/outcome" }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

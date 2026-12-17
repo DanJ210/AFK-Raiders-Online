@@ -125,6 +125,19 @@ test("classifyChangedFiles selects only relevant validation", () => {
   assert.deepEqual(result.customizations, [".github/skills/afk-slice/SKILL.md"]);
 });
 
+test("activity content changes select the linter and its tests", () => {
+  for (const file of [
+    "server/AFKRaiders.Server/Content/Activities/activity-definition.schema.json",
+    "server/AFKRaiders.Server/Content/Activities/hub/hub-arc-paperwork.json",
+    "server/AFKRaiders.Server/Content/ActivityContent.cs",
+    "tools/validate-activity-content.mjs",
+    "tools/validate-activity-content.test.mjs",
+  ]) {
+    const result = classifyChangedFiles([file]);
+    assert.equal(result.activityContent, true, file);
+  }
+});
+
 test("classifyChangedFiles does not run application suites for docs only", () => {
   const result = classifyChangedFiles(["docs/UX-3-report.md", "README.md"]);
 

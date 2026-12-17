@@ -4,6 +4,43 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-17
 
+### ACTIVITY-1a - Feature-off content infrastructure (2026-12-17)
+
+- **Status:** **Implemented and verified locally** on branch `activity-1a`; no
+  runtime selection or presentation is enabled. Pull-request creation is next.
+- **Authority:** the approved ACTIVITY-1 plan and the explicit ACTIVITY-1a
+  request. Scope is the strict embedded loader/schema, sample catalog, Node
+  linter/verifier integration and pure deterministic selection tests only.
+- **Bounded scope:** ship only `hub-arc-paperwork.json`; validate content at
+  startup and in the changed-set verifier; keep `Activities:Enabled` and
+  `Activities:GameplayEffectsEnabled` off by default; add no Now, Diary,
+  ActivityView, effect execution, gameplay, persistence or UI wiring.
+- **Prerequisites:** the ACTIVITY-1 docs review recorded in PR #56, existing
+  strict catalog-loading conventions, the verifier Fast/Full machinery and
+  frozen narration/parity fixtures.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`, gameplay, economy, extraction/KO, ownership,
+  all existing content and narration fingerprints, and S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Stop conditions:** any selected/shown runtime activity, gameplay/effect
+  execution, rules or fingerprint drift, cross-context fallback, weak parsing
+  defaults, or invalid catalog accepted as live fallback.
+- **Implemented:** embedded JSON Schema and one original A.R.C. paperwork
+  catalog; strict required/duplicate/unmapped `System.Text.Json` loading;
+  startup and MSBuild validation; semantic, voice, 390px, reference, 8-line and
+  two-minute effect lint; default-off pure selection with 30-line/5-family
+  recency; verifier wiring and focused fixtures.
+- **Verification (2026-12-17):** loader/selector/startup **46/46**, Node
+  linter/verifier **61/61**, Fast server tier **889/889** and the final changed-
+  set Full verifier all passed. Exact S6-1 parity remained
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`; all
+  narration compatibility fingerprints remained unchanged.
+- **Limitations:** the only shipped catalog is the A.R.C. paperwork sample and
+  it is not selectable. No UI, Diary, effect, coordinator, simulation or
+  persistence integration exists.
+- **Next action:** commit/push `activity-1a`, open its pull request and stop for
+  review.
+
 ### ACTIVITY-1 - Staged, data-driven activity plan (2026-12-17)
 
 - **Status:** **Docs-only proposal; awaiting designer review.** No runtime,
@@ -28,8 +65,8 @@ Last updated: 2026-12-17
   settlement, trader-only Temptrest, once-per-raid wear, exact-location shared
   participation, no Handler economy controls and no client simulation.
 - **Approved planning amendments:** Medical Wing Diary cadence is 6-9 minutes.
-  Revive costs **5 Signal provisionally** and the timeout remains undecided
-  until a six-arm sim compares 24h, 8h and 4h recovery with and without Revive.
+  Revive cost and timeout remain undecided until a nine-arm sim compares 24h,
+  8h and 4h recovery with no Revive, 3-Signal Revive and 5-Signal Revive.
   Each arm reports raids/day, Credits/day, idle hours/day and Signal before and
   after Revive. Every JSON effect kind now has proposed per-tick and
   per-activity server maxima; starter content includes per-stage line counts
@@ -1922,7 +1959,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **ACTIVITY-LIFE-1 review fixes verified locally on 2026-12-16 and merged with current main.** The Full server tier passed 892/892 with exact S6-1 parity; the production build passed; the isolated UI guard passed 28 with 2 expected skips after one combined-run timeout under Full-suite load. |
-| Active implementation | **PR #51 review and merge-resolution work, verified and ready to update the PR branch.** No deployment or restart is authorized. |
+| Active implementation | **ACTIVITY-1a is implemented and locally verified on `activity-1a`, with PR creation next.** It is feature-off embedded schema/loader, linter/verifier integration and pure selection tests. No runtime selection, effect, UI, Diary, rules, persistence, deployment or restart work is authorized. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

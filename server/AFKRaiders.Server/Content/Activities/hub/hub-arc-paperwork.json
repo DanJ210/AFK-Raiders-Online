@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "desperanza-activities-v0",
+  "activities": [
+    {
+      "id": "hub-arc-paperwork",
+      "displayName": "A.R.C. paperwork queue",
+      "context": {
+        "kind": "HUB",
+        "hubPlaceId": "handler-certification-office"
+      },
+      "eligibility": {
+        "traits": ["Brawler", "Cautious", "Gadgeteer", "Hoarder"],
+        "gearNeeds": ["any"]
+      },
+      "duration": {
+        "mode": "ticks",
+        "tickSeconds": 60,
+        "minTicks": 3,
+        "maxTicks": 3
+      },
+      "weight": 12,
+      "cooldownTicks": 6,
+      "isFallback": true,
+      "stages": [
+        {
+          "id": "taking-a-number",
+          "caption": "Taking a number from the wrong wall",
+          "progressFromPermille": 0,
+          "progressToPermille": 333,
+          "lines": [
+            { "id": "paperwork-number-lower", "text": "I take a number. It is lower than the one called before mine.", "family": "paperwork-number", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-filing-cabinet", "text": "I advance once. The filing cabinet advances twice.", "family": "paperwork-motion", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-unit-form", "text": "I fill out an A.R.C. release form that asks which A.R.C. unit.", "family": "paperwork-form", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
+            { "id": "paperwork-clipboard", "text": "I wait behind a clipboard with seniority over everyone present.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-future-condition", "text": "I watch the hatch clerk staple a future condition to my present paperwork.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "hatch"] }
+          ],
+          "effects": []
+        },
+        {
+          "id": "proving-identity",
+          "caption": "Proving the Raider is the Raider",
+          "progressFromPermille": 333,
+          "progressToPermille": 667,
+          "lines": [
+            { "id": "paperwork-thumbprint", "text": "I place my dusty thumb on the scanner. Identity work is becoming specific.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "equipment"] },
+            { "id": "paperwork-callsign", "text": "My callsign passes review. My handwriting is referred to committee.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "identity"] },
+            { "id": "paperwork-return-box", "text": "I check the expected-return box. The clerk circles the words as a hopeful act.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "extraction"] },
+            { "id": "paperwork-backpack-question", "text": "I read what the form asks about my Backpack. I request a narrower definition of today.", "family": "paperwork-backpack", "weight": 10, "tags": ["bureaucracy", "backpack"] },
+            { "id": "paperwork-signature", "text": "I sign the liability paragraph. My signature looks less liable than I expected.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "signature"] }
+          ],
+          "effects": []
+        },
+        {
+          "id": "receiving-stamp",
+          "caption": "Receiving a stamp with conditions",
+          "progressFromPermille": 667,
+          "progressToPermille": 1000,
+          "lines": [
+            { "id": "paperwork-final-stamp", "text": "I receive the final stamp. It says approved in a tone that expects a correction.", "family": "paperwork-stamp", "weight": 10, "tags": ["bureaucracy", "stamp"] },
+            { "id": "paperwork-carbon-copy", "text": "I surrender the carbon copy. The carbon appears to have drafted a complaint.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "paper"] },
+            { "id": "paperwork-window-closes", "text": "I reach the claims window as it closes for maintenance around my completed form.", "family": "paperwork-window", "weight": 10, "tags": ["bureaucracy", "window"] },
+            { "id": "paperwork-arc-initials", "text": "I inspect the last initials. They belong to an A.R.C. unit; administration has diversified.", "family": "paperwork-arc", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
+            { "id": "paperwork-outcome-pending", "text": "I finish my form. The process asks me not to describe that as believable.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "queue"] }
+          ],
+          "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": {
+          "lines": [
+            { "id": "paperwork-complete-stamp", "text": "I leave the queue with a stamped form and no confidence boost.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "completion"] },
+            { "id": "paperwork-complete-folder", "text": "I leave the queue with one folder. The folder looks more qualified.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
+            { "id": "paperwork-complete-copy", "text": "I receive a copy from the clerk. The copy is clearly the preferred person.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
+            { "id": "paperwork-complete-window", "text": "I deliver my form to the next window. The first window retains the memory.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "window"] },
+            { "id": "paperwork-complete-queue", "text": "I finish the queue. The queue files a request to remain open.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "queue"] }
+          ],
+          "transitionPolicy": "presentation-only-complete"
+        },
+        "interrupted": [
+          {
+            "reason": "raid-admission",
+            "outcome": {
+              "lines": [
+                { "id": "paperwork-interrupted-pod", "text": "I hear the gate call my pod. The paperwork and I agree to separate.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
+                { "id": "paperwork-interrupted-stamp", "text": "I leave the queue when admission interrupts. The stamp remains confident.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "stamp"] },
+                { "id": "paperwork-interrupted-folder", "text": "I leave the folder mid-signature. It is now the most organized loose end.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "paper"] },
+                { "id": "paperwork-interrupted-clerk", "text": "I am marked deployed by the clerk. The pen does not endorse the schedule.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
+                { "id": "paperwork-interrupted-gate", "text": "I watch the gate win the argument with the queue. This is its established process.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "gate"] }
+              ],
+              "transitionPolicy": "none"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}
