@@ -805,6 +805,35 @@ public sealed class RaidCoordinator
         }
     }
 
+    /// <summary>
+    /// Measurement-only transition from a counterfactual knockout lockout back to paced Home
+    /// preparation at the exact recovery timestamp.
+    /// </summary>
+    internal KnockoutResumeMeasurementSnapshot ResumeAfterKnockoutForMeasurement(
+        string accessToken,
+        DateTimeOffset at)
+    {
+        lock (gate)
+        {
+            return InTransaction(() =>
+            {
+                var state = GetAuthorizedHandler(accessToken);
+                if (!state.IsHome)
+                {
+                    throw new InvalidOperationException(
+                        "Only a Raider at Home can resume from measurement lockout.");
+                }
+
+                BeginHomeStay(state, at);
+                PrepareForArrival(state, paced: true);
+                return new KnockoutResumeMeasurementSnapshot(
+                    state.HomeArrivedAt!.Value,
+                    state.HomeAvailableAt,
+                    state.PreparationPaced);
+            }, checkpoint: StorageCheckpoint.Balances);
+        }
+    }
+
     internal IReadOnlyList<EconomyNudgeTelemetry> GetEconomyNudgeTelemetry(string accessToken)
     {
         lock (gate)
@@ -6982,6 +7011,10 @@ internal sealed record KnockoutMeasurementSnapshot(
     int SignalCurrent,
     DateTimeOffset? NextSignalAt,
     EconomyStatsView Economy);
+internal sealed record KnockoutResumeMeasurementSnapshot(
+    DateTimeOffset HomeArrivedAt,
+    DateTimeOffset? HomeAvailableAt,
+    bool PreparationPaced);
 
 public sealed record ReadyUpRequest(string CommandId);
 public sealed record HandlerProjection(

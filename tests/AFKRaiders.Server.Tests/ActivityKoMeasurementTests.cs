@@ -103,6 +103,11 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         int SuppliesBought,
         IReadOnlyList<RaidOutcome> Outcomes);
 
+    private sealed record RaiderWindow(
+        int StartHours,
+        int EndHours,
+        RaiderCheckpoint Sample);
+
     private sealed class RecoveryEvidence(
         string token,
         int seed,
@@ -131,6 +136,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         public string? RecoveryReason { get; set; }
         public string RequestOutcome { get; set; } = "pending";
         public DateTimeOffset? NextAdmissionAt { get; set; }
+        public DateTimeOffset? HomeResumedAt { get; set; }
+        public DateTimeOffset? HomeAvailableAt { get; set; }
+        public bool? PreparationPaced { get; set; }
     }
 
     private sealed record SeedRun(
@@ -150,6 +158,50 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
 
         public IReadOnlyList<RecoveryEvidence> Recoveries =>
             Seeds.SelectMany(seed => seed.Recoveries).ToArray();
+
+        public IReadOnlyList<RaiderWindow> Windows() =>
+            Seeds.SelectMany(BuildWindows).ToArray();
+
+        private static IEnumerable<RaiderWindow> BuildWindows(SeedRun seed)
+        {
+            foreach (var slot in Slots)
+            {
+                var checkpoints = seed.Checkpoints
+                    .Where(checkpoint => checkpoint.Slot == slot)
+                    .OrderBy(checkpoint => checkpoint.Hours)
+                    .ToArray();
+                RaiderCheckpoint? previous = null;
+                var startHours = 0;
+                foreach (var current in checkpoints)
+                {
+                    var previousOutcomes = previous?.Outcomes.Count ?? 0;
+                    yield return new RaiderWindow(
+                        startHours,
+                        current.Hours,
+                        current with
+                        {
+                            Hours = current.Hours - startHours,
+                            Raids = current.Raids - (previous?.Raids ?? 0),
+                            Extractions = current.Extractions - (previous?.Extractions ?? 0),
+                            KnockOuts = current.KnockOuts - (previous?.KnockOuts ?? 0),
+                            CreditsDelta = current.CreditsDelta - (previous?.CreditsDelta ?? 0),
+                            NetAssetsDelta = current.NetAssetsDelta - (previous?.NetAssetsDelta ?? 0),
+                            HomeIdleSeconds = current.HomeIdleSeconds - (previous?.HomeIdleSeconds ?? 0),
+                            MedicalWingSeconds = current.MedicalWingSeconds - (previous?.MedicalWingSeconds ?? 0),
+                            OtherIdleSeconds = current.OtherIdleSeconds - (previous?.OtherIdleSeconds ?? 0),
+                            Trades = current.Trades - (previous?.Trades ?? 0),
+                            WeaponRepairs = current.WeaponRepairs - (previous?.WeaponRepairs ?? 0),
+                            ShieldRepairPoints = current.ShieldRepairPoints
+                                - (previous?.ShieldRepairPoints ?? 0),
+                            SuppliesUsed = current.SuppliesUsed - (previous?.SuppliesUsed ?? 0),
+                            SuppliesBought = current.SuppliesBought - (previous?.SuppliesBought ?? 0),
+                            Outcomes = current.Outcomes.Skip(previousOutcomes).ToArray()
+                        });
+                    previous = current;
+                    startHours = current.Hours;
+                }
+            }
+        }
     }
 
     private sealed class MedicalWingOverlay(
@@ -366,6 +418,12 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 recovery.RequestOutcome = "not_attempted_after_timeout";
             }
             active.Remove(recovery.Token);
+            var resumed = coordinator.ResumeAfterKnockoutForMeasurement(
+                AccessToken(recovery.Token),
+                at);
+            recovery.HomeResumedAt = resumed.HomeArrivedAt;
+            recovery.HomeAvailableAt = resumed.HomeAvailableAt;
+            recovery.PreparationPaced = resumed.PreparationPaced;
         }
 
         private static string Serialize(object? value) =>
@@ -408,6 +466,31 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         Assert.All(run.Checkpoints, checkpoint => Assert.True(
             checkpoint.MedicalWingSeconds <= checkpoint.Hours * 3600));
         Assert.Contains(run.Checkpoints, checkpoint => checkpoint.MedicalWingSeconds > 0);
+        Assert.All(run.Recoveries.Where(recovery => recovery.RecoveredAt is not null), recovery =>
+        {
+            Assert.Equal(recovery.RecoveredAt, recovery.HomeResumedAt);
+            Assert.Equal(recovery.RecoveredAt + TimeSpan.FromMinutes(10), recovery.HomeAvailableAt);
+            Assert.True(recovery.PreparationPaced);
+        });
+    }
+
+    [Fact]
+    public void ImmediateReviveResumesPacedHomePreparationAtTheKnockout()
+    {
+        var profile = new Profile(4, RevivePolicy.ThreeSignal, RequestTiming.Immediate);
+        var run = RunSeed(profile, seed: 7);
+        var revived = run.Recoveries
+            .Where(recovery => recovery.RecoveryReason == "revive")
+            .ToArray();
+
+        Assert.NotEmpty(revived);
+        Assert.All(revived, recovery =>
+        {
+            Assert.Equal(recovery.KnockedOutAt, recovery.RecoveredAt);
+            Assert.Equal(recovery.RecoveredAt, recovery.HomeResumedAt);
+            Assert.Equal(recovery.RecoveredAt + TimeSpan.FromMinutes(10), recovery.HomeAvailableAt);
+            Assert.True(recovery.PreparationPaced);
+        });
     }
 
     [Fact]
@@ -595,11 +678,12 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     idle.MedicalWing,
                     idle.Other,
                     economy.WeaponsBought + economy.LightShieldsBought + economy.MediumShieldsBought
-                        + economy.HeavyShieldsBought + economy.EmergencyShieldsBought
-                        + economy.SuppliesBought + economy.ItemsSold,
+                        + economy.HeavyShieldsBought + economy.SuppliesBought
+                        + projection.Comms.Count(item => item.Kind == "PreparationSale"),
                     economy.Repairs,
-                    economy.ShieldRepairs,
-                    stats.Total.MedicalUsed + stats.Total.ShieldRechargersUsed,
+                    economy.ShieldPointsRepaired,
+                    stats.Total.MedicalUsed + stats.Total.RevivesUsed
+                        + stats.Total.ShieldRechargersUsed,
                     economy.SuppliesBought,
                     outcomes));
             }
@@ -705,7 +789,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             - Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
             - Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, five-second scheduler, pinned IDs/trader seed and fresh state/profile.
             - Trait seeds: `raider-one = seed`, `raider-two = seed + 1`; 32 Raiders of each primary trait/profile.
-            - Horizons: cumulative 4h, 8h and 24h; all raw evidence below is retained by profile/seed/Raider/checkpoint.
+            - Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows; all raw cumulative evidence below is retained by profile/seed/Raider/checkpoint.
             - Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.
             - The no-nudge economy is unchanged; the only possible Signal spend is the named measurement Revive attempt.
 
@@ -722,8 +806,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             - Time to affordability is the first observed affordable instant in the active Medical Wing interval.
             - KO-to-next-raid delay ends at the next authoritative admission, not the next settlement.
             - Home and Medical Wing idle time are disjoint. Other idle is raid-free time neither at Home nor in the wing.
-            - Trades/day counts weapon, shield and supply purchase units plus item-sale transactions.
-            - Supplies/day is reported separately for units bought and units consumed (medical plus shield recharger).
+            - Trades/day counts weapon, shield and supply purchase units plus committed item-sale transactions. Emergency shields are already included in their tier counter.
+            - Supplies/day is reported separately for units bought and units consumed (medical, revive and shield recharger).
+            - Window values are per-Raider deltas between adjacent cumulative checkpoints, normalized by the window duration before percentile aggregation.
             - Percentiles use linear interpolation over per-Raider checkpoint rates or per-event recovery durations.
             - No threshold below is a recommendation or an implementation decision.
 
@@ -805,35 +890,32 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         foreach (var hours in Horizons)
         {
             var checkpoints = run.Checkpoints(hours);
-            var metrics = new[]
-            {
-                Metric("Raids/day", checkpoints.Select(item => (double)item.Raids).Sum(),
-                    checkpoints.Select(item => PerDay(item.Raids, hours))),
-                Metric("Credits/day", checkpoints.Select(item => (double)item.CreditsDelta).Sum(),
-                    checkpoints.Select(item => PerDay(item.CreditsDelta, hours))),
-                Metric("Net assets/day", checkpoints.Select(item => (double)item.NetAssetsDelta).Sum(),
-                    checkpoints.Select(item => PerDay(item.NetAssetsDelta, hours))),
-                Metric("Home idle h/day", checkpoints.Sum(item => item.HomeIdleSeconds / 3600),
-                    checkpoints.Select(item => PerDay(item.HomeIdleSeconds / 3600, hours))),
-                Metric("Medical Wing idle h/day", checkpoints.Sum(item => item.MedicalWingSeconds / 3600),
-                    checkpoints.Select(item => PerDay(item.MedicalWingSeconds / 3600, hours))),
-                Metric("Other idle h/day", checkpoints.Sum(item => item.OtherIdleSeconds / 3600),
-                    checkpoints.Select(item => PerDay(item.OtherIdleSeconds / 3600, hours))),
-                Metric("Trades/day", checkpoints.Sum(item => (double)item.Trades),
-                    checkpoints.Select(item => PerDay(item.Trades, hours))),
-                Metric("Weapon repairs/day", checkpoints.Sum(item => (double)item.WeaponRepairs),
-                    checkpoints.Select(item => PerDay(item.WeaponRepairs, hours))),
-                Metric("Shield repair points/day", checkpoints.Sum(item => (double)item.ShieldRepairPoints),
-                    checkpoints.Select(item => PerDay(item.ShieldRepairPoints, hours))),
-                Metric("Supplies used/day", checkpoints.Sum(item => (double)item.SuppliesUsed),
-                    checkpoints.Select(item => PerDay(item.SuppliesUsed, hours))),
-                Metric("Supplies bought/day", checkpoints.Sum(item => (double)item.SuppliesBought),
-                    checkpoints.Select(item => PerDay(item.SuppliesBought, hours)))
-            };
+            var metrics = DistributionMetrics(checkpoints, hours);
             foreach (var metric in metrics)
             {
                 sb.AppendLine($"| {hours} | {metric.Name} | {F(metric.Raw)} | "
                     + $"{F(metric.Raw * 24 / hours)} | {F(metric.P5)} | {F(metric.P50)} | {F(metric.P95)} |");
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Separate interval windows");
+        sb.AppendLine();
+        sb.AppendLine("| Window | Metric | Cohort raw | Cohort/day | Per-Raider p5 | Per-Raider p50 | Per-Raider p95 |");
+        sb.AppendLine("|---|---|---:|---:|---:|---:|---:|");
+        var windows = run.Windows();
+        foreach (var (start, end) in new[] { (0, 4), (4, 8), (8, 24) })
+        {
+            var samples = windows
+                .Where(window => window.StartHours == start && window.EndHours == end)
+                .Select(window => window.Sample)
+                .ToArray();
+            var duration = end - start;
+            foreach (var metric in DistributionMetrics(samples, duration))
+            {
+                sb.AppendLine($"| [{start},{end})h | {metric.Name} | {F(metric.Raw)} | "
+                    + $"{F(metric.Raw * 24 / duration)} | {F(metric.P5)} | {F(metric.P50)} | "
+                    + $"{F(metric.P95)} |");
             }
         }
 
@@ -908,7 +990,68 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             }
         }
         sb.AppendLine();
+        sb.AppendLine("#### Danger and trait interval windows");
+        sb.AppendLine();
+        sb.AppendLine("| Window | Danger | Trait | Raids | Extracted | KO | Extraction rate | KO rate | Per-Raider KO p5 | p50 | p95 |");
+        sb.AppendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var (start, end) in new[] { (0, 4), (4, 8), (8, 24) })
+        {
+            var checkpoints = windows
+                .Where(window => window.StartHours == start && window.EndHours == end)
+                .Select(window => window.Sample)
+                .ToArray();
+            foreach (var danger in new[] { "Low", "Medium", "High" })
+            foreach (var trait in Enum.GetNames<RaiderPrimaryTrait>())
+            {
+                var matching = checkpoints
+                    .Where(checkpoint => checkpoint.Trait == trait)
+                    .Select(checkpoint => checkpoint.Outcomes
+                        .Where(outcome => outcome.Danger == danger)
+                        .ToArray())
+                    .Where(outcomes => outcomes.Length > 0)
+                    .ToArray();
+                var raids = matching.Sum(outcomes => outcomes.Length);
+                var kos = matching.Sum(outcomes =>
+                    outcomes.Count(outcome => outcome.KnockedOut));
+                var rates = matching
+                    .Select(outcomes =>
+                        100d * outcomes.Count(outcome => outcome.KnockedOut) / outcomes.Length)
+                    .ToArray();
+                sb.AppendLine($"| [{start},{end})h | {danger} | {trait} | {raids} | {raids - kos} | "
+                    + $"{kos} | {Pct(raids - kos, raids)} | {Pct(kos, raids)} | "
+                    + $"{PPct(rates, 0.05)} | {PPct(rates, 0.50)} | {PPct(rates, 0.95)} |");
+            }
+        }
+        sb.AppendLine();
     }
+
+    private static (string Name, double Raw, double P5, double P50, double P95)[] DistributionMetrics(
+        IReadOnlyList<RaiderCheckpoint> checkpoints,
+        int hours) =>
+    [
+        Metric("Raids/day", checkpoints.Select(item => (double)item.Raids).Sum(),
+            checkpoints.Select(item => PerDay(item.Raids, hours))),
+        Metric("Credits/day", checkpoints.Select(item => (double)item.CreditsDelta).Sum(),
+            checkpoints.Select(item => PerDay(item.CreditsDelta, hours))),
+        Metric("Net assets/day", checkpoints.Select(item => (double)item.NetAssetsDelta).Sum(),
+            checkpoints.Select(item => PerDay(item.NetAssetsDelta, hours))),
+        Metric("Home idle h/day", checkpoints.Sum(item => item.HomeIdleSeconds / 3600),
+            checkpoints.Select(item => PerDay(item.HomeIdleSeconds / 3600, hours))),
+        Metric("Medical Wing idle h/day", checkpoints.Sum(item => item.MedicalWingSeconds / 3600),
+            checkpoints.Select(item => PerDay(item.MedicalWingSeconds / 3600, hours))),
+        Metric("Other idle h/day", checkpoints.Sum(item => item.OtherIdleSeconds / 3600),
+            checkpoints.Select(item => PerDay(item.OtherIdleSeconds / 3600, hours))),
+        Metric("Trades/day", checkpoints.Sum(item => (double)item.Trades),
+            checkpoints.Select(item => PerDay(item.Trades, hours))),
+        Metric("Weapon repairs/day", checkpoints.Sum(item => (double)item.WeaponRepairs),
+            checkpoints.Select(item => PerDay(item.WeaponRepairs, hours))),
+        Metric("Shield repair points/day", checkpoints.Sum(item => (double)item.ShieldRepairPoints),
+            checkpoints.Select(item => PerDay(item.ShieldRepairPoints, hours))),
+        Metric("Supplies used/day", checkpoints.Sum(item => (double)item.SuppliesUsed),
+            checkpoints.Select(item => PerDay(item.SuppliesUsed, hours))),
+        Metric("Supplies bought/day", checkpoints.Sum(item => (double)item.SuppliesBought),
+            checkpoints.Select(item => PerDay(item.SuppliesBought, hours)))
+    ];
 
     private static void RenderRecommendationTable(
         StringBuilder sb,
