@@ -324,6 +324,80 @@ test('presence switches from hub residents at Home to committed co-presence in a
   assert.match(app, /projectPresence\(/)
 })
 
+test('extraction co-presence uses the server participant set, not the world roster', () => {
+  const players = [
+    {
+      playerId: 'owner',
+      displayName: 'Mira "Refund" Malone',
+      location: 'Extraction Platform',
+      activity: 'CallingExtraction',
+    },
+    {
+      playerId: 'joined',
+      displayName: 'Dev "Wet Socks" Kowalski',
+      location: 'Extraction Platform',
+      activity: 'WaitingForVehicle',
+    },
+    {
+      playerId: 'same-location',
+      displayName: 'Kip "Window Missed" Vale',
+      location: 'Extraction Platform',
+      activity: 'Surveying',
+    },
+    {
+      playerId: 'other-location',
+      displayName: 'Pim "Market" Hart',
+      location: 'Market',
+      activity: 'Searching',
+    },
+  ]
+  const activeExtractionParticipantIds = ['owner', 'joined']
+
+  assert.equal(arePlayersCoPresent(
+    players[0],
+    players[1],
+    activeExtractionParticipantIds,
+  ), true)
+  assert.equal(arePlayersCoPresent(
+    players[0],
+    players[2],
+    activeExtractionParticipantIds,
+  ), false)
+  assert.equal(arePlayersCoPresent(
+    players[0],
+    players[3],
+    activeExtractionParticipantIds,
+  ), false)
+  assert.equal(arePlayersCoPresent(players[0], players[2]), false)
+
+  assert.deepEqual(projectPresence({
+    isHome: false,
+    ownerPlayerId: 'owner',
+    raidPlayers: players,
+    activeExtractionParticipantIds,
+  }), [{
+    callsign: 'Wet Socks',
+    detail: null,
+  }])
+
+  const around = projectAroundMe({
+    ownerPlayerId: 'owner',
+    players,
+    activeExtractionParticipantIds,
+    locations: [
+      { name: 'Extraction Platform' },
+      { name: 'Market' },
+    ],
+  })
+  assert.deepEqual(around.compact.withMe, ['Wet Socks'])
+  assert.equal(around.compact.together, 'With me: Wet Socks')
+  assert.deepEqual(
+    around.raiders.map(raider => raider.callsign).sort(),
+    ['Market', 'Refund', 'Wet Socks', 'Window Missed'],
+  )
+  assert.match(app, /activeExtractionParticipantIds:/)
+})
+
 test('Around me lists the whole raid by callsign, owner first, without ids or raw states', () => {
   const players = [
     { playerId: 'nearby:1', displayName: 'Dev "Wet Socks" Kowalski', location: 'Service Depot', activity: 'Searching' },

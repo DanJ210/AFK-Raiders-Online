@@ -338,8 +338,19 @@ public sealed class RaidSimulation : ITransactionalAggregate
     public int ParticipantCount => raiders.Count;
     public string RobotName => robot.Name;
     // Prompt context only: counts other active Raiders sharing a location; never projected with identities.
-    internal int OtherActiveRaidersAt(string location, string playerId)
+    internal int OtherActiveRaidersAt(
+        string location,
+        string playerId,
+        DateTimeOffset? at = null)
     {
+        if (location == "Extraction Platform" && at is { } projectedAt)
+        {
+            var participants = ProjectActiveExtractionParticipants(projectedAt);
+            return participants.Contains(playerId, StringComparer.Ordinal)
+                ? Math.Max(0, participants.Length - 1)
+                : 0;
+        }
+
         var owner = raiders.Single(raider => raider.PlayerId == playerId);
         if (owner.Location != location ||
             PlayerPresentation.IsTransitActivity(owner.Activity) ||
@@ -703,7 +714,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             foreach (var raider in OrderedRaiders().Where(r => r.NextDiaryAt == at))
             {
                 Emit(at, "AreaDiary", [raider.PlayerId],
-                    ResidenceDiary(raider), location: raider.Location, activity: raider.Activity,
+                    ResidenceDiary(raider, at), location: raider.Location, activity: raider.Activity,
                     threadId: $"area:{raider.PlayerId}:{raider.AreaVisit}:{raider.AreaBeat}");
                 raider.NextDiaryAt = raider.Activity == "WaitingForExitDecision" ||
                     at.AddSeconds(20) < raider.ActivityEndsAt ? at.AddSeconds(20) : null;
@@ -805,7 +816,11 @@ public sealed class RaidSimulation : ITransactionalAggregate
             ExactLocation: me.Location,
             DeadlineStage: riskReward ? RaidConditions.DeadlineStage(StartsAt, serverTime) : null,
             CombatReceipt: receipt,
-            ThreadSummary: threadSummary);
+            ThreadSummary: threadSummary,
+            ActiveExtractionParticipantIds:
+                ProjectActiveExtractionParticipants(serverTime) is { Length: > 0 } activeExtractionParticipants
+                    ? activeExtractionParticipants
+                    : null);
     }
 
     private CombatReceiptView? ProjectCombatReceipt(SimRaider owner)
@@ -1466,7 +1481,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
             location: raider.Location,
             durationSeconds: ExtractionVehicleArrivalSeconds,
             threadId: threadId);
-        var activeRaiders = ActiveExtractionParticipants();
+        var activeRaiders = ActiveExtractionParticipants(at);
         Emit(at, "SharedExtractionCalled", activeRaiders,
             NarrationContent.Default.Format("simulation.shared-extraction-vehicle-called",
                 raider.Name, raider.ExitVehicle),
@@ -1488,7 +1503,7 @@ public sealed class RaidSimulation : ITransactionalAggregate
         {
             SetActivity(raider, "WaitingToDepart", null, vehicle.BoardingClosesAt, at);
         }
-        Emit(at, "ExtractionVehicleArrived", ActiveExtractionParticipants(),
+        Emit(at, "ExtractionVehicleArrived", ActiveExtractionParticipants(at),
             NarrationContent.Default.Format("simulation.extraction-vehicle-arrived",
                 vehicle.CalledBy, vehicle.Vehicle, ExtractionBoardingWindowSeconds),
             location: "Extraction Platform", activity: "WaitingToDepart",
@@ -1498,18 +1513,57 @@ public sealed class RaidSimulation : ITransactionalAggregate
 
     private void EmitExtractionJoin(SimRaider raider, string vehicle, DateTimeOffset at)
     {
-        Emit(at, "ExtractionJoined", ActiveExtractionParticipants(),
+        Emit(at, "ExtractionJoined", ActiveExtractionParticipants(at),
             NarrationContent.Default.Format("simulation.joins-shared-extraction",
                 raider.Name, vehicle),
             location: "Extraction Platform",
             threadId: "extract:Extraction Platform");
     }
 
-    private string[] ActiveExtractionParticipants() =>
-        OrderedRaiders()
-            .Where(raider => raider.Activity is not ("Extracted" or "KnockedOut" or "Downed"))
+    private string[] ActiveExtractionParticipants(DateTimeOffset at)
+    {
+        if (sharedExtraction is not { } extraction ||
+            extraction.Status == "Departed")
+            return [];
+
+        var isCalling = extraction.Status == "Calling" &&
+            at <= extraction.ArrivalAt;
+        var isBoarding = extraction.Status == "Boarding" &&
+            extraction.BoardingClosesAt is { } closesAt &&
+            at < closesAt;
+        if (!isCalling && !isBoarding)
+            return [];
+
+        return OrderedRaiders()
+            .Where(raider =>
+                raider.Location == "Extraction Platform" &&
+                raider.EmergencyExtract &&
+                (isCalling
+                    ? raider.Activity is "CallingExtraction" or "WaitingForVehicle" &&
+                        raider.ActivityEndsAt == extraction.ArrivalAt
+                    : raider.Activity == "WaitingToDepart" &&
+                        raider.ActivityEndsAt == extraction.BoardingClosesAt))
             .Select(raider => raider.PlayerId)
             .ToArray();
+    }
+
+    private string[] ProjectActiveExtractionParticipants(DateTimeOffset at)
+    {
+        var active = ActiveExtractionParticipants(at);
+        if (active.Length == 0)
+            return [];
+
+        var committed = events.LastOrDefault(evt =>
+            evt.At <= at &&
+            evt.ThreadId == "extract:Extraction Platform" &&
+            evt.Kind is "SharedExtractionCalled" or "ExtractionVehicleArrived" or "ExtractionJoined");
+        if (committed is null)
+            return [];
+
+        return active
+            .Where(playerId => committed.ParticipantIds.Contains(playerId, StringComparer.Ordinal))
+            .ToArray();
+    }
 
     private ItemAwardView[] Distribute(string opportunity, SimRaider[] recipients)
     {
@@ -1659,15 +1713,19 @@ public sealed class RaidSimulation : ITransactionalAggregate
         foreach (var raider in OrderedRaiders().Where(r => r.Activity is not ("Extracted" or "KnockedOut" or "Downed")))
             Emit(at, "DeadlineStage", [raider.PlayerId], beats.Stage(stage.Id).Fact,
                 location: raider.Location, reason: stage.Id,
-                authoredLine: beats.Line(stage.Id, RaidId, raider.PlayerId, SharesExtractionDoorway(raider)));
+                authoredLine: beats.Line(
+                    stage.Id,
+                    RaidId,
+                    raider.PlayerId,
+                    SharesExtractionDoorway(raider, at)));
     }
 
-    // Owner state plus public presence only: never another Raider's route, destination or intent.
-    private bool SharesExtractionDoorway(SimRaider raider) =>
-        (raider.EmergencyExtract || raider.Location == "Extraction Platform" || raider.Destination == "Extraction Platform") &&
-        OrderedRaiders().Any(other => other.PlayerId != raider.PlayerId &&
-            other.Location == "Extraction Platform" &&
-            other.Activity is not ("Extracted" or "KnockedOut" or "Downed" or "Preparing" or "Traveling"));
+    private bool SharesExtractionDoorway(SimRaider raider, DateTimeOffset at)
+    {
+        var participants = ProjectActiveExtractionParticipants(at);
+        return participants.Contains(raider.PlayerId, StringComparer.Ordinal) &&
+            participants.Length > 1;
+    }
 
     private void ProcessWorldTime(DateTimeOffset at)
     {
@@ -1772,12 +1830,20 @@ public sealed class RaidSimulation : ITransactionalAggregate
         SetActivity(raider, "Ready", null, at, at);
     }
 
-    private string ResidenceDiary(SimRaider raider)
+    private string ResidenceDiary(SimRaider raider, DateTimeOffset at)
     {
         var tasks = RaiderCommsContent.ResidenceTasks(raider.Activity, raider.Location);
         var task = tasks[raider.DiaryBeat++ % tasks.Count];
-        var other = OrderedRaiders().FirstOrDefault(r => r.PlayerId != raider.PlayerId &&
-            r.Location == raider.Location && r.Activity is not ("Traveling" or "Extracted" or "KnockedOut"));
+        var activeExtractionParticipants = raider.Location == "Extraction Platform"
+            ? ProjectActiveExtractionParticipants(at)
+            : null;
+        var other = OrderedRaiders().FirstOrDefault(r =>
+            r.PlayerId != raider.PlayerId &&
+            r.Location == raider.Location &&
+            r.Activity is not ("Traveling" or "Extracted" or "KnockedOut") &&
+            (activeExtractionParticipants is null ||
+                activeExtractionParticipants.Contains(raider.PlayerId, StringComparer.Ordinal) &&
+                activeExtractionParticipants.Contains(r.PlayerId, StringComparer.Ordinal)));
         var encounter = other is null ? "" : NarrationContent.Default.Format("simulation.is-also-actually-present-here", other.Name);
         return NarrationContent.Default.Format("simulation.at-no-loot-damage-or", raider.Name, task, raider.Location, encounter);
     }
@@ -2906,7 +2972,9 @@ public sealed record RaidProjection(string RaidId, int Revision, string RulesVer
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     CombatReceiptView? CombatReceipt = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    RaidThreadSummaryView? ThreadSummary = null);
+    RaidThreadSummaryView? ThreadSummary = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? ActiveExtractionParticipantIds = null);
 public sealed record OpportunityView(string OpportunityId, string Location, string Activity, string Title,
     string Status, DateTimeOffset? ClosesAt, int RemainingItems, IReadOnlyList<string> ParticipantIds,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

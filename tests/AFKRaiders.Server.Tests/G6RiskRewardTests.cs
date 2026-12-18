@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using AFKRaiders.Server.Domain;
 using Xunit.Abstractions;
@@ -597,10 +599,24 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
         var twoAtWindow = sim.Project("two", Start.AddSeconds(150));
         Assert.Equal("WaitingToDepart", oneAtWindow.Players.Single(p => p.PlayerId == "one").Activity);
         Assert.Equal("WaitingToDepart", twoAtWindow.Players.Single(p => p.PlayerId == "two").Activity);
-        Assert.Contains(oneAtWindow.Events, e => e.Kind == "SharedExtractionCalled");
-        var vehicleArrivals = oneAtWindow.Events.Where(e => e.Kind == "ExtractionVehicleArrived").ToArray();
+        var sharedCall = oneAtWindow.Events
+            .Concat(twoAtWindow.Events)
+            .Where(evt => evt.Kind == "SharedExtractionCalled")
+            .DistinctBy(evt => evt.Sequence)
+            .Single();
+        Assert.Single(sharedCall.ParticipantIds);
+        Assert.True(
+            new[] { "one", "two" }.Contains(
+                sharedCall.ParticipantIds[0],
+                StringComparer.Ordinal));
+        var vehicleArrivals = oneAtWindow.Events
+            .Concat(twoAtWindow.Events)
+            .Where(evt => evt.Kind == "ExtractionVehicleArrived")
+            .DistinctBy(evt => evt.Sequence)
+            .ToArray();
         Assert.True(vehicleArrivals.Length == 1,
             string.Join("; ", vehicleArrivals.Select(e => $"{e.At:O} {e.Text}")));
+        Assert.Equal(["one", "two"], vehicleArrivals[0].ParticipantIds.Order());
         Assert.Contains(oneAtWindow.Events, e => e.Kind == "ExtractionJoined");
         Assert.Contains(twoAtWindow.Events, e => e.Kind == "ExtractionJoined");
 
@@ -612,6 +628,188 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
         Assert.Equal("Extracted", sim.Project("two", Start.AddSeconds(200)).Players.Single(p => p.PlayerId == "two").Activity);
         Assert.Single(sim.Project("one", Start.AddSeconds(200)).Events, e => e.Kind == "Extracted");
         Assert.Single(sim.Project("two", Start.AddSeconds(200)).Events, e => e.Kind == "Extracted");
+    }
+
+    [Fact]
+    public void ExtractionRecipientProjectionFingerprintTracksOnlyPlatformParticipants()
+    {
+        var sim = NewExtractionRecipientWorld();
+        var projection = sim.Project("one", Start);
+        var players = projection.Players.ToDictionary(player => player.PlayerId);
+        var active = projection.ActiveExtractionParticipantIds!;
+        Assert.Equal(["one", "two"], active);
+        Assert.True(PlayerPresentation.IsCoPresent(players["one"], players["two"], active));
+        Assert.False(PlayerPresentation.IsCoPresent(players["one"], players["three"], active));
+        Assert.False(PlayerPresentation.IsCoPresent(players["one"], players["four"], active));
+        var safeProjection = RaidCoordinator.ProjectRaidForJsonTransport(
+            projection,
+            "one",
+            includeTechnicalDiagnostics: false);
+        var safeActive = safeProjection
+            .GetProperty("activeExtractionParticipantIds")
+            .EnumerateArray()
+            .Select(value => value.GetString()!)
+            .ToArray();
+        Assert.Equal("one", safeActive[0]);
+        Assert.StartsWith("nearby:", safeActive[1]);
+        Assert.Equal(
+            1,
+            sim.OtherActiveRaidersAt("Extraction Platform", "one", Start));
+        Assert.Equal(
+            0,
+            sim.OtherActiveRaidersAt("Extraction Platform", "three", Start));
+
+        var snapshot = JsonSerializer.Serialize(new
+        {
+            Players = projection.Players
+                .Select(player => new
+                {
+                    player.PlayerId,
+                    player.Location,
+                    player.Activity
+                })
+                .ToArray(),
+            Events = new[] { "one", "two", "three", "four" }
+                .SelectMany(playerId => sim.Project(playerId, Start).Events
+                    .Where(evt => evt.Kind is
+                        "SharedExtractionCalled" or
+                        "ExtractionVehicleArrived" or
+                        "ExtractionJoined")
+                    .Select(evt => new
+                    {
+                        Owner = playerId,
+                        evt.Sequence,
+                        evt.At,
+                        evt.Kind,
+                        evt.Text,
+                        evt.ParticipantIds
+                    }))
+                .OrderBy(evt => evt.Owner, StringComparer.Ordinal)
+                .ThenBy(evt => evt.Sequence)
+                .ToArray()
+        });
+        var fingerprint = Convert.ToHexString(
+            SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
+        output.WriteLine($"Extraction recipient projection fingerprint: {fingerprint}");
+        Assert.Equal(
+            "54D3E30215E4943827604C236DB5272854A83A0B2DD38DFA7D3A8BFB3E2504EB",
+            fingerprint);
+
+        var extractionEvents = projection.Events
+            .Where(evt => evt.Kind is
+                "SharedExtractionCalled" or
+                "ExtractionJoined" or
+                "ExtractionVehicleArrived")
+            .ToArray();
+        Assert.Equal(["one"], Assert.Single(
+            extractionEvents,
+            evt => evt.Kind == "SharedExtractionCalled").ParticipantIds);
+        Assert.Equal(["one", "two"], Assert.Single(
+            extractionEvents,
+            evt => evt.Kind == "ExtractionJoined").ParticipantIds);
+        Assert.DoesNotContain(
+            sim.Project("three", Start).Events,
+            evt => evt.Kind is
+                "SharedExtractionCalled" or
+                "ExtractionJoined" or
+                "ExtractionVehicleArrived");
+        Assert.DoesNotContain(
+            sim.Project("four", Start).Events,
+            evt => evt.Kind is
+                "SharedExtractionCalled" or
+                "ExtractionJoined" or
+                "ExtractionVehicleArrived");
+    }
+
+    [Fact]
+    public void ExtractionRecipientsReplayExactlyAcrossRestartAndRepeatedDeadlines()
+    {
+        var uninterrupted = NewExtractionRecipientWorld();
+        uninterrupted.Advance(Start.AddSeconds(60));
+        uninterrupted.Advance(Start.AddSeconds(90));
+        uninterrupted.Advance(Start.AddSeconds(1500));
+
+        var checkpointSource = NewExtractionRecipientWorld();
+        checkpointSource.Advance(Start.AddSeconds(60));
+        var checkpoint = checkpointSource.CaptureDurableState();
+        Assert.Equal(
+            ["one", "two"],
+            checkpointSource.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+
+        var restored = NewExtractionRecipientWorld(staggerSecondJoin: true);
+        restored.Advance(Start.AddSeconds(60));
+        Assert.Equal(
+            ["one"],
+            restored.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+        Assert.NotEqual(
+            CommittedExtractionTimeline(checkpointSource),
+            CommittedExtractionTimeline(restored));
+
+        restored.RestoreDurableState(checkpoint);
+        Assert.Equal(
+            checkpointSource.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds,
+            restored.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+        Assert.Equal(
+            CommittedExtractionTimeline(checkpointSource),
+            CommittedExtractionTimeline(restored));
+        Assert.Equal(
+            CommittedEventTimeline(checkpointSource),
+            CommittedEventTimeline(restored));
+
+        restored.Advance(Start.AddSeconds(60));
+        restored.Advance(Start.AddSeconds(90));
+        restored.Advance(Start.AddSeconds(90));
+        restored.Advance(Start.AddSeconds(1500));
+
+        Assert.Equal(
+            CommittedEventTimeline(uninterrupted),
+            CommittedEventTimeline(restored));
+        Assert.Equal(
+            ProjectedEventTimeline(uninterrupted),
+            ProjectedEventTimeline(restored));
+        Assert.Equal(
+            FinalOutcomeTimeline(uninterrupted),
+            FinalOutcomeTimeline(restored));
+
+        var beforeRepeatedDeadline = CommittedEventTimeline(restored);
+        restored.Advance(Start.AddSeconds(1500));
+        Assert.Equal(beforeRepeatedDeadline, CommittedEventTimeline(restored));
+        Assert.Equal(
+            beforeRepeatedDeadline
+                .Where(line => line.Contains("|DeadlineStage|", StringComparison.Ordinal))
+                .ToArray()
+                .Distinct(StringComparer.Ordinal)
+                .Count(),
+            beforeRepeatedDeadline.Count(
+                line => line.Contains("|DeadlineStage|", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void RaiderJoiningAtVehicleArrivalIsNotBackfilledIntoTheEarlierArrivalEvent()
+    {
+        var sim = NewExtractionRecipientWorld(staggerSecondJoin: true);
+        Assert.True(sim.QueueHandlerAction(
+            "recipient-exit-two-at-arrival",
+            "CallExtract",
+            "two",
+            Start.AddSeconds(60)));
+
+        sim.Advance(Start.AddSeconds(60));
+
+        var projection = sim.Project("one", Start.AddSeconds(60));
+        Assert.Equal(["one", "two"], projection.ActiveExtractionParticipantIds);
+        Assert.Equal(["one", "two"], Assert.Single(
+            projection.Events,
+            evt => evt.Kind == "ExtractionJoined" &&
+                evt.At == Start.AddSeconds(60)).ParticipantIds);
+        Assert.Equal(["one"], Assert.Single(
+            projection.Events,
+            evt => evt.Kind == "ExtractionVehicleArrived" &&
+                evt.At == Start.AddSeconds(60)).ParticipantIds);
     }
 
     [Fact]
@@ -679,4 +877,144 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             Assert.NotEqual(p.Events.Last().Text.Split("Raider: ").Last(), resumed.Events.First().Text.Split("Raider: ").Last());
         }
     }
+
+    private static RaidSimulation NewExtractionRecipientWorld(
+        bool staggerSecondJoin = false)
+    {
+        var sim = new RaidSimulation(
+            "extraction-recipients",
+            Start,
+            17,
+            narrator: null,
+            catalog: null,
+            useTableBackedLoot: false,
+            fastPacing: false,
+            riskReward: true,
+            danger: "Low",
+            conditionMomentum: 0,
+            balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+            diaryAsideSelector: null,
+            maxRaiders: 4);
+        foreach (var (playerId, slot) in new[]
+        {
+            ("one", "raider-one"),
+            ("two", "raider-two"),
+            ("three", "raider-003"),
+            ("four", "raider-004")
+        })
+            sim.AddAutonomousRaider(playerId, slot, Start);
+
+        ArrangeRaiderAt(sim, "one", "Extraction Platform", "Ready");
+        ArrangeRaiderAt(sim, "two", "Extraction Platform", "Ready");
+        ArrangeRaiderAt(sim, "three", "Extraction Platform", "Ready");
+        ArrangeRaiderAt(sim, "four", "Market", "Ready");
+        Assert.True(sim.QueueHandlerAction("recipient-exit-one", "CallExtract", "one", Start));
+        if (!staggerSecondJoin)
+            Assert.True(sim.QueueHandlerAction(
+                "recipient-exit-two",
+                "CallExtract",
+                "two",
+                Start));
+        sim.Advance(Start);
+        return sim;
+    }
+
+    private static void ArrangeRaiderAt(
+        RaidSimulation sim,
+        string playerId,
+        string location,
+        string activity)
+    {
+        var roster = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "raiders",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(sim)!;
+        var raider = roster.Cast<object>().Single(candidate =>
+            candidate.GetType().GetProperty("PlayerId")!.GetValue(candidate)!.Equals(playerId));
+        var type = raider.GetType();
+        type.GetProperty("Location")!.SetValue(raider, location);
+        type.GetProperty("Activity")!.SetValue(raider, activity);
+        type.GetProperty("Destination")!.SetValue(raider, null);
+        type.GetProperty("ActivityEndsAt")!.SetValue(raider, Start);
+        type.GetProperty("ActivityStartedAt")!.SetValue(raider, Start);
+        type.GetProperty("NextDiaryAt")!.SetValue(raider, null);
+        type.GetProperty("EmergencyExtract")!.SetValue(raider, false);
+        var route = (Queue<string>)type.GetProperty("Route")!.GetValue(raider)!;
+        route.Clear();
+        if (location != "Extraction Platform")
+            foreach (var next in new[]
+            {
+                "Salvage Yard",
+                "Market",
+                "Service Depot",
+                "Extraction Platform"
+            })
+                route.Enqueue(next);
+    }
+
+    private static string[] CommittedExtractionTimeline(RaidSimulation sim)
+    {
+        var at = Start.AddSeconds(1500);
+        return sim.Project("one", at).Events
+            .Concat(sim.Project("two", at).Events)
+            .Concat(sim.Project("three", at).Events)
+            .Concat(sim.Project("four", at).Events)
+            .Where(evt => evt.Kind is
+                "SharedExtractionCalled" or
+                "ExtractionVehicleArrived" or
+                "ExtractionJoined")
+            .DistinctBy(evt => evt.Sequence)
+            .OrderBy(evt => evt.Sequence)
+            .Select(EventSignature)
+            .ToArray();
+    }
+
+    private static string[] CommittedEventTimeline(RaidSimulation sim)
+    {
+        var at = Start.AddSeconds(1500);
+        return sim.Project("one", at).Events
+            .Concat(sim.Project("two", at).Events)
+            .Concat(sim.Project("three", at).Events)
+            .Concat(sim.Project("four", at).Events)
+            .DistinctBy(evt => evt.Sequence)
+            .OrderBy(evt => evt.Sequence)
+            .Select(EventSignature)
+            .ToArray();
+    }
+
+    private static string[] ProjectedEventTimeline(RaidSimulation sim)
+    {
+        var at = Start.AddSeconds(1500);
+        return new[] { "one", "two", "three", "four" }
+            .SelectMany(playerId => sim.Project(playerId, at).Events
+                .OrderBy(evt => evt.Sequence)
+                .Select(evt => $"{playerId}|{EventSignature(evt)}"))
+            .ToArray();
+    }
+
+    private static string[] FinalOutcomeTimeline(RaidSimulation sim)
+    {
+        var at = Start.AddSeconds(1500);
+        return new[] { "one", "two", "three", "four" }
+            .Select(playerId =>
+            {
+                var projection = sim.Project(playerId, at);
+                var player = projection.Players.Single(
+                    candidate => candidate.PlayerId == playerId);
+                return JsonSerializer.Serialize(new
+                {
+                    player.PlayerId,
+                    player.Location,
+                    player.Activity,
+                    projection.MyInventory,
+                    projection.MyExtractedLoot
+                });
+            })
+            .ToArray();
+    }
+
+    private static string EventSignature(RaidEventView evt) =>
+        $"{evt.Sequence}|{evt.At:O}|{evt.Kind}|{string.Join(',', evt.ParticipantIds)}|{evt.Text}|{evt.Reason}";
 }

@@ -98,13 +98,25 @@ internal static class PlayerPresentation
     internal static bool IsTransitActivity(string activity) =>
         activity is "Preparing" or "Traveling";
 
-    internal static bool IsCoPresent(PlayerView owner, PlayerView candidate) =>
-        candidate.PlayerId != owner.PlayerId &&
-        candidate.Location == owner.Location &&
-        !IsTransitActivity(owner.Activity) &&
-        !IsTransitActivity(candidate.Activity) &&
-        owner.Activity is not ("Extracted" or "KnockedOut") &&
-        candidate.Activity is not ("Extracted" or "KnockedOut");
+    internal static bool IsCoPresent(
+        PlayerView owner,
+        PlayerView candidate,
+        IReadOnlyCollection<string>? activeExtractionParticipantIds = null)
+    {
+        if (candidate.PlayerId == owner.PlayerId ||
+            candidate.Location != owner.Location)
+            return false;
+
+        if (owner.Location == "Extraction Platform")
+            return activeExtractionParticipantIds is not null &&
+                activeExtractionParticipantIds.Contains(owner.PlayerId, StringComparer.Ordinal) &&
+                activeExtractionParticipantIds.Contains(candidate.PlayerId, StringComparer.Ordinal);
+
+        return !IsTransitActivity(owner.Activity) &&
+            !IsTransitActivity(candidate.Activity) &&
+            owner.Activity is not ("Extracted" or "KnockedOut") &&
+            candidate.Activity is not ("Extracted" or "KnockedOut");
+    }
 
     internal static string RaidPhase(PlayerView player, ActivityThreadView? thread) =>
         thread?.Kind switch

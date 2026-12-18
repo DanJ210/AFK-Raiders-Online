@@ -500,6 +500,7 @@ public sealed class DiaryVarietyTests
                 "RecipientResults", "FinalRound", "CargoRecipients",
                 "RobotAttackName", "RobotAttackRawDamage",
                 "MapId", "ZoneId", "ZoneName", "ExactLocation",
+                "ActiveExtractionParticipantIds",
                 "TerminalCondition", "MaxCondition", "DeadlineStage", "AttackName",
                 "ThreadSummary" }) obj.Remove(key);
             foreach (var child in obj.ToArray()) if (child.Value is not null) RemovePresentation(child.Value);

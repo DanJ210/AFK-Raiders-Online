@@ -92,6 +92,37 @@ public sealed class PresentationProjectionTests
         Assert.False(PlayerPresentation.IsCoPresent(stationary, traveling));
         Assert.False(PlayerPresentation.IsCoPresent(traveling, stationary));
 
+        var platformOwner = stationary with
+        {
+            PlayerId = "platform-owner",
+            Location = "Extraction Platform",
+            Activity = "CallingExtraction"
+        };
+        var joined = platformOwner with
+        {
+            PlayerId = "joined",
+            DisplayName = "Desperanza Raider 002",
+            Activity = "WaitingForVehicle"
+        };
+        var sameLocationOutsideWindow = joined with
+        {
+            PlayerId = "waiting",
+            DisplayName = "Desperanza Raider 003",
+            Activity = "Surveying"
+        };
+        Assert.True(PlayerPresentation.IsCoPresent(
+            platformOwner,
+            joined,
+            ["platform-owner", "joined"]));
+        Assert.False(PlayerPresentation.IsCoPresent(
+            platformOwner,
+            sameLocationOutsideWindow,
+            ["platform-owner", "joined"]));
+        Assert.False(PlayerPresentation.IsCoPresent(
+            platformOwner,
+            sameLocationOutsideWindow,
+            []));
+
         var simulation = new RaidSimulation("transit-presence", Start, 1);
         simulation.AddRaider("stationary", "raider-one", Start);
         simulation.Advance(Start.AddSeconds(RaidSimulation.AdmissionWindow.TotalSeconds));
