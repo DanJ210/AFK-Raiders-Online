@@ -277,22 +277,25 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
                     var stage = DeadlineBeatCatalog.Default.Stage(beat.Reason!);
                     var line = beat.Text.Split("\nRaider: ").Last();
                     Assert.Equal(stage.Fact, beat.Text.Split("\nRaider: ").First());
-                    var otherAtPlatform = projection.Players.Any(player =>
-                        player.PlayerId != playerId &&
-                        player.Location == "Extraction Platform" &&
-                        player.Activity is not ("Extracted" or "KnockedOut" or "Downed" or "Preparing" or "Traveling"));
+                    var activeExtractionParticipants =
+                        projection.ActiveExtractionParticipantIds ?? [];
+                    var sharesActivePlatform = activeExtractionParticipants
+                        .Contains(playerId, StringComparer.Ordinal) &&
+                        activeExtractionParticipants.Count > 1;
                     if (stage.SharedExitLines.Contains(line))
                     {
                         shared++;
-                        Assert.True(otherAtPlatform, $"seed {seed} t={stageSeconds}: shared line without a public neighbour.");
+                        Assert.True(
+                            sharesActivePlatform,
+                            $"seed {seed} t={stageSeconds}: shared line without a committed platform participant.");
                     }
                     else
                     {
                         Assert.Contains(line, stage.Lines);
                         solo++;
-                        Assert.False(otherAtPlatform &&
-                            projection.Players.Single(p => p.PlayerId == playerId).Location == "Extraction Platform",
-                            $"seed {seed} t={stageSeconds}: solo line while sharing the platform.");
+                        Assert.False(
+                            sharesActivePlatform,
+                            $"seed {seed} t={stageSeconds}: solo line while sharing the active platform window.");
                     }
                 }
             }
@@ -324,7 +327,26 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
             var quietTwo = quietView.Players.Single(p => p.PlayerId == "two");
             var intendingTwo = intendingView.Players.Single(p => p.PlayerId == "two");
             if (quietTwo.Location != intendingTwo.Location ||
-                (quietTwo.Activity == "Traveling") != (intendingTwo.Activity == "Traveling"))
+                (quietTwo.Activity == "Traveling") != (intendingTwo.Activity == "Traveling") ||
+                !(quietView.ActiveExtractionParticipantIds ?? [])
+                    .SequenceEqual(
+                        intendingView.ActiveExtractionParticipantIds ?? [],
+                        StringComparer.Ordinal))
+                continue;
+            var quietExtraction = quietView.Events.LastOrDefault(evt =>
+                evt.Sequence <= quietBeat.Sequence &&
+                evt.Kind is "SharedExtractionCalled" or
+                    "ExtractionVehicleArrived" or
+                    "ExtractionJoined");
+            var intendingExtraction = intendingView.Events.LastOrDefault(evt =>
+                evt.Sequence <= intendingBeat.Sequence &&
+                evt.Kind is "SharedExtractionCalled" or
+                    "ExtractionVehicleArrived" or
+                    "ExtractionJoined");
+            if (!(quietExtraction?.ParticipantIds ?? [])
+                .SequenceEqual(
+                    intendingExtraction?.ParticipantIds ?? [],
+                    StringComparer.Ordinal))
                 continue;
             compared++;
             Assert.Equal(quietBeat.Text, intendingBeat.Text);

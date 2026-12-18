@@ -130,6 +130,7 @@ type Projection = {
   raidId: string; revision: number; rulesVersion: string; serverTime: string; status: string
   departsAt: string; nextActivityAt: string | null; location: string; players: PlayerView[]
   mapId?: string | null; zoneId?: string | null; zoneName?: string | null; exactLocation?: string | null
+  activeExtractionParticipantIds?: string[] | null
   locations: { name: string; neighbors: string[] }[]
   crate: { crateId: string; location: string; status: string; remainingItems: number }
   robot: { robotId: string; name: string; location: string; status: string; health: number; maxHealth: number
@@ -402,6 +403,7 @@ const nearbyRaiders = computed(() => projectPresence({
   ownerPlayerId: session.value?.playerId,
   hubResidents: handlerProjection.value?.hubResidents,
   raidPlayers: projection.value?.players,
+  activeExtractionParticipantIds: projection.value?.activeExtractionParticipantIds,
 }))
 // Only a live raid has a shared world; at Home the stale raid projection is never read.
 const aroundMe = computed(() => {
@@ -410,6 +412,7 @@ const aroundMe = computed(() => {
   return projectAroundMe({
     ownerPlayerId: session.value?.playerId,
     players: raid.players,
+    activeExtractionParticipantIds: raid.activeExtractionParticipantIds,
     locations: raid.locations,
     opportunities: raid.opportunities,
     robot: raid.robot,

@@ -394,10 +394,15 @@ export function isPlayerTransit(activity: string): boolean {
 export function arePlayersCoPresent(
   owner: PresencePlayerView,
   candidate: PresencePlayerView,
+  activeExtractionParticipantIds?: string[] | null,
 ): boolean {
-  return candidate.playerId !== owner.playerId
-    && candidate.location === owner.location
-    && !isPlayerTransit(owner.activity)
+  if (candidate.playerId === owner.playerId
+      || candidate.location !== owner.location) return false
+  if (owner.location === 'Extraction Platform') {
+    return !!activeExtractionParticipantIds?.includes(owner.playerId)
+      && activeExtractionParticipantIds.includes(candidate.playerId)
+  }
+  return !isPlayerTransit(owner.activity)
     && !isPlayerTransit(candidate.activity)
     && owner.activity !== 'Extracted'
     && owner.activity !== 'KnockedOut'
@@ -417,6 +422,7 @@ export function projectPresence(input: {
   raidPlayers?: (PresencePlayerView & {
     displayName: string
   })[] | null
+  activeExtractionParticipantIds?: string[] | null
 }): PresenceRow[] {
   if (input.isHome) {
     return (input.hubResidents ?? [])
@@ -431,7 +437,11 @@ export function projectPresence(input: {
     player.playerId === input.ownerPlayerId)
   if (!owner) return []
   return (input.raidPlayers ?? [])
-    .filter(player => arePlayersCoPresent(owner, player))
+    .filter(player => arePlayersCoPresent(
+      owner,
+      player,
+      input.activeExtractionParticipantIds,
+    ))
     .map(player => ({ callsign: callsign(player.displayName), detail: null }))
 }
 
@@ -502,6 +512,7 @@ export type AroundMeView = {
 export type AroundMeInput = {
   ownerPlayerId?: string
   players?: (PresencePlayerView & { displayName: string })[] | null
+  activeExtractionParticipantIds?: string[] | null
   locations?: { name: string }[] | null
   opportunities?: {
     title: string
@@ -680,7 +691,11 @@ export function projectAroundMe(input: AroundMeInput): AroundMeView {
     ? hazards.find(text => text.startsWith(`${mySpot} `)) ?? null
     : null
   const withMe = owner
-    ? players.filter(player => arePlayersCoPresent(owner, player))
+    ? players.filter(player => arePlayersCoPresent(
+        owner,
+        player,
+        input.activeExtractionParticipantIds,
+      ))
       .map(player => callsign(player.displayName))
     : []
   const together = !owner ? 'Raid roster unavailable'

@@ -3953,6 +3953,12 @@ public sealed class RaidCoordinator
                         Damage = []
                     }
                     : projection.RobotEncounter,
+            ActiveExtractionParticipantIds = !includeTechnicalDiagnostics &&
+                projection.ActiveExtractionParticipantIds is not null
+                    ? projection.ActiveExtractionParticipantIds
+                        .Select(id => publicParticipantIds.GetValueOrDefault(id, "nearby"))
+                        .ToArray()
+                    : projection.ActiveExtractionParticipantIds,
             Encounters = projection.Encounters
                 .Select(encounter => encounter with
                 {
@@ -4418,7 +4424,10 @@ public sealed class RaidCoordinator
             _ => $"I am moving through {location}."
         };
         var nearby = raid.Players
-            .Where(candidate => PlayerPresentation.IsCoPresent(player, candidate))
+            .Where(candidate => PlayerPresentation.IsCoPresent(
+                player,
+                candidate,
+                raid.ActiveExtractionParticipantIds))
             .Select(candidate => CallsignFromDisplayName(candidate.DisplayName))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -5288,13 +5297,19 @@ public sealed class RaidCoordinator
         if (!simulation.TryQueueNarration(evt.Sequence)) return;
         var location = evt.Location ?? "Desperanza";
         var isRobot = evt.Kind == "RobotRound";
+        var isSharedExtraction = evt.Kind is
+            "SharedExtractionCalled" or "ExtractionVehicleArrived" or "ExtractionJoined";
         var context = new AmbientCommsContext(location, evt.Activity ?? evt.Kind,
             EventKind: evt.Kind,
             Condition: simulation.Condition.Name,
             Danger: simulation.Condition.Danger.ToString(),
             RobotName: isRobot ? simulation.RobotName : null,
-            NearbyRaiders: isRobot ? Math.Max(0, evt.ParticipantIds.Count - 1)
-                : simulation.OtherActiveRaidersAt(location, evt.ParticipantIds[0]));
+            NearbyRaiders: isRobot || isSharedExtraction
+                ? Math.Max(0, evt.ParticipantIds.Count - 1)
+                : simulation.OtherActiveRaidersAt(
+                    location,
+                    evt.ParticipantIds[0],
+                    evt.At));
         var allowedTerms = OnnxGenAiNarrativeGenerator.AllowedTermsFor(context);
         bool Current()
         {

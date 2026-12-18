@@ -4,6 +4,60 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-17
 
+### EXTRACT-RECIPIENT-1 - Exact extraction-platform recipients (2026-12-17)
+
+- **Status:** **Implemented and verified locally** on branch
+  `extract-recipient-1`; stopped for parent review, commit and release handling.
+- **Authority:** the approved ACTIVITY-1 prerequisite and the explicit
+  EXTRACT-RECIPIENT-1 implementation request. This is a server-authoritative
+  contract correction only, not ACTIVITY-1c content or presentation work.
+- **Bounded scope:** extraction event narration, Around me and shared-world
+  projections must identify only Raiders in the same live world at the exact
+  extraction-platform `LocationId` during the overlapping platform/boarding
+  interval. Correct future committed events, thread delivery and current `Now`
+  projections from committed participation data; preserve stable identity
+  ordering and do not reconstruct prior durable events from current state.
+- **Prerequisites:** the active ACTIVITY-1 plan's exact-location ruling;
+  committed event `ParticipantIds`; the existing extraction-platform state and
+  deadlines; exact-location presentation; durable checkpoint/restore and replay
+  fixtures; focused projection/narration/parity tests; and Full verification.
+- **Frozen behavior:** extraction arrival, boarding, completion, deadlines,
+  route/travel timing, robot interruption, Downed/KO, hidden pocket, stash,
+  item ownership, stock, settlement and Handler actions. ACTIVITY-1 content,
+  client simulation/timing, diary routing/catalog, persistence/runtime policy
+  and `desperanza-bal-4-arm3-econ3b-v1` remain unchanged. S6-1 parity must stay
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** none. The active interval is the existing
+  platform/boarding state, and exact platform `LocationId` plus actual committed
+  participation defines the recipient set.
+- **Stop conditions:** any rules-version or S6-1 hash change; a change to
+  extraction timing/outcomes/settlement/ownership; client-owned recipient
+  inference; historical event reconstruction; false ACTIVITY/runtime enabling;
+  or inability to keep the world roster distinct from extraction-platform
+  participants.
+- **Implemented:** extraction call, join and vehicle-arrival events now receive
+  only exact platform Raiders committed to the active call/boarding interval.
+  Deadline and area narration, enrichment company counts, current `Now`, Nearby
+  Raiders and Around me use the same committed participant authority. Historical
+  event rows are not reconstructed.
+- **Verification (2026-12-17):** focused extraction/arrival-boundary/fingerprint
+  tests **5/5**, extraction Around me tests **21/21**, and frozen eight-hour
+  outcome checks **12/12** passed. `node tools\copilot\verify-change-set.mjs`
+  selected Full and passed repository hygiene, whitespace, **Full server
+  tests**, the expected S6-1 parity hash, UI surface guard and production web
+  build. The exact S6-1 hash remained
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+  Existing narration compatibility and focused projection fingerprints changed
+  intentionally; old/new values are recorded in
+  [EXTRACT-RECIPIENT-1-report.md](EXTRACT-RECIPIENT-1-report.md).
+- **Limitations:** the full world roster still intentionally shows all admitted
+  Raiders and their public current locations; only co-presence/with-me/recipient
+  presentation is platform-window gated. Already-durable event rows retain their
+  original committed IDs and text and are not retroactively rewritten.
+- **Next action:** parent reviews the verified branch, applies release actions
+  separately and then schedules future presentation work. ACTIVITY-1c's
+  recipient prerequisite is satisfied; no ACTIVITY-1c implementation is active.
+
 ### ACTIVITY-1a - Feature-off content infrastructure (2026-12-17)
 
 - **Status:** **Implemented and verified locally**; PR #58 is the rebased
@@ -2042,8 +2096,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **ACTIVITY-LIFE-1 review fixes verified locally on 2026-12-16 and merged with current main.** The Full server tier passed 892/892 with exact S6-1 parity; the production build passed; the isolated UI guard passed 28 with 2 expected skips after one combined-run timeout under Full-suite load. |
-| Active implementation | **ACTIVITY-1a is implemented and locally verified; PR #58 is rebased onto current `main` and ready for merge review.** It is feature-off embedded schema/loader, linter/verifier integration and pure selection tests. No runtime selection, effect, UI, Diary, rules, persistence, deployment or restart work is authorized. |
+| Last verified step | **EXTRACT-RECIPIENT-1 verified locally on 2026-12-17 on `extract-recipient-1`.** The changed-set verifier selected Full, passed the Full server tier, kept the exact S6-1 parity hash, and passed the UI guard and production web build. |
+| Active implementation | **None.** EXTRACT-RECIPIENT-1 is implemented and locally verified, with release actions left to the parent. **ACTIVITY-1a remains a separate implemented and locally verified slice; PR #58 is rebased onto current `main` and ready for merge review.** No commit, push, PR, deployment or restart is included here. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2063,9 +2117,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Complete PR #51 review and merge resolution, then return to the verified UX-MOTION, G6-DETERMINISM and UI-FIX-3 reviews. COMBAT-ATTACK-1B/value-varying attacks, stronger robots and per-robot loot changes remain separate balance/content gates; S6-4b remains required before multi-world or wider-population work. |
+| Next proposed step | Complete parent review/release handling for EXTRACT-RECIPIENT-1. Its recipient prerequisite is now satisfied for a later separately authorized ACTIVITY-1c slice. ACTIVITY-1a remains under separate PR #58 review; no ACTIVITY-1c, COMBAT-ATTACK-1B, stronger-robot or multi-world work is active. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review REPO-HYGIENE-2 PR #55, then stop. Product work remains with PR #51 review; do not vary damage, alter BAL-2 loot, add stronger robots, implement new maps or change rules/settlement. |
+| Next action | Parent reviews the verified EXTRACT-RECIPIENT-1 change and handles any commit/PR action separately, then stops. Do not vary extraction timing, damage, BAL-2 loot, settlement, ownership, rules or ACTIVITY runtime. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
