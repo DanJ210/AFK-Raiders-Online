@@ -168,6 +168,56 @@ public sealed class CommsAndPacingTests
     }
 
     [Fact]
+    public void ExtractionStartedEnrichmentUsesItsCommittedRecipients()
+    {
+        var time = new Clock { Now = Start };
+        var narrator = new RecordingNarrator();
+        var coordinator = new RaidCoordinator(
+            time,
+            narrator,
+            narrativeGenerator: new LiveStub());
+        var simulation = new RaidSimulation(
+            "extraction-enrichment",
+            Start,
+            17,
+            danger: "Low");
+        simulation.AddAutonomousRaider("one", "raider-one", Start);
+        simulation.AddAutonomousRaider("two", "raider-two", Start);
+        ArrangeRaiderAt(simulation, "one");
+        ArrangeRaiderAt(simulation, "two");
+        Assert.True(simulation.QueueHandlerAction(
+            "call-one",
+            "CallExtract",
+            "one",
+            Start));
+        Assert.True(simulation.QueueHandlerAction(
+            "join-two",
+            "CallExtract",
+            "two",
+            Start));
+        simulation.Advance(Start);
+
+        var projection = simulation.Project("one", Start);
+        var started = Assert.Single(
+            projection.Events,
+            evt => evt.Kind == "ExtractionStarted");
+        Assert.Equal(["one"], started.ParticipantIds);
+        Assert.Equal(["one", "two"], projection.ActiveExtractionParticipantIds);
+
+        typeof(RaidCoordinator)
+            .GetMethod(
+                "QueueLiveNarration",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(coordinator, [simulation, started]);
+
+        var request = Assert.Single(
+            narrator.Requests,
+            request => request.EventType == "ExtractionStarted");
+        Assert.Equal(0, Assert.IsType<AmbientCommsContext>(request.EventPayload).NearbyRaiders);
+    }
+
+    [Fact]
     public void LateAndInvalidCallbacksKeepCanonAndCannotOverwriteNextRaid()
     {
         var time = new Clock { Now = Start.AddSeconds(-30) };
@@ -545,6 +595,28 @@ public sealed class CommsAndPacingTests
         var repeated = coordinator.GetHandlerProjection(one.AccessToken);
         Assert.Equal(first.Raid!.Revision, repeated.Raid!.Revision);
         Assert.Equal(first.FullJournal, repeated.FullJournal);
+    }
+
+    private static void ArrangeRaiderAt(RaidSimulation simulation, string playerId)
+    {
+        var roster = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "raiders",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(simulation)!;
+        var raider = roster.Cast<object>().Single(candidate =>
+            candidate.GetType().GetProperty("PlayerId")!.GetValue(candidate)!
+                .Equals(playerId));
+        var type = raider.GetType();
+        type.GetProperty("Location")!.SetValue(raider, "Extraction Platform");
+        type.GetProperty("Activity")!.SetValue(raider, "Ready");
+        type.GetProperty("Destination")!.SetValue(raider, null);
+        type.GetProperty("ActivityEndsAt")!.SetValue(raider, Start);
+        type.GetProperty("ActivityStartedAt")!.SetValue(raider, Start);
+        type.GetProperty("NextDiaryAt")!.SetValue(raider, null);
+        type.GetProperty("EmergencyExtract")!.SetValue(raider, false);
+        ((Queue<string>)type.GetProperty("Route")!.GetValue(raider)!).Clear();
     }
 
     private sealed class Clock : TimeProvider

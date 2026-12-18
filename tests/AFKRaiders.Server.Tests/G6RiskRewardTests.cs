@@ -729,18 +729,37 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
         uninterrupted.Advance(Start.AddSeconds(90));
         uninterrupted.Advance(Start.AddSeconds(1500));
 
-        var beforeRestart = NewExtractionRecipientWorld();
-        var restored = NewExtractionRecipientWorld();
-        ((ITransactionalAggregate)restored).RestoreState(
-            ((ITransactionalAggregate)beforeRestart).SnapshotState());
+        var checkpointSource = NewExtractionRecipientWorld();
+        checkpointSource.Advance(Start.AddSeconds(60));
+        var checkpoint = checkpointSource.CaptureDurableState();
         Assert.Equal(
-            beforeRestart.Project("one", Start).ActiveExtractionParticipantIds,
-            restored.Project("one", Start).ActiveExtractionParticipantIds);
-        restored.Advance(Start);
-        Assert.Equal(
-            CommittedExtractionTimeline(beforeRestart),
-            CommittedExtractionTimeline(restored));
+            ["one", "two"],
+            checkpointSource.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+
+        var restored = NewExtractionRecipientWorld(staggerSecondJoin: true);
         restored.Advance(Start.AddSeconds(60));
+        Assert.Equal(
+            ["one"],
+            restored.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+        Assert.NotEqual(
+            CommittedExtractionTimeline(checkpointSource),
+            CommittedExtractionTimeline(restored));
+
+        restored.RestoreDurableState(checkpoint);
+        Assert.Equal(
+            checkpointSource.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds,
+            restored.Project("one", Start.AddSeconds(60))
+                .ActiveExtractionParticipantIds);
+        Assert.Equal(
+            CommittedExtractionTimeline(checkpointSource),
+            CommittedExtractionTimeline(restored));
+        Assert.Equal(
+            CommittedEventTimeline(checkpointSource),
+            CommittedEventTimeline(restored));
+
         restored.Advance(Start.AddSeconds(60));
         restored.Advance(Start.AddSeconds(90));
         restored.Advance(Start.AddSeconds(90));

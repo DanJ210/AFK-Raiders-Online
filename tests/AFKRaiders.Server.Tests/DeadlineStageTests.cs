@@ -277,17 +277,29 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
                     var stage = DeadlineBeatCatalog.Default.Stage(beat.Reason!);
                     var line = beat.Text.Split("\nRaider: ").Last();
                     Assert.Equal(stage.Fact, beat.Text.Split("\nRaider: ").First());
-                    var activeExtractionParticipants =
-                        projection.ActiveExtractionParticipantIds ?? [];
-                    var sharesActivePlatform = activeExtractionParticipants
+                    var (activeAtBeat, extractionParticipants) =
+                        ExtractionParticipantsAtSequence(sim, projection, beat);
+                    var sharesActivePlatform = activeAtBeat &&
+                        extractionParticipants
                         .Contains(playerId, StringComparer.Ordinal) &&
-                        activeExtractionParticipants.Count > 1;
+                        extractionParticipants.Count > 1;
                     if (stage.SharedExitLines.Contains(line))
                     {
                         shared++;
+                        var eventDump = string.Join(
+                            ';',
+                            projection.Events
+                                .Where(evt =>
+                                    evt.Kind.Contains("Extraction", StringComparison.Ordinal) ||
+                                    evt.At == beat.At)
+                                .Select(evt =>
+                                    $"{evt.Sequence}:{evt.Kind}:{evt.DurationSeconds}:" +
+                                    $"{string.Join(',', evt.ParticipantIds)}"));
                         Assert.True(
                             sharesActivePlatform,
-                            $"seed {seed} t={stageSeconds}: shared line without a committed platform participant.");
+                            $"seed {seed} t={stageSeconds}: shared line without a committed platform participant; " +
+                            $"active={activeAtBeat}; participants={string.Join(',', extractionParticipants)}; beat={beat.Sequence}; " +
+                            $"events={eventDump}.");
                     }
                     else
                     {
@@ -327,25 +339,15 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
             var quietTwo = quietView.Players.Single(p => p.PlayerId == "two");
             var intendingTwo = intendingView.Players.Single(p => p.PlayerId == "two");
             if (quietTwo.Location != intendingTwo.Location ||
-                (quietTwo.Activity == "Traveling") != (intendingTwo.Activity == "Traveling") ||
-                !(quietView.ActiveExtractionParticipantIds ?? [])
-                    .SequenceEqual(
-                        intendingView.ActiveExtractionParticipantIds ?? [],
-                        StringComparer.Ordinal))
+                (quietTwo.Activity == "Traveling") != (intendingTwo.Activity == "Traveling"))
                 continue;
-            var quietExtraction = quietView.Events.LastOrDefault(evt =>
-                evt.Sequence <= quietBeat.Sequence &&
-                evt.Kind is "SharedExtractionCalled" or
-                    "ExtractionVehicleArrived" or
-                    "ExtractionJoined");
-            var intendingExtraction = intendingView.Events.LastOrDefault(evt =>
-                evt.Sequence <= intendingBeat.Sequence &&
-                evt.Kind is "SharedExtractionCalled" or
-                    "ExtractionVehicleArrived" or
-                    "ExtractionJoined");
-            if (!(quietExtraction?.ParticipantIds ?? [])
-                .SequenceEqual(
-                    intendingExtraction?.ParticipantIds ?? [],
+            var quietExtraction =
+                ExtractionParticipantsAtSequence(quiet, quietView, quietBeat);
+            var intendingExtraction =
+                ExtractionParticipantsAtSequence(intending, intendingView, intendingBeat);
+            if (quietExtraction.Active != intendingExtraction.Active ||
+                !quietExtraction.ParticipantIds.SequenceEqual(
+                    intendingExtraction.ParticipantIds,
                     StringComparer.Ordinal))
                 continue;
             compared++;
@@ -353,6 +355,46 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
         }
         output.WriteLine($"Compared {compared} hidden-intent twins.");
         Assert.True(compared > 0);
+    }
+
+    [Fact]
+    public void SameTimestampJoinDoesNotChangeTheEarlierDeadlineBeat()
+    {
+        var sim = NewWorld(1, "one", "two");
+        var callAt = Start.AddSeconds(719);
+        sim.Advance(callAt);
+        ArrangeRaiderAt(sim, "one", "Extraction Platform", "Ready", callAt, false);
+        Assert.True(sim.QueueHandlerAction("tie-exit-one", "CallExtract", "one", callAt));
+        sim.Advance(callAt);
+
+        ArrangeRaiderAt(
+            sim,
+            "two",
+            "Extraction Platform",
+            "Ready",
+            Start.AddSeconds(720),
+            true);
+        sim.Advance(Start.AddSeconds(720));
+
+        var projection = sim.Project("one", Start.AddSeconds(720));
+        var beat = Assert.Single(
+            projection.Events,
+            evt => evt.Kind == "DeadlineStage" &&
+                evt.At == Start.AddSeconds(720));
+        var join = Assert.Single(
+            projection.Events,
+            evt => evt.Kind == "ExtractionJoined" &&
+                evt.At == Start.AddSeconds(720));
+        Assert.True(beat.Sequence < join.Sequence);
+        Assert.Equal(["one", "two"], projection.ActiveExtractionParticipantIds);
+
+        var participants = ExtractionParticipantsAtSequence(sim, projection, beat);
+        Assert.True(participants.Active);
+        Assert.Equal(["one"], participants.ParticipantIds);
+        var stage = DeadlineBeatCatalog.Default.Stage(beat.Reason!);
+        var line = beat.Text.Split("\nRaider: ").Last();
+        Assert.Contains(line, stage.Lines);
+        Assert.DoesNotContain(line, stage.SharedExitLines);
     }
 
     [Fact]
@@ -550,6 +592,67 @@ public sealed class DeadlineStageTests(ITestOutputHelper output)
         for (var index = 0; index < playerIds.Length; index++)
             sim.AddAutonomousRaider(playerIds[index], slots[index], Start, personality: new(100, 10));
         return sim;
+    }
+
+    private static (bool Active, IReadOnlyList<string> ParticipantIds)
+        ExtractionParticipantsAtSequence(
+            RaidSimulation simulation,
+            RaidProjection projection,
+            RaidEventView beat)
+    {
+        var extraction = projection.Players
+            .SelectMany(player =>
+                simulation.Project(player.PlayerId, beat.At).Events)
+            .DistinctBy(evt => evt.Sequence)
+            .Where(evt =>
+                evt.Sequence <= beat.Sequence &&
+                evt.Kind is
+                    "SharedExtractionCalled" or
+                    "ExtractionVehicleArrived" or
+                    "ExtractionJoined")
+            .OrderBy(evt => evt.Sequence)
+            .ToArray();
+        var call = extraction.LastOrDefault(evt => evt.Kind == "SharedExtractionCalled");
+        if (call?.DurationSeconds is not { } callSeconds)
+            return (false, []);
+
+        var arrival = extraction
+            .Where(evt => evt.Sequence > call.Sequence)
+            .LastOrDefault(evt => evt.Kind == "ExtractionVehicleArrived");
+        var active = arrival?.DurationSeconds is { } boardingSeconds
+            ? beat.At < arrival.At.AddSeconds(boardingSeconds)
+            : beat.At <= call.At.AddSeconds(callSeconds);
+        var participants = extraction
+            .LastOrDefault(evt => evt.Sequence >= call.Sequence)!
+            .ParticipantIds;
+        return (active, participants);
+    }
+
+    private static void ArrangeRaiderAt(
+        RaidSimulation sim,
+        string playerId,
+        string location,
+        string activity,
+        DateTimeOffset activityEndsAt,
+        bool emergencyExtract)
+    {
+        var roster = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "raiders",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(sim)!;
+        var raider = roster.Cast<object>().Single(candidate =>
+            candidate.GetType().GetProperty("PlayerId")!.GetValue(candidate)!.Equals(playerId));
+        var type = raider.GetType();
+        type.GetProperty("Location")!.SetValue(raider, location);
+        type.GetProperty("Activity")!.SetValue(raider, activity);
+        type.GetProperty("Destination")!.SetValue(raider, null);
+        type.GetProperty("ActivityEndsAt")!.SetValue(raider, activityEndsAt);
+        type.GetProperty("ActivityStartedAt")!.SetValue(raider, activityEndsAt);
+        type.GetProperty("NextDiaryAt")!.SetValue(raider, null);
+        type.GetProperty("EmergencyExtract")!.SetValue(raider, emergencyExtract);
+        ((Queue<string>)type.GetProperty("Route")!.GetValue(raider)!).Clear();
     }
 
     private sealed class ManualClock : TimeProvider

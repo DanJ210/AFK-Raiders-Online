@@ -5298,7 +5298,8 @@ public sealed class RaidCoordinator
         var location = evt.Location ?? "Desperanza";
         var isRobot = evt.Kind == "RobotRound";
         var isSharedExtraction = evt.Kind is
-            "SharedExtractionCalled" or "ExtractionVehicleArrived" or "ExtractionJoined";
+            "ExtractionStarted" or "SharedExtractionCalled" or
+            "ExtractionVehicleArrived" or "ExtractionJoined";
         var context = new AmbientCommsContext(location, evt.Activity ?? evt.Kind,
             EventKind: evt.Kind,
             Condition: simulation.Condition.Name,

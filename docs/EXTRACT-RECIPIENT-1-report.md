@@ -1,6 +1,7 @@
 # EXTRACT-RECIPIENT-1 - exact extraction-platform recipients
 
-Status: implemented and verified locally on 2026-12-17.
+Status: implemented, review-remediated and verified locally on 2026-12-17;
+PR #59 is open for final merge review.
 Branch: `extract-recipient-1`.
 Rules version: `desperanza-bal-4-arm3-econ3b-v1` (unchanged).
 
@@ -36,8 +37,8 @@ persistence/runtime policy and the rules version remain unchanged.
 - `server/AFKRaiders.Server/Domain/PresentationViews.cs` and
   `RaidCoordinator.cs`
   - Platform `Now` co-presence uses the server-projected participant set.
-  - Optional AI narration counts use committed recipients rather than a
-    current-location query.
+  - Optional AI narration counts, including `ExtractionStarted`, use committed
+    recipients rather than a current-location query.
   - Production transport pseudonymizes the participant IDs without changing
     membership or ordering.
 - `web/src/App.vue` and `web/src/ux3.ts`
@@ -56,13 +57,19 @@ persistence/runtime policy and the rules version remain unchanged.
    Platform while surveying and remains outside the committed participant set.
 4. **Restart replay stable:** snapshot/restore preserves event sequence,
    participant IDs, timestamps, text, projected event visibility, current
-   participant IDs and final outcomes. Repeating arrival/boarding/deadline
+   participant IDs and final outcomes. The test captures a durable checkpoint
+   after vehicle arrival and restores it into a world with different
+   participation before continuing. Repeating arrival/boarding/deadline
    advancement emits no duplicate event.
 
 The same-timestamp arrival case also verifies that a Raider joining during the
 post-arrival processing order appears in its `ExtractionJoined` and later
 current projection, but is not retroactively added to the earlier
 `ExtractionVehicleArrived` row.
+
+PR review added a second same-timestamp case at a deadline beat: a Raider who
+joins after that beat is present in the final `Now` projection but does not
+backfill the beat's solo narration or earlier committed participant set.
 
 ## Fingerprints
 
@@ -102,11 +109,21 @@ eight-hour gameplay outcome hashes also remained unchanged.
 ## Validation
 
 - Focused server extraction, timing and fingerprint selection: **5/5 passed**.
+- Affected Comms, deadline and G6 risk/reward server classes:
+  **125/125 passed**, including the new `ExtractionStarted`, event-sequence and
+  material-restore regressions.
 - Frozen eight-hour gameplay outcome hashes: **12/12 passed**.
 - Around me/presence Node tests: **21/21 passed**.
-- `node tools\copilot\verify-change-set.mjs`: selected **Full**; repository
-  hygiene, unstaged/staged whitespace, the 932-test Full server tier, S6-1
-  parity, UI surface guard and production web build all passed.
+- Original slice: `node tools\copilot\verify-change-set.mjs` selected **Full**;
+  repository hygiene, unstaged/staged whitespace, the 932-test Full server
+  tier, S6-1 parity, UI surface guard and production web build passed.
+- Review remediation: the same verifier selected **Full** and passed
+  repository hygiene, whitespace, the **934-test Full server tier**, S6-1
+  parity and UI surface guard. This server/test/docs-only remediation added no
+  web change.
+
+The focused extraction and narration fingerprints remain unchanged by the
+review fixes.
 
 ## Limitations and handoff
 
@@ -117,6 +134,7 @@ active participant set. Already-durable event rows retain their stored
 participant IDs and text because reconstructing them from a later current
 state would be false.
 
-No commit, push, pull request, deployment or service restart was performed.
-ACTIVITY-1c remains separately gated and inactive, but its
-`EXTRACT-RECIPIENT-1` prerequisite is satisfied.
+The implemented branch is committed and delivered through PR #59. No deployment
+or service restart was performed. ACTIVITY-1c remains separately gated and
+inactive; its `EXTRACT-RECIPIENT-1` prerequisite is implemented and locally
+verified but is not treated as landed until PR #59 merges.
