@@ -2,7 +2,66 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-17
+Last updated: 2026-12-18
+
+### ACTIVITY-KO-0 - Medical Wing knockout lockout measurement (2026-12-18)
+
+- **Status:** **Implemented and verified locally; PR #60 review feedback
+  addressed** on `activity-ko-0`.
+- **Authority:** the explicit ACTIVITY-KO-0 implementation request. This slice
+  authorizes measurement tooling and `ACTIVITY-KO-0-report.md` only; it does not
+  authorize `ACTIVITY-KO-1` runtime behavior, served rules, content, UI,
+  persistence, migrations, deployment or a service restart.
+- **Bounded scope:** overlay the `ACTIVITY-1-plan.md` Medical Wing/Revive matrix
+  against the existing authoritative recurring Arm 3 coordinator for fresh
+  64-seed, two-Raider, four-trait profiles using 30-second aligned measurement
+  sweeps plus exact recovery/checkpoint instants at cumulative 4h/8h/24h and separate
+  `[0,4)`, `[4,8)` and `[8,24)` windows. Measure
+  24h/8h/4h timeout x no Revive/3 Signal/5 Signal; submit one explicit request
+  per KO at the configured immediate/2h/6h/12h/never profile and report p5/p50/p95
+  throughput, economy, idle, recovery, Signal and danger/trait outcomes.
+- **Prerequisites:** current Arm 3 balance harness, the ACTIVITY-1 amendment,
+  the coordinator autonomy gate, real 1-per-60-minute Signal state and test-only
+  once-only Signal spend instrumentation. S6-1 parity must remain unchanged.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`, authoritative raid/KO/extraction
+  settlement, one shared world, ownership, stock allocation, RNG stream,
+  autonomous economy, five-second scheduler, Hidden Pocket, once-only
+  settlement, production content/UI/persistence and S6-1 hash
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Measurement assumptions:** each KO is a separate recovery instance;
+  requests run at the exact profile deadline; natural timeout wins an exact tie;
+  a request due after recovery is not attempted; insufficient Signal is one
+  terminal rejection with no retry or debt; and affordability is observed only
+  during the active Medical Wing interval. KO-to-next-raid delay ends at the
+  next authoritative admission.
+- **Stop conditions:** any rules-version, S6-1, narration or served-behavior
+  drift; any Medical Wing trade, repair, supply staging or admission before
+  recovery; a second simulation engine or alternate gameplay RNG; synthetic
+  opponents; duplicate settlement/Signal debit; or inability to retain the
+  per-seed/profile/checkpoint evidence.
+- **Implemented:** default-inert coordinator measurement snapshots, paced Home
+  resume and Signal-spend probes; a pure test overlay that blocks Home
+  preparation, trader errands and admission before recovery; exact real-Signal
+  request handling; 33 fresh profiles; cumulative and separate-window
+  p5/p50/p95 tables; corrected sale-transaction, shield-repair-point and
+  revive-supply counters; danger/trait and per-KO evidence; and the
+  pending-decision report.
+- **Verification (2026-12-18):** after PR review correction, the full 64-seed
+  report completed in 33m49s
+  with 2,112 seed cohorts, 4,224 Raider runs and 12,672 checkpoints. The
+  focused selection passed **5/5**; the 30-second accelerated sweep matched
+  the original five-second harness byte-for-byte only for the 8h/3-Signal/2h
+  seed-11 deterministic parity profile; full-matrix five-second equivalence is
+  not claimed. The final post-review changed-set verifier
+  passed repository hygiene, whitespace, the Full server suite, the exact S6-1
+  hash and the UI surface guard.
+- **Limitations:** this is counterfactual test evidence, not served Medical
+  Wing state. Sweep parity is proven for one named profile; no timeout or
+  Revive cost is selected, and future `ACTIVITY-KO-1` work remains separately
+  gated.
+- **Next action:** run the final post-review change-set verifier, address any
+  failure, then push the review fix to PR #60 and resolve the five threads.
 
 ### EXTRACT-RECIPIENT-1 - Exact extraction-platform recipients (2026-12-17)
 
@@ -2104,8 +2163,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **EXTRACT-RECIPIENT-1 review remediation verified on 2026-12-17 on `extract-recipient-1`.** The 125-test affected selection and 934-test changed-set Full server tier passed, including committed `ExtractionStarted` recipients, same-timestamp deadline ordering and divergent-state post-arrival restore. S6-1 parity and the UI surface guard passed. |
-| Active implementation | **None.** EXTRACT-RECIPIENT-1 is implemented and review-remediated; PR #59 is open pending the review commit/thread release update and merge. **ACTIVITY-1a remains a separate implemented and locally verified slice; PR #58 is rebased onto current `main` and ready for merge review.** No deployment or restart is included here. |
+| Last verified step | **ACTIVITY-KO-0 review feedback verified on 2026-12-18 on `activity-ko-0`.** The corrected 64-seed/33-profile matrix completed with 4,224 Raider runs, focused 5/5 tests passed, and the final changed-set Full tier plus S6-1 parity, hygiene and UI guard passed. No served gameplay changed. |
+| Active implementation | **ACTIVITY-KO-0 is implemented on `activity-ko-0`; PR #60 is open and its five review findings are addressed locally.** Work is restricted to the counterfactual Medical Wing/Revive overlay, deterministic evidence and report; no served gameplay, rules, content, UI, persistence, migration, deployment or restart changed. EXTRACT-RECIPIENT-1 and ACTIVITY-1a remain separately open review slices. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2125,9 +2184,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Complete final verification and merge review for EXTRACT-RECIPIENT-1 PR #59. Only after that PR lands may the recipient prerequisite be treated as satisfied for a later separately authorized ACTIVITY-1c slice. ACTIVITY-1a remains under separate PR #58 review; no ACTIVITY-1c, COMBAT-ATTACK-1B, stronger-robot or multi-world work is active. |
+| Next proposed step | Review the ACTIVITY-KO-0 report and let the designer choose a Medical Wing timeout, Revive cost and request-timing interpretation. No `ACTIVITY-KO-1` runtime work is implied or active. EXTRACT-RECIPIENT-1 PR #59 and ACTIVITY-1a PR #58 remain separate review lanes. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Push the verified `extract-recipient-1` review commit, update PR #59 and resolve the addressed threads. Stop at merge review; do not vary extraction timing, damage, BAL-2 loot, settlement, ownership, rules or ACTIVITY runtime. |
+| Next action | Commit/push the verified review fix to PR #60 and resolve the addressed threads. Stop for designer selection; do not implement `ACTIVITY-KO-1`. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
