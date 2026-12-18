@@ -777,6 +777,34 @@ public sealed class RaidCoordinator
         }
     }
 
+    /// <summary>
+    /// Measurement-only committed-KO snapshot. Signal is regenerated to the committed terminal
+    /// timestamp so a counterfactual request observed by a later coordinator sweep is timed exactly.
+    /// </summary>
+    internal KnockoutMeasurementSnapshot? GetKnockoutMeasurementSnapshot(string accessToken)
+    {
+        lock (gate)
+        {
+            return InTransaction(() =>
+            {
+                var state = GetAuthorizedHandler(accessToken);
+                if (state.LastReturnSummary is not { Outcome: "KnockedOut" } summary)
+                    return null;
+                RegenerateSignal(state, summary.ExtractedAt);
+                return new KnockoutMeasurementSnapshot(
+                    state.PlayerId,
+                    state.Slot,
+                    state.PrimaryTrait.ToString(),
+                    summary,
+                    state.SignalCurrent,
+                    state.SignalCurrent < state.SignalMax
+                        ? state.LastSignalRegenAt + SignalRegenerationInterval
+                        : null,
+                    state.Stats.Economy);
+            }, checkpoint: StorageCheckpoint.Balances);
+        }
+    }
+
     internal IReadOnlyList<EconomyNudgeTelemetry> GetEconomyNudgeTelemetry(string accessToken)
     {
         lock (gate)
@@ -1107,7 +1135,8 @@ public sealed class RaidCoordinator
                 .Select(handler => new AdmissionProbeSnapshot(
                     handler.PlayerId,
                     handler.LastAdmittedAt,
-                    handler.CurrentRaidId))
+                    handler.CurrentRaidId,
+                    handler.IsHome))
                 .ToArray();
         }
     }
@@ -4995,6 +5024,33 @@ public sealed class RaidCoordinator
         }
     }
 
+    /// <summary>
+    /// Measurement-only Signal spend probe for counterfactual lockout simulations. It is intentionally
+    /// internal and has no route, command receipt or production caller.
+    /// </summary>
+    internal (bool Success, int Before, int After) TrySpendSignalForMeasurement(
+        string accessToken,
+        int amount,
+        DateTimeOffset? at = null)
+    {
+        if (amount <= 0)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        lock (gate)
+        {
+            return InTransaction(() =>
+            {
+                var state = GetAuthorizedHandler(accessToken);
+                var now = at ?? time.GetUtcNow();
+                RegenerateSignal(state, now);
+                var before = state.SignalCurrent;
+                if (before < amount)
+                    return (false, before, before);
+                Balance(state).SpendSignal(amount);
+                return (true, before, state.SignalCurrent);
+            }, checkpoint: StorageCheckpoint.Balances);
+        }
+    }
+
     internal void SetCoinsForTesting(string accessToken, int coins)
     {
         lock (gate)
@@ -6916,7 +6972,16 @@ public sealed record EnrolledHandler(string AccessToken, HandlerProjection Proje
 internal sealed record AdmissionProbeSnapshot(
     string PlayerId,
     DateTimeOffset? LastAdmittedAt,
-    string? CurrentRaidId);
+    string? CurrentRaidId,
+    bool IsHome);
+internal sealed record KnockoutMeasurementSnapshot(
+    string PlayerId,
+    string Slot,
+    string Trait,
+    ReturnSummaryView Summary,
+    int SignalCurrent,
+    DateTimeOffset? NextSignalAt,
+    EconomyStatsView Economy);
 
 public sealed record ReadyUpRequest(string CommandId);
 public sealed record HandlerProjection(

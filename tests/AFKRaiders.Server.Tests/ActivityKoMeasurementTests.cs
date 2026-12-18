@@ -1,0 +1,1023 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using AFKRaiders.Server.Domain;
+using Xunit.Abstractions;
+
+namespace AFKRaiders.Server.Tests;
+
+/// <summary>
+/// ACTIVITY-KO-0 measurement-only Medical Wing overlay against the served Arm 3 coordinator.
+/// </summary>
+public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
+{
+    public const string ReportPathVariable = "AFK_BALANCE_KO_REPORT_PATH";
+    private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-10-14T12:00:00Z");
+    private static readonly string[] Slots = ["raider-one", "raider-two"];
+    private static readonly int[] Horizons = [4, 8, 24];
+
+    private enum RevivePolicy
+    {
+        None,
+        ThreeSignal,
+        FiveSignal
+    }
+
+    private enum RequestTiming
+    {
+        Immediate,
+        TwoHours,
+        SixHours,
+        TwelveHours,
+        Never
+    }
+
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = Start;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    private sealed record Profile(
+        int TimeoutHours,
+        RevivePolicy Policy,
+        RequestTiming Timing)
+    {
+        public int? ReviveCost => Policy switch
+        {
+            RevivePolicy.ThreeSignal => 3,
+            RevivePolicy.FiveSignal => 5,
+            _ => null
+        };
+
+        public TimeSpan RequestDelay => Timing switch
+        {
+            RequestTiming.Immediate => TimeSpan.Zero,
+            RequestTiming.TwoHours => TimeSpan.FromHours(2),
+            RequestTiming.SixHours => TimeSpan.FromHours(6),
+            RequestTiming.TwelveHours => TimeSpan.FromHours(12),
+            _ => TimeSpan.MaxValue
+        };
+
+        public string Key => $"{TimeoutHours}h-{PolicyLabel()}-{TimingLabel()}";
+
+        public string PolicyLabel() => Policy switch
+        {
+            RevivePolicy.None => "none",
+            RevivePolicy.ThreeSignal => "3-Signal",
+            RevivePolicy.FiveSignal => "5-Signal",
+            _ => throw new ArgumentOutOfRangeException()
+        };
+
+        public string TimingLabel() => Timing switch
+        {
+            RequestTiming.Immediate => "at-KO",
+            RequestTiming.TwoHours => "2h",
+            RequestTiming.SixHours => "6h",
+            RequestTiming.TwelveHours => "12h",
+            RequestTiming.Never => "never",
+            _ => throw new ArgumentOutOfRangeException()
+        };
+    }
+
+    private sealed record RaidOutcome(string Danger, bool KnockedOut);
+
+    private sealed record RaiderCheckpoint(
+        Profile Profile,
+        int Seed,
+        string Slot,
+        string Trait,
+        int Hours,
+        int Raids,
+        int Extractions,
+        int KnockOuts,
+        int CreditsDelta,
+        int NetAssetsDelta,
+        double HomeIdleSeconds,
+        double MedicalWingSeconds,
+        double OtherIdleSeconds,
+        int Trades,
+        int WeaponRepairs,
+        int ShieldRepairPoints,
+        int SuppliesUsed,
+        int SuppliesBought,
+        IReadOnlyList<RaidOutcome> Outcomes);
+
+    private sealed class RecoveryEvidence(
+        string token,
+        int seed,
+        string slot,
+        string trait,
+        string raidId,
+        DateTimeOffset knockedOutAt,
+        DateTimeOffset timeoutAt,
+        DateTimeOffset? requestAt,
+        EconomyStatsView economyAtKnockout)
+    {
+        public string Token { get; } = token;
+        public int Seed { get; } = seed;
+        public string Slot { get; } = slot;
+        public string Trait { get; } = trait;
+        public string RaidId { get; } = raidId;
+        public DateTimeOffset KnockedOutAt { get; } = knockedOutAt;
+        public DateTimeOffset TimeoutAt { get; } = timeoutAt;
+        public DateTimeOffset? RequestAt { get; } = requestAt;
+        public EconomyStatsView EconomyAtKnockout { get; } = economyAtKnockout;
+        public DateTimeOffset? RequestProcessedAt { get; set; }
+        public int? SignalBefore { get; set; }
+        public int? SignalAfter { get; set; }
+        public DateTimeOffset? FirstAffordableAt { get; set; }
+        public DateTimeOffset? RecoveredAt { get; set; }
+        public string? RecoveryReason { get; set; }
+        public string RequestOutcome { get; set; } = "pending";
+        public DateTimeOffset? NextAdmissionAt { get; set; }
+    }
+
+    private sealed record SeedRun(
+        Profile Profile,
+        int Seed,
+        IReadOnlyList<RaiderCheckpoint> Checkpoints,
+        IReadOnlyList<RecoveryEvidence> Recoveries);
+
+    private sealed record ProfileRun(
+        Profile Profile,
+        IReadOnlyList<SeedRun> Seeds)
+    {
+        public IReadOnlyList<RaiderCheckpoint> Checkpoints(int hours) =>
+            Seeds.SelectMany(seed => seed.Checkpoints)
+                .Where(checkpoint => checkpoint.Hours == hours)
+                .ToArray();
+
+        public IReadOnlyList<RecoveryEvidence> Recoveries =>
+            Seeds.SelectMany(seed => seed.Recoveries).ToArray();
+    }
+
+    private sealed class MedicalWingOverlay(
+        Profile profile,
+        int seed,
+        RaidCoordinator coordinator,
+        Clock clock,
+        IReadOnlyDictionary<string, string> tokensByAccount)
+    {
+        private readonly Dictionary<string, RecoveryEvidence> active = new(StringComparer.Ordinal);
+        private readonly HashSet<string> seenKnockouts = new(StringComparer.Ordinal);
+        private readonly List<RecoveryEvidence> recoveries = [];
+        private Func<string, string>? resolveAccessToken;
+
+        public IReadOnlyList<RecoveryEvidence> Recoveries => recoveries;
+
+        public void SetTokenResolver(Func<string, string> resolver) =>
+            resolveAccessToken = resolver;
+
+        public bool CanParticipate(string accountId)
+        {
+            if (!tokensByAccount.TryGetValue(accountId, out var token))
+                return true;
+
+            if (active.TryGetValue(token, out var activeRecovery))
+            {
+                if (clock.Now < activeRecovery.TimeoutAt)
+                    return false;
+                Complete(activeRecovery, clock.Now, "timeout");
+                return true;
+            }
+
+            var snapshot = coordinator.GetKnockoutMeasurementSnapshot(AccessToken(token));
+            if (snapshot is not null)
+                ObserveSnapshot(snapshot);
+            if (active.TryGetValue(token, out var recovery)
+                && clock.Now < recovery.TimeoutAt)
+                return false;
+            return true;
+        }
+
+        public void ObserveAndProcess()
+        {
+            foreach (var recovery in active.Values.ToArray()
+                .OrderBy(recovery => recovery.KnockedOutAt)
+                .ThenBy(recovery => recovery.Slot, StringComparer.Ordinal))
+            {
+                if (clock.Now >= recovery.TimeoutAt)
+                {
+                    Complete(recovery, clock.Now, "timeout");
+                    continue;
+                }
+
+                if (recovery.RequestAt is not { } requestAt
+                    || recovery.RequestProcessedAt is not null
+                    || clock.Now < requestAt)
+                {
+                    continue;
+                }
+
+                var cost = profile.ReviveCost
+                    ?? throw new InvalidOperationException("A Revive request profile has no cost.");
+                AttemptRequest(recovery, clock.Now, cost);
+            }
+        }
+
+        public bool StateChanged => recoveries.Any(recovery =>
+            recovery.RequestProcessedAt == clock.Now && recovery.RequestOutcome == "successful");
+
+        public DateTimeOffset? NextDeadline
+        {
+            get
+            {
+                var candidates = active.Values.SelectMany(recovery =>
+                {
+                    var deadlines = new List<DateTimeOffset> { recovery.TimeoutAt };
+                    if (recovery.RequestProcessedAt is null
+                        && recovery.RequestAt is { } requestAt)
+                    {
+                        deadlines.Add(requestAt);
+                    }
+                    return deadlines;
+                }).Where(deadline => deadline > clock.Now).ToArray();
+                return candidates.Length == 0 ? null : candidates.Min();
+            }
+        }
+
+        public bool IsMedicalWing(string token) => active.ContainsKey(token);
+
+        public void ObserveAdmissions(IReadOnlyList<AdmissionProbeSnapshot> admissions)
+        {
+            foreach (var admission in admissions)
+            {
+                var recovery = recoveries
+                    .Where(item => item.Token.EndsWith(admission.PlayerId, StringComparison.Ordinal))
+                    .Where(item => item.NextAdmissionAt is null
+                        && admission.LastAdmittedAt > item.KnockedOutAt)
+                    .OrderBy(item => item.KnockedOutAt)
+                    .LastOrDefault();
+                if (recovery is not null)
+                    recovery.NextAdmissionAt = admission.LastAdmittedAt;
+            }
+        }
+
+        public void AssertMedicalWingStateIsFrozen(HandlerProjection projection)
+        {
+            if (!active.TryGetValue(ProjectionToken(projection), out var recovery))
+                return;
+
+            Assert.True(projection.IsHome, "A Medical Wing Raider must be outside an active raid.");
+            Assert.Equal(
+                Serialize(recovery.EconomyAtKnockout),
+                Serialize(projection.Stats?.Economy));
+        }
+
+        private void ObserveSnapshot(KnockoutMeasurementSnapshot snapshot)
+        {
+            var token = $"token:{snapshot.PlayerId}";
+            var summary = snapshot.Summary;
+            var settlementId = summary.Payoff?.SettlementId ?? summary.RaidId;
+            if (!seenKnockouts.Add($"{token}:{settlementId}"))
+                return;
+
+            var recovery = new RecoveryEvidence(
+                token,
+                seed,
+                snapshot.Slot,
+                snapshot.Trait,
+                summary.RaidId,
+                summary.ExtractedAt,
+                summary.ExtractedAt + TimeSpan.FromHours(profile.TimeoutHours),
+                profile.Timing == RequestTiming.Never
+                    ? null
+                    : summary.ExtractedAt + profile.RequestDelay,
+                snapshot.Economy)
+            {
+                RequestOutcome = profile.Policy == RevivePolicy.None
+                    ? "not_applicable"
+                    : profile.Timing == RequestTiming.Never ? "never" : "pending"
+            };
+            recoveries.Add(recovery);
+            active[token] = recovery;
+            ObserveAffordability(recovery, snapshot);
+            if (profile.Timing == RequestTiming.Immediate
+                && profile.ReviveCost is { } cost)
+            {
+                AttemptRequest(recovery, summary.ExtractedAt, cost);
+            }
+        }
+
+        private static string ProjectionToken(HandlerProjection projection) =>
+            $"token:{projection.PlayerId}";
+
+        private string AccessToken(string token) =>
+            resolveAccessToken?.Invoke(token)
+            ?? throw new InvalidOperationException("The Medical Wing token resolver is not configured.");
+
+        private void ObserveAffordability(
+            RecoveryEvidence recovery,
+            KnockoutMeasurementSnapshot snapshot)
+        {
+            if (profile.ReviveCost is not { } cost
+                || recovery.FirstAffordableAt is not null
+                || snapshot.SignalCurrent < 0)
+            {
+                return;
+            }
+            if (snapshot.SignalCurrent >= cost)
+            {
+                recovery.FirstAffordableAt = recovery.KnockedOutAt;
+                return;
+            }
+            if (snapshot.NextSignalAt is { } nextSignalAt)
+            {
+                var affordableAt = nextSignalAt.AddHours(
+                    cost - snapshot.SignalCurrent - 1);
+                if (affordableAt < recovery.TimeoutAt)
+                    recovery.FirstAffordableAt = affordableAt;
+            }
+        }
+
+        private void AttemptRequest(
+            RecoveryEvidence recovery,
+            DateTimeOffset at,
+            int cost)
+        {
+            var spend = coordinator.TrySpendSignalForMeasurement(
+                AccessToken(recovery.Token),
+                cost,
+                at);
+            recovery.RequestProcessedAt = at;
+            recovery.SignalBefore = spend.Before;
+            recovery.SignalAfter = spend.After;
+            if (spend.Success)
+            {
+                recovery.RequestOutcome = "successful";
+                Complete(recovery, at, "revive");
+                return;
+            }
+            recovery.RequestOutcome = "insufficient_signal";
+        }
+
+        private void Complete(
+            RecoveryEvidence recovery,
+            DateTimeOffset at,
+            string reason)
+        {
+            recovery.RecoveredAt = at;
+            recovery.RecoveryReason = reason;
+            if (reason == "timeout"
+                && recovery.RequestProcessedAt is null
+                && recovery.RequestAt is not null)
+            {
+                recovery.RequestOutcome = "not_attempted_after_timeout";
+            }
+            active.Remove(recovery.Token);
+        }
+
+        private static string Serialize(object? value) =>
+            JsonSerializer.Serialize(value);
+    }
+
+    [Fact]
+    public void MeasurementSignalSpendUsesRegenerationAndRejectsWithoutDebt()
+    {
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(clock, seed: 1);
+        var handler = coordinator.EnrollHandler("raider-one");
+
+        var starting = coordinator.TrySpendSignalForMeasurement(handler.AccessToken, 5);
+        Assert.False(starting.Success);
+        Assert.Equal((3, 3), (starting.Before, starting.After));
+
+        clock.Now = Start.AddMinutes(60);
+        var afterOneHour = coordinator.TrySpendSignalForMeasurement(handler.AccessToken, 5);
+        Assert.False(afterOneHour.Success);
+        Assert.Equal((4, 4), (afterOneHour.Before, afterOneHour.After));
+
+        clock.Now = Start.AddHours(2);
+        var afterTwoHours = coordinator.TrySpendSignalForMeasurement(handler.AccessToken, 5);
+        Assert.True(afterTwoHours.Success);
+        Assert.Equal((5, 0), (afterTwoHours.Before, afterTwoHours.After));
+
+        var repeated = coordinator.TrySpendSignalForMeasurement(handler.AccessToken, 5);
+        Assert.False(repeated.Success);
+        Assert.Equal((0, 0), (repeated.Before, repeated.After));
+    }
+
+    [Fact]
+    public void FourHourOverlayStopsHomeEconomyDuringKnockoutRecovery()
+    {
+        var profile = new Profile(4, RevivePolicy.None, RequestTiming.Never);
+        var run = RunSeed(profile, seed: 7);
+
+        Assert.NotEmpty(run.Recoveries);
+        Assert.All(run.Checkpoints, checkpoint => Assert.True(
+            checkpoint.MedicalWingSeconds <= checkpoint.Hours * 3600));
+        Assert.Contains(run.Checkpoints, checkpoint => checkpoint.MedicalWingSeconds > 0);
+    }
+
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public void OverlayRunIsDeterministicAndMatchesFiveSecondSweepParity()
+    {
+        var profile = new Profile(8, RevivePolicy.ThreeSignal, RequestTiming.TwoHours);
+        var first = RunSeed(profile, seed: 11);
+        var second = RunSeed(profile, seed: 11);
+        var fiveSecond = RunSeed(profile, seed: 11, sweepSeconds: 5);
+
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Checkpoints),
+            JsonSerializer.Serialize(second.Checkpoints));
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Recoveries, new JsonSerializerOptions
+            {
+                IncludeFields = true
+            }),
+            JsonSerializer.Serialize(second.Recoveries, new JsonSerializerOptions
+            {
+                IncludeFields = true
+            }));
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Checkpoints),
+            JsonSerializer.Serialize(fiveSecond.Checkpoints));
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Recoveries, new JsonSerializerOptions
+            {
+                IncludeFields = true
+            }),
+            JsonSerializer.Serialize(fiveSecond.Recoveries, new JsonSerializerOptions
+            {
+                IncludeFields = true
+            }));
+    }
+
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public void WriteActivityKoReportWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(ReportPathVariable);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            output.WriteLine($"Set {ReportPathVariable} to generate the ACTIVITY-KO-0 report.");
+            return;
+        }
+
+        var seedCount = int.Parse(
+            Environment.GetEnvironmentVariable("AFK_BALANCE_KO_SEEDS") ?? "64",
+            CultureInfo.InvariantCulture);
+        var profiles = BuildProfiles();
+        var work = profiles
+            .SelectMany(profile => Enumerable.Range(1, seedCount).Select(seed => (Profile: profile, Seed: seed)))
+            .ToArray();
+        var runs = ParallelRuns.Map(
+            work,
+            item => RunSeed(item.Profile, item.Seed),
+            _ => 24d);
+        var profileRuns = profiles.Select(profile =>
+            new ProfileRun(profile, runs.Where(run => run.Profile == profile).ToArray())).ToArray();
+        Assert.Equal(33, profileRuns.Length);
+        Assert.All(profileRuns, run => Assert.Equal(seedCount, run.Seeds.Count));
+        Assert.All(profileRuns, run => Assert.Equal(seedCount * Slots.Length,
+            run.Checkpoints(Horizons[0]).Count));
+
+        var report = RenderReport(profileRuns);
+        var reportBytes = Encoding.UTF8.GetByteCount(report);
+        if (reportBytes >= 5_000_000)
+            throw new InvalidDataException(
+                $"ACTIVITY-KO-0 report is {reportBytes:N0} bytes; the repository file limit is 5 MiB.");
+
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, report, new UTF8Encoding(false));
+        output.WriteLine(
+            $"Wrote ACTIVITY-KO-0 report to {fullPath} ({reportBytes:N0} bytes).");
+    }
+
+    private static Profile[] BuildProfiles()
+    {
+        var profiles = new List<Profile>();
+        foreach (var timeout in new[] { 24, 8, 4 })
+        {
+            profiles.Add(new(timeout, RevivePolicy.None, RequestTiming.Never));
+            foreach (var policy in new[] { RevivePolicy.ThreeSignal, RevivePolicy.FiveSignal })
+            foreach (var timing in Enum.GetValues<RequestTiming>())
+                profiles.Add(new(timeout, policy, timing));
+        }
+        return profiles.ToArray();
+    }
+
+    private static SeedRun RunSeed(
+        Profile profile,
+        int seed,
+        int sweepSeconds = 30)
+    {
+        var clock = new Clock();
+        var tokensByAccount = new Dictionary<string, string>(StringComparer.Ordinal);
+        RaidCoordinator? coordinator = null;
+        MedicalWingOverlay? overlay = null;
+        bool CanParticipate(string accountId)
+        {
+            if (overlay is null)
+                return true;
+            return overlay.CanParticipate(accountId);
+        }
+
+        coordinator = CreateCoordinator(
+            clock,
+            seed,
+            canParticipateAutonomously: CanParticipate);
+        overlay = new MedicalWingOverlay(profile, seed, coordinator, clock, tokensByAccount);
+        var enrolled = Slots.Select(slot => coordinator.EnrollHandler(slot)).ToArray();
+        foreach (var handler in enrolled)
+            tokensByAccount[$"account:{handler.Projection.PlayerId}"] = $"token:{handler.Projection.PlayerId}";
+
+        var tokens = enrolled.ToDictionary(
+            handler => $"token:{handler.Projection.PlayerId}",
+            handler => handler.AccessToken,
+            StringComparer.Ordinal);
+        overlay.SetTokenResolver(token => tokens[token]);
+
+        var initialCoins = enrolled.ToDictionary(
+            handler => $"token:{handler.Projection.PlayerId}",
+            handler => coordinator.GetHandlerProjection(handler.AccessToken).Coins,
+            StringComparer.Ordinal);
+        var captured = new List<RaiderCheckpoint>();
+
+        var end = Start.AddHours(Horizons[^1]);
+        var at = Start;
+        while (at <= end)
+        {
+            clock.Now = at;
+            coordinator.AdvanceRaids();
+            overlay.ObserveAndProcess();
+            if (overlay.StateChanged)
+                coordinator.AdvanceRaids();
+            var elapsed = (int)(at - Start).TotalSeconds;
+            if (elapsed % 30 == 0)
+            {
+                overlay.ObserveAdmissions(coordinator.GetAdmissionProbeSnapshot());
+            }
+
+            if (Horizons.All(hours => hours * 3600 != elapsed))
+            {
+                at = NextSweep(at, end, sweepSeconds, overlay.NextDeadline);
+                continue;
+            }
+            var horizon = elapsed / 3600;
+            foreach (var handler in enrolled)
+            {
+                var token = $"token:{handler.Projection.PlayerId}";
+                var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+                overlay.AssertMedicalWingStateIsFrozen(projection);
+                var telemetry = coordinator.GetSettlementTelemetry(handler.AccessToken);
+                var raiderProbe = coordinator.GetAdmissionProbeSnapshot()
+                    .Single(probe => probe.PlayerId == projection.PlayerId);
+                var stats = projection.Stats
+                    ?? throw new InvalidOperationException("ACTIVITY-KO measurement requires Raider stats.");
+                var idle = CalculateIdle(
+                    telemetry,
+                    raiderProbe,
+                    overlay.Recoveries.Where(recovery => recovery.Token == token),
+                    Start.AddHours(horizon));
+                var outcomes = telemetry.Records
+                    .Where(record => record.SettledAt <= clock.Now)
+                    .Select(record => new RaidOutcome(
+                        record.Sample.Danger,
+                        record.Sample.KnockedOut))
+                    .ToArray();
+                var economy = stats.Economy;
+                captured.Add(new RaiderCheckpoint(
+                    profile,
+                    seed,
+                    projection.Slot,
+                    projection.PrimaryTrait,
+                    horizon,
+                    stats.Total.Raids,
+                    stats.Total.Extractions,
+                    stats.Total.KnockOuts,
+                    telemetry.FinalCoins - initialCoins[token],
+                    telemetry.FinalAssetValue - telemetry.InitialAssetValue,
+                    idle.Home,
+                    idle.MedicalWing,
+                    idle.Other,
+                    economy.WeaponsBought + economy.LightShieldsBought + economy.MediumShieldsBought
+                        + economy.HeavyShieldsBought + economy.EmergencyShieldsBought
+                        + economy.SuppliesBought + economy.ItemsSold,
+                    economy.Repairs,
+                    economy.ShieldRepairs,
+                    stats.Total.MedicalUsed + stats.Total.ShieldRechargersUsed,
+                    economy.SuppliesBought,
+                    outcomes));
+            }
+            at = NextSweep(at, end, sweepSeconds, overlay.NextDeadline);
+        }
+
+        Assert.Equal(Horizons.Length * Slots.Length, captured.Count);
+        return new SeedRun(profile, seed, captured, overlay.Recoveries.ToArray());
+    }
+
+    private static DateTimeOffset NextSweep(
+        DateTimeOffset at,
+        DateTimeOffset end,
+        int sweepSeconds,
+        DateTimeOffset? overlayDeadline)
+    {
+        if (at >= end)
+            return end.AddSeconds(1);
+        var elapsedSeconds = (int)(at - Start).TotalSeconds;
+        var nextGridSweep = Start.AddSeconds(
+            (elapsedSeconds / sweepSeconds + 1) * sweepSeconds);
+        var candidates = new List<DateTimeOffset>
+        {
+            nextGridSweep,
+            end
+        };
+        foreach (var hours in Horizons)
+        {
+            var checkpoint = Start.AddHours(hours);
+            if (checkpoint > at)
+                candidates.Add(checkpoint);
+        }
+        if (overlayDeadline is { } deadline && deadline > at)
+            candidates.Add(deadline);
+        return candidates.Min();
+    }
+
+    private static (double Home, double MedicalWing, double Other) CalculateIdle(
+        RaiderRunTelemetry telemetry,
+        AdmissionProbeSnapshot probe,
+        IEnumerable<RecoveryEvidence> recoveries,
+        DateTimeOffset endpoint)
+    {
+        var raidSeconds = telemetry.Records.Sum(record =>
+        {
+            if (record.AdmittedAt is not { } admittedAt || admittedAt >= endpoint)
+                return 0d;
+            var settledAt = record.SettledAt < endpoint ? record.SettledAt : endpoint;
+            return Math.Max(0, (settledAt - admittedAt).TotalSeconds);
+        });
+        if (!probe.IsHome
+            && probe.LastAdmittedAt is { } currentAdmission
+            && currentAdmission < endpoint
+            && telemetry.Records.All(record => record.AdmittedAt != currentAdmission))
+        {
+            raidSeconds += (endpoint - currentAdmission).TotalSeconds;
+        }
+
+        var medicalSeconds = recoveries.Sum(recovery =>
+        {
+            var end = recovery.RecoveredAt is { } recoveredAt && recoveredAt < endpoint
+                ? recoveredAt
+                : endpoint;
+            return Math.Max(0, (end - recovery.KnockedOutAt).TotalSeconds);
+        });
+        var elapsedSeconds = (endpoint - Start).TotalSeconds;
+        var homeSeconds = Math.Max(0, elapsedSeconds - raidSeconds - medicalSeconds);
+        var otherSeconds = Math.Max(0, elapsedSeconds - raidSeconds - medicalSeconds - homeSeconds);
+        return (homeSeconds, medicalSeconds, otherSeconds);
+    }
+
+    private static RaidCoordinator CreateCoordinator(
+        Clock clock,
+        int seed,
+        Func<string, bool>? canParticipateAutonomously = null)
+    {
+        var nextSeed = seed;
+        var nextId = 0;
+        return new RaidCoordinator(
+            clock,
+            narrator: null,
+            catalog: null,
+            narrativeGenerator: null,
+            fastPacing: false,
+            nextSeed: () => nextSeed++,
+            traderSeed: seed,
+            nextId: () => $"activity-ko-{seed}-{nextId++:D4}",
+            balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+            canParticipateAutonomously: canParticipateAutonomously);
+    }
+
+    private static string RenderReport(IReadOnlyList<ProfileRun> profiles)
+    {
+        var sb = new StringBuilder(
+            """
+            # ACTIVITY-KO-0 Medical Wing lockout measurements
+
+            **Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
+
+            ## Frozen scope
+
+            - Served rules: `desperanza-bal-4-arm3-econ3b-v1`.
+            - Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+            - Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, five-second scheduler, pinned IDs/trader seed and fresh state/profile.
+            - Trait seeds: `raider-one = seed`, `raider-two = seed + 1`; 32 Raiders of each primary trait/profile.
+            - Horizons: cumulative 4h, 8h and 24h; all raw evidence below is retained by profile/seed/Raider/checkpoint.
+            - Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.
+            - The no-nudge economy is unchanged; the only possible Signal spend is the named measurement Revive attempt.
+
+            The overlay observes an authoritative committed `KnockedOut` settlement, then blocks the existing
+            coordinator autonomy gate before Home preparation, trader errands or re-admission. It does not create
+            served Medical Wing state or events. A successful attempt spends the existing Signal balance once through
+            the server's 1-per-60-minute regeneration/cap-9 state; an insufficient attempt spends nothing and never retries.
+
+            ## Measurement assumptions
+
+            - Every KO is a separate recovery instance.
+            - Requests occur once at the exact configured deadline, including an immediately affordable request at KO.
+            - A natural timeout wins an exact request tie. A request after natural recovery is not attempted.
+            - Time to affordability is the first observed affordable instant in the active Medical Wing interval.
+            - KO-to-next-raid delay ends at the next authoritative admission, not the next settlement.
+            - Home and Medical Wing idle time are disjoint. Other idle is raid-free time neither at Home nor in the wing.
+            - Trades/day counts weapon, shield and supply purchase units plus item-sale transactions.
+            - Supplies/day is reported separately for units bought and units consumed (medical plus shield recharger).
+            - Percentiles use linear interpolation over per-Raider checkpoint rates or per-event recovery durations.
+            - No threshold below is a recommendation or an implementation decision.
+
+            """);
+
+        foreach (var run in profiles)
+            RenderProfile(sb, run);
+
+        sb.AppendLine("## Raw per-Raider checkpoint evidence");
+        sb.AppendLine();
+        sb.AppendLine("Normalized rates are per Raider per 24 hours. `h` is the cumulative checkpoint.");
+        sb.AppendLine();
+        sb.AppendLine("| Profile | Seed | Slot | Trait | h | Raids | Extracted | KO | Low E/KO | Medium E/KO | High E/KO | Credits/day | Net assets/day | Home h/day | Wing h/day | Other h/day | Trades/day | Repairs/day | Shield repair points/day | Supplies used/day | Supplies bought/day |");
+        sb.AppendLine("|---|---:|---|---|---:|---:|---:|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var checkpoint in profiles
+            .SelectMany(profile => profile.Seeds)
+            .SelectMany(seed => seed.Checkpoints)
+            .OrderBy(checkpoint => checkpoint.Profile.Key, StringComparer.Ordinal)
+            .ThenBy(checkpoint => checkpoint.Hours)
+            .ThenBy(checkpoint => checkpoint.Seed)
+            .ThenBy(checkpoint => checkpoint.Slot, StringComparer.Ordinal))
+        {
+            sb.AppendLine($"| {checkpoint.Profile.Key} | {checkpoint.Seed} | {checkpoint.Slot} | {checkpoint.Trait} | {checkpoint.Hours} | "
+                + $"{checkpoint.Raids} | {checkpoint.Extractions} | {checkpoint.KnockOuts} | "
+                + $"{DangerResult(checkpoint, "Low")} | {DangerResult(checkpoint, "Medium")} | "
+                + $"{DangerResult(checkpoint, "High")} | "
+                + $"{F(PerDay(checkpoint.CreditsDelta, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.NetAssetsDelta, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.HomeIdleSeconds / 3600, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.MedicalWingSeconds / 3600, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.OtherIdleSeconds / 3600, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.Trades, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.WeaponRepairs, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.ShieldRepairPoints, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.SuppliesUsed, checkpoint.Hours))} | "
+                + $"{F(PerDay(checkpoint.SuppliesBought, checkpoint.Hours))} |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("## Raw per-KO recovery evidence");
+        sb.AppendLine();
+        sb.AppendLine("Times are simulated hours from enrollment. A blank next-admission value is censored at the 24h horizon.");
+        sb.AppendLine();
+        sb.AppendLine("| Profile | Seed | Slot | Trait | Raid | KO h | Timeout h | Request h | Outcome | Before | After | Affordable h | Recovery h | Reason | Next admission h | Delay h |");
+        sb.AppendLine("|---|---:|---|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|---:|---:|");
+        foreach (var (run, recovery) in profiles
+            .SelectMany(run => run.Recoveries.Select(recovery => (Run: run, Recovery: recovery)))
+            .OrderBy(item => item.Run.Profile.Key, StringComparer.Ordinal)
+            .ThenBy(item => item.Recovery.Seed)
+            .ThenBy(item => item.Recovery.Slot, StringComparer.Ordinal)
+            .ThenBy(item => item.Recovery.KnockedOutAt))
+        {
+            var request = recovery.RequestAt is { } requestAt
+                ? F((requestAt - Start).TotalHours)
+                : "never";
+            var delay = recovery.NextAdmissionAt is { } next
+                ? F((next - recovery.KnockedOutAt).TotalHours)
+                : "";
+            sb.AppendLine($"| {run.Profile.Key} | {recovery.Seed} | {recovery.Slot} | {recovery.Trait} | "
+                + $"{recovery.RaidId} | {F((recovery.KnockedOutAt - Start).TotalHours)} | "
+                + $"{F((recovery.TimeoutAt - Start).TotalHours)} | {request} | {recovery.RequestOutcome} | "
+                + $"{Nullable(recovery.SignalBefore)} | {Nullable(recovery.SignalAfter)} | "
+                + $"{NullableHours(recovery.FirstAffordableAt)} | {NullableHours(recovery.RecoveredAt)} | "
+                + $"{recovery.RecoveryReason ?? "active"} | {NullableHours(recovery.NextAdmissionAt)} | {delay} |");
+        }
+
+        RenderRecommendationTable(sb, profiles);
+        return sb.ToString();
+    }
+
+    private static void RenderProfile(StringBuilder sb, ProfileRun run)
+    {
+        sb.AppendLine($"## Timeout {run.Profile.TimeoutHours}h / Revive {run.Profile.PolicyLabel()} / request {run.Profile.TimingLabel()}");
+        sb.AppendLine();
+        sb.AppendLine("### Throughput, economy and idle distributions");
+        sb.AppendLine();
+        sb.AppendLine("| h | Metric | Cohort raw | Cohort/day | Per-Raider p5 | Per-Raider p50 | Per-Raider p95 |");
+        sb.AppendLine("|---:|---|---:|---:|---:|---:|---:|");
+        foreach (var hours in Horizons)
+        {
+            var checkpoints = run.Checkpoints(hours);
+            var metrics = new[]
+            {
+                Metric("Raids/day", checkpoints.Select(item => (double)item.Raids).Sum(),
+                    checkpoints.Select(item => PerDay(item.Raids, hours))),
+                Metric("Credits/day", checkpoints.Select(item => (double)item.CreditsDelta).Sum(),
+                    checkpoints.Select(item => PerDay(item.CreditsDelta, hours))),
+                Metric("Net assets/day", checkpoints.Select(item => (double)item.NetAssetsDelta).Sum(),
+                    checkpoints.Select(item => PerDay(item.NetAssetsDelta, hours))),
+                Metric("Home idle h/day", checkpoints.Sum(item => item.HomeIdleSeconds / 3600),
+                    checkpoints.Select(item => PerDay(item.HomeIdleSeconds / 3600, hours))),
+                Metric("Medical Wing idle h/day", checkpoints.Sum(item => item.MedicalWingSeconds / 3600),
+                    checkpoints.Select(item => PerDay(item.MedicalWingSeconds / 3600, hours))),
+                Metric("Other idle h/day", checkpoints.Sum(item => item.OtherIdleSeconds / 3600),
+                    checkpoints.Select(item => PerDay(item.OtherIdleSeconds / 3600, hours))),
+                Metric("Trades/day", checkpoints.Sum(item => (double)item.Trades),
+                    checkpoints.Select(item => PerDay(item.Trades, hours))),
+                Metric("Weapon repairs/day", checkpoints.Sum(item => (double)item.WeaponRepairs),
+                    checkpoints.Select(item => PerDay(item.WeaponRepairs, hours))),
+                Metric("Shield repair points/day", checkpoints.Sum(item => (double)item.ShieldRepairPoints),
+                    checkpoints.Select(item => PerDay(item.ShieldRepairPoints, hours))),
+                Metric("Supplies used/day", checkpoints.Sum(item => (double)item.SuppliesUsed),
+                    checkpoints.Select(item => PerDay(item.SuppliesUsed, hours))),
+                Metric("Supplies bought/day", checkpoints.Sum(item => (double)item.SuppliesBought),
+                    checkpoints.Select(item => PerDay(item.SuppliesBought, hours)))
+            };
+            foreach (var metric in metrics)
+            {
+                sb.AppendLine($"| {hours} | {metric.Name} | {F(metric.Raw)} | "
+                    + $"{F(metric.Raw * 24 / hours)} | {F(metric.P5)} | {F(metric.P50)} | {F(metric.P95)} |");
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Recovery, Signal and next-admission timing");
+        sb.AppendLine();
+        sb.AppendLine("| h | KOs | Successful | Insufficient | Attempts | Success/KOs | Success/attempts | Insufficient/attempts | Not attempted after timeout | Natural timeout | Still active/censored | KO->next raid p5 h | p50 h | p95 h | Signal before p5 | p50 | p95 | Signal after p5 | p50 | p95 | Time to afford p5 h | p50 h | p95 h |");
+        sb.AppendLine("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var hours in Horizons)
+        {
+            var endpoint = Start.AddHours(hours);
+            var relevant = run.Recoveries.Where(item => item.KnockedOutAt <= endpoint).ToArray();
+            var attempted = relevant
+                .Where(item => item.RequestProcessedAt is { } at && at <= endpoint)
+                .ToArray();
+            var successful = attempted.Where(item => item.RequestOutcome == "successful").ToArray();
+            var insufficient = attempted.Where(item => item.RequestOutcome == "insufficient_signal").ToArray();
+            var timedOut = relevant.Count(item =>
+                item.RecoveredAt is { } at && at <= endpoint && item.RecoveryReason == "timeout");
+            var revived = relevant.Count(item =>
+                item.RecoveredAt is { } at && at <= endpoint && item.RecoveryReason == "revive");
+            var active = relevant.Count(item => item.RecoveredAt is null || item.RecoveredAt > endpoint);
+            var notAttempted = relevant.Count(item => item.RequestOutcome == "not_attempted_after_timeout"
+                && item.RecoveredAt <= endpoint);
+            var delays = relevant
+                .Where(item => item.NextAdmissionAt is { } at && at <= endpoint)
+                .Select(item => (item.NextAdmissionAt!.Value - item.KnockedOutAt).TotalHours)
+                .ToArray();
+            var before = successful.Select(item => (double)item.SignalBefore!.Value).ToArray();
+            var after = successful.Select(item => (double)item.SignalAfter!.Value).ToArray();
+            var affordable = relevant
+                .Where(item => item.FirstAffordableAt is { } at && at <= endpoint)
+                .Select(item => (item.FirstAffordableAt!.Value - item.KnockedOutAt).TotalHours)
+                .ToArray();
+            sb.AppendLine($"| {hours} | {relevant.Length} | {successful.Length} | {insufficient.Length} | "
+                + $"{attempted.Length} | {Pct(successful.Length, relevant.Length)} | "
+                + $"{Pct(successful.Length, attempted.Length)} | {Pct(insufficient.Length, attempted.Length)} | "
+                + $"{notAttempted} | {timedOut} | {active} | {P(delays, 0.05)} | {P(delays, 0.50)} | "
+                + $"{P(delays, 0.95)} | {P(before, 0.05)} | {P(before, 0.50)} | {P(before, 0.95)} | "
+                + $"{P(after, 0.05)} | {P(after, 0.50)} | {P(after, 0.95)} | "
+                + $"{P(affordable, 0.05)} | {P(affordable, 0.50)} | {P(affordable, 0.95)} |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Extraction and KO by danger and trait");
+        sb.AppendLine();
+        sb.AppendLine("| h | Danger | Trait | Raids | Extracted | KO | Extraction rate | KO rate | Per-Raider KO p5 | p50 | p95 |");
+        sb.AppendLine("|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|");
+        foreach (var hours in Horizons)
+        {
+            var checkpoints = run.Checkpoints(hours);
+            foreach (var danger in new[] { "Low", "Medium", "High" })
+            foreach (var trait in Enum.GetNames<RaiderPrimaryTrait>())
+            {
+                var matching = checkpoints
+                    .Where(checkpoint => checkpoint.Trait == trait)
+                    .Select(checkpoint =>
+                    {
+                        var outcomes = checkpoint.Outcomes.Where(outcome => outcome.Danger == danger).ToArray();
+                        return (checkpoint, outcomes);
+                    })
+                    .Where(item => item.outcomes.Length > 0)
+                    .ToArray();
+                var raids = matching.Sum(item => item.outcomes.Length);
+                var kos = matching.Sum(item => item.outcomes.Count(outcome => outcome.KnockedOut));
+                var rates = matching
+                    .Select(item => 100d * item.outcomes.Count(outcome => outcome.KnockedOut) / item.outcomes.Length)
+                    .ToArray();
+                sb.AppendLine($"| {hours} | {danger} | {trait} | {raids} | {raids - kos} | {kos} | "
+                    + $"{Pct(raids - kos, raids)} | {Pct(kos, raids)} | {PPct(rates, 0.05)} | "
+                    + $"{PPct(rates, 0.50)} | {PPct(rates, 0.95)} |");
+            }
+        }
+        sb.AppendLine();
+    }
+
+    private static void RenderRecommendationTable(
+        StringBuilder sb,
+        IReadOnlyList<ProfileRun> profiles)
+    {
+        sb.AppendLine("## Designer recommendation table (decision intentionally pending)");
+        sb.AppendLine();
+        sb.AppendLine("Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h requests; they do not select a winner.");
+        sb.AppendLine();
+        sb.AppendLine("| Timeout | Revive | 24h raids/day p50 range | 24h Credits/day p50 range | 24h net assets/day p50 range | 24h Medical Wing h/day p50 range | Immediate success/KOs | Never-profile control | Designer choice |");
+        sb.AppendLine("|---:|---|---:|---:|---:|---:|---:|---:|---|");
+        foreach (var timeout in new[] { 24, 8, 4 })
+        foreach (var policy in Enum.GetValues<RevivePolicy>())
+        {
+            var core = profiles.Where(run => run.Profile.TimeoutHours == timeout
+                && run.Profile.Policy == policy).ToArray();
+            var timed = policy == RevivePolicy.None
+                ? core
+                : core.Where(run => run.Profile.Timing != RequestTiming.Never).ToArray();
+            var never = core.Single(run => run.Profile.Timing == RequestTiming.Never);
+            var raids = timed.Select(run => Median(run.Checkpoints(24)
+                .Select(item => PerDay(item.Raids, 24)))).ToArray();
+            var credits = timed.Select(run => Median(run.Checkpoints(24)
+                .Select(item => PerDay(item.CreditsDelta, 24)))).ToArray();
+            var assets = timed.Select(run => Median(run.Checkpoints(24)
+                .Select(item => PerDay(item.NetAssetsDelta, 24)))).ToArray();
+            var wing = timed.Select(run => Median(run.Checkpoints(24)
+                .Select(item => PerDay(item.MedicalWingSeconds / 3600, 24)))).ToArray();
+            var immediate = policy == RevivePolicy.None
+                ? ""
+                : SuccessAmongKos(core.Single(run => run.Profile.Timing == RequestTiming.Immediate), 24);
+            sb.AppendLine($"| {timeout}h | {never.Profile.PolicyLabel()} | {Range(raids)} | {Range(credits)} | "
+                + $"{Range(assets)} | {Range(wing)} | {immediate} | "
+                + $"{Median(never.Checkpoints(24).Select(item => PerDay(item.Raids, 24))):F2} raids/day | Pending |");
+        }
+        sb.AppendLine();
+        sb.AppendLine("No row is accepted, rejected, ranked or proposed as the implementation default. The designer must choose");
+        sb.AppendLine("the timeout, Revive cost and interpretation of the timing sensitivity using these measurements.");
+    }
+
+    private static string SuccessAmongKos(ProfileRun run, int hours)
+    {
+        var endpoint = Start.AddHours(hours);
+        var kos = run.Recoveries.Count(item => item.KnockedOutAt <= endpoint);
+        var successes = run.Recoveries.Count(item =>
+            item.RequestOutcome == "successful"
+            && item.RequestProcessedAt <= endpoint);
+        return Pct(successes, kos);
+    }
+
+    private static (string Name, double Raw, double P5, double P50, double P95) Metric(
+        string name,
+        double raw,
+        IEnumerable<double> values)
+    {
+        var sorted = values.OrderBy(value => value).ToArray();
+        return (name, raw, Percentile(sorted, 0.05), Percentile(sorted, 0.50), Percentile(sorted, 0.95));
+    }
+
+    private static double PerDay(double value, int hours) => value * 24 / hours;
+
+    private static double Percentile(IEnumerable<double> values, double percentile)
+    {
+        var sorted = values as double[] ?? values.OrderBy(value => value).ToArray();
+        if (sorted.Length == 0)
+            return 0;
+        var index = percentile * (sorted.Length - 1);
+        var lower = (int)Math.Floor(index);
+        var upper = (int)Math.Ceiling(index);
+        return lower == upper
+            ? sorted[lower]
+            : sorted[lower] + (sorted[upper] - sorted[lower]) * (index - lower);
+    }
+
+    private static double Median(IEnumerable<double> values) => Percentile(values, 0.50);
+
+    private static string Range(IEnumerable<double> values)
+    {
+        var sorted = values.ToArray();
+        return sorted.Length == 0 ? "-" : $"{F(sorted.Min())}-{F(sorted.Max())}";
+    }
+
+    private static string P(IEnumerable<double> values, double percentile)
+    {
+        var sorted = values.OrderBy(value => value).ToArray();
+        return sorted.Length == 0 ? "-" : F(Percentile(sorted, percentile));
+    }
+
+    private static string PPct(IEnumerable<double> values, double percentile)
+    {
+        var sorted = values.OrderBy(value => value).ToArray();
+        return sorted.Length == 0 ? "-" : F(Percentile(sorted, percentile)) + "%";
+    }
+
+    private static string DangerResult(RaiderCheckpoint checkpoint, string danger)
+    {
+        var outcomes = checkpoint.Outcomes.Where(outcome => outcome.Danger == danger).ToArray();
+        var knockOuts = outcomes.Count(outcome => outcome.KnockedOut);
+        return $"{outcomes.Length - knockOuts}/{knockOuts}";
+    }
+
+    private static string Pct(int numerator, int denominator) => denominator == 0
+        ? "-"
+        : (100d * numerator / denominator).ToString("F1", CultureInfo.InvariantCulture) + "%";
+
+    private static string F(double value) => value.ToString("F2", CultureInfo.InvariantCulture);
+
+    private static string Nullable(int? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "";
+
+    private static string NullableHours(DateTimeOffset? at) =>
+        at is { } value ? F((value - Start).TotalHours) : "";
+}
