@@ -22,6 +22,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.15" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.0-rc.3.26522.148" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -36,30 +37,21 @@
     <RepositoryRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</RepositoryRoot>
   </PropertyGroup>
 
-  <Target Name="ValidateActivityContent" BeforeTargets="CoreCompile"
-          Condition="'$(DesignTimeBuild)' != 'true'">
-    <Exec WorkingDirectory="$(RepositoryRoot)"
-          Command="node tools/validate-activity-content.mjs" />
+  <Target Name="ValidateActivityContent" BeforeTargets="CoreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <Exec WorkingDirectory="$(RepositoryRoot)" Command="node tools/validate-activity-content.mjs" />
   </Target>
 
-  <Target Name="BuildWebClient" BeforeTargets="Publish"
-          Condition="'$(BuildWebClient)' != 'false'">
-    <Exec Condition="!Exists('$(WebClientDirectory)\node_modules\.package-lock.json')"
-          WorkingDirectory="$(WebClientDirectory)"
-          Command="npm ci" />
+  <Target Name="BuildWebClient" BeforeTargets="Publish" Condition="'$(BuildWebClient)' != 'false'">
+    <Exec Condition="!Exists('$(WebClientDirectory)\node_modules\.package-lock.json')" WorkingDirectory="$(WebClientDirectory)" Command="npm ci" />
     <Exec WorkingDirectory="$(WebClientDirectory)" Command="npm run build" />
   </Target>
 
-  <Target Name="CopyWebClientToPublish" AfterTargets="Publish"
-          Condition="'$(BuildWebClient)' != 'false'">
+  <Target Name="CopyWebClientToPublish" AfterTargets="Publish" Condition="'$(BuildWebClient)' != 'false'">
     <ItemGroup>
       <WebClientPublishFiles Include="$(WebClientDirectory)\dist\**\*" />
     </ItemGroup>
-    <Error Condition="!Exists('$(WebClientDirectory)\dist\index.html')"
-           Text="The Vue build did not produce web\dist\index.html." />
-    <Copy SourceFiles="@(WebClientPublishFiles)"
-          DestinationFiles="@(WebClientPublishFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')"
-          SkipUnchangedFiles="true" />
+    <Error Condition="!Exists('$(WebClientDirectory)\dist\index.html')" Text="The Vue build did not produce web\dist\index.html." />
+    <Copy SourceFiles="@(WebClientPublishFiles)" DestinationFiles="@(WebClientPublishFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>
 
 </Project>
