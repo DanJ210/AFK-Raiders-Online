@@ -6,7 +6,9 @@
 
 - Served rules: `desperanza-bal-4-arm3-econ3b-v1`.
 - Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
-- Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, five-second scheduler, pinned IDs/trader seed and fresh state/profile.
+- Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, 30-second measurement sweeps aligned to the coordinator, pinned IDs/trader seed and fresh state/profile.
+- The 30-second sweep is supplemented with exact knockout, Revive-request, natural-timeout and 4h/8h/24h checkpoint instants.
+- Five-second-sweep parity coverage is limited to the 8h/3-Signal/2h seed-11 profile; it is not a full-matrix equivalence claim.
 - Trait seeds: `raider-one = seed`, `raider-two = seed + 1`; 32 Raiders of each primary trait/profile.
 - Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows; all raw cumulative evidence below is retained by profile/seed/Raider/checkpoint.
 - Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.

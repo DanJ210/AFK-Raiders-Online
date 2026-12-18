@@ -14,7 +14,8 @@ Last updated: 2026-12-18
   persistence, migrations, deployment or a service restart.
 - **Bounded scope:** overlay the `ACTIVITY-1-plan.md` Medical Wing/Revive matrix
   against the existing authoritative recurring Arm 3 coordinator for fresh
-  64-seed, two-Raider, four-trait profiles at cumulative 4h/8h/24h and separate
+  64-seed, two-Raider, four-trait profiles using 30-second aligned measurement
+  sweeps plus exact recovery/checkpoint instants at cumulative 4h/8h/24h and separate
   `[0,4)`, `[4,8)` and `[8,24)` windows. Measure
   24h/8h/4h timeout x no Revive/3 Signal/5 Signal; submit one explicit request
   per KO at the configured immediate/2h/6h/12h/never profile and report p5/p50/p95
@@ -50,8 +51,9 @@ Last updated: 2026-12-18
   report completed in 33m49s
   with 2,112 seed cohorts, 4,224 Raider runs and 12,672 checkpoints. The
   focused selection passed **5/5**; the 30-second accelerated sweep matched
-  the original five-second harness byte-for-byte for the 8h/3-Signal/2h
-  deterministic parity profile. The final post-review changed-set verifier
+  the original five-second harness byte-for-byte only for the 8h/3-Signal/2h
+  seed-11 deterministic parity profile; full-matrix five-second equivalence is
+  not claimed. The final post-review changed-set verifier
   passed repository hygiene, whitespace, the Full server suite, the exact S6-1
   hash and the UI surface guard.
 - **Limitations:** this is counterfactual test evidence, not served Medical
