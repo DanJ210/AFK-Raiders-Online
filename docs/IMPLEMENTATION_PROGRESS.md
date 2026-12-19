@@ -63,6 +63,55 @@ Last updated: 2026-12-19
 - **Next action:** run the final verifier on the completed documentation
   handoff, then commit/push `content-kit-1` and create the requested PR.
 
+### TOOLING-S61-COMPARE-1 - local advisory detail comparison (2026-12-19)
+
+- **Status:** **PR #64 review fixes implemented and locally verified.**
+- **Authority:** the approved S6-1 comparison plan. This authorizes only the
+  standalone comparator, focused tests and command documentation; it does not
+  authorize gameplay, export, verifier, CI, deployment or rules-version work.
+- **Bounded scope:** compare two existing `AFK_S61_DETAIL_PATH` JSON files and
+  report measured per-policy/seed/slot differences, label-only
+  `KnockOutCause` changes and incomplete inputs. The command will not simulate
+  raids, generate S6-1 reports or perform Git checkouts.
+- **Prerequisites:** current frozen Arm 3 S6-1 export contract; caller
+  attestation for seeds, hours, arm, rules version and Signal policies because
+  the detail JSON does not encode those run settings; no changes to the
+  authoritative harness or report.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; gameplay, ownership, economy, settlement,
+  timing, RNG, the S6-1 exporter, the verifier and parity hash
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** none for this implementation. v1 treats only
+  `KnockOutCause` as label-only, treats identity/schema drift as incomplete,
+  and returns label-only-only comparisons as no measured differences.
+- **Stop conditions:** any rules-version, gameplay, hash, exporter, verifier or
+  CI change; automatic report generation or checkout; or a schema/input that
+  cannot be classified completely.
+- **Implemented:** `tools/compare-s61-details.mjs` with caller-declared matrix
+  validation, closed-shape current-export validation, positional
+  `Stats`-to-slot pairing, per-policy/seed/slot measured differences, explicit
+  label-only `KnockOutCause` classification and exit codes 0/1/2; focused
+  fixtures in `tools/compare-s61-details.test.mjs`; and the README command
+  contract.
+- **Verification (2026-12-19):** the focused Node suite passed **18/18**
+  after review fixes.
+  `node --check`, the `--help` path and `git diff --check` passed. The
+  changed-set verifier passed repository hygiene plus unstaged/staged
+  whitespace. No gameplay, export, report, verifier or CI file changed.
+- **Limitations:** no harness simulation or real `AFK_S61_DETAIL_PATH` report
+  was generated in this slice. The command validates the current exported
+  shape and each declared matrix, but it cannot independently prove that the
+  caller's hours, arm, rules version or Signal-policy implementation were
+  actually used; those remain explicit caller attestations. Real-export smoke
+  is a separate manual step.
+- **Review-fix scope:** reject negative settlement counters, render structured
+  differences, preserve complete inline option values and repair two inconsistent
+  test fixtures. No gameplay, exporter, verifier, CI or hash changes.
+- **Next action:** update PR #64 and resolve the addressed threads. If useful,
+  run the documented manual smoke with two existing real harness exports outside
+  this slice; do not wire the advisory command into the verifier or CI without
+  separate approval.
+
 ### ACTIVITY-1b - staged display-only Hub activities (2026-12-18)
 
 - **Status:** **Implemented and verified locally; PR #61 review feedback
