@@ -16,6 +16,8 @@ const sampleFile = path.join(activityContentDirectory, "hub", "hub-arc-paperwork
 const sample = JSON.parse(fs.readFileSync(sampleFile, "utf8"));
 const clone = value => structuredClone(value);
 const sampleActivity = document => document.activities[0];
+const activityById = (document, id) =>
+  document.activities.find(activity => activity.id === id);
 const firstStage = document => sampleActivity(document).stages[0];
 const firstLine = document => firstStage(document).lines[0];
 
@@ -68,7 +70,7 @@ function uniquifyActivity(activity, suffix) {
 }
 
 test("production sample catalog passes content lint", () => {
-  assert.equal(validateActivityContentFile(sampleFile).activities.length, 1);
+  assert.equal(validateActivityContentFile(sampleFile).activities.length, 6);
 });
 
 test("schema is pinned and closes every required definition", () => {
@@ -157,7 +159,8 @@ assertInvalid(
 assertInvalid(
   "duplicate normalized line text",
   document => {
-    firstStage(document).lines[1].text = "  I TAKE A NUMBER. It is lower than the one called before mine. ";
+    firstStage(document).lines[1].text =
+      `  ${firstStage(document).lines[0].text.toUpperCase()} `;
   },
   /duplicates normalized line text/u,
 );
@@ -267,8 +270,12 @@ assertInvalid(
 assertInvalid(
   "reversed tick duration",
   document => {
-    sampleActivity(document).duration.minTicks = 4;
-    sampleActivity(document).duration.maxTicks = 3;
+    sampleActivity(document).duration = {
+      mode: "ticks",
+      tickSeconds: 60,
+      minTicks: 4,
+      maxTicks: 3,
+    };
   },
   /minTicks cannot exceed maxTicks/u,
 );
@@ -303,17 +310,23 @@ assertInvalid(
 );
 assertInvalid(
   "Medbay eight-line stage quota",
-  document => { sampleActivity(document).id = "hub-medbay-patch-up"; },
+  document => {
+    activityById(document, "hub-medbay-patch-up").stages[0].lines.pop();
+  },
   /at least 8 entries/u,
 );
 assertInvalid(
   "trader eight-line stage quota",
-  document => { sampleActivity(document).id = "hub-trader-haggling"; },
+  document => {
+    activityById(document, "hub-trader-haggling").stages[0].lines.pop();
+  },
   /at least 8 entries/u,
 );
 assertInvalid(
   "gate queue eight-line stage quota",
-  document => { sampleActivity(document).id = "hub-gate-queue"; },
+  document => {
+    activityById(document, "hub-gate-queue").stages[0].lines.pop();
+  },
   /at least 8 entries/u,
 );
 assertInvalid(
@@ -344,6 +357,12 @@ assertInvalid(
 assertInvalid(
   "effect tick beyond duration",
   document => {
+    sampleActivity(document).duration = {
+      mode: "ticks",
+      tickSeconds: 60,
+      minTicks: 3,
+      maxTicks: 3,
+    };
     firstStage(document).effects.push(validEffect({ atTick: 4 }));
   },
   /exceeds the activity duration/u,
@@ -391,8 +410,12 @@ assertInvalid(
   "more than one effect in two-minute Hub",
   document => {
     const activity = sampleActivity(document);
-    activity.duration.minTicks = 2;
-    activity.duration.maxTicks = 2;
+    activity.duration = {
+      mode: "ticks",
+      tickSeconds: 60,
+      minTicks: 2,
+      maxTicks: 2,
+    };
     firstStage(document).effects.push(
       validEffect({ id: "test-effect-one" }),
       validEffect({ id: "test-effect-two" }),

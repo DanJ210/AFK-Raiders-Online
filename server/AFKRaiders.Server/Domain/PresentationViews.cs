@@ -7,7 +7,18 @@ public sealed record NowView(
     string ProgressKind,
     DateTimeOffset? EndsAt = null,
     DateTimeOffset? StartedAt = null,
-    NowEncounterView? Encounter = null);
+    NowEncounterView? Encounter = null,
+    ActivityView? Activity = null);
+
+public sealed record ActivityView(
+    string Header,
+    string StageCaption,
+    string ContextLabel,
+    int ProgressPermille,
+    int StageIndex,
+    int StageCount,
+    DateTimeOffset StartedAt,
+    DateTimeOffset EndsAt);
 
 public sealed record NowEncounterView(
     string RobotName,

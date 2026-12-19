@@ -131,7 +131,15 @@ fast-pacing fixtures retain their historical 8/10/10 generic fallback.
 The Hub roster shows actual enrolled residents. Home life advances through
 lore-backed visits at Last Call Canteen, Hatch Outpost, the Water Ration Desk, Hydroponic
 Arguments and the existing preparation stops; a paused or offline Raider
-continues the same cycle. A paused Raider may autonomously visit the Canteen
+continues the same cycle. Display-only staged activities wrap those existing
+Hub deadlines at the Medbay, Coupon Barons, Gear Weirdos, A.R.C. paperwork
+queue, rumor board and gate queue. `Now` shows the server-confirmed activity
+header, changing stage caption and 5%-step progress; the browser never owns or
+completes the timer. Captions do not add Diary rows. A staged activity starts
+and finishes/interrupts with one Diary line and owns the Hub silence window, so
+legacy quiet filler yields until the final line. The catalog has no gameplay
+effects, and it does not imply healing, a trade or a repair without a separate
+committed receipt. A paused Raider may autonomously visit the Canteen
 for 5 coins, charged once when the visit begins; active-duty visits and
 minute-level Comms are
 effect-free. Raiders with fewer than 5 coins choose another activity rather
@@ -591,13 +599,15 @@ not used. Runtime lines remain in
 
 HUB-3 adds `hub.activities` in [narration-catalog.json](server/AFKRaiders.Server/Content/narration-catalog.json), content version `desperanza-narration-v3`. Six non-reward lines (gear check, synth-coffee boots, judgmental cot, terminal error, crate dream and mirror pep talk) are selectively reused from `src/content/hub_events.json` at `f62d088a41da951a1fbe9ed7215d2957a933ce50`; that source file was clean when inspected on 2026-10-16. Legacy weights, mood/health effects and unverifiable reward claims are not imported. Four new lines use the versioned Desperanza lore above. Hub activities remain authored-only, not new AI enrichment candidates. Existing raid narration and its compatibility fingerprint are unchanged.
 
-ACTIVITY-1a adds an embedded, feature-off A.R.C. paperwork sample at
-`server/AFKRaiders.Server/Content/Activities/hub/hub-arc-paperwork.json`. The
-original `hub_events.json`, `prep_events.json` and `knocked_out_events.json`
-were reviewed only for broad AFK-original Hub/medical/bureaucracy tone at
-`f62d088a41da951a1fbe9ed7215d2957a933ce50`; none of the 25 sample lines,
-weights, conditions or effects was imported. The catalog is validated but no
-activity is selected or shown in this slice.
+ACTIVITY-1a added the strict embedded loader, and ACTIVITY-1b enables its
+six display-only Hub definitions at
+`server/AFKRaiders.Server/Content/Activities/hub/hub-arc-paperwork.json`.
+The original `hub_events.json`, `prep_events.json` and
+`knocked_out_events.json` were reviewed only for broad AFK-original
+Hub/medical/bureaucracy tone at
+`f62d088a41da951a1fbe9ed7215d2957a933ce50`; none of the authored runtime
+lines, weights, conditions, effects or timing was imported. The definitions
+contain no gameplay effects and wrap existing server-owned Hub deadlines.
 
 BAL-1S adds three original placeholder shield names (Courtesy Bubble, Reasonable Bubble, Excessive Bubble) and six hub shield narration lines; no source-game shield names or wiki prose are used ([PARODY_MAPPING.md](docs/lore/PARODY_MAPPING.md), [traders.md](docs/lore/entities/traders.md)). The upgrade line reuses only the phrase "mostly theoretical, emotionally proven" from `hub_gear_weirdo_shield_pitch` in the original `src/content/hub_events.json` at revision `4deaef9fb3dc678a38bdc9637bf44bbb78f3ea10` (verified 2026-11-01); its weight, conditions and effects are not imported. Recharge amounts +20 / +35 / +50 match the reference values previously recorded from the original `shield_rechargers.json`; tier charge/mitigation/prices are accepted online experimental defaults, not imported balance.
 
@@ -676,7 +686,7 @@ experimental tuning, not legacy behavior.
 - To add ordinary reviewed loot, add its catalog definition with eligibility categories and one shared pool entry. It is then eligible in every matching opportunity without editing those opportunities. LOOT-1 appends six entries without changing existing definitions, weights, or pool order. The generic opportunity definitions retain their existing candidate counts; BAL-2's three selective tech definitions are intentionally absent from that pool and are referenced only by the robot-defeat table. Relative probabilities and value-sensitive autonomous decisions can change even with unchanged old weights; do not treat distributions as balance approval.
 - Catalog fields are case-sensitive camelCase and required. Schema 1/2/3 and per-opportunity `pool` fields are rejected rather than migrated silently. Unknown/duplicate properties or categories, duplicate IDs/shared-pool entries, missing references, empty category-filtered pools, invalid draw counts, and non-positive/overflowing drop weights fail startup with catalog context. Invalid tables do not fall back to fixed loot.
 - All catalog files are embedded into the server assembly at build time. Edit source JSON, validate, then rebuild and redeploy. There is no file watching, hot reload, client-supplied content or community-package loader. Published execution does not depend on the working directory or loose JSON files.
-- Staged activity definitions under [Content/Activities](server/AFKRaiders.Server/Content/Activities) use schema 1. The Node linter runs before server compilation and in the changed-set verifier; `Program` independently validates the embedded catalog at startup. `Activities:Enabled` and `Activities:GameplayEffectsEnabled` default to `false`, so loading infrastructure does not select, display or execute content.
+- Staged activity definitions under [Content/Activities](server/AFKRaiders.Server/Content/Activities) use schema 1. The Node linter runs before server compilation and in the changed-set verifier; `Program` independently validates the embedded catalog at startup. `Activities:Enabled` is `true` for the six Hub presentations only, while `Activities:GameplayEffectsEnabled` remains `false`; non-Hub contexts are not wired and no JSON effect can execute.
 - Array order is significant for deterministic loot selection and presentation; do not sort during loading. The C1 pre-expansion fingerprint `52392C0BB009F79A680F03AAC5C9C46BF2387CB4AD98B7F7D9A39EDD3A4540C0` remains recorded as a legacy baseline, not a target for later intentionally changed content and outcomes. The exact fixed S5 compatibility fixture remains unchanged.
 - C1 itself introduced no additional legacy content. C2's three selected item definitions and their source paths are recorded above; the sibling revision and C2-relevant worktree state are explicit. Older weapon/supply definition comments still do not establish an exact source revision for those imports.
 

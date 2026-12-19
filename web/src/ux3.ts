@@ -5,6 +5,16 @@ export type NowView = {
   progressKind: 'time' | 'rounds' | string
   endsAt?: string | null
   startedAt?: string | null
+  activity?: {
+    header: string
+    stageCaption: string
+    contextLabel: string
+    progressPermille: number
+    stageIndex: number
+    stageCount: number
+    startedAt: string
+    endsAt: string
+  } | null
   encounter?: {
     robotName: string
     robotConditionPermille: number

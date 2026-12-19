@@ -120,9 +120,10 @@ _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
 var activityContent = AFKRaiders.Server.Content.ActivityContent.LoadBundled(
     builder.Configuration.GetValue("Activities:GameplayEffectsEnabled", false));
 builder.Services.AddSingleton(activityContent);
-builder.Services.AddSingleton(new AFKRaiders.Server.Content.ActivitySelector(
+var activitySelector = new AFKRaiders.Server.Content.ActivitySelector(
     activityContent,
-    builder.Configuration.GetValue("Activities:Enabled", false)));
+    builder.Configuration.GetValue("Activities:Enabled", false));
+builder.Services.AddSingleton(activitySelector);
 var diaryPacingOptions = new DiaryPacingOptions(
     builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryReleaseThreshold", 1.00),
     builder.Configuration.GetValue("DiaryVariety:Pacing:OrdinaryMinimumGapSeconds", 120),
@@ -157,7 +158,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     logger: sp.GetRequiredService<ILogger<RaidCoordinator>>(),
     worldRaidCapacity: gameplayRuntime.WorldRaidCapacity,
     lastCallCanteenVisitCost:
-        builder.Configuration.GetValue("Activities:LastCallCanteenVisitCost", 5)));
+        builder.Configuration.GetValue("Activities:LastCallCanteenVisitCost", 5),
+    activitySelector: activitySelector));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();

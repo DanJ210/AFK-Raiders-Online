@@ -19,7 +19,7 @@ namespace AFKRaiders.Server.Tests;
 public sealed class HostingGuardTests
 {
     [Fact]
-    public async Task StartupValidatesActivityCatalogAndKeepsSelectionOff()
+    public async Task StartupValidatesHubActivityCatalogAndEnablesSelection()
     {
         await using var factory = new GuardedApplicationFactory("Development", false);
         using var client = factory.CreateClient();
@@ -27,8 +27,9 @@ public sealed class HostingGuardTests
         var content = factory.Services.GetRequiredService<ActivityContent>();
         var selector = factory.Services.GetRequiredService<ActivitySelector>();
 
-        Assert.Single(content.Activities);
-        Assert.Null(selector.TrySelect(new ActivitySelectionRequest(
+        Assert.Equal(6, content.Activities.Count);
+        Assert.All(content.Activities, activity => Assert.Equal("HUB", activity.Context.Kind));
+        Assert.NotNull(selector.TrySelect(new ActivitySelectionRequest(
             "startup-disabled",
             "HUB",
             HubPlaceId: "handler-certification-office")));

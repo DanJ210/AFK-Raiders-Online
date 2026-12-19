@@ -288,6 +288,24 @@
     "bucket": "raids"
   },
   {
+    "kind": "ActivityCompleted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "ActivityInterrupted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
+    "kind": "ActivityStarted",
+    "channel": "Hub",
+    "threadId": null,
+    "bucket": "hub"
+  },
+  {
     "kind": "DutyEnabled",
     "channel": "Hub",
     "threadId": null,

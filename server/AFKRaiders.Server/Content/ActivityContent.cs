@@ -828,6 +828,8 @@ internal sealed class ActivitySelector
         this.enabled = enabled;
     }
 
+    internal string ContentVersion => content.ContentVersion;
+
     internal ActivitySelectionResult? TrySelect(ActivitySelectionRequest request)
     {
         if (!enabled || string.IsNullOrWhiteSpace(request.Key))

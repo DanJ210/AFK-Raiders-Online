@@ -77,6 +77,7 @@ internal static class DiaryEventRouting
 
     internal static readonly string[] HubKinds =
     [
+        "ActivityStarted", "ActivityCompleted", "ActivityInterrupted",
         "DutyEnabled", "DutyPaused", "HandlerReadyUp", "HandlerSupportAction",
         "HiddenPocketDesignated", "FoundWeapon", "HubActivity", "HubActivityCompleted",
         "HubActivityInterrupted", "HubReady", "HubVisitServiceCharge", "HubVisitStarted",
@@ -119,6 +120,8 @@ internal static class DiaryEventRouting
 
     internal static DiaryEventTier Hub(string kind)
     {
+        if (kind is "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted")
+            return DiaryEventTier.Diary;
         if (kind is "WeaponLost" or "ShieldLost")
             return DiaryEventTier.Thread;
         if (HubDiary.Contains(kind))
@@ -162,7 +165,8 @@ internal static class DiaryEventRouting
             "CrossedPaths" or "RobotParticipantJoined" or
                 "SharedExtractionCalled" or "ExtractionJoined" =>
                 "SharedEvent",
-            "AreaActivityStarted" or "AreaActivityCompleted" or "ActivityInterrupted" or
+            "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
+                "AreaActivityStarted" or "AreaActivityCompleted" or
                 "Travel" or "Arrived" or "Search" or "RecoveryStarted" or
                 "RecoveryCompleted" or "PackingStarted" or "PackingCompleted" or
                 "RobotCombatStarted" or "RobotRound" or "HazardWarning" or
@@ -186,6 +190,7 @@ internal static class DiaryEventRouting
             HubDiary.Contains(kind) ||
             kind is "ItemAllocated" or "Search" or "Travel" or
                 "AreaActivityStarted" or "AreaDiary" or "WorldCondition" or
+                "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
                 "DutyEnabled" or "DutyPaused" or "PreparationReady" or
                 "HandlerSupportAction";
         return new(

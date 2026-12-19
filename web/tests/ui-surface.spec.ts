@@ -51,6 +51,7 @@ const gearScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-3')
 const settlementScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-4')
 const uiFix5ScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-5')
 const uxMotionScreenshotDirectory = path.join(evidenceDirectory, 'ux-motion')
+const activityScreenshotDirectory = path.join(evidenceDirectory, 'activity-1b')
 const uiReferenceEvidenceDirectory = path.join(evidenceDirectory, 'ui-reference')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
@@ -58,6 +59,7 @@ mkdirSync(gearScreenshotDirectory, { recursive: true })
 mkdirSync(settlementScreenshotDirectory, { recursive: true })
 mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
 mkdirSync(uxMotionScreenshotDirectory, { recursive: true })
+mkdirSync(activityScreenshotDirectory, { recursive: true })
 mkdirSync(uiReferenceEvidenceDirectory, { recursive: true })
 
 const tabLabels = {
@@ -254,6 +256,68 @@ function projectionFor(state: string): FixtureProjection {
   } else if (state === 'records-empty') {
     projection.lastReturnSummary = null
     projection.fullJournal = []
+  } else if (state.startsWith('home-activity-')) {
+    const variant = state.slice('home-activity-'.length)
+    const progressPermille = variant === 'short' ? 0
+      : variant === 'mid' ? 500 : 950
+    const stageIndex = variant === 'short' ? 1
+      : variant === 'mid' ? 2 : 4
+    const stageCaption = variant === 'short'
+      ? 'Taking a number from the wrong wall'
+      : variant === 'mid'
+        ? 'Reading a coupon’s useful fine print'
+        : 'Watching the scanner reconsider the Backpack'
+    const long = variant === 'long'
+    const threadId = 'fixture-activity-run'
+    projection.currentThread = {
+      threadId,
+      kind: 'Hub:activity',
+      title: long ? 'Patching up at the Hub Medbay' : 'Haggling at Coupon Barons',
+      location: long ? 'Hub Medbay' : 'Coupon Barons',
+      status: 'Active',
+      startedAt: '2026-12-11T18:21:00Z',
+      endsAt: '2026-12-11T18:31:00Z',
+      totalSeconds: 600,
+      summary: long
+        ? 'I compare the kit with my Backpack. The Backpack remains devoted to carrying the wrong shape.'
+        : 'I read a coupon that saves Credits by requiring three different explanations.',
+      logs: [],
+    }
+    projection.now = {
+      phase: 'Hub',
+      sentence: long
+        ? 'I wait while the Medbay discharge stamp considers the chair, the folder and my patience separately.'
+        : 'I read a coupon that saves Credits by requiring three different explanations.',
+      progressPermille,
+      progressKind: 'time',
+      endsAt: '2026-12-11T18:31:00Z',
+      startedAt: '2026-12-11T18:21:00Z',
+      encounter: null,
+      activity: {
+        header: long ? 'Patching up at the Hub Medbay' : 'Haggling at Coupon Barons',
+        stageCaption,
+        contextLabel: long ? 'Hub Medbay' : 'Coupon Barons',
+        progressPermille,
+        stageIndex,
+        stageCount: 4,
+        startedAt: '2026-12-11T18:21:00Z',
+        endsAt: '2026-12-11T18:31:00Z',
+      },
+    }
+    projection.fullJournal = [
+      {
+        sequence: 4,
+        sourceEventId: `fixture:${threadId}:started`,
+        raidId: null,
+        at: '2026-12-11T18:21:00Z',
+        kind: 'ActivityStarted',
+        channel: 'Hub',
+        text: projection.now.sentence,
+        threadId,
+        display: { category: 'routine', emphasis: 'normal' },
+      },
+      ...projection.fullJournal,
+    ]
   }
 
   return projection
@@ -618,10 +682,10 @@ function collectVueFiles(directory: string): string[] {
 }
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(5)
+  expect(manifest.version).toBe(6)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(92)
+  expect(manifest.entries).toHaveLength(95)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
@@ -632,6 +696,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
     ...Array.from({ length: 6 }, (_, index) => `F3-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 8 }, (_, index) => `F4-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 6 }, (_, index) => `F5-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 3 }, (_, index) => `ACTIVITY-1b-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -736,6 +801,71 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
       path: path.join(screenshotDirectory, 'diary-settlement-390.png'),
     })
   }
+})
+
+test('staged Hub activity owns Now and changes only on server revision', async ({
+  page,
+}, testInfo) => {
+  test.slow()
+  const width = page.viewportSize()!.width
+  const controls = await openFixture(page, 'home-activity-short')
+  const activity = page.locator('[data-ui-surface="now-activity"]')
+  const progress = page.locator(
+    '[data-ui-surface="now-progress"] [role="progressbar"]',
+  )
+
+  await expect(activity).toContainText('Haggling at Coupon Barons')
+  await expect(activity).toContainText('Taking a number from the wrong wall')
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+  await expect(activity).not.toContainText('fixture-activity')
+  await page.waitForTimeout(1100)
+  await expect(progress).toHaveAttribute('aria-valuenow', '0')
+
+  await selectTab(page, 'diary')
+  const diaryRows = page.locator(
+    '.mobile-tab-panel.is-mobile-active [data-ui-surface="diary-entry"]',
+  )
+  const initialDiaryRows = await diaryRows.count()
+  expect(initialDiaryRows).toBeLessThanOrEqual(3)
+
+  controls.updateProjection('home-activity-mid')
+  await page.waitForTimeout(3300)
+  await expect(progress).toHaveAttribute('aria-valuenow', '50')
+  await expect(activity).toContainText('Reading a coupon’s useful fine print')
+  await expect(diaryRows).toHaveCount(initialDiaryRows)
+  await expect(activity).toContainText('Stage 2 of 4')
+
+  controls.updateProjection('home-activity-long')
+  await page.waitForTimeout(3300)
+  await expect(progress).toHaveAttribute('aria-valuenow', '95')
+  await expect(activity).toContainText('Patching up at the Hub Medbay')
+  await expect(activity).toContainText('Watching the scanner reconsider the Backpack')
+  await expect(activity).toContainText('Stage 4 of 4')
+  await expect(activity).not.toContainText('fixture-activity')
+  await assertNoOverflow(page)
+
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  controls.updateProjection('home-activity-long')
+  await page.waitForTimeout(3300)
+  await expect(progress).toHaveAttribute('aria-valuenow', '95')
+  await expect(activity).toContainText('Watching the scanner reconsider the Backpack')
+
+  await page.getByRole('button', { name: 'About Now progress' }).click()
+  await expect(page.locator('[data-ui-surface="now-help"]')).toBeHidden()
+  await page.getByRole('button', { name: 'About Now progress' }).click()
+  await expect(page.locator('[data-ui-surface="now-help"]')).toBeVisible()
+
+  await page.screenshot({
+    path: path.join(
+      activityScreenshotDirectory,
+      `hub-activity-${width}.png`,
+    ),
+    fullPage: true,
+  })
+  await testInfo.attach(`hub-activity-${width}`, {
+    path: path.join(activityScreenshotDirectory, `hub-activity-${width}.png`),
+    contentType: 'image/png',
+  })
 })
 
 test('populated raid preserves live Condition and actual co-present callsigns', async ({

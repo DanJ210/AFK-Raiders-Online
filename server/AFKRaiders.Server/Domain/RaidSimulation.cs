@@ -3067,5 +3067,7 @@ public sealed record ActivityThreadView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? EndingLine = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    string? InterruptedLine = null
+    string? InterruptedLine = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    ActivityView? Activity = null
 );

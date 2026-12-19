@@ -17,7 +17,8 @@ export const diaryFilters: readonly DiaryFilter[] = [
 ]
 
 export const knownJournalKinds = [
-  'ActivityInterrupted', 'AreaActivityCompleted', 'AreaActivityStarted', 'AreaDiary',
+  'ActivityStarted', 'ActivityCompleted', 'ActivityInterrupted',
+  'AreaActivityCompleted', 'AreaActivityStarted', 'AreaDiary',
   'Arrived', 'ConditionImpact', 'ConsumableUsed', 'CrossedPaths', 'DeadlineExpired',
   'DeadlineStage', 'Departure', 'Deployment', 'Downed', 'DutyAdmission',
   'DutyEnabled', 'DutyPaused', 'EncounterResolved', 'ExtractionDecision',
