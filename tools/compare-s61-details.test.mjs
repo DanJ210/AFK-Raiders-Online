@@ -43,7 +43,7 @@ function danger(extractions = 1, knockouts = 0, securedValue = 100) {
     WeaponsFound: 0,
     WeaponsLost: 0,
     ShieldDurabilityLostCenti: 0,
-    UnshieldedRaids: 0,
+    UnshieldedRaids: extractions + knockouts,
     LightShieldRaids: 0,
     MediumShieldRaids: 0,
     HeavyShieldRaids: 0,
