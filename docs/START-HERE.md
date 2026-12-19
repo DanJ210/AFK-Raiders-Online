@@ -4,13 +4,25 @@ AFK Raiders Online is the online, multiplayer rebuild of an offline zero-player 
 
 Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Read docs/, docs/balance/ and docs/lore/ as needed.
 
-## Read these first
+## Required reading order
+
+1. Start with this index (`START-HERE`).
+2. Read [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) for the reconciled authority,
+   terminology and current-versus-future boundary.
+3. Read only the active
+   [Agent handoff checkpoint](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint)
+   for current status, decisions, blockers and next action. Do not infer
+   current authority from the historical archive below it.
+4. Read the plan and report documents for the active slice, then the
+   supporting design/reference documents as needed.
+
+## Reference index
 
 | File | What it is | Link |
 |---|---|---|
-| [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) | The progress ledger and handoff checkpoint; the source of truth for status, decisions, and open questions. The file is newest-first, so use the named "Agent handoff checkpoint" table after the recent entries. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/IMPLEMENTATION_PROGRESS.md) |
+| [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) | Reconciled current contract for authoritative events, Diary versus Activities/Events, shared participation, combat, ownership, privacy, maps, staged activities and future expansion. Read this before the historical design/proposal set. | Local cross-system authority |
+| [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) | The progress ledger and handoff checkpoint; the source of truth for status, decisions, and open questions. Use the named "Agent handoff checkpoint" table, not the archive, for current authority. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/IMPLEMENTATION_PROGRESS.md) |
 | [ui-reference/](ui-reference/) | Curated 390 px WebP references for Home, Raid, Diary, Records and Gear. Slice evidence belongs on PR attachments, not in the repository. | Current UI reference |
-| [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) | Reconciled current contract for authoritative events, Diary versus Activities/Events, shared participation, combat, ownership, privacy, maps and future expansion. | Local cross-system authority |
 | [COPILOT_WORKFLOW.md](COPILOT_WORKFLOW.md) | Repository-level Copilot CLI skill, read-only reviewer, verification hook, prompt structure and programmatic command patterns. | Workflow customization |
 | [CONTENT_AUTHORING.md](CONTENT_AUTHORING.md) | Safe activity JSON layout, fields, line/caption limits, voice/context rules, worked example and lint fixes. | Content workflow |
 | [GAME_DESIGN.md](GAME_DESIGN.md) | The original offline game design document; the main-game design baseline (autonomous loop, Comms Log, loot, stash, survival, Handler interactions). | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/GAME_DESIGN.md) |
@@ -20,8 +32,9 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [WORLD_MAP_SCHEMA.md](WORLD_MAP_SCHEMA.md) | Current World/Map/Zone/Location vocabulary, explicit projection fields, exact-location participation and future one-map expansion gates. | Data-model contract |
 | [STORY_SYSTEM_PROPOSAL.md](STORY_SYSTEM_PROPOSAL.md) | **Proposal, awaiting approval:** shared moments, Raider memory, story direction, and narration architecture. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/STORY_SYSTEM_PROPOSAL.md) |
 | [WORLD_ACTIVITY_PROPOSAL.md](WORLD_ACTIVITY_PROPOSAL.md) | **Proposal, awaiting approval:** crossing metrics, ambient/solo events, maps, and AI activity options. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/WORLD_ACTIVITY_PROPOSAL.md) |
-| [ACTIVITY-1-plan.md](ACTIVITY-1-plan.md) | **Proposal, awaiting designer review:** context-scoped staged activities, JSON schema/content lint, effect bounds, Hub/raid/extraction presentation and separately gated Medical Wing/Revive simulation. | Docs-only PR |
-| [ACTIVITY-KO-0-report.md](ACTIVITY-KO-0-report.md) | Medical Wing/Revive matched overlay measurements for 24h/8h/4h timeout and no/3-Signal/5-Signal arms; decision remains pending designer review. | Measurement only |
+| [ACTIVITY-1-plan.md](ACTIVITY-1-plan.md) | **Partially approved plan:** staged activity architecture, HUB implementation and future RAID/EXTRACTING/KNOCKED_OUT gates. Post-KO action terminology is Discharge; Medical Wing remains unimplemented. | Plan and decision record |
+| [ACTIVITY-KO-0-report.md](ACTIVITY-KO-0-report.md) | Historical matched overlay measurements for 24h/8h/4h timeout and no/3-Signal/5-Signal arms. Historical “Revive” labels refer to the future post-KO Discharge action; 24h/8h are rejected and the final timeout remains pending ACTIVITY-KO-0b. | Measurement only |
+| [DOCS-ALIGN-1-report.md](DOCS-ALIGN-1-report.md) | DOCS-ALIGN-1 verifier and read-only documentation-alignment reviewer evidence. | Documentation review |
 | [ACTIVITY-1a-report.md](ACTIVITY-1a-report.md) | Feature-off embedded activity schema, strict loader, content linter/verifier integration and deterministic selector tests. | Implementation report |
 | [ACTIVITY-1b-report.md](ACTIVITY-1b-report.md) | Six display-only staged Hub activities, existing-deadline Now presentation, Diary ownership, restart and Playwright evidence. | Implementation report |
 | [EXTRACT-RECIPIENT-1-report.md](EXTRACT-RECIPIENT-1-report.md) | Exact committed extraction-platform recipients for events, Now, Around me, shared-world presentation, restart replay and parity/fingerprint evidence. | Implemented; PR #59 under review |
@@ -53,8 +66,8 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [SYS-1-systems-review.md](SYS-1-systems-review.md) | Read-only systems review of current events, shared events, combat, Diary routing, seed-101 1/2/5-Raider measurements, representative tapes, ranked problems and proposed SYS slices. | Design only; review pending |
 | [S6_DECISION_PACK.md](S6_DECISION_PACK.md) | S6-D0 architecture decision pack for durable identity, state, settlement, restart recovery, reconnect and deployment. Design only; no implementation authorization. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6_DECISION_PACK.md) |
 | [S6-1-report.md](S6-1-report.md) | Designer-approved storage interfaces, in-memory stores, transaction boundaries, contract tests and byte-identical balance parity. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/S6-1-report.md) |
-| [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Local, uncommitted |
-| [S6-2-identity-setup.md](S6-2-identity-setup.md) | S6-2c/S6-2e Microsoft-only registration, Container Apps secrets, bounded HTTPS ingress trust, Production identity-only runtime, smoke, rotation and designer verification; Google/Key Vault deferred. | Local, uncommitted |
+| [S6-2-report.md](S6-2-report.md) | Microsoft S6-2 complete after designer-verified live sign-in, sign-out, revoke-all and delete; Google deferred. | Verified and deployed |
+| [S6-2-identity-setup.md](S6-2-identity-setup.md) | S6-2c/S6-2e Microsoft-only registration, Container Apps secrets, bounded HTTPS ingress trust, Production identity-only runtime, smoke, rotation and designer verification; Google/Key Vault deferred. | Setup record for deployed Microsoft identity |
 | [S6-3-setup.md](S6-3-setup.md) | Azure SQL S1 portal, Entra/managed-identity grants, public/Azure-services networking, env names, migration and explicit alpha reset steps. | Local, uncommitted |
 | [S6-3-report.md](S6-3-report.md) | Designer-approved S6-3 Azure SQL S1 deployment, active-raid void policy, live restart persistence, SQL/container evidence and frozen/production limits. | Verified and deployed |
 | [S6-4-report.md](S6-4-report.md) | Approved durable ledger/checkpoint release, live migration/deploy evidence, and the one-global-active-world review gate. | Approved; merged, migrated and deployed |
@@ -162,12 +175,12 @@ Raw URLs are easier for tools and assistants to read than the normal GitHub page
 
 ## Current status
 
-See the Agent handoff checkpoint in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). FIX-1b remains the last prior gameplay slice, and its deployment/verification procedure stops before any Production action. SYSTEMS-ALIGN is locally verified, and COMBAT-ATTACK-1A now implements fixed-equivalent deterministic robot attack identity with durable receipts at unchanged 8/12/18 values. Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified Solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review.
+See the Agent handoff checkpoint in [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md). ACTIVITY-1b is the last verified merged runtime slice; DOCS-ALIGN-1 is the active documentation slice. COMBAT-ATTACK-1A implements fixed-equivalent deterministic robot attack identity with durable receipts at unchanged 8/12/18 values. Microsoft S6-2 is complete; S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Production uses `Gameplay__Mode=AllowList`, and the designer's account has verified solo gameplay. S6-4 still permits only one active raid world for the whole server; S6-4b concurrency redesign is required before access expands. S6-5 private journal/cursor/reconnect is locally verified and stopped for designer review.
 
 ## Starter message for a new chat
 
 ```text
-Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (main). Start with docs/START-HERE.md, then read the handoff checkpoint in docs/IMPLEMENTATION_PROGRESS.md. Use docs/balance/ and docs/lore/ as needed. Tell me if anything looks stale.
+Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (main). Start with docs/START-HERE.md, then docs/SYSTEMS_CONTRACT.md, then only the Agent handoff checkpoint in docs/IMPLEMENTATION_PROGRESS.md, then the active slice plan/report docs. Use docs/balance/ and docs/lore/ as needed. Tell me if anything looks stale.
 ```
 
 ## Keeping this file current

@@ -162,11 +162,10 @@ Everything else in 1.8 is unchanged; **exposure stays forbidden**.
 - **Lore.** The raid end timer is an incoming nuke that clears everything still
   deployed. A.R.C. treats it as scheduling, not as a threat. Player-facing copy
   never uses the real game's terms and never states a number.
-- **Name.** The designer pick is still open (`[DESIGNER PICK]`). The marker is a
-  placeholder for review only and is **never rendered**. Lines and the card say
-  "the siren", "the warheads" and "Raid deadline". Candidates for the pick:
-  *Final Notice*, *The Closing Bell*, *Scheduled Sky Audit*, *The Courtesy
-  Flash*, *Termination of Tenancy*.
+- **Name.** The designer-approved name is **The Courtesy Flash**. Player-facing
+  lines and the card may still use contextual phrases such as "the siren",
+  "the warheads" and "Raid deadline", but the named deadline is The Courtesy
+  Flash.
 - **Surface.** One server-derived `deadlineStage` object: a stage **label** and
   a bar. It carries no seconds, no timestamp and no exposure.
 
