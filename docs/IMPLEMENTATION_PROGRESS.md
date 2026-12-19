@@ -4,6 +4,15 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-19
 
+### Main additions retained during rebase (2026-12-19)
+
+- **DOCS-ALIGN-1:** implemented and reviewed on `docs-align-1`; PR #66 is
+  open. It aligns the documentation authority map without changing runtime
+  behavior or rules.
+- **ACTIVITY-KO-0b:** implemented and verified locally on `activity-ko-0b`;
+  PR creation is pending. It compares 30m/1h/2h/4h lockouts against the true
+  no-lockout control and remains a measurement-only slice.
+
 ### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
 
 - **Status:** **Implemented and reviewed on `docs-align-1`; PR #66 is open**

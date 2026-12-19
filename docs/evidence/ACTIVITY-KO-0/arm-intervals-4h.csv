@@ -1,0 +1,364 @@
+Timeout,Revive,Request,Window,Metric,Cohort raw,Cohort/day,Per-Raider p5,Per-Raider p50,Per-Raider p95
+4h,none,never,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,none,never,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,none,never,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,none,never,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,none,never,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,none,never,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,none,never,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,none,never,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,none,never,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,none,never,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,none,never,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,none,never,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,none,never,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,none,never,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,none,never,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,none,never,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,none,never,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,none,never,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,none,never,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,none,never,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,none,never,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,none,never,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,none,never,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,none,never,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,none,never,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,none,never,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,none,never,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,none,never,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,none,never,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,none,never,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,none,never,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,none,never,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,none,never,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,3-Signal,at-KO,"[0,4)h",Raids/day,865.00,5190.00,12.00,45.00,60.00
+4h,3-Signal,at-KO,"[0,4)h",Credits/day,5725.00,34350.00,0.00,204.00,715.80
+4h,3-Signal,at-KO,"[0,4)h",Net assets/day,15261.00,91566.00,-180.00,423.00,2364.30
+4h,3-Signal,at-KO,"[0,4)h",Home idle h/day,173.11,1038.66,2.04,9.84,11.99
+4h,3-Signal,at-KO,"[0,4)h",Medical Wing idle h/day,144.37,866.24,0.00,2.15,19.65
+4h,3-Signal,at-KO,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,at-KO,"[0,4)h",Trades/day,2482.00,14892.00,0.00,123.00,228.00
+4h,3-Signal,at-KO,"[0,4)h",Weapon repairs/day,154.00,924.00,0.00,6.00,21.90
+4h,3-Signal,at-KO,"[0,4)h",Shield repair points/day,8349.00,50094.00,0.00,369.00,1053.60
+4h,3-Signal,at-KO,"[0,4)h",Supplies used/day,746.00,4476.00,0.00,30.00,81.90
+4h,3-Signal,at-KO,"[0,4)h",Supplies bought/day,895.00,5370.00,0.00,36.00,96.00
+4h,3-Signal,at-KO,"[4,8)h",Raids/day,751.00,4506.00,12.00,36.00,54.00
+4h,3-Signal,at-KO,"[4,8)h",Credits/day,1680.00,10080.00,-439.20,3.00,693.90
+4h,3-Signal,at-KO,"[4,8)h",Net assets/day,9610.00,57660.00,-1035.60,261.00,2368.80
+4h,3-Signal,at-KO,"[4,8)h",Home idle h/day,168.56,1011.38,2.18,8.20,13.60
+4h,3-Signal,at-KO,"[4,8)h",Medical Wing idle h/day,172.66,1035.96,0.00,7.19,21.00
+4h,3-Signal,at-KO,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,at-KO,"[4,8)h",Trades/day,2761.00,16566.00,0.00,126.00,255.90
+4h,3-Signal,at-KO,"[4,8)h",Weapon repairs/day,130.00,780.00,0.00,6.00,18.00
+4h,3-Signal,at-KO,"[4,8)h",Shield repair points/day,8609.00,51654.00,0.00,342.00,1302.00
+4h,3-Signal,at-KO,"[4,8)h",Supplies used/day,1026.00,6156.00,0.00,39.00,117.90
+4h,3-Signal,at-KO,"[4,8)h",Supplies bought/day,1117.00,6702.00,0.00,48.00,120.00
+4h,3-Signal,at-KO,"[8,24)h",Raids/day,3626.00,5439.00,27.53,45.00,53.47
+4h,3-Signal,at-KO,"[8,24)h",Credits/day,12336.00,18504.00,-82.95,88.50,369.37
+4h,3-Signal,at-KO,"[8,24)h",Net assets/day,49599.00,74398.50,-249.75,551.25,1544.92
+4h,3-Signal,at-KO,"[8,24)h",Home idle h/day,873.37,1310.06,6.71,10.73,12.72
+4h,3-Signal,at-KO,"[8,24)h",Medical Wing idle h/day,281.22,421.83,0.00,0.00,12.00
+4h,3-Signal,at-KO,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,at-KO,"[8,24)h",Trades/day,14728.00,22092.00,87.53,186.00,228.00
+4h,3-Signal,at-KO,"[8,24)h",Weapon repairs/day,738.00,1107.00,3.00,9.00,16.50
+4h,3-Signal,at-KO,"[8,24)h",Shield repair points/day,44962.00,67443.00,118.73,522.00,1019.62
+4h,3-Signal,at-KO,"[8,24)h",Supplies used/day,5639.00,8458.50,22.05,70.50,97.50
+4h,3-Signal,at-KO,"[8,24)h",Supplies bought/day,5909.00,8863.50,29.03,74.25,99.00
+4h,3-Signal,2h,"[0,4)h",Raids/day,682.00,4092.00,12.00,30.00,54.00
+4h,3-Signal,2h,"[0,4)h",Credits/day,5654.00,33924.00,0.00,195.00,737.40
+4h,3-Signal,2h,"[0,4)h",Net assets/day,13511.00,81066.00,-180.00,423.00,2068.80
+4h,3-Signal,2h,"[0,4)h",Home idle h/day,131.39,788.34,2.04,5.96,10.89
+4h,3-Signal,2h,"[0,4)h",Medical Wing idle h/day,228.39,1370.35,0.00,12.00,20.00
+4h,3-Signal,2h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,2h,"[0,4)h",Trades/day,1848.00,11088.00,0.00,72.00,213.90
+4h,3-Signal,2h,"[0,4)h",Weapon repairs/day,105.00,630.00,0.00,6.00,18.00
+4h,3-Signal,2h,"[0,4)h",Shield repair points/day,6297.00,37782.00,0.00,90.00,1069.50
+4h,3-Signal,2h,"[0,4)h",Supplies used/day,528.00,3168.00,0.00,18.00,72.00
+4h,3-Signal,2h,"[0,4)h",Supplies bought/day,646.00,3876.00,0.00,24.00,84.00
+4h,3-Signal,2h,"[4,8)h",Raids/day,620.00,3720.00,12.00,30.00,54.00
+4h,3-Signal,2h,"[4,8)h",Credits/day,2265.00,13590.00,-389.10,39.00,735.90
+4h,3-Signal,2h,"[4,8)h",Net assets/day,8743.00,52458.00,-835.20,204.00,2101.20
+4h,3-Signal,2h,"[4,8)h",Home idle h/day,124.04,744.25,1.44,5.37,10.73
+4h,3-Signal,2h,"[4,8)h",Medical Wing idle h/day,242.48,1454.89,0.00,12.00,21.31
+4h,3-Signal,2h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,2h,"[4,8)h",Trades/day,2306.00,13836.00,2.10,96.00,247.80
+4h,3-Signal,2h,"[4,8)h",Weapon repairs/day,134.00,804.00,0.00,6.00,18.00
+4h,3-Signal,2h,"[4,8)h",Shield repair points/day,7915.00,47490.00,0.00,336.00,1092.00
+4h,3-Signal,2h,"[4,8)h",Supplies used/day,858.00,5148.00,0.00,30.00,108.00
+4h,3-Signal,2h,"[4,8)h",Supplies bought/day,911.00,5466.00,0.00,36.00,111.90
+4h,3-Signal,2h,"[8,24)h",Raids/day,2745.00,4117.50,21.53,33.00,43.50
+4h,3-Signal,2h,"[8,24)h",Credits/day,5833.00,8749.50,-130.28,54.75,317.77
+4h,3-Signal,2h,"[8,24)h",Net assets/day,28312.00,42468.00,-364.20,260.25,1384.57
+4h,3-Signal,2h,"[8,24)h",Home idle h/day,574.38,861.57,4.23,6.68,9.48
+4h,3-Signal,2h,"[8,24)h",Medical Wing idle h/day,811.80,1217.70,3.00,9.00,15.83
+4h,3-Signal,2h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,2h,"[8,24)h",Trades/day,10820.00,16230.00,53.18,129.00,197.92
+4h,3-Signal,2h,"[8,24)h",Weapon repairs/day,568.00,852.00,1.50,6.00,13.50
+4h,3-Signal,2h,"[8,24)h",Shield repair points/day,35429.00,53143.50,104.18,386.25,815.55
+4h,3-Signal,2h,"[8,24)h",Supplies used/day,4226.00,6339.00,15.53,48.00,82.50
+4h,3-Signal,2h,"[8,24)h",Supplies bought/day,4364.00,6546.00,16.50,49.50,86.92
+4h,3-Signal,6h,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,3-Signal,6h,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,3-Signal,6h,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,3-Signal,6h,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,3-Signal,6h,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,3-Signal,6h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,6h,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,3-Signal,6h,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,3-Signal,6h,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,3-Signal,6h,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,3-Signal,6h,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,3-Signal,6h,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,3-Signal,6h,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,3-Signal,6h,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,3-Signal,6h,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,3-Signal,6h,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,3-Signal,6h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,6h,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,3-Signal,6h,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,3-Signal,6h,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,3-Signal,6h,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,3-Signal,6h,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,3-Signal,6h,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,3-Signal,6h,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,3-Signal,6h,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,3-Signal,6h,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,3-Signal,6h,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,3-Signal,6h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,6h,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,3-Signal,6h,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,3-Signal,6h,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,3-Signal,6h,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,3-Signal,6h,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,3-Signal,12h,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,3-Signal,12h,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,3-Signal,12h,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,3-Signal,12h,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,3-Signal,12h,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,3-Signal,12h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,12h,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,3-Signal,12h,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,3-Signal,12h,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,3-Signal,12h,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,3-Signal,12h,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,3-Signal,12h,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,3-Signal,12h,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,3-Signal,12h,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,3-Signal,12h,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,3-Signal,12h,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,3-Signal,12h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,12h,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,3-Signal,12h,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,3-Signal,12h,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,3-Signal,12h,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,3-Signal,12h,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,3-Signal,12h,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,3-Signal,12h,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,3-Signal,12h,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,3-Signal,12h,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,3-Signal,12h,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,3-Signal,12h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,12h,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,3-Signal,12h,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,3-Signal,12h,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,3-Signal,12h,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,3-Signal,12h,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,3-Signal,never,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,3-Signal,never,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,3-Signal,never,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,3-Signal,never,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,3-Signal,never,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,3-Signal,never,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,never,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,3-Signal,never,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,3-Signal,never,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,3-Signal,never,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,3-Signal,never,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,3-Signal,never,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,3-Signal,never,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,3-Signal,never,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,3-Signal,never,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,3-Signal,never,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,3-Signal,never,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,never,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,3-Signal,never,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,3-Signal,never,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,3-Signal,never,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,3-Signal,never,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,3-Signal,never,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,3-Signal,never,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,3-Signal,never,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,3-Signal,never,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,3-Signal,never,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,3-Signal,never,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,3-Signal,never,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,3-Signal,never,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,3-Signal,never,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,3-Signal,never,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,3-Signal,never,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,5-Signal,at-KO,"[0,4)h",Raids/day,579.00,3474.00,6.00,24.00,60.00
+4h,5-Signal,at-KO,"[0,4)h",Credits/day,4508.00,27048.00,0.00,156.00,599.40
+4h,5-Signal,at-KO,"[0,4)h",Net assets/day,9883.00,59298.00,-180.00,75.00,2130.00
+4h,5-Signal,at-KO,"[0,4)h",Home idle h/day,108.49,650.97,1.00,4.00,11.25
+4h,5-Signal,at-KO,"[0,4)h",Medical Wing idle h/day,270.68,1624.10,0.00,15.89,22.29
+4h,5-Signal,at-KO,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,at-KO,"[0,4)h",Trades/day,1619.00,9714.00,0.00,39.00,231.90
+4h,5-Signal,at-KO,"[0,4)h",Weapon repairs/day,100.00,600.00,0.00,0.00,18.00
+4h,5-Signal,at-KO,"[0,4)h",Shield repair points/day,6047.00,36282.00,0.00,0.00,1021.20
+4h,5-Signal,at-KO,"[0,4)h",Supplies used/day,504.00,3024.00,0.00,12.00,75.90
+4h,5-Signal,at-KO,"[0,4)h",Supplies bought/day,592.00,3552.00,0.00,12.00,99.90
+4h,5-Signal,at-KO,"[4,8)h",Raids/day,706.00,4236.00,12.00,30.00,54.00
+4h,5-Signal,at-KO,"[4,8)h",Credits/day,2698.00,16188.00,-273.90,69.00,633.60
+4h,5-Signal,at-KO,"[4,8)h",Net assets/day,13035.00,78210.00,-1060.20,408.00,2865.00
+4h,5-Signal,at-KO,"[4,8)h",Home idle h/day,146.50,878.99,1.91,7.73,11.13
+4h,5-Signal,at-KO,"[4,8)h",Medical Wing idle h/day,208.51,1251.05,0.00,9.18,20.82
+4h,5-Signal,at-KO,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,at-KO,"[4,8)h",Trades/day,2420.00,14520.00,6.00,120.00,240.00
+4h,5-Signal,at-KO,"[4,8)h",Weapon repairs/day,141.00,846.00,0.00,6.00,18.00
+4h,5-Signal,at-KO,"[4,8)h",Shield repair points/day,6558.00,39348.00,0.00,78.00,1079.70
+4h,5-Signal,at-KO,"[4,8)h",Supplies used/day,764.00,4584.00,0.00,27.00,105.90
+4h,5-Signal,at-KO,"[4,8)h",Supplies bought/day,882.00,5292.00,0.00,39.00,108.00
+4h,5-Signal,at-KO,"[8,24)h",Raids/day,3161.00,4741.50,22.50,37.50,51.00
+4h,5-Signal,at-KO,"[8,24)h",Credits/day,14176.00,21264.00,-43.95,64.50,426.52
+4h,5-Signal,at-KO,"[8,24)h",Net assets/day,49658.00,74487.00,-298.43,521.25,1444.50
+4h,5-Signal,at-KO,"[8,24)h",Home idle h/day,733.17,1099.76,4.89,8.78,11.88
+4h,5-Signal,at-KO,"[8,24)h",Medical Wing idle h/day,544.25,816.37,0.00,6.00,14.41
+4h,5-Signal,at-KO,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,at-KO,"[8,24)h",Trades/day,12961.00,19441.50,65.03,154.50,232.95
+4h,5-Signal,at-KO,"[8,24)h",Weapon repairs/day,636.00,954.00,1.50,6.00,15.97
+4h,5-Signal,at-KO,"[8,24)h",Shield repair points/day,42402.00,63603.00,23.63,488.25,948.98
+4h,5-Signal,at-KO,"[8,24)h",Supplies used/day,4994.00,7491.00,13.05,60.00,99.00
+4h,5-Signal,at-KO,"[8,24)h",Supplies bought/day,5253.00,7879.50,17.55,60.00,103.50
+4h,5-Signal,2h,"[0,4)h",Raids/day,682.00,4092.00,12.00,30.00,54.00
+4h,5-Signal,2h,"[0,4)h",Credits/day,5654.00,33924.00,0.00,195.00,737.40
+4h,5-Signal,2h,"[0,4)h",Net assets/day,13511.00,81066.00,-180.00,423.00,2068.80
+4h,5-Signal,2h,"[0,4)h",Home idle h/day,131.39,788.34,2.04,5.96,10.89
+4h,5-Signal,2h,"[0,4)h",Medical Wing idle h/day,228.39,1370.35,0.00,12.00,20.00
+4h,5-Signal,2h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,2h,"[0,4)h",Trades/day,1848.00,11088.00,0.00,72.00,213.90
+4h,5-Signal,2h,"[0,4)h",Weapon repairs/day,105.00,630.00,0.00,6.00,18.00
+4h,5-Signal,2h,"[0,4)h",Shield repair points/day,6297.00,37782.00,0.00,90.00,1069.50
+4h,5-Signal,2h,"[0,4)h",Supplies used/day,528.00,3168.00,0.00,18.00,72.00
+4h,5-Signal,2h,"[0,4)h",Supplies bought/day,646.00,3876.00,0.00,24.00,84.00
+4h,5-Signal,2h,"[4,8)h",Raids/day,489.00,2934.00,0.00,18.00,54.00
+4h,5-Signal,2h,"[4,8)h",Credits/day,1479.00,8874.00,-385.20,0.00,651.30
+4h,5-Signal,2h,"[4,8)h",Net assets/day,5159.00,30954.00,-865.80,12.00,1909.80
+4h,5-Signal,2h,"[4,8)h",Home idle h/day,93.13,558.80,0.57,4.09,10.09
+4h,5-Signal,2h,"[4,8)h",Medical Wing idle h/day,302.43,1814.59,0.00,15.78,23.06
+4h,5-Signal,2h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,2h,"[4,8)h",Trades/day,1867.00,11202.00,0.00,60.00,259.80
+4h,5-Signal,2h,"[4,8)h",Weapon repairs/day,111.00,666.00,0.00,6.00,18.00
+4h,5-Signal,2h,"[4,8)h",Shield repair points/day,6942.00,41652.00,0.00,84.00,1254.90
+4h,5-Signal,2h,"[4,8)h",Supplies used/day,766.00,4596.00,0.00,24.00,108.00
+4h,5-Signal,2h,"[4,8)h",Supplies bought/day,772.00,4632.00,0.00,18.00,117.90
+4h,5-Signal,2h,"[8,24)h",Raids/day,2577.00,3865.50,16.50,30.00,43.50
+4h,5-Signal,2h,"[8,24)h",Credits/day,5397.00,8095.50,-173.17,43.50,278.47
+4h,5-Signal,2h,"[8,24)h",Net assets/day,27376.00,41064.00,-447.15,207.75,1403.85
+4h,5-Signal,2h,"[8,24)h",Home idle h/day,537.70,806.55,3.38,6.44,9.49
+4h,5-Signal,2h,"[8,24)h",Medical Wing idle h/day,891.35,1337.03,3.00,10.38,17.32
+4h,5-Signal,2h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,2h,"[8,24)h",Trades/day,10224.00,15336.00,39.00,120.75,204.00
+4h,5-Signal,2h,"[8,24)h",Weapon repairs/day,511.00,766.50,1.50,6.00,12.00
+4h,5-Signal,2h,"[8,24)h",Shield repair points/day,34058.00,51087.00,0.00,361.50,761.77
+4h,5-Signal,2h,"[8,24)h",Supplies used/day,3947.00,5920.50,10.05,45.00,89.40
+4h,5-Signal,2h,"[8,24)h",Supplies bought/day,4113.00,6169.50,11.55,46.50,91.50
+4h,5-Signal,6h,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,5-Signal,6h,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,5-Signal,6h,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,5-Signal,6h,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,5-Signal,6h,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,5-Signal,6h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,6h,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,5-Signal,6h,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,5-Signal,6h,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,5-Signal,6h,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,5-Signal,6h,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,5-Signal,6h,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,5-Signal,6h,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,5-Signal,6h,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,5-Signal,6h,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,5-Signal,6h,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,5-Signal,6h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,6h,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,5-Signal,6h,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,5-Signal,6h,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,5-Signal,6h,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,5-Signal,6h,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,5-Signal,6h,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,5-Signal,6h,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,5-Signal,6h,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,5-Signal,6h,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,5-Signal,6h,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,5-Signal,6h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,6h,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,5-Signal,6h,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,5-Signal,6h,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,5-Signal,6h,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,5-Signal,6h,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,5-Signal,12h,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,5-Signal,12h,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,5-Signal,12h,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,5-Signal,12h,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,5-Signal,12h,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,5-Signal,12h,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,12h,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,5-Signal,12h,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,5-Signal,12h,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,5-Signal,12h,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,5-Signal,12h,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,5-Signal,12h,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,5-Signal,12h,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,5-Signal,12h,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,5-Signal,12h,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,5-Signal,12h,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,5-Signal,12h,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,12h,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,5-Signal,12h,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,5-Signal,12h,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,5-Signal,12h,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,5-Signal,12h,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,5-Signal,12h,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,5-Signal,12h,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,5-Signal,12h,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,5-Signal,12h,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,5-Signal,12h,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,5-Signal,12h,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,12h,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,5-Signal,12h,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,5-Signal,12h,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,5-Signal,12h,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,5-Signal,12h,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97
+4h,5-Signal,never,"[0,4)h",Raids/day,539.00,3234.00,6.00,24.00,54.00
+4h,5-Signal,never,"[0,4)h",Credits/day,4979.00,29874.00,0.00,174.00,729.00
+4h,5-Signal,never,"[0,4)h",Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+4h,5-Signal,never,"[0,4)h",Home idle h/day,98.16,588.98,1.00,4.00,11.04
+4h,5-Signal,never,"[0,4)h",Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+4h,5-Signal,never,"[0,4)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,never,"[0,4)h",Trades/day,1452.00,8712.00,0.00,39.00,210.00
+4h,5-Signal,never,"[0,4)h",Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+4h,5-Signal,never,"[0,4)h",Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+4h,5-Signal,never,"[0,4)h",Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+4h,5-Signal,never,"[0,4)h",Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+4h,5-Signal,never,"[4,8)h",Raids/day,446.00,2676.00,6.00,18.00,48.00
+4h,5-Signal,never,"[4,8)h",Credits/day,1590.00,9540.00,-301.50,12.00,605.70
+4h,5-Signal,never,"[4,8)h",Net assets/day,6916.00,41496.00,-777.60,99.00,2231.70
+4h,5-Signal,never,"[4,8)h",Home idle h/day,85.79,514.75,1.04,3.27,8.84
+4h,5-Signal,never,"[4,8)h",Medical Wing idle h/day,326.33,1958.01,4.15,17.02,22.48
+4h,5-Signal,never,"[4,8)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,never,"[4,8)h",Trades/day,1519.00,9114.00,0.00,48.00,195.90
+4h,5-Signal,never,"[4,8)h",Weapon repairs/day,92.00,552.00,0.00,6.00,12.00
+4h,5-Signal,never,"[4,8)h",Shield repair points/day,4473.00,26838.00,0.00,0.00,901.20
+4h,5-Signal,never,"[4,8)h",Supplies used/day,498.00,2988.00,0.00,12.00,75.90
+4h,5-Signal,never,"[4,8)h",Supplies bought/day,557.00,3342.00,0.00,12.00,69.90
+4h,5-Signal,never,"[8,24)h",Raids/day,1837.00,2755.50,7.50,21.00,36.00
+4h,5-Signal,never,"[8,24)h",Credits/day,3544.00,5316.00,-116.32,26.25,190.35
+4h,5-Signal,never,"[8,24)h",Net assets/day,19386.00,29079.00,-350.55,115.50,1228.57
+4h,5-Signal,never,"[8,24)h",Home idle h/day,357.26,535.90,1.37,3.82,7.56
+4h,5-Signal,never,"[8,24)h",Medical Wing idle h/day,1264.18,1896.27,6.91,15.55,21.40
+4h,5-Signal,never,"[8,24)h",Other idle h/day,0.00,0.00,0.00,0.00,0.00
+4h,5-Signal,never,"[8,24)h",Trades/day,7009.00,10513.50,14.55,71.25,177.97
+4h,5-Signal,never,"[8,24)h",Weapon repairs/day,362.00,543.00,0.00,4.50,10.50
+4h,5-Signal,never,"[8,24)h",Shield repair points/day,24066.00,36099.00,0.00,261.00,720.82
+4h,5-Signal,never,"[8,24)h",Supplies used/day,2724.00,4086.00,3.53,27.00,77.47
+4h,5-Signal,never,"[8,24)h",Supplies bought/day,2783.00,4174.50,3.00,27.00,81.97

@@ -22,6 +22,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 |---|---|---|
 | [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) | Reconciled current contract for authoritative events, Diary versus Activities/Events, shared participation, combat, ownership, privacy, maps, staged activities and future expansion. Read this before the historical design/proposal set. | Local cross-system authority |
 | [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) | The progress ledger and handoff checkpoint; the source of truth for status, decisions, and open questions. Use the named "Agent handoff checkpoint" table, not the archive, for current authority. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/IMPLEMENTATION_PROGRESS.md) |
+| [archive/progress-2026.md](archive/progress-2026.md) | Archived 2026 dated implementation entries. Use the current checkpoint for active state and deep-link headings for historical context. | Historical ledger |
 | [ui-reference/](ui-reference/) | Curated 390 px WebP references for Home, Raid, Diary, Records and Gear. Slice evidence belongs on PR attachments, not in the repository. | Current UI reference |
 | [COPILOT_WORKFLOW.md](COPILOT_WORKFLOW.md) | Repository-level Copilot CLI skill, read-only reviewer, verification hook, prompt structure and programmatic command patterns. | Workflow customization |
 | [CONTENT_AUTHORING.md](CONTENT_AUTHORING.md) | Safe activity JSON layout, fields, line/caption limits, voice/context rules, worked example and lint fixes. | Content workflow |

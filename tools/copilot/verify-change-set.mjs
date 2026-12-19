@@ -10,6 +10,9 @@ export const repositoryRoot = path.resolve(path.dirname(scriptPath), "..", "..")
 export const MAX_STAGED_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_NON_REFERENCE_IMAGE_BYTES = 500_000;
 export const MAX_UI_REFERENCE_IMAGE_BYTES = 300_000;
+export const MAX_MARKDOWN_BYTES = 200_000;
+export const MAX_ARCHIVE_MARKDOWN_BYTES = 1_000_000;
+export const MAX_EVIDENCE_CSV_BYTES = 1_000_000;
 
 function outputLines(value) {
   return String(value ?? "")
@@ -457,6 +460,35 @@ export function repositoryHygieneViolations(entries, maximumBytes = MAX_STAGED_F
     ) {
       violations.push(
         `${normalized}: ${entry.size} bytes is not under the 300 KB UI reference limit`,
+      );
+    }
+    if (
+      extension === ".md" &&
+      Number.isFinite(entry.size) &&
+      normalized.toLowerCase().startsWith("docs/archive/")
+    ) {
+      if (entry.size > MAX_ARCHIVE_MARKDOWN_BYTES) {
+        violations.push(
+          `${normalized}: ${entry.size} bytes exceeds the 1 MB docs/archive Markdown limit`,
+        );
+      }
+    } else if (
+      extension === ".md" &&
+      Number.isFinite(entry.size) &&
+      entry.size > MAX_MARKDOWN_BYTES
+    ) {
+      violations.push(
+        `${normalized}: ${entry.size} bytes exceeds the 200 KB Markdown limit`,
+      );
+    }
+    if (
+      extension === ".csv" &&
+      Number.isFinite(entry.size) &&
+      normalized.toLowerCase().startsWith("docs/evidence/") &&
+      entry.size > MAX_EVIDENCE_CSV_BYTES
+    ) {
+      violations.push(
+        `${normalized}: ${entry.size} bytes exceeds the 1 MB evidence CSV limit`,
       );
     }
     if (Number.isFinite(entry.size) && entry.size > maximumBytes) {
