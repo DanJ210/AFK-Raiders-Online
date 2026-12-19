@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using AFKRaiders.Server.Content;
@@ -8,14 +9,37 @@ namespace AFKRaiders.Server.Tests;
 public sealed class ActivityContentTests
 {
     [Fact]
+    public void HubActivityNarrationFingerprintIsPinned()
+    {
+        var content = ActivityContent.LoadBundled();
+        var lines = content.Activities
+            .SelectMany(activity => new[] { activity.Id }
+                .Concat(activity.Stages.SelectMany(stage =>
+                    new[] { stage.Id, stage.Caption }
+                        .Concat(stage.Lines.Select(line => line.Text))))
+                .Concat(activity.Outcomes.Completed.Lines.Select(line => line.Text))
+                .Concat(activity.Outcomes.Interrupted.SelectMany(interruption =>
+                    interruption.Outcome.Lines.Select(line => line.Text))))
+            .ToArray();
+
+        Assert.Equal(
+            "64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE",
+            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+                string.Join('\n', lines)))));
+    }
+
+    [Fact]
     public void BundledCatalogLoadsAndRemainsDisabledForSelection()
     {
         var content = ActivityContent.LoadBundled();
-        var activity = Assert.Single(content.Activities);
-        Assert.Equal("desperanza-activities-v0", content.ContentVersion);
+        Assert.Equal(6, content.Activities.Count);
+        Assert.Equal("desperanza-hub-activities-v1", content.ContentVersion);
+        var activity = Assert.IsType<ActivityDefinition>(content.Find("hub-arc-paperwork"));
         Assert.Equal("hub-arc-paperwork", activity.Id);
         Assert.True(activity.IsFallback);
         Assert.All(activity.Stages, stage => Assert.Empty(stage.Effects));
+        Assert.All(content.Activities, definition =>
+            Assert.All(definition.Stages, stage => Assert.Empty(stage.Effects)));
 
         var selector = new ActivitySelector(content);
         Assert.Null(selector.TrySelect(Request("disabled")));
@@ -55,7 +79,10 @@ public sealed class ActivityContentTests
         var selector = new ActivitySelector(content, enabled: true);
         var requestedStageId = fallback["stages"]![0]!["id"]!.GetValue<string>();
 
-        var result = selector.TrySelect(Request("stage-specific", requestedStageId));
+        var result = selector.TrySelect(Request(
+            "stage-specific",
+            requestedStageId,
+            hubPlaceId: "medbay"));
 
         Assert.NotNull(result);
         Assert.Equal("hub-arc-paperwork-fallback", result.Activity.Id);
@@ -147,8 +174,15 @@ public sealed class ActivityContentTests
                 firstStage["effects"]!.AsArray().Add(inverted);
                 break;
             case "effectAfterDuration":
+                activity["duration"] = new JsonObject
+                {
+                    ["mode"] = "ticks",
+                    ["tickSeconds"] = 1,
+                    ["minTicks"] = 1,
+                    ["maxTicks"] = 1
+                };
                 var late = Effect();
-                late["atTick"] = 4;
+                late["atTick"] = 2;
                 firstStage["effects"]!.AsArray().Add(late);
                 break;
             case "effectContext":
@@ -225,7 +259,9 @@ public sealed class ActivityContentTests
     public void NamedHubActivitiesRequireEightLinesPerStage(string activityId)
     {
         var document = BundledDocument();
-        Activity(document)["id"] = activityId;
+        var activity = Activity(document);
+        activity["id"] = activityId;
+        activity["stages"]![0]!["lines"]!.AsArray().RemoveAt(7);
         Assert.Throws<InvalidDataException>(() => Read(document.ToJsonString()));
     }
 
@@ -239,7 +275,7 @@ public sealed class ActivityContentTests
         Stage(document, 0)["effects"]!.AsArray().Add(effect);
 
         var content = Read(document.ToJsonString(), gameplayEffectsEnabled: true);
-        var loaded = Assert.Single(content.Activities).Stages[0].Effects.Single();
+        var loaded = content.Activities[0].Stages[0].Effects.Single();
         Assert.True(loaded.OncePerRun);
         Assert.Null(loaded.AtTick);
     }
@@ -287,16 +323,26 @@ public sealed class ActivityContentTests
     [Fact]
     public void SelectionRequiresTheMinimumDurationToFitBeforeTheDeadline()
     {
+        var document = BundledDocument();
+        Activity(document)["duration"] = new JsonObject
+        {
+            ["mode"] = "ticks",
+            ["tickSeconds"] = 60,
+            ["minTicks"] = 3,
+            ["maxTicks"] = 3
+        };
         var selector = new ActivitySelector(
-            ActivityContent.LoadBundled(),
+            Read(document.ToJsonString(), gameplayEffectsEnabled: false),
             enabled: true);
 
         Assert.Null(selector.TrySelect(Request(
             "too-late",
-            remainingSeconds: 179)));
+            remainingSeconds: 179,
+            hubPlaceId: "medbay")));
         Assert.NotNull(selector.TrySelect(Request(
             "fits",
-            remainingSeconds: 180)));
+            remainingSeconds: 180,
+            hubPlaceId: "medbay")));
     }
 
     [Fact]
@@ -391,10 +437,11 @@ public sealed class ActivityContentTests
         string key,
         string? stageId = null,
         IReadOnlyList<string>? cooledDownActivityIds = null,
-        int? remainingSeconds = 600) => new(
+        int? remainingSeconds = 600,
+        string hubPlaceId = "handler-certification-office") => new(
             key,
             "HUB",
-            HubPlaceId: "handler-certification-office",
+            HubPlaceId: hubPlaceId,
             PrimaryTrait: "Cautious",
             GearNeeds: ["any"],
             CooledDownActivityIds: cooledDownActivityIds,

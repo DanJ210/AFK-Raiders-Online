@@ -78,6 +78,7 @@ internal sealed partial class DiaryPacingState(
     private DateTimeOffset? lastQuietAt;
     private DateTimeOffset? nextQuietAt;
     private int quietCapSequence;
+    private string? activeStagedThreadId;
 
     internal double Pressure { get; private set; }
     internal int BurstCapBlocks { get; private set; }
@@ -226,6 +227,25 @@ internal sealed partial class DiaryPacingState(
         threadLogs.Add(new DiaryPacingThreadLog(sourceId, kind, at));
     }
     internal void TouchJournal(DateTimeOffset at) => lastVisibleAt = at;
+    internal void BeginStagedActivity(string threadId, DateTimeOffset at)
+    {
+        activeStagedThreadId = threadId;
+        lastVisibleAt = at;
+        lastQuietAt = null;
+        nextQuietAt = null;
+    }
+    internal void CompleteStagedActivity(string threadId, DateTimeOffset at)
+    {
+        if (activeStagedThreadId == threadId)
+            activeStagedThreadId = null;
+        lastVisibleAt = at;
+        lastQuietAt = at;
+        nextQuietAt = at + TimeSpan.FromSeconds(
+            options.FillerMinimumGapSeconds
+            + Roll(0, $"staged-final:{threadId}:{at.ToUnixTimeSeconds()}")
+            % (uint)(options.FillerMaximumGapSeconds
+                - options.FillerMinimumGapSeconds + 1));
+    }
 
     internal QuietCapEntry? MaybeQuietCap(
         DateTimeOffset at,
@@ -235,7 +255,9 @@ internal sealed partial class DiaryPacingState(
         QuietLineContext? context = null)
     {
         var cap = atHome ? options.HomeSilenceCapSeconds : options.HardSilenceCapSeconds;
-        if (currentThread is null ||
+        if (activeStagedThreadId is not null ||
+            currentThread?.Activity is not null ||
+            currentThread is null ||
             pending.Count > 0 ||
             lastVisibleAt is null && firstCommittedEventAt is null ||
             at - (lastVisibleAt ?? firstCommittedEventAt)!.Value <
@@ -295,7 +317,8 @@ internal sealed partial class DiaryPacingState(
         lastQuietAt,
         nextQuietAt,
         quietCapSequence,
-        QuietCapFires);
+        QuietCapFires,
+        activeStagedThreadId);
 
     internal void RestoreResumeState(DiaryPacingResumeSnapshot state)
     {
@@ -308,6 +331,7 @@ internal sealed partial class DiaryPacingState(
         nextQuietAt = state.NextQuietAt;
         quietCapSequence = state.QuietCapSequence;
         QuietCapFires = state.QuietCapFires;
+        activeStagedThreadId = state.ActiveStagedThreadId;
     }
 
     object ITransactionalAggregate.SnapshotState() => new DiaryPacingSnapshot(
@@ -336,7 +360,8 @@ internal sealed partial class DiaryPacingState(
         BurstCapBlocks,
         QuietCapFires,
         lastQuietAt,
-        nextQuietAt);
+        nextQuietAt,
+        activeStagedThreadId);
 
     void ITransactionalAggregate.RestoreState(object snapshot)
     {
@@ -380,6 +405,7 @@ internal sealed partial class DiaryPacingState(
         nextSoftReleaseAt = state.NextSoftReleaseAt;
         lastQuietAt = state.LastQuietAt;
         nextQuietAt = state.NextQuietAt;
+        activeStagedThreadId = state.ActiveStagedThreadId;
         quietCapSequence = state.QuietCapSequence;
         Pressure = state.Pressure;
         BurstCapBlocks = state.BurstCapBlocks;
@@ -761,7 +787,8 @@ internal sealed partial class DiaryPacingState(
         int BurstCapBlocks,
         int QuietCapFires,
         DateTimeOffset? LastQuietAt = null,
-        DateTimeOffset? NextQuietAt = null);
+        DateTimeOffset? NextQuietAt = null,
+        string? ActiveStagedThreadId = null);
 }
 
 internal sealed record DiaryPacingRelease(
@@ -780,7 +807,8 @@ internal sealed record DiaryPacingResumeSnapshot(
     DateTimeOffset? LastQuietAt = null,
     DateTimeOffset? NextQuietAt = null,
     int QuietCapSequence = 0,
-    int QuietCapFires = 0);
+    int QuietCapFires = 0,
+    string? ActiveStagedThreadId = null);
 
 internal sealed record DiaryPacingTelemetry(
     double Pressure,

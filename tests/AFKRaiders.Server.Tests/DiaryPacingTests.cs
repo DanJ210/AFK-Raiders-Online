@@ -49,6 +49,265 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void StagedHubActivityProjectsServerConfirmedStageAndFivePercentProgress()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 101, true, activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-now");
+
+        var initial = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        var activity = Assert.IsType<ActivityView>(initial.Now!.Activity);
+        Assert.NotEmpty(activity.Header);
+        Assert.NotEmpty(activity.StageCaption);
+        Assert.Equal(0, activity.ProgressPermille % 50);
+        Assert.InRange(activity.StageIndex, 1, activity.StageCount);
+        Assert.Equal(initial.CurrentThread!.StartedAt, activity.StartedAt);
+        Assert.Equal(initial.CurrentThread.EndsAt, activity.EndsAt);
+        Assert.Contains(initial.FullJournal!, entry =>
+            entry.Kind == "ActivityStarted" &&
+            entry.ThreadId == initial.CurrentThread.ThreadId);
+        Assert.DoesNotContain(initial.FullJournal!, entry =>
+            entry.Kind == "QuietCap" &&
+            entry.ThreadId == initial.CurrentThread.ThreadId);
+
+        clock.Now = activity.StartedAt
+            + TimeSpan.FromTicks((activity.EndsAt - activity.StartedAt).Ticks / 2);
+        coordinator.AdvanceRaids();
+        var changed = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.Equal(initial.CurrentThread.ThreadId, changed.CurrentThread!.ThreadId);
+        Assert.NotEqual(activity.StageCaption, changed.Now!.Activity!.StageCaption);
+        Assert.Equal(
+            initial.FullJournal!.Count(entry =>
+                entry.Kind is "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted"),
+            changed.FullJournal!.Count(entry =>
+                entry.Kind is "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted"));
+    }
+
+    [Fact]
+    public void RestartMidStagedHubActivityResumesExactStageWithoutReroll()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            202,
+            true,
+            store,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-restart");
+        clock.Now = Start.AddSeconds(90);
+        coordinator.AdvanceRaids();
+        var before = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(before.Now!.Activity);
+
+        RoundTripRaiders(store);
+        var restarted = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            202,
+            true,
+            store,
+            activitiesEnabled: true);
+        var after = restarted.GetHandlerProjection(enrolled.AccessToken);
+
+        Assert.NotNull(after.Now!.Activity);
+        Assert.Equal(before.CurrentThread!.ThreadId, after.CurrentThread!.ThreadId);
+        Assert.Equal(before.CurrentThread.Summary, after.CurrentThread.Summary);
+        Assert.Equal(
+            JsonSerializer.Serialize(before.Now.Activity),
+            JsonSerializer.Serialize(after.Now.Activity));
+        Assert.Single(after.FullJournal!, entry =>
+            entry.Kind == "ActivityStarted" &&
+            entry.ThreadId == before.CurrentThread.ThreadId);
+        restarted.AdvanceRaids();
+        Assert.Equal(
+            before.CurrentThread.Summary,
+            restarted.GetHandlerProjection(enrolled.AccessToken).CurrentThread!.Summary);
+    }
+
+    [Fact]
+    public void TwoMinuteStagedHubRunHasAtMostThreeDiaryRowsAndNoQuietCap()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(
+            clock, RaiderPrimaryTrait.Cautious, 303, true, activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-two-minute");
+        var initial = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(initial.Now!.Activity);
+        var threadId = initial.CurrentThread!.ThreadId;
+
+        clock.Now = Start.AddMinutes(2);
+        coordinator.ReadyUp(enrolled.AccessToken, new("activity-two-minute-interrupt"));
+        for (var seconds = 0; seconds <= 60; seconds += 5)
+        {
+            clock.Now += TimeSpan.FromSeconds(5);
+            coordinator.AdvanceRaids();
+            if (!coordinator.GetHandlerProjection(enrolled.AccessToken).IsHome)
+                break;
+        }
+        var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        var lifecycleRows = final.FullJournal!
+            .Where(entry =>
+                entry.ThreadId == threadId &&
+                entry.Kind is "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted")
+            .ToArray();
+
+        Assert.InRange(lifecycleRows.Length, 2, 3);
+        Assert.DoesNotContain(final.FullJournal!, entry =>
+            entry.Kind == "QuietCap" &&
+            entry.ThreadId == threadId);
+        Assert.DoesNotContain(
+            final.FullJournal!,
+            entry => entry.ThreadId == threadId &&
+                     entry.Kind == "HubActivity");
+    }
+
+    [Fact]
+    public void PostActivityFillerWaitsForTheSeededSixToTenMinuteGap()
+    {
+        var pacing = new DiaryPacingState("staged-final-gap");
+        var startedAt = Start;
+        pacing.BeginStagedActivity("activity-final-gap", startedAt);
+        pacing.CompleteStagedActivity("activity-final-gap", startedAt);
+        var legacyThread = new ActivityThreadView(
+            "legacy-thread",
+            "Hub:Legacy",
+            "Legacy visit",
+            "Desperanza",
+            "Active",
+            startedAt,
+            startedAt.AddMinutes(10),
+            600,
+            "I wait in Desperanza.",
+            []);
+
+        Assert.Null(pacing.MaybeQuietCap(
+            startedAt.AddSeconds(359),
+            legacyThread,
+            0,
+            atHome: true,
+            new QuietLineContext(QuietPhase.Hub)));
+        Assert.NotNull(pacing.MaybeQuietCap(
+            startedAt.AddSeconds(601),
+            legacyThread,
+            0,
+            atHome: true,
+            new QuietLineContext(QuietPhase.Hub)));
+    }
+
+    [Fact]
+    public void StagedHubRunStaysExclusiveWhenDiaryPacingIsDisabled()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            101,
+            pacingEnabled: false,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-unpaced");
+
+        for (var seconds = 5; seconds <= 5 * 60; seconds += 5)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+        }
+
+        var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        Assert.NotNull(projection.Now!.Activity);
+        Assert.DoesNotContain(projection.FullJournal!, entry => entry.Kind == "HubActivity");
+        Assert.NotEmpty(coordinator.GetHubActivityCommits(enrolled.AccessToken));
+    }
+
+    [Fact]
+    public void FullWorldCannotLeaveExpiredStagedHubThreadAtOneHundredPercent()
+    {
+        var clock = new FixedClock(Start);
+        var coordinator = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            202,
+            pacingEnabled: true,
+            activitiesEnabled: true,
+            worldRaidCapacity: 1);
+        coordinator.EnrollHandler("raider-one", "activity-full-world-first");
+        var waiting = coordinator.EnrollHandler("raider-two", "activity-full-world-second");
+
+        var sawStaged = false;
+        for (var seconds = 30; seconds <= 10 * 60; seconds += 30)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var current = coordinator.GetHandlerProjection(waiting.AccessToken);
+            if (current.Now?.Activity is not { } activity)
+                continue;
+            sawStaged = true;
+            Assert.InRange(activity.ProgressPermille, 0, 950);
+        }
+
+        var projection = coordinator.GetHandlerProjection(waiting.AccessToken);
+        Assert.True(projection.IsHome);
+        Assert.True(sawStaged);
+        Assert.Contains(projection.FullJournal!, entry => entry.Kind == "ActivityCompleted");
+        Assert.True(
+            projection.FullJournal!.Count(entry =>
+                entry.Kind is "ActivityStarted" or "ActivityCompleted") <= 2,
+            "A blocked admission must not renew one staged lifecycle every pulse.");
+        Assert.DoesNotContain(projection.FullJournal!, entry =>
+            entry.Kind == "ActivityStarted" &&
+            entry.ThreadId!.Contains(":Gate:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StagedHubRunsUsePersistedLineAndFamilyHistory()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            202,
+            pacingEnabled: true,
+            store,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-history");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        var previousByLocation = new Dictionary<string, string>(StringComparer.Ordinal);
+        var observedThreads = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var seconds = 30; seconds <= 90 * 60; seconds += 30)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+            if (projection.Now?.Activity is not null &&
+                projection.CurrentThread is { } thread &&
+                observedThreads.Add(thread.ThreadId))
+            {
+                if (previousByLocation.TryGetValue(thread.Location, out var previous))
+                    Assert.NotEqual(previous, thread.Summary);
+                previousByLocation[thread.Location] = thread.Summary;
+            }
+
+            if (seconds == 60 * 30)
+            {
+                RoundTripRaiders(store);
+                coordinator = CreateCoordinator(
+                    clock,
+                    RaiderPrimaryTrait.Cautious,
+                    202,
+                    pacingEnabled: true,
+                    store,
+                    activitiesEnabled: true);
+            }
+        }
+
+        Assert.True(previousByLocation.Count > 1);
+    }
+
+    [Fact]
     public void ProjectionSeparatesActivityEventsFromAmbientDiary()
     {
         var run = Run(RaiderPrimaryTrait.Cautious, 101, false, true, 2);
@@ -150,6 +409,12 @@ public sealed class DiaryPacingTests
     [Fact]
     public void HubLifecycleKindsHaveExplicitTierAndPresentationClasses()
     {
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("ActivityStarted"));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("ActivityCompleted"));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Hub("ActivityInterrupted"));
+        Assert.Equal(
+            "Activity",
+            DiaryEventRouting.Presentation("ActivityStarted", "Hub", 1).EventClass);
         Assert.Contains("HubActivityCompleted", DiaryEventRouting.HubKinds);
         Assert.Contains("HubVisitServiceCharge", DiaryEventRouting.HubKinds);
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Hub("HubActivityCompleted"));
@@ -2089,7 +2354,9 @@ public sealed class DiaryPacingTests
         bool pacingEnabled,
         IGameStateStore? stateStore = null,
         Func<string, bool>? canParticipateAutonomously = null,
-        Action? afterHubServiceChargeWrite = null)
+        Action? afterHubServiceChargeWrite = null,
+        bool activitiesEnabled = false,
+        int worldRaidCapacity = RaidSimulation.MaxRaiders)
     {
         var nextSeed = 0;
         var nextId = 0;
@@ -2107,7 +2374,11 @@ public sealed class DiaryPacingTests
             pacingEnabled,
             stateStore: stateStore,
             canParticipateAutonomously: canParticipateAutonomously,
-            afterHubServiceChargeWrite: afterHubServiceChargeWrite);
+            afterHubServiceChargeWrite: afterHubServiceChargeWrite,
+            activitySelector: activitiesEnabled
+                ? new ActivitySelector(ActivityContent.LoadBundled(), enabled: true)
+                : null,
+            worldRaidCapacity: worldRaidCapacity);
     }
 
     private static void ClearPacingState(InMemoryGameStateStore store)

@@ -4,6 +4,53 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-18
 
+### ACTIVITY-1b - staged display-only Hub activities (2026-12-18)
+
+- **Status:** **Implemented and verified locally; PR #61 review feedback
+  addressed** on `activity-1b`.
+- **Authority:** the explicit ACTIVITY-1b implementation request, the approved
+  `ACTIVITY-1-plan.md` amendments, and sections 5 and 6. This display-only
+  slice authorizes the six Hub catalogs, existing-deadline presentation,
+  Now/ActivityView, Diary cadence, Playwright guards and the report.
+- **Bounded scope:** wrap existing Hub visit, preparation, coverage and gate
+  deadlines with server-selected staged captions and lines. Add no timer,
+  gameplay effect, Handler economy control, persistence migration, SQL schema,
+  production restart or rules-version change.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; Home/admission timing; autonomous
+  purchase/sale/repair/staging; Canteen charging and rollback; ownership;
+  settlement; extraction/KO; and S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** none for this slice. Catalog duration is a
+  presentation-only server-owned adapter of the existing Hub deadline;
+  existing Hub lifecycle event kinds remain authoritative, and the staged
+  start/final cadence is an explicit presentation release.
+- **Stop conditions:** any rules-version or S6-1 change; gameplay/effect
+  execution; changed admission/economy/ownership outcomes; client-owned
+  progress; restart reroll; Diary flooding; or stale/competing quiet-cap rows.
+- **Implemented:** six original effect-free Hub catalogs; server-owned deadline
+  wrapping; persisted deterministic run/stage lines and restart recovery;
+  `Now.activity`; start/completion/interruption Diary ownership; quiet-cap
+  suppression; 5%-step Vue presentation; and 390/1280 Playwright fixtures and
+  guards.
+- **Verification (2026-12-18):** activity content **37/37**, Node content
+  lint **47/47**, focused activity/restart/cadence checks passed, the Diary
+  pacing class **61/61**, the web production build passed, the Playwright
+  suite passed **30 tests** with two existing 1280 motion skips, and the Full
+  server tier passed **947/947** after the PR-review cadence and recency fixes. S6-1 parity remained
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`; the
+  authored activity catalog fingerprint changed intentionally from
+  `388DCA501CC3BD3EE77EDFF71362110BC3FB8879D1D69C3123B91DF2165993ED` to
+  `64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE`.
+  The final restart-control-flow review fix passed its focused test and the
+  post-review changed-set Full tier with the same S6-1 parity hash; no
+  unresolved review threads remain.
+- **Limitations:** no RAID, extraction, tube, Medical Wing or gameplay-effect
+  runtime is included; this slice uses start/final cadence plus active-run
+  silence ownership, not a new long-filler timer.
+- **Next action:** commit/push the verified review fix to PR #61, then stop at
+  final merge review with the 390/1280 screenshots attached.
+
 ### ACTIVITY-KO-0 - Medical Wing knockout lockout measurement (2026-12-18)
 
 - **Status:** **Implemented and verified locally; PR #60 review feedback
@@ -2164,7 +2211,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **ACTIVITY-KO-0 review feedback verified on 2026-12-18 on `activity-ko-0`.** The corrected 64-seed/33-profile matrix completed with 4,224 Raider runs, focused 5/5 tests passed, and the final changed-set Full tier plus S6-1 parity, hygiene and UI guard passed. No served gameplay changed. |
-| Active implementation | **ACTIVITY-KO-0 is implemented on `activity-ko-0`; PR #60 is open and its five review findings are addressed locally.** Work is restricted to the counterfactual Medical Wing/Revive overlay, deterministic evidence and report; no served gameplay, rules, content, UI, persistence, migration, deployment or restart changed. EXTRACT-RECIPIENT-1 and ACTIVITY-1a remain separately open review slices. |
+| Active implementation | **ACTIVITY-1b is implemented and locally verified on `activity-1b`, based from latest `main` at `8d7832b`; release gate and PR creation remain.** The slice contains only six display-only Hub catalogs, existing-deadline ActivityView/Now presentation, staged Diary ownership, tests, UI guards and the report. No gameplay effects, rules, timing, ledger, ownership or migration work changed. ACTIVITY-1a, EXTRACT-RECIPIENT-1 and ACTIVITY-KO-0 remain separately active review lanes. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2186,7 +2233,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
 | Next proposed step | Review the ACTIVITY-KO-0 report and let the designer choose a Medical Wing timeout, Revive cost and request-timing interpretation. No `ACTIVITY-KO-1` runtime work is implied or active. EXTRACT-RECIPIENT-1 PR #59 and ACTIVITY-1a PR #58 remain separate review lanes. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Commit/push the verified review fix to PR #60 and resolve the addressed threads. Stop for designer selection; do not implement `ACTIVITY-KO-1`. |
+| Next action | Run the ACTIVITY-1b changed-set release gate, commit/push `activity-1b`, create the requested PR with screenshots and stop at review. Continue to keep `ACTIVITY-KO-1` separate until its designer selection. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

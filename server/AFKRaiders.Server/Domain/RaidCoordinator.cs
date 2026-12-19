@@ -89,6 +89,7 @@ public sealed class RaidCoordinator
     private readonly Func<string> nextId;
     private readonly BalanceExperimentArm balanceExperimentArm;
     private readonly DiaryAsideSelector diaryAsideSelector;
+    private readonly ActivitySelector? activitySelector;
     private readonly bool pacingEnabled;
     private readonly DiaryPacingOptions diaryPacingOptions;
     private readonly int liveRaiderCapacity;
@@ -128,7 +129,8 @@ public sealed class RaidCoordinator
         Action<PreparationVisitWriteStep>? afterPreparationVisitWrite = null,
         int worldRaidCapacity = RaidSimulation.MaxRaiders,
         int lastCallCanteenVisitCost = 5,
-        Action? afterHubServiceChargeWrite = null)
+        Action? afterHubServiceChargeWrite = null,
+        ActivitySelector? activitySelector = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -137,6 +139,7 @@ public sealed class RaidCoordinator
         this.fastPacing = fastPacing;
         this.balanceExperimentArm = balanceExperimentArm;
         this.diaryAsideSelector = diaryAsideSelector ?? new DiaryAsideSelector(false);
+        this.activitySelector = activitySelector;
         this.pacingEnabled = pacingEnabled;
         this.diaryPacingOptions = diaryPacingOptions ?? DiaryPacingOptions.Default;
         ValidateDiaryPacingOptions(this.diaryPacingOptions);
@@ -2853,7 +2856,7 @@ public sealed class RaidCoordinator
                 if (handler.HubActivityCommits.Count > RetainedHubActivityCommits)
                     handler.HubActivityCommits.RemoveRange(
                         0, handler.HubActivityCommits.Count - RetainedHubActivityCommits);
-                if (pacingEnabled)
+                if (pacingEnabled || handler.HubThread?.StagedActivity is not null)
                 {
                     if (handler.HubThread is { } thread && thread.StartedAt <= activityAt &&
                         activityAt < thread.ExpectedEndsAt)
@@ -2948,27 +2951,58 @@ public sealed class RaidCoordinator
                completed.ExpectedEndsAt <= at)
         {
             var startNextAt = completed.ExpectedEndsAt;
-            if (completed.ActivityId.Contains(":Gate:", StringComparison.Ordinal) is false &&
+            if (completed.StagedActivity is not null &&
+                handler.DutyEnabled &&
+                handler.HomeAvailableAt is { } admissionAt &&
+                admissionAt == at)
+                return;
+            if (completed.StagedActivity is not null ||
+                completed.ActivityId.Contains(":Gate:", StringComparison.Ordinal) is false &&
                 completed.ActivityId.Contains(":Settling:", StringComparison.Ordinal) is false &&
                 completed.ActivityId.Contains(":Holding:", StringComparison.Ordinal) is false)
             {
-                handler.Events.Add(new HandlerEventView(
-                    handler.Events.Count + 1,
-                    startNextAt,
-                    "HubActivityCompleted",
-                    completed.EndingLine));
-                AddJournalEntry(
-                    handler,
-                    null,
-                    startNextAt,
-                    "HubActivityCompleted",
-                    "Hub",
-                    completed.EndingLine,
-                    $"hub:activity-completed:{handler.Slot}:{handler.HomeVisit}:{completed.ActivityId}",
-                    location: completed.Location,
-                    activity: completed.Name,
-                    threadId: completed.ActivityId,
-                    factsText: $"{completed.Name} completed at {completed.Location}.");
+                if (completed.StagedActivity is { } completedActivity)
+                {
+                    handler.DiaryPacing?.CompleteStagedActivity(
+                        completed.ActivityId, startNextAt);
+                    handler.Events.Add(new HandlerEventView(
+                        handler.Events.Count + 1,
+                        startNextAt,
+                        "ActivityCompleted",
+                        completedActivity.CompletionLine));
+                    AddJournalEntry(
+                        handler,
+                        null,
+                        startNextAt,
+                        "ActivityCompleted",
+                        "Hub",
+                        completedActivity.CompletionLine,
+                        $"activity:completed:{handler.Slot}:{handler.HomeVisit}:{completed.ActivityId}",
+                        location: completed.Location,
+                        activity: completed.Name,
+                        threadId: completed.ActivityId,
+                        factsText: $"{completed.Name} completed at {completed.Location}. No gameplay effects.");
+                }
+                else
+                {
+                    handler.Events.Add(new HandlerEventView(
+                        handler.Events.Count + 1,
+                        startNextAt,
+                        "HubActivityCompleted",
+                        completed.EndingLine));
+                    AddJournalEntry(
+                        handler,
+                        null,
+                        startNextAt,
+                        "HubActivityCompleted",
+                        "Hub",
+                        completed.EndingLine,
+                        $"hub:activity-completed:{handler.Slot}:{handler.HomeVisit}:{completed.ActivityId}",
+                        location: completed.Location,
+                        activity: completed.Name,
+                        threadId: completed.ActivityId,
+                        factsText: $"{completed.Name} completed at {completed.Location}.");
+                }
             }
             handler.HubThread = null;
             StartHubActivity(handler, startNextAt);
@@ -2981,7 +3015,29 @@ public sealed class RaidCoordinator
     {
         if (handler.HubThread is not { } thread)
             return;
-        if (pacingEnabled)
+        if (thread.StagedActivity is { } activity)
+        {
+            handler.DiaryPacing?.CompleteStagedActivity(thread.ActivityId, at);
+            handler.Events.Add(new HandlerEventView(
+                handler.Events.Count + 1,
+                at,
+                "ActivityInterrupted",
+                activity.InterruptionLine));
+            AddJournalEntry(
+                handler,
+                handler.CurrentRaidId,
+                at,
+                "ActivityInterrupted",
+                "Hub",
+                activity.InterruptionLine,
+                $"activity:interrupted:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: thread.Location,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText:
+                    $"Raid admission interrupted {thread.Name} at {thread.Location}. No gameplay effects.");
+        }
+        else if (pacingEnabled)
         {
             handler.Events.Add(new HandlerEventView(
                 handler.Events.Count + 1, at, "HubActivityInterrupted", thread.InterruptedLine));
@@ -3076,6 +3132,12 @@ public sealed class RaidCoordinator
         var minutes = Math.Max(choice.MinimumMinutes, Math.Min(choice.MaximumMinutes, (int)availableMinutes));
         var expectedEndsAt = at.AddMinutes(minutes);
         var threadId = $"hub:{handler.Slot}:{handler.HomeVisit}:{choice.Key}:{at.ToUnixTimeSeconds()}";
+        var stagedActivity = CreateHubStagedActivity(
+            handler,
+            choice.Key,
+            choice.Place,
+            threadId,
+            minutes * 60);
         if (choice.Cost > 0)
         {
             var transactionId =
@@ -3096,15 +3158,17 @@ public sealed class RaidCoordinator
         }
         var thread = new HubActivityThreadState(
             threadId,
-            choice.Name,
-            choice.Place,
+            stagedActivity?.Header ?? choice.Name,
+            stagedActivity?.ContextLabel ?? choice.Place,
             at,
             expectedEndsAt,
             (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes),
             choice.Cost,
-            DraftHubLine(handler.PrimaryTrait, choice.Key),
-            $"I finish {choice.Name.ToLowerInvariant()} at {choice.Place}. The chair asks no further questions.",
-            DraftInterruptionLine(handler.PrimaryTrait));
+            stagedActivity?.Stages[0].Line ?? DraftHubLine(handler.PrimaryTrait, choice.Key),
+            stagedActivity?.CompletionLine
+                ?? $"I finish {choice.Name.ToLowerInvariant()} at {choice.Place}. The chair asks no further questions.",
+            stagedActivity?.InterruptionLine ?? DraftInterruptionLine(handler.PrimaryTrait),
+            stagedActivity);
         thread.Logs.Add(new HubThreadLog(at, thread.Summary));
         if (choice.Cost > 0)
             thread.Logs.Add(new HubThreadLog(
@@ -3112,21 +3176,40 @@ public sealed class RaidCoordinator
                 $"I spent {choice.Cost} cr at {choice.Place}. The receipt is more committed than I am."));
         handler.HubThread = thread;
         handler.HubPlacesVisitedThisStay.Add(choice.Place);
-        handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, "HubVisitStarted", at);
-        AddJournalEntry(
-            handler,
-            null,
-            at,
-            "HubVisitStarted",
-            "Hub",
-            thread.Summary,
-            $"hub:visit:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
-            location: thread.Location,
-            activity: thread.Name,
-            threadId: thread.ActivityId,
-            factsText: choice.Cost > 0
-                ? $"{thread.Name} started at {thread.Location}; {choice.Cost} cr was charged for the service."
-                : $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+        if (stagedActivity is not null)
+        {
+            handler.DiaryPacing?.BeginStagedActivity(thread.ActivityId, at);
+            AddJournalEntry(
+                handler,
+                null,
+                at,
+                "ActivityStarted",
+                "Hub",
+                thread.Summary,
+                $"activity:started:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: thread.Location,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText: $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+        }
+        else
+        {
+            handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, "HubVisitStarted", at);
+            AddJournalEntry(
+                handler,
+                null,
+                at,
+                "HubVisitStarted",
+                "Hub",
+                thread.Summary,
+                $"hub:visit:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: thread.Location,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText: choice.Cost > 0
+                    ? $"{thread.Name} started at {thread.Location}; {choice.Cost} cr was charged for the service."
+                    : $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+        }
         if (choice.Cost > 0)
         {
             AddJournalEntry(
@@ -3187,21 +3270,160 @@ public sealed class RaidCoordinator
             : waiting
                 ? "I have the papers for the next departure. Desperanza can finish the final stamp."
                 : "I rest in Desperanza. Paused duty still has a chair.";
-        var thread = new HubActivityThreadState(
-            $"hub:{handler.Slot}:{handler.HomeVisit}:{key}:{at.ToUnixTimeSeconds()}",
-            title,
+        var threadId =
+            $"hub:{handler.Slot}:{handler.HomeVisit}:{key}:{at.ToUnixTimeSeconds()}";
+        var stagedActivity = CreateHubStagedActivity(
+            handler,
+            key,
             location,
+            threadId,
+            Math.Max(0, (int)Math.Ceiling((expectedEndsAt - at).TotalSeconds)));
+        var thread = new HubActivityThreadState(
+            threadId,
+            stagedActivity?.Header ?? title,
+            stagedActivity?.ContextLabel ?? location,
             at,
             expectedEndsAt,
             Math.Max(1, (int)Math.Ceiling((expectedEndsAt - at).TotalMinutes)),
             0,
-            summary,
-            $"I finish {title.ToLowerInvariant()} in {location}. The paperwork can stop hovering.",
-            DraftInterruptionLine(handler.PrimaryTrait));
-        thread.Logs.Add(new HubThreadLog(at, summary));
+            stagedActivity?.Stages[0].Line ?? summary,
+            stagedActivity?.CompletionLine
+                ?? $"I finish {title.ToLowerInvariant()} in {location}. The paperwork can stop hovering.",
+            stagedActivity?.InterruptionLine ?? DraftInterruptionLine(handler.PrimaryTrait),
+            stagedActivity);
+        thread.Logs.Add(new HubThreadLog(at, thread.Summary));
         handler.HubThread = thread;
-        handler.DiaryPacing?.TouchThreadLog(thread.ActivityId, key == "Settling" ? "SettlingIn" : "HubGateWait", at);
+        if (stagedActivity is not null)
+        {
+            handler.DiaryPacing?.BeginStagedActivity(thread.ActivityId, at);
+            AddJournalEntry(
+                handler,
+                null,
+                at,
+                "ActivityStarted",
+                "Hub",
+                thread.Summary,
+                $"activity:started:{handler.Slot}:{handler.HomeVisit}:{thread.ActivityId}",
+                location: thread.Location,
+                activity: thread.Name,
+                threadId: thread.ActivityId,
+                factsText:
+                    $"{thread.Name} started at {thread.Location}. No gameplay effects.");
+        }
+        else
+        {
+            handler.DiaryPacing?.TouchThreadLog(
+                thread.ActivityId,
+                key == "Settling" ? "SettlingIn" : "HubGateWait",
+                at);
+        }
     }
+
+    private HubStagedActivityState? CreateHubStagedActivity(
+        HandlerState handler,
+        string sourceKey,
+        string sourcePlace,
+        string runId,
+        int remainingSeconds)
+    {
+        if (activitySelector is null)
+            return null;
+
+        var hubPlaceId = sourceKey switch
+        {
+            "Rest" => "medbay",
+            "GearUpkeep" => "gear-weirdos",
+            "Trader" when sourcePlace == "Coupon Barons" => "coupon-barons",
+            "Trader" => "gear-weirdos",
+            "HatchBoard" => "rumor-board",
+            "Settling" or "Holding" => "handler-certification-office",
+            "Gate" => "gate-queue",
+            _ => null
+        };
+        if (hubPlaceId is null)
+            return null;
+        if (remainingSeconds <= 30)
+            return null;
+
+        var recentLines = handler.HubActivitySelectionHistory.ToArray();
+        var selected = activitySelector.TrySelect(new ActivitySelectionRequest(
+            $"{runId}:start",
+            "HUB",
+            HubPlaceId: hubPlaceId,
+            PrimaryTrait: handler.PrimaryTrait.ToString(),
+            GearNeeds: ["any"],
+            RemainingSeconds: remainingSeconds,
+            RecentLines: recentLines,
+            RecentActivityFamilies: recentLines
+                .Select(entry => entry.Family)
+                .Take(5)
+                .ToArray()));
+        if (selected is null)
+            return null;
+
+        var selectionHistory = recentLines.ToList();
+        var stages = selected.Activity.Stages.Select(stage =>
+        {
+            var line = ActivitySelector.SelectLine(
+                stage.Lines,
+                selectionHistory,
+                selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
+                $"activity-v1:{runId}:line:{stage.Id}");
+            selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+                line.Text,
+                line.Family));
+            return new HubStagedStageState(
+                stage.Id,
+                stage.Caption,
+                stage.ProgressFromPermille,
+                stage.ProgressToPermille,
+                line.Id,
+                line.Text,
+                line.Family);
+        }).ToArray();
+        var completionLine = ActivitySelector.SelectLine(
+            selected.Activity.Outcomes.Completed.Lines,
+            selectionHistory,
+            selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
+            $"activity-v1:{runId}:completion");
+        selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+            completionLine.Text,
+            completionLine.Family));
+        var interruptionLines = selected.Activity.Outcomes.Interrupted
+            .Single(outcome => outcome.Reason == "raid-admission")
+            .Outcome.Lines;
+        var interruptionLine = ActivitySelector.SelectLine(
+            interruptionLines,
+            selectionHistory,
+            selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
+            $"activity-v1:{runId}:interrupted:raid-admission");
+        selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+            interruptionLine.Text,
+            interruptionLine.Family));
+        handler.HubActivitySelectionHistory.Clear();
+        handler.HubActivitySelectionHistory.AddRange(
+            selectionHistory.Take(30));
+
+        return new HubStagedActivityState(
+            activitySelector.ContentVersion,
+            selected.Activity.Id,
+            selected.Activity.DisplayName,
+            HubPlaceLabel(hubPlaceId),
+            stages,
+            completionLine.Text,
+            interruptionLine.Text);
+    }
+
+    private static string HubPlaceLabel(string hubPlaceId) => hubPlaceId switch
+    {
+        "medbay" => "Hub Medbay",
+        "coupon-barons" => "Coupon Barons",
+        "gear-weirdos" => "Gear Weirdos",
+        "handler-certification-office" => "Handler Certification Office",
+        "rumor-board" => "Rumor Board",
+        "gate-queue" => "Desperanza gate queue",
+        _ => "Desperanza"
+    };
 
     private ActivityThreadView? ProjectHubActivity(HandlerState handler, DateTimeOffset at)
     {
@@ -3215,6 +3437,7 @@ public sealed class RaidCoordinator
                 (log.At - thread.StartedAt).TotalSeconds >= HubActivityInterval.TotalSeconds);
         var elapsedTicks = (int)Math.Floor(Math.Max(0, (at - thread.StartedAt).TotalMinutes));
         var progressTicks = Math.Clamp(Math.Max(completedTicks, elapsedTicks), 0, thread.TotalTicks);
+        var staged = ProjectStagedHubActivity(thread, at);
         return new ActivityThreadView(
             thread.ActivityId,
             $"Hub:{thread.Name}",
@@ -3224,13 +3447,50 @@ public sealed class RaidCoordinator
             thread.StartedAt,
             thread.ExpectedEndsAt,
             (int)(thread.ExpectedEndsAt - thread.StartedAt).TotalSeconds,
-            thread.Summary,
+            staged?.Line ?? thread.Summary,
             thread.Logs.OrderBy(log => log.At).Select(log => log.Text).ToArray(),
             ExpectedEndsAt: thread.ExpectedEndsAt,
             ProgressTicks: progressTicks,
             TotalTicks: thread.TotalTicks,
             EndingLine: thread.EndingLine,
-            InterruptedLine: thread.InterruptedLine);
+            InterruptedLine: thread.InterruptedLine,
+            Activity: staged?.View);
+    }
+
+    private static (ActivityView View, string Line)? ProjectStagedHubActivity(
+        HubActivityThreadState thread,
+        DateTimeOffset at)
+    {
+        if (thread.StagedActivity is not { } staged)
+            return null;
+        var durationSeconds = Math.Max(
+            1,
+            (long)(thread.ExpectedEndsAt - thread.StartedAt).TotalSeconds);
+        var elapsedSeconds = Math.Clamp(
+            (long)Math.Floor((at - thread.StartedAt).TotalSeconds),
+            0,
+            durationSeconds);
+        var rawProgress = Math.Clamp(
+            (int)(elapsedSeconds * 1000 / durationSeconds),
+            0,
+            1000);
+        var stage = staged.Stages.FirstOrDefault(candidate =>
+                        rawProgress >= candidate.ProgressFromPermille
+                        && rawProgress < candidate.ProgressToPermille)
+                    ?? staged.Stages[^1];
+        var stageIndex = Array.IndexOf(staged.Stages.ToArray(), stage) + 1;
+        var progress = rawProgress / 50 * 50;
+        return (
+            new ActivityView(
+                staged.Header,
+                stage.Caption,
+                staged.ContextLabel,
+                progress,
+                stageIndex,
+                staged.Stages.Count,
+                thread.StartedAt,
+                thread.ExpectedEndsAt),
+            stage.Line);
     }
 
     private static string DraftHubLine(RaiderPrimaryTrait trait, string activity) =>
@@ -4403,10 +4663,12 @@ public sealed class RaidCoordinator
             return new NowView(
                 threadHomePhase,
                 AppendHubResidents(hubSentence, handler, hubResidents),
-                TimeProgress(homeThread.StartedAt, homeThread.EndsAt, at),
+                homeThread.Activity?.ProgressPermille
+                    ?? TimeProgress(homeThread.StartedAt, homeThread.EndsAt, at),
                 "time",
                 homeThread.EndsAt,
-                homeThread.StartedAt);
+                homeThread.StartedAt,
+                Activity: homeThread.Activity);
         }
 
         if (raid is null)
@@ -6431,7 +6693,8 @@ public sealed class RaidCoordinator
         int serviceCharge,
         string summary,
         string endingLine,
-        string interruptedLine)
+        string interruptedLine,
+        HubStagedActivityState? stagedActivity = null)
     {
         public string ActivityId { get; } = activityId;
         public string Name { get; } = name;
@@ -6443,8 +6706,27 @@ public sealed class RaidCoordinator
         public string Summary { get; } = summary;
         public string EndingLine { get; } = endingLine;
         public string InterruptedLine { get; } = interruptedLine;
+        public HubStagedActivityState? StagedActivity { get; } = stagedActivity;
         public List<HubThreadLog> Logs { get; } = [];
     }
+
+    private sealed record HubStagedActivityState(
+        string ContentVersion,
+        string DefinitionId,
+        string Header,
+        string ContextLabel,
+        IReadOnlyList<HubStagedStageState> Stages,
+        string CompletionLine,
+        string InterruptionLine);
+
+    private sealed record HubStagedStageState(
+        string StageId,
+        string Caption,
+        int ProgressFromPermille,
+        int ProgressToPermille,
+        string LineId,
+        string Line,
+        string Family);
 
     private sealed record HubThreadLog(DateTimeOffset At, string Text);
     private sealed record HubActivityCandidate(
@@ -6560,6 +6842,7 @@ public sealed class RaidCoordinator
             new(StringComparer.Ordinal);
         public HubActivityThreadState? HubThread { get; set; }
         public List<HubActivityCommit> HubActivityCommits { get; } = [];
+        public List<ActivitySelectionHistoryEntry> HubActivitySelectionHistory { get; } = [];
         public HashSet<string> HubPlacesVisitedThisStay { get; } = new(StringComparer.Ordinal);
         public bool LastRaidWeaponWore { get; set; }
         public string? CurrentRaidId { get; set; }
@@ -6662,6 +6945,7 @@ public sealed class RaidCoordinator
             new Dictionary<string, CommittedRaidEvent>(CommittedRaidEvents, StringComparer.Ordinal),
             HubActivityThreadSnapshot.Capture(HubThread),
             HubActivityCommits.ToArray(),
+            HubActivitySelectionHistory.ToArray(),
             HubPlacesVisitedThisStay.ToArray(),
             LastRaidWeaponWore,
             CurrentRaidId,
@@ -6730,6 +7014,9 @@ public sealed class RaidCoordinator
             HubThread = state.HubThread?.Restore();
             HubActivityCommits.Clear();
             HubActivityCommits.AddRange(state.HubActivityCommits);
+            HubActivitySelectionHistory.Clear();
+            HubActivitySelectionHistory.AddRange(
+                state.HubActivitySelectionHistory ?? []);
             HubPlacesVisitedThisStay.Clear();
             foreach (var place in state.HubPlacesVisitedThisStay) HubPlacesVisitedThisStay.Add(place);
             LastRaidWeaponWore = state.LastRaidWeaponWore;
@@ -6793,6 +7080,7 @@ public sealed class RaidCoordinator
         IReadOnlyList<CommittedRaidEvent>? CommittedRaidEvents = null,
         HubActivityThreadSnapshot? HubThread = null,
         IReadOnlyList<HubActivityCommit>? HubActivityCommits = null,
+        IReadOnlyList<ActivitySelectionHistoryEntry>? HubActivitySelectionHistory = null,
         IReadOnlyList<string>? HubPlacesVisitedThisStay = null)
     {
         public static HandlerDurableSnapshot Capture(HandlerState state) => new(
@@ -6846,6 +7134,7 @@ public sealed class RaidCoordinator
                 .ToArray(),
             HubActivityThreadSnapshot.Capture(state.HubThread),
             state.HubActivityCommits.TakeLast(RetainedHubActivityCommits).ToArray(),
+            state.HubActivitySelectionHistory.Take(30).ToArray(),
             state.HubPlacesVisitedThisStay.ToArray());
 
         public HandlerState Restore()
@@ -6892,6 +7181,8 @@ public sealed class RaidCoordinator
             state.HubThread = HubThread?.Restore();
             state.HubActivityCommits.AddRange(
                 (HubActivityCommits ?? []).TakeLast(RetainedHubActivityCommits));
+            state.HubActivitySelectionHistory.AddRange(
+                (HubActivitySelectionHistory ?? []).Take(30));
             foreach (var place in HubPlacesVisitedThisStay ?? [])
                 state.HubPlacesVisitedThisStay.Add(place);
             foreach (var committed in CommittedRaidEvents ?? [])
@@ -6936,6 +7227,7 @@ public sealed class RaidCoordinator
         IReadOnlyDictionary<string, CommittedRaidEvent> CommittedRaidEvents,
         HubActivityThreadSnapshot? HubThread,
         IReadOnlyList<HubActivityCommit> HubActivityCommits,
+        IReadOnlyList<ActivitySelectionHistoryEntry> HubActivitySelectionHistory,
         IReadOnlyList<string> HubPlacesVisitedThisStay,
         bool LastRaidWeaponWore,
         string? CurrentRaidId,
@@ -6959,7 +7251,8 @@ public sealed class RaidCoordinator
         string Summary,
         string EndingLine,
         string InterruptedLine,
-        IReadOnlyList<HubThreadLog> Logs)
+        IReadOnlyList<HubThreadLog> Logs,
+        HubStagedActivityState? StagedActivity = null)
     {
         public static HubActivityThreadSnapshot? Capture(HubActivityThreadState? thread) =>
             thread is null ? null : new(
@@ -6973,7 +7266,8 @@ public sealed class RaidCoordinator
                 thread.Summary,
                 thread.EndingLine,
                 thread.InterruptedLine,
-                thread.Logs.ToArray());
+                thread.Logs.ToArray(),
+                thread.StagedActivity);
 
         public HubActivityThreadState Restore()
         {
@@ -6987,7 +7281,8 @@ public sealed class RaidCoordinator
                 ServiceCharge,
                 Summary,
                 EndingLine,
-                InterruptedLine);
+                InterruptedLine,
+                StagedActivity);
             thread.Logs.AddRange(Logs);
             return thread;
         }

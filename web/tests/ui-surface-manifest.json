@@ -1,6 +1,6 @@
 {
-  "version": 5,
-  "reviewSource": "docs/UI-AUDIT-1-report.md section 3, D-1/D-2/D-4, UI-FIX-2 F2-01..F2-08, UI-FIX-3 F3-01..F3-06, UI-FIX-4 F4-01..F4-08, and UI-FIX-5 L-1/L-10/L-11",
+  "version": 6,
+  "reviewSource": "docs/UI-AUDIT-1-report.md section 3, D-1/D-2/D-4, UI-FIX-2 F2-01..F2-08, UI-FIX-3 F3-01..F3-06, UI-FIX-4 F4-01..F4-08, UI-FIX-5 L-1/L-10/L-11, and docs/ACTIVITY-1-plan.md sections 5 and 6",
   "seed": 101,
   "lostSurfaces": [],
   "entries": [
@@ -95,6 +95,9 @@
     {"id":"F5-03","tab":"diary","state":["raid"],"sectionTestId":"combat-receipt-toggle","sourceField":"combatReceipt.otherParticipants[]","mobile":true,"desktop":true,"auditSurface":"Shared fight receipt with qualitative cumulative contribution","classification":"UI-FIX-5","ux2OmissionRule":"Callsigns and qualitative wording only; never another Raider's numbers or private inventory."},
     {"id":"F5-04","tab":"raider","state":["raid"],"sectionTestId":"raider-raid-so-far","sourceField":"raidProjection.threadSummary","mobile":true,"desktop":true,"auditSurface":"This raid so far with zones, robot fights, Raider run-ins, loot and current stage","classification":"UI-FIX-5","ux2OmissionRule":"Committed server summary only; no text parsing, hidden route or intent."},
     {"id":"F5-05","tab":"raider","state":["home"],"sectionTestId":"raider-last-raid","sourceField":"lastReturnSummary.threadSummary","mobile":true,"desktop":true,"auditSurface":"Last raid after returning Home, including conditional Raider run-ins","classification":"UI-FIX-5","ux2OmissionRule":"Explicit historical state; never render completed raid data as current presence."},
-    {"id":"F5-06","tab":"diary","state":["home"],"sectionTestId":"diary-nested-settlement","sourceField":"RaidResultCard compact receipt inside Diary","mobile":true,"desktop":true,"auditSurface":"Nested settlement/receipt B-1 layout guard","classification":"UI-FIX-5","ux2OmissionRule":"Receipt lists stay inside the Diary entry body and do not acquire the top-level 54/74 px grid."}
+    {"id":"F5-06","tab":"diary","state":["home"],"sectionTestId":"diary-nested-settlement","sourceField":"RaidResultCard compact receipt inside Diary","mobile":true,"desktop":true,"auditSurface":"Nested settlement/receipt B-1 layout guard","classification":"UI-FIX-5","ux2OmissionRule":"Receipt lists stay inside the Diary entry body and do not acquire the top-level 54/74 px grid."},
+    {"id":"ACTIVITY-1b-01","tab":"shared","state":["home-activity"],"sectionTestId":"now-activity","sourceField":"handlerProjection.now.activity.header; stageCaption; contextLabel","mobile":true,"desktop":true,"auditSurface":"Server-owned staged Hub activity header, caption and context","classification":"ACTIVITY-1b","ux2OmissionRule":"Hide activity/run/stage IDs, weights, cooldown history and raw eligibility."},
+    {"id":"ACTIVITY-1b-02","tab":"shared","state":["home-activity"],"sectionTestId":"now-progress","sourceField":"handlerProjection.now.activity.progressPermille; stageIndex; stageCount; startedAt; endsAt","mobile":true,"desktop":true,"auditSurface":"5%-quantized Hub progress and plain elapsed/remaining copy","classification":"ACTIVITY-1b","ux2OmissionRule":"Only accepted server progress; browser countdown may not advance or complete the run."},
+    {"id":"ACTIVITY-1b-03","tab":"diary","state":["home-activity"],"sectionTestId":"diary-feed","sourceField":"ActivityStarted/ActivityCompleted/ActivityInterrupted lifecycle rows","mobile":true,"desktop":true,"auditSurface":"Activity start/final Diary cadence without per-stage caption rows","classification":"ACTIVITY-1b","ux2OmissionRule":"No caption tick creates a Diary row; competing quiet-cap filler yields to the active run."}
   ]
 }

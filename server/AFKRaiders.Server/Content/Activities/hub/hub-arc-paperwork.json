@@ -1,67 +1,54 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-activities-v0",
+  "contentVersion": "desperanza-hub-activities-v1",
   "activities": [
     {
-      "id": "hub-arc-paperwork",
-      "displayName": "A.R.C. paperwork queue",
-      "context": {
-        "kind": "HUB",
-        "hubPlaceId": "handler-certification-office"
-      },
-      "eligibility": {
-        "traits": ["Brawler", "Cautious", "Gadgeteer", "Hoarder"],
-        "gearNeeds": ["any"]
-      },
-      "duration": {
-        "mode": "ticks",
-        "tickSeconds": 60,
-        "minTicks": 3,
-        "maxTicks": 3
-      },
-      "weight": 12,
-      "cooldownTicks": 6,
-      "isFallback": true,
+      "id": "hub-medbay-patch-up",
+      "displayName": "Patching up at the Hub Medbay",
+      "context": { "kind": "HUB", "hubPlaceId": "medbay" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 10, "cooldownTicks": 6, "isFallback": true,
       "stages": [
         {
-          "id": "taking-a-number",
-          "caption": "Taking a number from the wrong wall",
-          "progressFromPermille": 0,
-          "progressToPermille": 333,
+          "id": "medbay-check-in", "caption": "Checking in with the Medbay desk", "progressFromPermille": 0, "progressToPermille": 333,
           "lines": [
-            { "id": "paperwork-number-lower", "text": "I take a number. It is lower than the one called before mine.", "family": "paperwork-number", "weight": 10, "tags": ["bureaucracy", "queue"] },
-            { "id": "paperwork-filing-cabinet", "text": "I advance once. The filing cabinet advances twice.", "family": "paperwork-motion", "weight": 10, "tags": ["bureaucracy", "queue"] },
-            { "id": "paperwork-unit-form", "text": "I fill out an A.R.C. release form that asks which A.R.C. unit.", "family": "paperwork-form", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
-            { "id": "paperwork-clipboard", "text": "I wait behind a clipboard with seniority over everyone present.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "queue"] },
-            { "id": "paperwork-future-condition", "text": "I watch the hatch clerk staple a future condition to my present paperwork.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "hatch"] }
+            { "id": "medbay-check-form", "text": "I state my Condition at the Medbay desk. The clerk writes a lower number on a second form.", "family": "medbay-paperwork", "weight": 10, "tags": ["medbay", "paperwork"] },
+            { "id": "medbay-check-cot", "text": "I wait for a cot assignment. Every cot has already filed for reassignment.", "family": "medbay-wait", "weight": 10, "tags": ["medbay", "queue"] },
+            { "id": "medbay-check-chart", "text": "I read my chart upside down. It becomes no more reassuring from that direction.", "family": "medbay-chart", "weight": 10, "tags": ["medbay", "record"] },
+            { "id": "medbay-check-bright", "text": "I sit beneath the bright light. The light requests fewer dramatic decisions next time.", "family": "medbay-light", "weight": 10, "tags": ["medbay", "light"] },
+            { "id": "medbay-check-stamp", "text": "I accept a temporary wristband. The word temporary has been stamped twice.", "family": "medbay-paperwork", "weight": 10, "tags": ["medbay", "stamp"] },
+            { "id": "medbay-check-arc", "text": "I sign the A.R.C. exposure box. The clerk checks the ink, not the history.", "family": "medbay-arc", "weight": 10, "tags": ["medbay", "arc-acronym"] },
+            { "id": "medbay-check-bench", "text": "I leave enough space on the bench for another Raider and one unresolved argument.", "family": "medbay-wait", "weight": 10, "tags": ["medbay", "bench"] },
+            { "id": "medbay-check-cabinet", "text": "I watch the supply cabinet blink. Nothing falls out, which is an encouraging result.", "family": "medbay-object", "weight": 10, "tags": ["medbay", "cabinet"] }
           ],
           "effects": []
         },
         {
-          "id": "proving-identity",
-          "caption": "Proving the Raider is the Raider",
-          "progressFromPermille": 333,
-          "progressToPermille": 667,
+          "id": "medbay-patch-audit", "caption": "Reviewing the patch kit inventory", "progressFromPermille": 333, "progressToPermille": 667,
           "lines": [
-            { "id": "paperwork-thumbprint", "text": "I place my dusty thumb on the scanner. Identity work is becoming specific.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "equipment"] },
-            { "id": "paperwork-callsign", "text": "My callsign passes review. My handwriting is referred to committee.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "identity"] },
-            { "id": "paperwork-return-box", "text": "I check the expected-return box. The clerk circles the words as a hopeful act.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "extraction"] },
-            { "id": "paperwork-backpack-question", "text": "I read what the form asks about my Backpack. I request a narrower definition of today.", "family": "paperwork-backpack", "weight": 10, "tags": ["bureaucracy", "backpack"] },
-            { "id": "paperwork-signature", "text": "I sign the liability paragraph. My signature looks less liable than I expected.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "signature"] }
+            { "id": "medbay-kit-label", "text": "I inspect a patch kit label. The instructions are confident about a situation I do not have.", "family": "medbay-kit", "weight": 10, "tags": ["medbay", "patch-kit"] },
+            { "id": "medbay-kit-count", "text": "I count the clean dressings twice. The cabinet reports the first count as optimistic.", "family": "medbay-inventory", "weight": 10, "tags": ["medbay", "inventory"] },
+            { "id": "medbay-kit-sticky", "text": "I test a bandage wrapper. It opens in a way that compromises future secrets.", "family": "medbay-kit", "weight": 10, "tags": ["medbay", "wrapper"] },
+            { "id": "medbay-kit-arc", "text": "I find a field note about A.R.C. bites. It recommends not discussing provenance indoors.", "family": "medbay-arc", "weight": 10, "tags": ["medbay", "arc-acronym"] },
+            { "id": "medbay-kit-light", "text": "I hold a patch to the light. The light declines to certify it.", "family": "medbay-light", "weight": 10, "tags": ["medbay", "inspection"] },
+            { "id": "medbay-kit-backpack", "text": "I compare the kit with my Backpack. The Backpack remains devoted to carrying the wrong shape.", "family": "medbay-kit", "weight": 10, "tags": ["medbay", "backpack"] },
+            { "id": "medbay-kit-shelf", "text": "I return a bottle to the shelf before anyone asks which shelf it preferred.", "family": "medbay-object", "weight": 10, "tags": ["medbay", "shelf"] },
+            { "id": "medbay-kit-form", "text": "I update the kit inventory form. The previous inventory now has an official rival.", "family": "medbay-paperwork", "weight": 10, "tags": ["medbay", "paperwork"] }
           ],
           "effects": []
         },
         {
-          "id": "receiving-stamp",
-          "caption": "Receiving a stamp with conditions",
-          "progressFromPermille": 667,
-          "progressToPermille": 1000,
+          "id": "medbay-discharge", "caption": "Waiting for the Medbay discharge stamp", "progressFromPermille": 667, "progressToPermille": 1000,
           "lines": [
-            { "id": "paperwork-final-stamp", "text": "I receive the final stamp. It says approved in a tone that expects a correction.", "family": "paperwork-stamp", "weight": 10, "tags": ["bureaucracy", "stamp"] },
-            { "id": "paperwork-carbon-copy", "text": "I surrender the carbon copy. The carbon appears to have drafted a complaint.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "paper"] },
-            { "id": "paperwork-window-closes", "text": "I reach the claims window as it closes for maintenance around my completed form.", "family": "paperwork-window", "weight": 10, "tags": ["bureaucracy", "window"] },
-            { "id": "paperwork-arc-initials", "text": "I inspect the last initials. They belong to an A.R.C. unit; administration has diversified.", "family": "paperwork-arc", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
-            { "id": "paperwork-outcome-pending", "text": "I finish my form. The process asks me not to describe that as believable.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "queue"] }
+            { "id": "medbay-exit-sign", "text": "I watch the discharge sign flicker between available and under review.", "family": "medbay-exit", "weight": 10, "tags": ["medbay", "exit"] },
+            { "id": "medbay-exit-clerk", "text": "I wait while the clerk finds the stamp. The stamp appears to have its own schedule.", "family": "medbay-paperwork", "weight": 10, "tags": ["medbay", "stamp"] },
+            { "id": "medbay-exit-cot", "text": "I fold the cot receipt without testing whether the cot itself folds.", "family": "medbay-object", "weight": 10, "tags": ["medbay", "cot"] },
+            { "id": "medbay-exit-condition", "text": "I check my Condition one last time. The display remains technically related to how I feel.", "family": "medbay-chart", "weight": 10, "tags": ["medbay", "condition"] },
+            { "id": "medbay-exit-no-heal", "text": "I leave with the same Condition and a more complete folder.", "family": "medbay-no-effect", "weight": 10, "tags": ["medbay", "no-effect"] },
+            { "id": "medbay-exit-arc", "text": "I review the A.R.C. warning card. It has fewer cards than warnings.", "family": "medbay-arc", "weight": 10, "tags": ["medbay", "arc-acronym"] },
+            { "id": "medbay-exit-floor", "text": "I follow the floor arrow toward discharge. It also points toward the laundry chute.", "family": "medbay-exit", "weight": 10, "tags": ["medbay", "route"] },
+            { "id": "medbay-exit-window", "text": "I reach the discharge window as the clerk announces an audit of windows.", "family": "medbay-wait", "weight": 10, "tags": ["medbay", "window"] }
           ],
           "effects": []
         }
@@ -69,11 +56,14 @@
       "outcomes": {
         "completed": {
           "lines": [
-            { "id": "paperwork-complete-stamp", "text": "I leave the queue with a stamped form and no confidence boost.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "completion"] },
-            { "id": "paperwork-complete-folder", "text": "I leave the queue with one folder. The folder looks more qualified.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
-            { "id": "paperwork-complete-copy", "text": "I receive a copy from the clerk. The copy is clearly the preferred person.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
-            { "id": "paperwork-complete-window", "text": "I deliver my form to the next window. The first window retains the memory.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "window"] },
-            { "id": "paperwork-complete-queue", "text": "I finish the queue. The queue files a request to remain open.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "queue"] }
+            { "id": "medbay-complete-chart", "text": "I finish at the Medbay with the chart filed and no procedure inferred.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "completion"] },
+            { "id": "medbay-complete-band", "text": "I leave the wristband in the correct tray. This is the tray's first clear victory.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "band"] },
+            { "id": "medbay-complete-folder", "text": "I take my folder from Medbay. Nothing inside promises a new Condition.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "no-effect"] },
+            { "id": "medbay-complete-desk", "text": "I clear the Medbay desk without receiving treatment, merchandise or confidence.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "desk"] },
+            { "id": "medbay-complete-stamp", "text": "I receive the departure stamp. The stamp has stronger credentials than I do.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "stamp"] },
+            { "id": "medbay-complete-light", "text": "I step away from the bright light. It continues auditing the empty chair.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "light"] },
+            { "id": "medbay-complete-kit", "text": "I finish the kit review. Every item remains someone else's future paperwork.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "kit"] },
+            { "id": "medbay-complete-door", "text": "I exit through the Medbay door with the visit concluded and nothing consumed.", "family": "medbay-complete", "weight": 10, "tags": ["medbay", "no-effect"] }
           ],
           "transitionPolicy": "presentation-only-complete"
         },
@@ -82,15 +72,391 @@
             "reason": "raid-admission",
             "outcome": {
               "lines": [
-                { "id": "paperwork-interrupted-pod", "text": "I hear the gate call my pod. The paperwork and I agree to separate.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
-                { "id": "paperwork-interrupted-stamp", "text": "I leave the queue when admission interrupts. The stamp remains confident.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "stamp"] },
-                { "id": "paperwork-interrupted-folder", "text": "I leave the folder mid-signature. It is now the most organized loose end.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "paper"] },
-                { "id": "paperwork-interrupted-clerk", "text": "I am marked deployed by the clerk. The pen does not endorse the schedule.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
-                { "id": "paperwork-interrupted-gate", "text": "I watch the gate win the argument with the queue. This is its established process.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "gate"] }
+                { "id": "medbay-interrupt-stamp", "text": "I leave the Medbay when the gate calls. The discharge stamp stays on the desk.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "admission"] },
+                { "id": "medbay-interrupt-folder", "text": "I close the Medbay folder mid-review. The form now has an action ending.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "folder"] },
+                { "id": "medbay-interrupt-cot", "text": "I stand when admission starts. The cot keeps my appointment warm out of habit.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "cot"] },
+                { "id": "medbay-interrupt-kit", "text": "I put the kit back before deployment. Nothing leaves with me by mistake.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "kit"] },
+                { "id": "medbay-interrupt-chart", "text": "I abandon the chart review for the gate. The chart is not cleared for departure.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "chart"] },
+                { "id": "medbay-interrupt-band", "text": "I return the wristband before admission. Temporary remains the truest word here.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "admission"] },
+                { "id": "medbay-interrupt-light", "text": "I step out of the Medbay light. The gate has a brighter administrative argument.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "gate"] },
+                { "id": "medbay-interrupt-door", "text": "I leave the Medbay through duty's door. No treatment is recorded or implied.", "family": "medbay-interrupted", "weight": 10, "tags": ["medbay", "no-effect"] }
               ],
               "transitionPolicy": "none"
             }
           }
+        ]
+      }
+    },
+    {
+      "id": "hub-trader-haggling",
+      "displayName": "Haggling at Coupon Barons",
+      "context": { "kind": "HUB", "hubPlaceId": "coupon-barons" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 12, "cooldownTicks": 6, "isFallback": true,
+      "stages": [
+        {
+          "id": "coupon-reading", "caption": "Reading a coupon's useful fine print", "progressFromPermille": 0, "progressToPermille": 250,
+          "lines": [
+            { "id": "coupon-read-math", "text": "I read a coupon that saves Credits by requiring three different explanations.", "family": "coupon-math", "weight": 10, "tags": ["coupon", "math"] },
+            { "id": "coupon-read-date", "text": "I inspect the expiry date. The Baron calls it a loyalty window.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "date"] },
+            { "id": "coupon-read-stack", "text": "I ask whether coupons stack. The Baron has brought a structural engineer.", "family": "coupon-math", "weight": 10, "tags": ["coupon", "stack"] },
+            { "id": "coupon-read-arc", "text": "I find an A.R.C. exclusion in the fine print. Even paperwork has threat assessment.", "family": "coupon-arc", "weight": 10, "tags": ["coupon", "arc-acronym"] },
+            { "id": "coupon-read-ledger", "text": "I compare the printed saving with the ledger. They agree on the font.", "family": "coupon-ledger", "weight": 10, "tags": ["coupon", "ledger"] },
+            { "id": "coupon-read-ink", "text": "I test the coupon ink. The discount becomes valid on two out of three pages.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "ink"] },
+            { "id": "coupon-read-counter", "text": "I wait at the coupon counter. The counter has begun charging for atmosphere.", "family": "coupon-counter", "weight": 10, "tags": ["coupon", "counter"] },
+            { "id": "coupon-read-backpack", "text": "I ask if an empty Backpack qualifies as storage. The Baron circles back later.", "family": "coupon-pack", "weight": 10, "tags": ["coupon", "backpack"] }
+          ],
+          "effects": []
+        },
+        {
+          "id": "coupon-offer", "caption": "Countering the Baron's opening offer", "progressFromPermille": 250, "progressToPermille": 500,
+          "lines": [
+            { "id": "coupon-offer-zero", "text": "I counter at zero surcharge. The Baron describes that as nostalgic pricing.", "family": "coupon-offer", "weight": 10, "tags": ["coupon", "offer"] },
+            { "id": "coupon-offer-cr", "text": "I quote the price in Credits (cr). The Baron hears a suggestion rather than a number.", "family": "coupon-offer", "weight": 10, "tags": ["coupon", "credits"] },
+            { "id": "coupon-offer-chair", "text": "I bargain for the chair's weight in confidence. The chair is suddenly valuable.", "family": "coupon-object", "weight": 10, "tags": ["coupon", "chair"] },
+            { "id": "coupon-offer-receipt", "text": "I ask for a receipt. The Baron presents three preliminary receipts.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "receipt"] },
+            { "id": "coupon-offer-stash", "text": "I mention the Stash. The Baron's posture becomes materially academic.", "family": "coupon-stash", "weight": 10, "tags": ["coupon", "stash"] },
+            { "id": "coupon-offer-bulk", "text": "I propose a bulk arrangement. There is currently no agreement on what bulk means.", "family": "coupon-math", "weight": 10, "tags": ["coupon", "bulk"] },
+            { "id": "coupon-offer-taxi", "text": "I remove a mystery fee. The Baron adds a return-to-discussion fee.", "family": "coupon-offer", "weight": 10, "tags": ["coupon", "fee"] },
+            { "id": "coupon-offer-warranty", "text": "I request a warranty. The Baron offers a witness statement about warranty.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "warranty"] }
+          ],
+          "effects": []
+        },
+        {
+          "id": "coupon-ledger", "caption": "Auditing the discount arithmetic", "progressFromPermille": 500, "progressToPermille": 750,
+          "lines": [
+            { "id": "coupon-ledger-column", "text": "I follow one ledger column. It ends in a morale adjustment with no subtotal.", "family": "coupon-ledger", "weight": 10, "tags": ["coupon", "ledger"] },
+            { "id": "coupon-ledger-red", "text": "I circle the price in red. The Baron calls that a premium highlight.", "family": "coupon-math", "weight": 10, "tags": ["coupon", "math"] },
+            { "id": "coupon-ledger-copy", "text": "I request the original copy. The carbon copy requests equal representation.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "copy"] },
+            { "id": "coupon-ledger-fee", "text": "I find a fee for finding fees. The arithmetic is internally complete.", "family": "coupon-math", "weight": 10, "tags": ["coupon", "fee"] },
+            { "id": "coupon-ledger-arc", "text": "I see an A.R.C. damage line crossed out. It remains visible from a professional angle.", "family": "coupon-arc", "weight": 10, "tags": ["coupon", "arc-acronym"] },
+            { "id": "coupon-ledger-stamp", "text": "I compare two stamps. Neither confirms the same version of affordable.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "stamp"] },
+            { "id": "coupon-ledger-total", "text": "I recalculate the total in Credits (cr). The total retains counsel.", "family": "coupon-ledger", "weight": 10, "tags": ["coupon", "credits"] },
+            { "id": "coupon-ledger-seat", "text": "I reserve a seat for the audit. The seat fee is described as customary.", "family": "coupon-counter", "weight": 10, "tags": ["coupon", "counter"] }
+          ],
+          "effects": []
+        },
+        {
+          "id": "coupon-exit", "caption": "Leaving the negotiation officially unresolved", "progressFromPermille": 750, "progressToPermille": 1000,
+          "lines": [
+            { "id": "coupon-exit-no-sale", "text": "I leave the counter without implying that a purchase took place.", "family": "coupon-exit", "weight": 10, "tags": ["coupon", "no-effect"] },
+            { "id": "coupon-exit-paper", "text": "I keep the comparison paper. The useful offer remains a separate future errand.", "family": "coupon-paper", "weight": 10, "tags": ["coupon", "paper"] },
+            { "id": "coupon-exit-baron", "text": "I thank the Baron for the arithmetic. He invoices the gratitude as training.", "family": "coupon-exit", "weight": 10, "tags": ["coupon", "baron"] },
+            { "id": "coupon-exit-stash", "text": "I return toward the Stash with no new custody claim.", "family": "coupon-stash", "weight": 10, "tags": ["coupon", "stash"] },
+            { "id": "coupon-exit-ledger", "text": "I mark the discussion pending. The ledger writes pending again in a stronger hand.", "family": "coupon-ledger", "weight": 10, "tags": ["coupon", "ledger"] },
+            { "id": "coupon-exit-coupon", "text": "I fold the coupon into my Backpack. Folding does not constitute redemption.", "family": "coupon-pack", "weight": 10, "tags": ["coupon", "backpack"] },
+            { "id": "coupon-exit-counter", "text": "I step away from the counter. Its closing argument follows at a respectful distance.", "family": "coupon-counter", "weight": 10, "tags": ["coupon", "counter"] },
+            { "id": "coupon-exit-cr", "text": "I leave the Credits (cr) untouched by this conversation. The conversation disagrees.", "family": "coupon-offer", "weight": 10, "tags": ["coupon", "credits"] }
+          ],
+          "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": {
+          "lines": [
+            { "id": "coupon-complete-no-deal", "text": "I finish haggling with no trade implied and no item changed hands.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "completion"] },
+            { "id": "coupon-complete-paper", "text": "I leave Coupon Barons with better paper and unchanged Credits (cr).", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "paper"] },
+            { "id": "coupon-complete-ledger", "text": "I close the negotiation ledger. The ledger records the lack of closing as a result.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "ledger"] },
+            { "id": "coupon-complete-price", "text": "I finish the price comparison without committing to the price.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "price"] },
+            { "id": "coupon-complete-baron", "text": "I end the discussion. The Baron calls it intermission rather than failure.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "baron"] },
+            { "id": "coupon-complete-stash", "text": "I step away from the counter and the Stash remains exactly as documented.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "stash"] },
+            { "id": "coupon-complete-offer", "text": "I complete the haggling. The offer is now an anecdote instead of a transaction.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "offer"] },
+            { "id": "coupon-complete-fold", "text": "I fold the final coupon. Folding remains the only completed action.", "family": "coupon-complete", "weight": 10, "tags": ["coupon", "no-effect"] }
+          ],
+          "transitionPolicy": "presentation-only-complete"
+        },
+        "interrupted": [
+          {
+            "reason": "raid-admission",
+            "outcome": {
+              "lines": [
+                { "id": "coupon-interrupt-gate", "text": "I leave Coupon Barons when the gate calls. The bargain follows no nearer resolution.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "admission"] },
+                { "id": "coupon-interrupt-paper", "text": "I abandon the comparison sheet for admission. No exchange accompanies it.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "paper"] },
+                { "id": "coupon-interrupt-stamp", "text": "I leave before the final stamp. The price remains conversational.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "stamp"] },
+                { "id": "coupon-interrupt-baron", "text": "I depart mid-offer. The Baron reserves the right to continue alone.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "baron"] },
+                { "id": "coupon-interrupt-total", "text": "I let the total go unfinished. It lacks an authoritative receipt.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "total"] },
+                { "id": "coupon-interrupt-coupon", "text": "I pocket the unused coupon. Admission changes no item or Credit balance.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "no-effect"] },
+                { "id": "coupon-interrupt-stash", "text": "I leave the counter for the gate. The Stash has no new transaction to discuss.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "stash"] },
+                { "id": "coupon-interrupt-cr", "text": "I break off the haggling with Credits (cr) exactly as I arrived.", "family": "coupon-interrupted", "weight": 10, "tags": ["coupon", "credits"] }
+              ],
+              "transitionPolicy": "none"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "hub-gear-tinkering",
+      "displayName": "Tinkering at Gear Weirdos",
+      "context": { "kind": "HUB", "hubPlaceId": "gear-weirdos" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 10, "cooldownTicks": 6, "isFallback": true,
+      "stages": [
+        {
+          "id": "gear-visual-check", "caption": "Checking the equipment's visible mood", "progressFromPermille": 0, "progressToPermille": 250,
+          "lines": [
+            { "id": "gear-check-wear", "text": "I inspect the wear line. It looks experienced in a department I did not authorize.", "family": "gear-inspection", "weight": 10, "tags": ["gear", "wear"] },
+            { "id": "gear-check-bench", "text": "I place the equipment on the bench. The bench immediately assumes a technical role.", "family": "gear-bench", "weight": 10, "tags": ["gear", "bench"] },
+            { "id": "gear-check-light", "text": "I check the lens under blue light. The light finds no hidden confidence.", "family": "gear-inspection", "weight": 10, "tags": ["gear", "light"] },
+            { "id": "gear-check-hum", "text": "I listen for a healthy hum. I receive a healthy suggestion to listen elsewhere.", "family": "gear-noise", "weight": 10, "tags": ["gear", "sound"] },
+            { "id": "gear-check-arc", "text": "I compare the scuff with an A.R.C. parts chart. The chart requests a cleaner sample.", "family": "gear-arc", "weight": 10, "tags": ["gear", "arc-acronym"] }
+          ], "effects": []
+        },
+        {
+          "id": "gear-tool-sort", "caption": "Choosing tools by confidence and warranty", "progressFromPermille": 250, "progressToPermille": 500,
+          "lines": [
+            { "id": "gear-tool-spanner", "text": "I choose a spanner because its return policy is the clearest.", "family": "gear-tools", "weight": 10, "tags": ["gear", "tool"] },
+            { "id": "gear-tool-screw", "text": "I sort loose screws by apparent ambition. Two remain unclassified.", "family": "gear-tools", "weight": 10, "tags": ["gear", "screw"] },
+            { "id": "gear-tool-tape", "text": "I unspool field tape. The tape has already decided which side matters.", "family": "gear-object", "weight": 10, "tags": ["gear", "tape"] },
+            { "id": "gear-tool-bag", "text": "I search the tool bag for the tool bag. Its paperwork was misplaced.", "family": "gear-tools", "weight": 10, "tags": ["gear", "bag"] },
+            { "id": "gear-tool-warranty", "text": "I separate warranty tools from decorative tools. The overlap is substantial.", "family": "gear-paperwork", "weight": 10, "tags": ["gear", "warranty"] }
+          ], "effects": []
+        },
+        {
+          "id": "gear-dry-run", "caption": "Testing the fix without making it", "progressFromPermille": 500, "progressToPermille": 750,
+          "lines": [
+            { "id": "gear-test-mark", "text": "I mark the test point without touching it. This is the controlled stage.", "family": "gear-test", "weight": 10, "tags": ["gear", "test"] },
+            { "id": "gear-test-hum", "text": "I listen again. The equipment repeats its earlier statement with more static.", "family": "gear-noise", "weight": 10, "tags": ["gear", "sound"] },
+            { "id": "gear-test-mirror", "text": "I study the reflection before the part. The part looks more qualified in both views.", "family": "gear-inspection", "weight": 10, "tags": ["gear", "mirror"] },
+            { "id": "gear-test-form", "text": "I record the hypothetical repair. The form accepts hypothetical ink.", "family": "gear-paperwork", "weight": 10, "tags": ["gear", "form"] },
+            { "id": "gear-test-shake", "text": "I consider one careful shake. Careful declines to participate.", "family": "gear-test", "weight": 10, "tags": ["gear", "test"] }
+          ], "effects": []
+        },
+        {
+          "id": "gear-reassemble", "caption": "Returning everything to its original uncertainty", "progressFromPermille": 750, "progressToPermille": 1000,
+          "lines": [
+            { "id": "gear-return-case", "text": "I close the case without changing its contents. The contents approve the restraint.", "family": "gear-return", "weight": 10, "tags": ["gear", "no-effect"] },
+            { "id": "gear-return-count", "text": "I count the tools leaving the bench. The bench disputes one shadow.", "family": "gear-tools", "weight": 10, "tags": ["gear", "tools"] },
+            { "id": "gear-return-label", "text": "I restore the label to its prior angle. History remains technically adjacent.", "family": "gear-return", "weight": 10, "tags": ["gear", "label"] },
+            { "id": "gear-return-chair", "text": "I return the inspection chair. It has developed stronger opinions about load rating.", "family": "gear-object", "weight": 10, "tags": ["gear", "chair"] },
+            { "id": "gear-return-no-fix", "text": "I finish tinkering without claiming a repair, equip or durability change.", "family": "gear-no-effect", "weight": 10, "tags": ["gear", "no-effect"] }
+          ], "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": {
+          "lines": [
+            { "id": "gear-complete-bench", "text": "I finish at the Gear Weirdos bench with no repair recorded.", "family": "gear-complete", "weight": 10, "tags": ["gear", "completion"] },
+            { "id": "gear-complete-case", "text": "I close the equipment case exactly as I found it.", "family": "gear-complete", "weight": 10, "tags": ["gear", "case"] },
+            { "id": "gear-complete-tool", "text": "I return the last tool. The tool accepts this as resolution.", "family": "gear-complete", "weight": 10, "tags": ["gear", "tool"] },
+            { "id": "gear-complete-notes", "text": "I leave with more notes and the same equipment Condition.", "family": "gear-complete", "weight": 10, "tags": ["gear", "notes"] },
+            { "id": "gear-complete-warranty", "text": "I complete the tinkering review. The warranty remains beautifully theoretical.", "family": "gear-complete", "weight": 10, "tags": ["gear", "warranty"] }
+          ], "transitionPolicy": "presentation-only-complete"
+        },
+        "interrupted": [
+          { "reason": "raid-admission", "outcome": {
+            "lines": [
+              { "id": "gear-interrupt-gate", "text": "I leave the Gear Weirdos bench when the gate calls. No repair is recorded.", "family": "gear-interrupted", "weight": 10, "tags": ["gear", "admission"] },
+              { "id": "gear-interrupt-tool", "text": "I return the tool mid-check. The tool remains correct about my schedule.", "family": "gear-interrupted", "weight": 10, "tags": ["gear", "tool"] },
+              { "id": "gear-interrupt-case", "text": "I close the case for admission. Its contents remain unchanged.", "family": "gear-interrupted", "weight": 10, "tags": ["gear", "case"] },
+              { "id": "gear-interrupt-note", "text": "I stop the notes at deployment. The unsolved sentence retains custody.", "family": "gear-interrupted", "weight": 10, "tags": ["gear", "notes"] },
+              { "id": "gear-interrupt-bench", "text": "I leave the bench before the next test. The equipment stays as documented.", "family": "gear-interrupted", "weight": 10, "tags": ["gear", "no-effect"] }
+            ], "transitionPolicy": "none"
+          }}
+        ]
+      }
+    },
+    {
+      "id": "hub-arc-paperwork",
+      "displayName": "A.R.C. paperwork queue",
+      "context": { "kind": "HUB", "hubPlaceId": "handler-certification-office" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 12, "cooldownTicks": 6, "isFallback": true,
+      "stages": [
+        {
+          "id": "taking-a-number", "caption": "Taking a number from the wrong wall", "progressFromPermille": 0, "progressToPermille": 333,
+          "lines": [
+            { "id": "paperwork-number-lower", "text": "I take a number. It is lower than the one called before mine.", "family": "paperwork-number", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-filing-cabinet", "text": "I advance once. The filing cabinet advances twice.", "family": "paperwork-motion", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-unit-form", "text": "I fill out an A.R.C. release form that asks which A.R.C. unit.", "family": "paperwork-form", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
+            { "id": "paperwork-clipboard", "text": "I wait behind a clipboard with seniority over everyone present.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "queue"] },
+            { "id": "paperwork-future-condition", "text": "I watch the clerk staple a future condition to my present paperwork.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "hatch"] }
+          ], "effects": []
+        },
+        {
+          "id": "proving-identity", "caption": "Proving the Raider is the Raider", "progressFromPermille": 333, "progressToPermille": 667,
+          "lines": [
+            { "id": "paperwork-thumbprint", "text": "I place my dusty thumb on the scanner. Identity work is becoming specific.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "equipment"] },
+            { "id": "paperwork-callsign", "text": "My callsign passes review. My handwriting is referred to committee.", "family": "paperwork-identity", "weight": 10, "tags": ["bureaucracy", "identity"] },
+            { "id": "paperwork-return-box", "text": "I check the expected-return box. The clerk circles the words as a hopeful act.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "extraction"] },
+            { "id": "paperwork-backpack-question", "text": "I read what the form asks about my Backpack. I request a narrower definition of today.", "family": "paperwork-backpack", "weight": 10, "tags": ["bureaucracy", "backpack"] },
+            { "id": "paperwork-signature", "text": "I sign the liability paragraph. My signature looks less liable than I expected.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "signature"] }
+          ], "effects": []
+        },
+        {
+          "id": "receiving-stamp", "caption": "Receiving a stamp with conditions", "progressFromPermille": 667, "progressToPermille": 1000,
+          "lines": [
+            { "id": "paperwork-final-stamp", "text": "I receive the final stamp. It says approved in a tone that expects a correction.", "family": "paperwork-stamp", "weight": 10, "tags": ["bureaucracy", "stamp"] },
+            { "id": "paperwork-carbon-copy", "text": "I surrender the carbon copy. The carbon appears to have drafted a complaint.", "family": "paperwork-object", "weight": 10, "tags": ["bureaucracy", "paper"] },
+            { "id": "paperwork-window-closes", "text": "I reach the claims window as it closes for maintenance around my completed form.", "family": "paperwork-window", "weight": 10, "tags": ["bureaucracy", "window"] },
+            { "id": "paperwork-arc-initials", "text": "I inspect the last initials. They belong to an A.R.C. unit; administration has diversified.", "family": "paperwork-arc", "weight": 10, "tags": ["arc-acronym", "bureaucracy"] },
+            { "id": "paperwork-outcome-pending", "text": "I finish my form. The process asks me not to describe that as believable.", "family": "paperwork-form", "weight": 10, "tags": ["bureaucracy", "queue"] }
+          ], "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": { "lines": [
+          { "id": "paperwork-complete-stamp", "text": "I leave the queue with a stamped form and no confidence boost.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "completion"] },
+          { "id": "paperwork-complete-folder", "text": "I leave the queue with one folder. The folder looks more qualified.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
+          { "id": "paperwork-complete-copy", "text": "I receive a copy from the clerk. The copy is clearly the preferred person.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "paper"] },
+          { "id": "paperwork-complete-window", "text": "I deliver my form to the next window. The first window retains the memory.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "window"] },
+          { "id": "paperwork-complete-queue", "text": "I finish the queue. The queue files a request to remain open.", "family": "paperwork-complete", "weight": 10, "tags": ["bureaucracy", "queue"] }
+        ], "transitionPolicy": "presentation-only-complete" },
+        "interrupted": [
+          { "reason": "raid-admission", "outcome": { "lines": [
+            { "id": "paperwork-interrupted-pod", "text": "I hear the gate call my pod. The paperwork and I agree to separate.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
+            { "id": "paperwork-interrupted-stamp", "text": "I leave the queue when admission interrupts. The stamp remains confident.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "stamp"] },
+            { "id": "paperwork-interrupted-folder", "text": "I leave the folder mid-signature. It is now the most organized loose end.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "paper"] },
+            { "id": "paperwork-interrupted-clerk", "text": "I am marked deployed by the clerk. The pen does not endorse the schedule.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "bureaucracy"] },
+            { "id": "paperwork-interrupted-gate", "text": "I watch the gate win the argument with the queue. This is its established process.", "family": "paperwork-interrupted", "weight": 10, "tags": ["admission", "gate"] }
+          ], "transitionPolicy": "none" }}
+        ]
+      }
+    },
+    {
+      "id": "hub-rumor-board",
+      "displayName": "Reading the rumor board",
+      "context": { "kind": "HUB", "hubPlaceId": "rumor-board" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 9, "cooldownTicks": 6, "isFallback": true,
+      "stages": [
+        {
+          "id": "rumor-scan", "caption": "Scanning notes for actual nouns", "progressFromPermille": 0, "progressToPermille": 333,
+          "lines": [
+            { "id": "rumor-scan-crate", "text": "I scan a note about a crate. The author has confused rumor with a legal address.", "family": "rumor-scan", "weight": 10, "tags": ["rumor", "note"] },
+            { "id": "rumor-scan-arc", "text": "I find three A.R.C. warnings sharing one staple. The staple has strongest sourcing.", "family": "rumor-arc", "weight": 10, "tags": ["rumor", "arc-acronym"] },
+            { "id": "rumor-scan-map", "text": "I study a hand-drawn map. The north arrow has filed for independent review.", "family": "rumor-map", "weight": 10, "tags": ["rumor", "map"] },
+            { "id": "rumor-scan-name", "text": "I read a report signed Someone Reliable. Their surname remains impressive.", "family": "rumor-person", "weight": 10, "tags": ["rumor", "signature"] },
+            { "id": "rumor-scan-date", "text": "I check the date on the newest rumor. It predates the newest wall.", "family": "rumor-date", "weight": 10, "tags": ["rumor", "date"] }
+          ], "effects": []
+        },
+        {
+          "id": "rumor-cross-check", "caption": "Cross-checking against the board next door", "progressFromPermille": 333, "progressToPermille": 667,
+          "lines": [
+            { "id": "rumor-check-note", "text": "I compare two reports. They disagree only on facts, witnesses and handwriting.", "family": "rumor-check", "weight": 10, "tags": ["rumor", "comparison"] },
+            { "id": "rumor-check-stamp", "text": "I find the same stamp on opposite claims. The stamp declines comment.", "family": "rumor-stamp", "weight": 10, "tags": ["rumor", "stamp"] },
+            { "id": "rumor-check-supply", "text": "I look for a supply rumor that mentions supply. Three drafts are close.", "family": "rumor-supply", "weight": 10, "tags": ["rumor", "supply"] },
+            { "id": "rumor-check-route", "text": "I trace a route with string. The string reaches a more certain conclusion than I do.", "family": "rumor-map", "weight": 10, "tags": ["rumor", "route"] },
+            { "id": "rumor-check-knockout", "text": "I read a report about being Knocked out. It omits which wall deserved the blame.", "family": "rumor-knockout", "weight": 10, "tags": ["rumor", "knocked-out"] }
+          ], "effects": []
+        },
+        {
+          "id": "rumor-pin", "caption": "Pinning nothing and leaving no evidence", "progressFromPermille": 667, "progressToPermille": 1000,
+          "lines": [
+            { "id": "rumor-pin-staple", "text": "I leave the staple where it is. Rumor maintenance has enough open questions.", "family": "rumor-pin", "weight": 10, "tags": ["rumor", "staple"] },
+            { "id": "rumor-pin-board", "text": "I step away from the board. No note follows with an authenticated endorsement.", "family": "rumor-exit", "weight": 10, "tags": ["rumor", "board"] },
+            { "id": "rumor-pin-paper", "text": "I fold one scrap before deciding that the scrap is not my paper.", "family": "rumor-paper", "weight": 10, "tags": ["rumor", "paper"] },
+            { "id": "rumor-pin-exit", "text": "I accept the board's findings as findings. The words have different obligations.", "family": "rumor-exit", "weight": 10, "tags": ["rumor", "finding"] },
+            { "id": "rumor-pin-empty", "text": "I add nothing to the rumor board. Silence remains the most sourced entry.", "family": "rumor-pin", "weight": 10, "tags": ["rumor", "no-effect"] }
+          ], "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": { "lines": [
+          { "id": "rumor-complete-board", "text": "I finish reading the rumor board with no fact upgraded by proximity.", "family": "rumor-complete", "weight": 10, "tags": ["rumor", "completion"] },
+          { "id": "rumor-complete-map", "text": "I leave the hand-drawn map exactly where its confidence was filed.", "family": "rumor-complete", "weight": 10, "tags": ["rumor", "map"] },
+          { "id": "rumor-complete-note", "text": "I finish the notes. No Raider, item or route was verified.", "family": "rumor-complete", "weight": 10, "tags": ["rumor", "no-effect"] },
+          { "id": "rumor-complete-sources", "text": "I stop cross-checking when all sources become each other.", "family": "rumor-complete", "weight": 10, "tags": ["rumor", "source"] },
+          { "id": "rumor-complete-wall", "text": "I leave the board as I found it: crowded, certain and unsupported.", "family": "rumor-complete", "weight": 10, "tags": ["rumor", "board"] }
+        ], "transitionPolicy": "presentation-only-complete" },
+        "interrupted": [
+          { "reason": "raid-admission", "outcome": { "lines": [
+            { "id": "rumor-interrupt-gate", "text": "I leave the rumor board when admission begins. The rumors cannot follow officially.", "family": "rumor-interrupted", "weight": 10, "tags": ["rumor", "admission"] },
+            { "id": "rumor-interrupt-note", "text": "I stop mid-note for the gate. The ending remains in peer review.", "family": "rumor-interrupted", "weight": 10, "tags": ["rumor", "note"] },
+            { "id": "rumor-interrupt-map", "text": "I abandon the map before its final arrow. No route is selected.", "family": "rumor-interrupted", "weight": 10, "tags": ["rumor", "map"] },
+            { "id": "rumor-interrupt-stamp", "text": "I leave before another stamp appears. The evidence count remains unchanged.", "family": "rumor-interrupted", "weight": 10, "tags": ["rumor", "stamp"] },
+            { "id": "rumor-interrupt-board", "text": "I walk away from the board with all rumors still attached to the wall.", "family": "rumor-interrupted", "weight": 10, "tags": ["rumor", "board"] }
+          ], "transitionPolicy": "none" }}
+        ]
+      }
+    },
+    {
+      "id": "hub-gate-queue",
+      "displayName": "Waiting in the gate queue",
+      "context": { "kind": "HUB", "hubPlaceId": "gate-queue" },
+      "eligibility": { "gearNeeds": ["any"] },
+      "duration": { "mode": "server-owned", "deadline": "current-activity" },
+      "weight": 15, "cooldownTicks": 6, "isFallback": true,
+      "stages": [
+        {
+          "id": "gate-papers", "caption": "Holding papers in gate order", "progressFromPermille": 0, "progressToPermille": 250,
+          "lines": [
+            { "id": "gate-paper-order", "text": "I hold my papers in the requested order. The requested order has no number.", "family": "gate-paper", "weight": 10, "tags": ["gate", "paperwork"] },
+            { "id": "gate-paper-stamp", "text": "I display the final stamp. It has a small stamp approving the display.", "family": "gate-stamp", "weight": 10, "tags": ["gate", "stamp"] },
+            { "id": "gate-paper-backpack", "text": "I keep my Backpack clear of the marked line. The line moves when inspected.", "family": "gate-line", "weight": 10, "tags": ["gate", "backpack"] },
+            { "id": "gate-paper-arc", "text": "I select the no-A.R.C.-units box. The box asks which unit supplied that advice.", "family": "gate-arc", "weight": 10, "tags": ["gate", "arc-acronym"] },
+            { "id": "gate-paper-count", "text": "I count the forms handed to the window. The window hands back a receipt for counting.", "family": "gate-paper", "weight": 10, "tags": ["gate", "receipt"] },
+            { "id": "gate-paper-chair", "text": "I stand beside a chair with a reserved sign. No one admits reserving it.", "family": "gate-wait", "weight": 10, "tags": ["gate", "chair"] },
+            { "id": "gate-paper-name", "text": "I check that the callsign on my packet is mine. It has improved the spelling.", "family": "gate-paper", "weight": 10, "tags": ["gate", "callsign"] },
+            { "id": "gate-paper-pen", "text": "I hold the shared pen by its permitted end. The pen has stronger procedural reach.", "family": "gate-object", "weight": 10, "tags": ["gate", "pen"] }
+          ], "effects": []
+        },
+        {
+          "id": "gate-scanner", "caption": "Watching the scanner reconsider the Backpack", "progressFromPermille": 250, "progressToPermille": 500,
+          "lines": [
+            { "id": "gate-scan-green", "text": "I watch the scanner turn green. It remains amber in the official record.", "family": "gate-scan", "weight": 10, "tags": ["gate", "scanner"] },
+            { "id": "gate-scan-bag", "text": "I set the Backpack on the belt. The belt delays forming an opinion.", "family": "gate-bag", "weight": 10, "tags": ["gate", "backpack"] },
+            { "id": "gate-scan-beep", "text": "I hear one careful beep. The clerk files it as three related incidents.", "family": "gate-scan", "weight": 10, "tags": ["gate", "beep"] },
+            { "id": "gate-scan-arc", "text": "I wait through the A.R.C. image check. The outline has better posture than I do.", "family": "gate-arc", "weight": 10, "tags": ["gate", "arc-acronym"] },
+            { "id": "gate-scan-strap", "text": "I tighten one strap before the scanner. The scanner requests a broader policy discussion.", "family": "gate-bag", "weight": 10, "tags": ["gate", "strap"] },
+            { "id": "gate-scan-label", "text": "I point to the inventory label. The scanner recognizes the arrow first.", "family": "gate-scan", "weight": 10, "tags": ["gate", "label"] },
+            { "id": "gate-scan-return", "text": "I retrieve the tray in one piece. This is the queue's positive control.", "family": "gate-object", "weight": 10, "tags": ["gate", "tray"] },
+            { "id": "gate-scan-shadow", "text": "I inspect a shadow on the belt. The operator promotes it to Equipment Pending.", "family": "gate-scan", "weight": 10, "tags": ["gate", "shadow"] }
+          ], "effects": []
+        },
+        {
+          "id": "gate-window", "caption": "Waiting for the departure window", "progressFromPermille": 500, "progressToPermille": 750,
+          "lines": [
+            { "id": "gate-window-open", "text": "I watch the departure window open. Its notice board remains closed for review.", "family": "gate-window", "weight": 10, "tags": ["gate", "window"] },
+            { "id": "gate-window-board", "text": "I read the next-call board. The next call has been next for a disciplined interval.", "family": "gate-board", "weight": 10, "tags": ["gate", "board"] },
+            { "id": "gate-window-chair", "text": "I stand in line beside six empty chairs. None is cleared for sitting.", "family": "gate-wait", "weight": 10, "tags": ["gate", "chair"] },
+            { "id": "gate-window-tube", "text": "I listen for the Tube Routes announcement. The speaker reheats the same delay.", "family": "gate-tube", "weight": 10, "tags": ["gate", "tube"] },
+            { "id": "gate-window-pulse", "text": "I wait for the next gate pulse. The clock treats this as a standing appointment.", "family": "gate-window", "weight": 10, "tags": ["gate", "wait"] },
+            { "id": "gate-window-clerk", "text": "I watch the clerk compare timestamps. One hand has moved forward.", "family": "gate-paper", "weight": 10, "tags": ["gate", "clerk"] },
+            { "id": "gate-window-arc", "text": "I read an A.R.C. delay notice. The danger is upstairs; the grammar is here.", "family": "gate-arc", "weight": 10, "tags": ["gate", "arc-acronym"] },
+            { "id": "gate-window-bench", "text": "I keep one boot behind the line. The line advances around the boot.", "family": "gate-line", "weight": 10, "tags": ["gate", "line"] }
+          ], "effects": []
+        },
+        {
+          "id": "gate-call", "caption": "Waiting for the pod call", "progressFromPermille": 750, "progressToPermille": 1000,
+          "lines": [
+            { "id": "gate-call-speaker", "text": "I listen for my pod call. The speaker rehearses everyone else's name first.", "family": "gate-call", "weight": 10, "tags": ["gate", "pod"] },
+            { "id": "gate-call-paper", "text": "I ready the papers for immediate surrender. They prefer gradual surrender.", "family": "gate-paper", "weight": 10, "tags": ["gate", "paper"] },
+            { "id": "gate-call-bag", "text": "I lift the Backpack before the signal. The Backpack calls this premature strategy.", "family": "gate-bag", "weight": 10, "tags": ["gate", "backpack"] },
+            { "id": "gate-call-stamp", "text": "I keep the final stamp visible. The clerk records this as cooperation.", "family": "gate-stamp", "weight": 10, "tags": ["gate", "stamp"] },
+            { "id": "gate-call-door", "text": "I face the departure door. It continues to request paperwork.", "family": "gate-call", "weight": 10, "tags": ["gate", "door"] },
+            { "id": "gate-call-tube", "text": "I hear a Tube Routes tone. It is not yet the tone with consequences.", "family": "gate-tube", "weight": 10, "tags": ["gate", "tube"] },
+            { "id": "gate-call-arc", "text": "I wait beside an A.R.C. warning placard. The placard has no place in the queue.", "family": "gate-arc", "weight": 10, "tags": ["gate", "arc-acronym"] },
+            { "id": "gate-call-window", "text": "I hold position until the departure window makes a decision.", "family": "gate-window", "weight": 10, "tags": ["gate", "window"] }
+          ], "effects": []
+        }
+      ],
+      "outcomes": {
+        "completed": { "lines": [
+          { "id": "gate-complete-call", "text": "I finish the queue when the gate releases this presentation window.", "family": "gate-complete", "weight": 10, "tags": ["gate", "completion"] },
+          { "id": "gate-complete-paper", "text": "I leave the queue with papers intact and admission still separate.", "family": "gate-complete", "weight": 10, "tags": ["gate", "paper"] },
+          { "id": "gate-complete-line", "text": "I step out of the line without changing its position in history.", "family": "gate-complete", "weight": 10, "tags": ["gate", "line"] },
+          { "id": "gate-complete-board", "text": "I finish at the departure board. The board schedules a review.", "family": "gate-complete", "weight": 10, "tags": ["gate", "board"] },
+          { "id": "gate-complete-stamp", "text": "I close the queue copy with one final stamp and no admission receipt.", "family": "gate-complete", "weight": 10, "tags": ["gate", "stamp"] },
+          { "id": "gate-complete-bag", "text": "I leave with the Backpack exactly as submitted.", "family": "gate-complete", "weight": 10, "tags": ["gate", "backpack"] },
+          { "id": "gate-complete-door", "text": "I finish waiting at the door. The door remains under its own authority.", "family": "gate-complete", "weight": 10, "tags": ["gate", "door"] },
+          { "id": "gate-complete-window", "text": "I complete the wait. The departure window retains its veto.", "family": "gate-complete", "weight": 10, "tags": ["gate", "window"] }
+        ], "transitionPolicy": "presentation-only-complete" },
+        "interrupted": [
+          { "reason": "raid-admission", "outcome": { "lines": [
+            { "id": "gate-interrupt-call", "text": "I leave the queue because admission calls my pod. The line records a strategic departure.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "admission"] },
+            { "id": "gate-interrupt-paper", "text": "I surrender the papers at admission. No preparation decision is repeated.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "paper"] },
+            { "id": "gate-interrupt-stamp", "text": "I pass the stamp handoff to the window and follow the gate.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "stamp"] },
+            { "id": "gate-interrupt-bag", "text": "I lift the Backpack for admission. The scanner accepts the prior conclusion.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "backpack"] },
+            { "id": "gate-interrupt-board", "text": "I stop reading the board when my departure becomes official.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "board"] },
+            { "id": "gate-interrupt-door", "text": "I leave the queue at the door. The queue promotes the next unresolved person.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "door"] },
+            { "id": "gate-interrupt-tube", "text": "I enter the Tube Routes process. The earlier wait is closed without replay.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "tube"] },
+            { "id": "gate-interrupt-line", "text": "I cross the line on admission. Only the authoritative gate changed state.", "family": "gate-interrupted", "weight": 10, "tags": ["gate", "admission"] }
+          ], "transitionPolicy": "none" }}
         ]
       }
     }

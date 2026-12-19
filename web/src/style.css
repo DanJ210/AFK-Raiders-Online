@@ -936,6 +936,19 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   gap: 12px;
 }
 .now-heading .eyebrow { margin: 0; }
+.now-activity-header {
+  margin: 8px 0 2px;
+  color: var(--lime);
+  font: 700 15px/1.35 var(--display);
+  letter-spacing: .01em;
+}
+.now-activity-caption {
+  margin: 0 0 6px;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.35;
+}
 .now-sentence { margin: 4px 0 12px; font-size: 16px; line-height: 1.5; }
 .now-progress-row {
   display: grid;
@@ -944,6 +957,11 @@ button:focus-visible, summary:focus-visible, a:focus-visible {
   gap: 12px;
   color: var(--muted);
   font-size: 13px;
+}
+.now-activity-context {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 .now-progress-bar {
   display: block;

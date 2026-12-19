@@ -15,9 +15,13 @@ const props = defineProps<{
 }>()
 
 const helpOpen = ref(false)
-const progress = computed(() => Math.max(
-  0, Math.min(100, Math.round(props.view.progressPermille / 10)),
-))
+const progress = computed(() => Math.max(0, Math.min(
+  100,
+  Math.floor(
+    (props.view.activity?.progressPermille ?? props.view.progressPermille) / 50,
+  ) * 5,
+)))
+const activity = computed(() => props.view.activity ?? null)
 const encounter = computed(() => props.view.encounter ?? null)
 const label = computed(() => {
   const elapsed = formatElapsedSince(
@@ -49,8 +53,30 @@ const extractionRemaining = computed(() =>
       <button type="button" class="help-button" aria-label="About Now progress"
         :aria-expanded="helpOpen" @click="helpOpen = !helpOpen">?</button>
     </div>
-    <p class="now-sentence">{{ view.sentence }}</p>
-    <div v-if="showRaidRail" class="now-raid-rail" data-ui-surface="now-progress">
+    <p v-if="!activity" class="now-sentence">{{ view.sentence }}</p>
+    <div v-if="activity" class="now-activity"
+      data-ui-surface="now-activity">
+      <p class="now-activity-header">{{ activity.header }}</p>
+      <p class="now-activity-caption">{{ activity.stageCaption }}</p>
+      <p class="now-sentence">{{ view.sentence }}</p>
+      <div class="now-progress-row now-activity-progress"
+        data-ui-surface="now-progress">
+        <span class="now-progress-bar" role="progressbar"
+          :aria-label="`${activity.header}: ${activity.stageCaption}`"
+          :aria-valuetext="`${activity.stageCaption}, ${progress}%`"
+          :aria-valuenow="progress"
+          aria-valuemin="0" aria-valuemax="100">
+          <i :style="{ width: `${progress}%` }" />
+        </span>
+        <span>{{ label }}</span>
+      </div>
+      <p class="now-activity-context">
+        {{ activity.contextLabel }}
+        <span aria-hidden="true"> · </span>
+        Stage {{ activity.stageIndex }} of {{ activity.stageCount }}
+      </p>
+    </div>
+    <div v-else-if="showRaidRail" class="now-raid-rail" data-ui-surface="now-progress">
       <div class="now-rail-labels" aria-hidden="true">
         <span>Deploy</span>
         <span>Search</span>
@@ -76,7 +102,7 @@ const extractionRemaining = computed(() =>
       </span>
       <span>{{ label }}</span>
     </div>
-    <div v-if="encounter" class="now-encounter-vitals">
+    <div v-if="encounter && !activity" class="now-encounter-vitals">
       <div class="encounter-vital">
         <div><span>{{ encounter.robotName }}</span><small>Robot</small></div>
         <span class="now-progress-bar" role="progressbar"
@@ -132,7 +158,8 @@ const extractionRemaining = computed(() =>
     <p v-if="helpOpen" class="inline-help" data-ui-surface="now-help">
       The top bar shows live Condition during a raid and historical last-raid
       Condition at Home. During an encounter, the smaller bars show the robot,
-      Raider Condition and shield as committed.
+      Raider Condition and shield as committed. A Hub activity uses the accepted
+      server stage and 5% progress; the browser countdown cannot finish it.
     </p>
   </section>
 </template>
