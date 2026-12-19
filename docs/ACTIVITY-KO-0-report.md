@@ -4,7 +4,7 @@
 
 ## Nine-arm cumulative 24h summary
 
-Each row is one timeout x Revive arm. Timed Revive values are the observed min-max range across at-KO, 2h, 6h and 12h requests; `none` is the never-request control. Each percentile is the source report's per-Raider percentile at the cumulative 24h checkpoint.
+Each row is one timeout x Revive arm. Timed Revive values are the observed min-max range across at-KO, 2h, 6h and 12h requests; `none` is the never-request control. All values use the cumulative 24h checkpoint. Throughput, economy and idle percentiles are per-Raider rates; recovery and affordability percentiles cover per-KO measurements observed by that checkpoint, and Signal balance percentiles cover successful Revive attempts only.
 
 ### Raids/day
 
