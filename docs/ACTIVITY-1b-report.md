@@ -75,7 +75,9 @@ quiet-cap row.
 PR review fixes also seed the 360-600 second post-activity filler gap, finalize
 expired staged threads on the next pulse when admission is blocked, and keep
 minute Hub commits thread-only during staged runs even when Diary pacing is
-disabled.
+disabled. A 30-second gate renewal remains a legacy coverage thread instead of
+flooding staged lifecycle rows, and line/family recency is persisted across
+runs and restarts.
 
 ## Content and provenance
 
@@ -111,7 +113,7 @@ Focused checks:
 
 Full/release checks:
 
-- Full `AFKRaiders.Server.Tests`: **946/946 passed** after PR-review fixes.
+- Full `AFKRaiders.Server.Tests`: **947/947 passed** after PR-review fixes.
 - The repository's final changed-set release gate is part of PR preparation.
 
 The Playwright fixture verifies short and long headers/captions, 0/50/95%

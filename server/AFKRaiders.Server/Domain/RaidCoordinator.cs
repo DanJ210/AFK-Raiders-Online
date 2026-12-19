@@ -3342,24 +3342,36 @@ public sealed class RaidCoordinator
         };
         if (hubPlaceId is null)
             return null;
+        if (remainingSeconds <= 30)
+            return null;
 
+        var recentLines = handler.HubActivitySelectionHistory.ToArray();
         var selected = activitySelector.TrySelect(new ActivitySelectionRequest(
             $"{runId}:start",
             "HUB",
             HubPlaceId: hubPlaceId,
             PrimaryTrait: handler.PrimaryTrait.ToString(),
             GearNeeds: ["any"],
-            RemainingSeconds: remainingSeconds));
+            RemainingSeconds: remainingSeconds,
+            RecentLines: recentLines,
+            RecentActivityFamilies: recentLines
+                .Select(entry => entry.Family)
+                .Take(5)
+                .ToArray()));
         if (selected is null)
             return null;
 
+        var selectionHistory = recentLines.ToList();
         var stages = selected.Activity.Stages.Select(stage =>
         {
             var line = ActivitySelector.SelectLine(
                 stage.Lines,
-                [],
-                [],
+                selectionHistory,
+                selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
                 $"activity-v1:{runId}:line:{stage.Id}");
+            selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+                line.Text,
+                line.Family));
             return new HubStagedStageState(
                 stage.Id,
                 stage.Caption,
@@ -3371,17 +3383,26 @@ public sealed class RaidCoordinator
         }).ToArray();
         var completionLine = ActivitySelector.SelectLine(
             selected.Activity.Outcomes.Completed.Lines,
-            [],
-            [],
-            $"activity-v1:{runId}:completion").Text;
+            selectionHistory,
+            selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
+            $"activity-v1:{runId}:completion");
+        selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+            completionLine.Text,
+            completionLine.Family));
         var interruptionLines = selected.Activity.Outcomes.Interrupted
             .Single(outcome => outcome.Reason == "raid-admission")
             .Outcome.Lines;
         var interruptionLine = ActivitySelector.SelectLine(
             interruptionLines,
-            [],
-            [],
-            $"activity-v1:{runId}:interrupted:raid-admission").Text;
+            selectionHistory,
+            selectionHistory.Take(5).Select(entry => entry.Family).ToArray(),
+            $"activity-v1:{runId}:interrupted:raid-admission");
+        selectionHistory.Insert(0, new ActivitySelectionHistoryEntry(
+            interruptionLine.Text,
+            interruptionLine.Family));
+        handler.HubActivitySelectionHistory.Clear();
+        handler.HubActivitySelectionHistory.AddRange(
+            selectionHistory.Take(30));
 
         return new HubStagedActivityState(
             activitySelector.ContentVersion,
@@ -3389,8 +3410,8 @@ public sealed class RaidCoordinator
             selected.Activity.DisplayName,
             HubPlaceLabel(hubPlaceId),
             stages,
-            completionLine,
-            interruptionLine);
+            completionLine.Text,
+            interruptionLine.Text);
     }
 
     private static string HubPlaceLabel(string hubPlaceId) => hubPlaceId switch
@@ -6821,6 +6842,7 @@ public sealed class RaidCoordinator
             new(StringComparer.Ordinal);
         public HubActivityThreadState? HubThread { get; set; }
         public List<HubActivityCommit> HubActivityCommits { get; } = [];
+        public List<ActivitySelectionHistoryEntry> HubActivitySelectionHistory { get; } = [];
         public HashSet<string> HubPlacesVisitedThisStay { get; } = new(StringComparer.Ordinal);
         public bool LastRaidWeaponWore { get; set; }
         public string? CurrentRaidId { get; set; }
@@ -6923,6 +6945,7 @@ public sealed class RaidCoordinator
             new Dictionary<string, CommittedRaidEvent>(CommittedRaidEvents, StringComparer.Ordinal),
             HubActivityThreadSnapshot.Capture(HubThread),
             HubActivityCommits.ToArray(),
+            HubActivitySelectionHistory.ToArray(),
             HubPlacesVisitedThisStay.ToArray(),
             LastRaidWeaponWore,
             CurrentRaidId,
@@ -6991,6 +7014,9 @@ public sealed class RaidCoordinator
             HubThread = state.HubThread?.Restore();
             HubActivityCommits.Clear();
             HubActivityCommits.AddRange(state.HubActivityCommits);
+            HubActivitySelectionHistory.Clear();
+            HubActivitySelectionHistory.AddRange(
+                state.HubActivitySelectionHistory ?? []);
             HubPlacesVisitedThisStay.Clear();
             foreach (var place in state.HubPlacesVisitedThisStay) HubPlacesVisitedThisStay.Add(place);
             LastRaidWeaponWore = state.LastRaidWeaponWore;
@@ -7054,6 +7080,7 @@ public sealed class RaidCoordinator
         IReadOnlyList<CommittedRaidEvent>? CommittedRaidEvents = null,
         HubActivityThreadSnapshot? HubThread = null,
         IReadOnlyList<HubActivityCommit>? HubActivityCommits = null,
+        IReadOnlyList<ActivitySelectionHistoryEntry>? HubActivitySelectionHistory = null,
         IReadOnlyList<string>? HubPlacesVisitedThisStay = null)
     {
         public static HandlerDurableSnapshot Capture(HandlerState state) => new(
@@ -7107,6 +7134,7 @@ public sealed class RaidCoordinator
                 .ToArray(),
             HubActivityThreadSnapshot.Capture(state.HubThread),
             state.HubActivityCommits.TakeLast(RetainedHubActivityCommits).ToArray(),
+            state.HubActivitySelectionHistory.Take(30).ToArray(),
             state.HubPlacesVisitedThisStay.ToArray());
 
         public HandlerState Restore()
@@ -7153,6 +7181,8 @@ public sealed class RaidCoordinator
             state.HubThread = HubThread?.Restore();
             state.HubActivityCommits.AddRange(
                 (HubActivityCommits ?? []).TakeLast(RetainedHubActivityCommits));
+            state.HubActivitySelectionHistory.AddRange(
+                (HubActivitySelectionHistory ?? []).Take(30));
             foreach (var place in HubPlacesVisitedThisStay ?? [])
                 state.HubPlacesVisitedThisStay.Add(place);
             foreach (var committed in CommittedRaidEvents ?? [])
@@ -7197,6 +7227,7 @@ public sealed class RaidCoordinator
         IReadOnlyDictionary<string, CommittedRaidEvent> CommittedRaidEvents,
         HubActivityThreadSnapshot? HubThread,
         IReadOnlyList<HubActivityCommit> HubActivityCommits,
+        IReadOnlyList<ActivitySelectionHistoryEntry> HubActivitySelectionHistory,
         IReadOnlyList<string> HubPlacesVisitedThisStay,
         bool LastRaidWeaponWore,
         string? CurrentRaidId,

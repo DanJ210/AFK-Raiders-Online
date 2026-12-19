@@ -251,6 +251,60 @@ public sealed class DiaryPacingTests
         Assert.True(projection.IsHome);
         Assert.True(sawStaged);
         Assert.Contains(projection.FullJournal!, entry => entry.Kind == "ActivityCompleted");
+        Assert.True(
+            projection.FullJournal!.Count(entry =>
+                entry.Kind is "ActivityStarted" or "ActivityCompleted") <= 2,
+            "A blocked admission must not renew one staged lifecycle every pulse.");
+        Assert.DoesNotContain(projection.FullJournal!, entry =>
+            entry.Kind == "ActivityStarted" &&
+            entry.ThreadId!.Contains(":Gate:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void StagedHubRunsUsePersistedLineAndFamilyHistory()
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock,
+            RaiderPrimaryTrait.Cautious,
+            202,
+            pacingEnabled: true,
+            store,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-history");
+        coordinator.SetDuty(enrolled.AccessToken, false);
+        var previousByLocation = new Dictionary<string, string>(StringComparer.Ordinal);
+        var observedThreads = new HashSet<string>(StringComparer.Ordinal);
+
+        for (var seconds = 30; seconds <= 90 * 60; seconds += 30)
+        {
+            clock.Now = Start.AddSeconds(seconds);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+            if (projection.Now?.Activity is not { } activity ||
+                projection.CurrentThread is not { } thread)
+                continue;
+            if (!observedThreads.Add(thread.ThreadId))
+                continue;
+            if (previousByLocation.TryGetValue(thread.Location, out var previous))
+                Assert.NotEqual(previous, thread.Summary);
+            previousByLocation[thread.Location] = thread.Summary;
+
+            if (seconds == 60 * 30)
+            {
+                RoundTripRaiders(store);
+                coordinator = CreateCoordinator(
+                    clock,
+                    RaiderPrimaryTrait.Cautious,
+                    202,
+                    pacingEnabled: true,
+                    store,
+                    activitiesEnabled: true);
+            }
+        }
+
+        Assert.True(previousByLocation.Count > 1);
     }
 
     [Fact]
