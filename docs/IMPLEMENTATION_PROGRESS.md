@@ -4,6 +4,57 @@ New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
 Last updated: 2026-12-19
 
+### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
+
+- **Status:** **Implemented and reviewed on `docs-align-1`; ready for the
+  requested PR** after the final changed-set verification.
+- **Authority:** the explicit documentation-only DOCS-ALIGN-1 implementation
+  request and the reconciled direction recorded in this entry. It authorizes
+  dated supersession notes, proposal banners, a read-only documentation
+  reviewer, workflow updates and the slice report. It does not authorize
+  gameplay, rules, UI, runtime content or persistence work.
+- **Bounded scope:** align `GAME_DESIGN.md`, `SYSTEMS_CONTRACT.md`,
+  `START-HERE.md`, the ACTIVITY-1 plan/KO measurement report and overlapping
+  proposals; add `.github/agents/afk-docs-reviewer.agent.md`; require that
+  reviewer in `/afk-slice` and `COPILOT_WORKFLOW.md`; then run the verifier and
+  reviewer before creating the requested PR.
+- **Prerequisites:** the ACTIVITY-1 and ACTIVITY-KO-0 evidence exists; the
+  existing G6 extraction seams and UX-2 deadline wording can be documented
+  without changing runtime behavior; branch `docs-align-1` starts from latest
+  `main`; and the expected rules version remains
+  `desperanza-bal-4-arm3-econ3b-v1`.
+- **Frozen behavior:** all server/client behavior, timing, outcomes,
+  ownership, settlement, content catalogs, rules versions and S6-1 parity.
+  The Medical Wing/Discharge flow is approved direction only and remains
+  unimplemented; the exact natural timeout remains pending ACTIVITY-KO-0b.
+- **Unresolved decisions:** only the future Medical Wing natural-timeout
+  constant and final request-timing interpretation remain pending. The
+  post-KO action is named **Discharge**; **Revive** is reserved for a possible
+  future in-raid Downed rescue.
+- **Stop conditions:** any runtime or rules change; a proposal presented as
+  implemented; unsourced current gameplay wording; a stale `Revive` collision;
+  PvP/theft implied by existing cooperation/contest/shared-combat slices; a
+  verifier failure; or any blocker/high reviewer mismatch left unresolved.
+- **Implemented and reviewed:** added the 2026-12-19 GAME_DESIGN supersession
+  notes, reconciled ACTIVITY-1/G6 exit/current-status contracts, supersession
+  banners for overlapping proposals/plans, the START-HERE reading order,
+  `afk-docs-reviewer`, and mandatory pre-PR workflow wiring. The final
+  documentation review found **0 blocker, 0 high and 0 lower mismatches**.
+  `DOCS-ALIGN-1-report.md` records the complete output and file-size evidence.
+- **Verification (2026-12-19):** the verifier passed repository hygiene,
+  unstaged/staged whitespace, Copilot customization syntax and verifier tests.
+  The changed-set is documentation/agent-only, so no server or web suite was
+  selected. Rules version remains
+  `desperanza-bal-4-arm3-econ3b-v1`.
+- **Limitations:** Medical Wing/Discharge and low-health retreat remain
+  unimplemented; the exact Medical Wing timeout/request timing waits for
+  ACTIVITY-KO-0b. The repository's local Copilot CLI could not load models
+  because its API DNS was unavailable, so the exact checked-in docs-reviewer
+  specification was executed by the available read-only reviewer agent.
+- **Next action:** create the requested PR from `docs-align-1` and retain the
+  DOCS-ALIGN-1 report as review evidence. The verifier and documentation review
+  are complete.
+
 ### CONTENT-KIT-1 - safe activity content authoring (2026-12-19)
 
 - **Status:** **Implemented, verified locally and PR review feedback addressed**
@@ -2270,7 +2321,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **ACTIVITY-1b merged to `main` through PR #61 at `8e7e373`.** It keeps display-only Hub activities behind the existing server-owned deadlines; its prior local evidence includes 37/37 activity checks, 947/947 Full server tests, 30 Playwright tests, unchanged S6-1 parity and the intentional activity catalog fingerprint change. |
-| Active implementation | **CONTENT-KIT-1 is implemented and verified on `content-kit-1`; PR #62 review feedback is addressed and awaiting the fix commit/push.** Scope is authoring docs, the `/afk-content` skill, Fast-tier classification for pure activity JSON, exactly two effect-free Hub additions and workflow/progress handoff. Loader, schema, selector, gameplay, rules and S6-1 behavior remain frozen. |
+| Active implementation | **DOCS-ALIGN-1 is implemented and reviewed on `docs-align-1`; PR creation is next.** It aligns current decisions and overlapping proposal/plan terminology, adds the read-only docs reviewer, and does not change gameplay, rules, runtime content, UI or persistence. CONTENT-KIT-1's prior handoff remains recorded separately. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2290,12 +2341,12 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Review the ACTIVITY-KO-0 report and let the designer choose a Medical Wing timeout, Revive cost and request-timing interpretation. No `ACTIVITY-KO-1` runtime work is implied or active. EXTRACT-RECIPIENT-1 PR #59 and ACTIVITY-1a PR #58 remain separate review lanes. |
+| Next proposed step | Create the verified DOCS-ALIGN-1 PR. The next design decision is ACTIVITY-KO-0b: the Medical Wing direction remains approved but unimplemented, 3-Signal Discharge is provisional, 24h and 8h are rejected, and the final natural-timeout value/request timing remains pending. No `ACTIVITY-KO-1` runtime work is implied or active. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Commit and push the verified PR #62 review fixes, resolve the addressed threads and return to merge review. Continue to keep `ACTIVITY-KO-1` separate until its designer selection. |
+| Next action | Create the requested PR from the reviewed and verified `docs-align-1` branch. Keep `ACTIVITY-KO-1` separate until ACTIVITY-KO-0b supplies the final timeout/request-timing decision. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
-| Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
+| Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): the P1/P2 pacing/router and ACTIVITY-1 display-only Hub implementation are recorded as completed in their reports. Short Thoughts, Part 6 perks/outcome-economy values, XP state and future Medical Wing runtime remain proposal-only and require separate decisions. |
 | Decision authority (BAL-4, 2026-11-04) | Designer decisions: (1) accept 25% overflow sell-back as standing experimental value; a no-cash sink is a possible later arm, not this task; (2) keep High robot HP/raw/rounds 45/18/4 and cap four; (3) mature High KO about 24-25% counts as in band even when the interval straddles the 25% floor; do not tune mature High risk and do not chase differences under ~2 percentage points; (4) [0,8) High KO 55-61% is unacceptable; test the Arm 5 early-High block; (5) run the Arm 4 jackpot re-check as one lever, in independent candidates 4A and 4B; (6) Medium stats, shields and Arm 3 kit gate stay unchanged except Arm 5's explicit age rule; Medium hazard work remains BAL-3; (7) each arm is a separate delta from Arm 3, not stacked. Frozen: trader-only Temptrest, once-per-raid weapon wear, deterministic ownership/allocation, once-only settlement, two shared defeat-reward slots/world, 12% single-weapon slot chance and weapon rules, no Handler economy controls, no PvP/theft, no AI outcome authority, and extraction/KO/pocket semantics. |
 | Decision authority | **2026-11-03 historical decision:** designer set the BAL-4 follow-up contract: (1) KO targets use two experimental bands — mature play (settlement time 48h+): Low <=10%, Medium 15-25%, High 25-40%; onboarding (first 24h, softer): High <=45%, Medium <=30%, Low <=10%; a 20-30% High participant-fight defeat rate over 96h is the accepted provisional target. (2) Medical ranges stay Low 0-1, Medium 1-2, High 2-4 per raid in the mature window. (3) "Value order" means secured loot value per raid (High > Medium > Low) in the mature window, with a report-only guardrail that High mean net asset change must not stay negative in the mature window (report, do not tune to it yet). (4) Medium robot stats are not staged or retuned in BAL-4; Medium's hazard-driven early/late conflict is deferred to BAL-3; Medium stays 22/12/3. (5) Shields held (price 300, 60% curve, wear x1/x1.5/x2). (6) Keep the four-weapon cap and deterministic ranking. (7) Keep High reward weights 25/25/15/35 and re-measure after Arm 1 before judging them. (8) One lever per experiment arm; no bundling. The later 2026-11-06 AI decision supersedes the dated “AI voices but never decides” wording. The later S6-2/S6-3/S6-4 verified entries supersede the historical “S6 remains design-only” statement. Exact numbers remain unvalidated balance; the previously recorded BAL-1/BAL-1S, ownership, settlement, Temptrest, wear, no-PvP/theft and autonomous-economy contracts remain frozen. |
 | Decisions still open | The Production allowlist/private-ingress model, wider gameplay population, S6-5 review and the S6-4b concurrency design remain separate operator/designer gates. Balance/F2 decisions remain unchanged. S6-2/S6-3/S6-4 durable identity/state/ledger recovery is implemented and deployed; Production persistence must still be verified and mechanically required by OPS hardening. |

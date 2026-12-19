@@ -82,6 +82,13 @@ Full automatically for gameplay, rules, narration and Full-tier test changes
 (see `docs/COPILOT_WORKFLOW.md`). Do not treat a passing release hook as a
 substitute for the Full tier when a slice touches server gameplay or narration.
 
+Before opening any pull request whose branch changes gameplay, rules, authored
+content or a design document, invoke `afk-docs-reviewer`. Provide the branch or
+slice name and the complete changed-file list. Require the reviewer to compare
+the authority docs against the current checkpoint, touched plans/reports and
+README rules version, and resolve every blocker/high mismatch before creating
+the PR.
+
 For gameplay or timing changes, add deterministic coverage for the relevant
 absent-Handler, ownership, ordering/tie, authorization and repeat-settlement
 cases. For Vue layout changes, verify representative populated states,

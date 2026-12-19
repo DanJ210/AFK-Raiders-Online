@@ -2,7 +2,7 @@
 
 Status: current reconciled contract for planning and implementation. Gameplay
 values remain experimental unless a verified entry explicitly says otherwise.
-Last reconciled: 2026-12-11.
+Last reconciled: 2026-12-19.
 
 This document resolves the authority and terminology drift between the main
 game design, multiplayer brief, implementation ledger, proposal documents, and
@@ -68,6 +68,28 @@ The Handler uses spendable Signal actions only:
 The one designated Secret Hidden Pocket remains a narrow documented Handler
 exception. Any additional direct item/lifecycle control requires a separate
 product decision and authorization.
+
+### Current G6 early distress/support exit
+
+The existing G6 exit is a probabilistic **extraction attempt**, not a
+guaranteed retreat action or a second lifecycle. On each 30-second decision
+deadline, `RaidSimulation.CurrentExtractChance` normally remains zero before the
+danger-specific minimum extraction age. A Raider with `Health <= 18` and a
+non-empty Backpack is the narrow exception to that lockout. `RaidConditions.ExtractChance`
+adds 0.10 to the ordinary roll chance at that health threshold, and
+`RaidSimulation.ProcessWorldTime` performs the deterministic roll. On a
+successful roll it sets `EmergencyExtract`, interrupts the current eligible
+activity, removes that Raider from any open search membership, clears the
+route and builds the shortest extraction path through `InterruptForExit`.
+Handler `CallExtract` is a separate validated Signal action that enters the
+same emergency-extraction interrupt path through `ExecuteCallExtract`.
+
+This seam changes no survival state by itself and guarantees neither vehicle
+arrival nor successful departure. Normal extraction travel, platform timing,
+boarding, combat interruption rules, ownership and settlement still apply.
+Any future low-health retreat design must start from this seam and explicitly
+decide trigger, probability, route interruption, combat behavior and success
+before implementation.
 
 ## One event stream, two readable surfaces
 
@@ -299,6 +321,44 @@ credits are committed once at visit start when affordable, the receipt is
 private, and debt is never created. The browser can animate progress but
 cannot create or complete the activity.
 
+### ACTIVITY-1 staged activities
+
+ACTIVITY-1 is a presentation/content adapter around existing server-owned
+deadlines; it is not a second simulator, timer, settlement path or Handler
+control. The four contexts are:
+
+1. `HUB` — canonical Home places and existing Hub visit/errand deadlines;
+2. `RAID` — exact map `LocationId` participation and existing travel,
+   search, encounter and deadline activity;
+3. `EXTRACTING` — the existing platform call/boarding window and the approved
+   first-minute tube mapping, with no lifecycle extension;
+4. `KNOCKED_OUT` — future carried-home and Medical Wing presentation. The
+   carried-home → Medical Wing → Discharge/timeout flow is approved direction
+   only and remains unimplemented.
+
+Only `HUB` is implemented as staged data-driven presentation today.
+`KNOCKED_OUT` still requires its separately authorized runtime slice. Selection
+never crosses contexts, and `ZoneId` is authored copy metadata rather than
+shared-event eligibility.
+
+Activity JSON may request only whitelisted server-side policies. It cannot
+select an item, route, opportunity, robot, target or winner; create ownership;
+mint Credits; change HP directly; alter deadlines; bypass stock, inventory,
+ownership, settlement or Signal validation; or invent a policy. Every request
+is revalidated and committed by authoritative server code; failure must not
+produce success narration.
+
+The Diary cadence rule is: stage captions are not Diary rows; an activity
+owns the relevant quiet window and emits only its committed start and
+completion/interruption lines. The general staged Medical Wing cadence is
+6-10 minutes, with the approved future Medical Wing planning target of 6-9
+minutes plus the existing 10-minute hard-silence safeguard. Actual material
+facts remain immediate and separate from optional activity narration.
+
+The reconciled plan and implementation boundary are in
+[ACTIVITY-1-plan.md](ACTIVITY-1-plan.md). See
+[ACTIVITY-1b-report.md](ACTIVITY-1b-report.md) for the implemented Hub slice.
+
 ## Maps, zones, and future content
 
 The current world uses one hard-coded five-location route graph:
@@ -377,7 +437,7 @@ the README's current version must match.
 
 The following remain future work unless separately authorized:
 
-- direct PvP/theft or forced transfer;
+- direct PvP/theft or forced transfer — **parked "not now, maybe later"**;
 - rescue, retreat branches, trades, favors, or relationship mechanics;
 - rare/chained mechanical events;
 - story memory with behavioral effects;

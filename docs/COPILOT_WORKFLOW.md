@@ -12,6 +12,7 @@ components below carry process-specific detail only when relevant.
 | `/afk-slice` | Start a bounded design, implementation, review or handoff slice from the authoritative ledger. |
 | `/afk-content` | Add an exact count of effect-free staged activities from `context + theme + count`, using only activity JSON and the linter. |
 | `afk-invariant-reviewer` | Read-only preflight of a proposed multi-file change against product, ownership, determinism, privacy and progress invariants. |
+| `afk-docs-reviewer` | Read-only documentation alignment review of a branch/slice against the current contract, checkpoint, rules-version declaration, plans and reports. |
 | `tools\copilot\verify-change-set.mjs` | Select server tests (Fast or Full tier), the web build, tooling checks and whitespace checks from the current changed files. |
 | `.github\hooks\release-quality-gates.json` | Block a shell-based `git commit` or `gh pr create` when the changed-file quality gate fails. |
 
@@ -63,6 +64,23 @@ conflict with the progress checkpoint. Do not edit.
 
 The reviewer has only read and search tools. A separate main agent should own
 the implementation and decide how to address its findings.
+
+## Align documentation before a PR
+
+Run `afk-docs-reviewer` before opening any PR that changes gameplay, rules,
+authored content or a design document. Give it the branch or slice name and the
+complete changed-file list, then resolve all blocker/high findings:
+
+```text
+Use afk-docs-reviewer on branch docs-align-1. Changed files: <complete list>.
+Compare GAME_DESIGN, SYSTEMS_CONTRACT, START-HERE, README rules-version, the
+active Agent handoff checkpoint and every touched plan/report. Do not read the
+progress archive. Return a ranked mismatch table with file and section.
+```
+
+The docs reviewer is intentionally read/search-only and may not commit, push,
+edit or create a PR. Include its output in the slice report and require zero
+blocker/high findings before release.
 
 ## Author new staged activities
 

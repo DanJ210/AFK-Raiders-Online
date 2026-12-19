@@ -2,6 +2,14 @@
 
 **Status: Proposal, awaiting designer approval. No story-system implementation is active.**
 
+> **Supersession note (2026-12-19):** ACTIVITY-1 and
+> [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) govern current staged activities,
+> committed event truth and the four activity contexts. This proposal's rescue,
+> favor, rivalry, betrayal and relationship examples remain proposal-only;
+> existing cooperation, contests and shared combat do not imply those
+> mechanics. PvP/theft are parked "not now, maybe later" pending a separate
+> dated decision.
+
 **Reconciled 2026-12-11:** S6-2/S6-3/S6-4 now provide deployed durable
 identity/state/settlement; S6-5 is locally verified and awaiting review.
 S6-4b is still required before wider multi-world population use. This proposal
@@ -262,11 +270,17 @@ Do not derive `H` from connected player count alone. Instrument unique moments, 
 
 **Can be designed now, without implementation:** the Shared Moment schema candidate, authored-only beat rules using existing committed events, in-memory memory reducer and privacy requirements, model workload measurement plan, and deterministic fixture-based acceptance tests. After separate approval, an in-memory experiment can prove a within-session callback without S6. Only the cross-restart callback and durable player continuity require the relevant persistence/identity proof; do not mark the whole slice blocked on storage.
 
-Suggested order after approval: settle visibility and fixture scope; prove an authored-only shared moment and within-session callback using in-memory memory; measure the focal AI reaction on the same fixtures and use the interim observer plan below. Separately settle identity/retention decisions and complete the narrow S6 persistence proof before cross-restart acceptance or the multi-account human playtest. Expand beat eligibility only after review.
+Suggested order after approval: settle visibility and fixture scope; prove an
+authored-only shared moment and within-session callback using in-memory memory;
+measure the focal AI reaction on the same fixtures and use the interim observer
+plan below. The deployed S6 identity/state foundation is not a story-memory
+schema: separately approve and implement story-specific retention, recovery,
+privacy and migration before cross-restart acceptance or a multi-account human
+playtest. Expand beat eligibility only after review.
 
 ## 9. Vertical-slice plan
 
-**Proposed smallest proof:** **two to four actual Raiders (proposed fixture size, not current development capacity)** in a server-owned event encounter the same existing robot. Record one Shared Moment, select one authored beat, and provide an authored trait/history-shaped reaction per Raider from the identical fact record. On an admitted subset, optionally enrich only the focal Raider's reaction. Retain a compact memory entry in memory; a later event in the same session should call back to it. Cross-restart validation is a separate persistence extension after S6, not a blocker for the within-session proof.
+**Proposed smallest proof:** **two to four actual Raiders (proposed fixture size, not current development capacity)** in a server-owned event encounter the same existing robot. Record one Shared Moment, select one authored beat, and provide an authored trait/history-shaped reaction per Raider from the identical fact record. On an admitted subset, optionally enrich only the focal Raider's reaction. Retain a compact memory entry in memory; a later event in the same session should call back to it. Cross-restart validation is a separate story-specific persistence extension; it does not wait for the already-deployed S6 foundation, but it remains blocked on an approved story-memory schema and recovery policy.
 
 **Acceptance criteria (proposed):**
 
@@ -275,10 +289,20 @@ Suggested order after approval: settle visibility and fixture scope; prove an au
 - Each participant receives exactly one allowed reaction or the authored fallback. Different wording never changes shared facts; no private data crosses Handler boundaries.
 - Deterministic beat/memory reduction produces the same selected beat and memory projection from the same ordered event stream.
 - **Within-session callback:** the later callback refers to an earlier committed event retained in in-memory memory and states only facts supported by it. This criterion can pass without durable storage; it proves session continuity, not restart recovery.
-- **Cross-restart callback (separate S6-dependent criterion):** after restart, restore the earlier event and versioned memory and deliver a factual callback without repeated generation or settlement. Mark only this extension blocked until durable identity/storage is available.
+- **Cross-restart callback (separate persistence criterion):** after restart,
+  restore the earlier event and versioned memory and deliver a factual callback
+  without repeated generation or settlement. Durable identity/state/ledger
+  infrastructure exists; mark this extension blocked until story-memory
+  schema, retention, migration, recovery and privacy are separately approved.
 - Narration remains asynchronous and cannot block an authoritative simulation tick. AI failure produces immediate authored output with an explicit recorded failure/fallback reason.
 
-**Human playtest (proposed, 3–5 independently signed-in testers): blocked on durable identity (S6).** The current [development limit](../README.md#current-implementation-desperanza-duty-and-shared-autonomous-raids) is **two hard-coded identities (measured current configuration)**, so this plan cannot currently give each tester an independent human-owned Raider. Do not share access tokens, claim extra accounts exist, or treat the proposed fixture size as current live capacity.
+**Human playtest (proposed, 3-5 independently signed-in testers):** blocked on
+an explicit operator-approved participant/allowlist, story-memory
+schema/retention decision and applicable S6-4b population/capacity design.
+Durable Microsoft identity exists; the Development identity cohort and harness
+fixtures are not Production playtest enrollment policy. Do not share access
+tokens, claim extra accounts exist or treat the proposed fixture size as
+current live capacity.
 
 **Interim observer plan (proposed, after separate harness approval):** run an autonomous multi-Raider population in an isolated harness on the server-owned timeline. Have each tester watch one Raider's owner-filtered Handler view from the same recorded run, through harness-backed views or captured view fixtures rather than new live accounts. Ensure the population contains actual simulated participants, not saved opponents represented as live humans. This requires a harness/view fixture capable of exposing the selected projections; it is not a claim that today's development login supports extra observers. No backend restart or harness implementation is requested here.
 
@@ -307,7 +331,7 @@ Show a shared event and a later within-session callback. Ask: What happened mech
 | Approve the core contract: same canonical facts/outcome, different private reactions? | **Approve.** | It directly expresses the intended “shared event, personal story” experience while preserving server authority. |
 | Which facts are visible to all participants? | **Start with the event, visible participants, recorded roles/actions, and common outcome only.** Keep health, inventory, Handler actions, and memories private unless explicitly designated public. | Prevents a shared story from leaking another person's private state. |
 | Relationship meaning and memory privacy? | **Start with mechanical counters and neutral tags; do not infer friendship, rivalry, or favors without a recorded supporting event.** Keep personal memory private. | Avoids claiming emotional or social intent the game did not actually establish. |
-| Persistence, retention, and deletion policy? | **Require S6 durable identity/storage plus an explicit retention/deletion policy before shipping saved memory.** | Current data disappears on restart; long-term memory creates a new privacy and recovery obligation. |
+| Persistence, retention, and deletion policy? | **Require a story-memory schema plus explicit retention/deletion, migration and recovery policy before shipping saved memory.** | S6 identity/state durability exists, but unapproved story memory would still create a new privacy and recovery obligation. |
 | Story director's initial beat set and cooldown? | **Start with one existing-event-backed beat and sequence-based cooldowns; expand only after playtest.** | Small scope lets the team test continuity without enabling unimplemented social mechanics or overproducing callbacks. |
 | Narrator architecture and provider? | **Start with a shared narrator, not a model per player. Measure local and cloud candidates before choosing or widening.** | Existing local samples do not establish batch/concurrent performance. Cloud selection needs a spending budget, key handling, availability and player-data policy. |
 | AI rollout policy? | **Use authored-first on a measured subset, with one focal AI reaction per admitted moment (proposed), authored reactions for the rest.** | Longer batches probably miss the current deadline. Select `q` from measurements rather than player count. |
@@ -315,7 +339,7 @@ Show a shared event and a later within-session callback. Ask: What happened mech
 | Meeting frequency? | **Use the loose proposed aim of about 45% of raids with a meeting as a question for Prompt 2, not a certified target.** | Historical shared robot fights do not measure general co-presence; the world-activity document is pending here. |
 | Per-trait voice tuning? | **Try lightweight authored profiles for the four existing traits after the shared-fact slice passes.** | It may make Raiders recognizable without multiplying models, but the current traits are decision weights, not established voices. |
 | Player-supplied free text? | **Exclude it from the first slice.** | It adds moderation, privacy, and prompt-injection risk without being necessary to prove the shared-story idea. |
-| Human pilot and acceptance? | **Use harness-based observers first; defer the proposed 3–5 independent human-account testers until S6. Accept the within-session callback separately.** | The measured current two-identity limit blocks that live pilot, not an in-memory continuity proof. Observer evidence does not establish live account isolation or overall fun. |
+| Human pilot and acceptance? | **Use harness-based observers first; defer 3-5 independent human-account testers until operator/allowlist, story-storage/privacy and applicable S6-4b capacity gates are approved. Accept the within-session callback separately.** | The S6 identity foundation exists. Seven Development identities do not change the two-Raider Development world cap, and neither Development fixtures nor observer evidence establish Production population, live account isolation or overall fun. |
 
 No balance values or rules changes are requested by these decisions.
 
@@ -339,7 +363,12 @@ No balance values or rules changes are requested by these decisions.
 - The measured local timings support a proposed single focal AI reaction, not an assumed timely multi-reaction batch. Faster cloud, parallel requests and faster local models need measured comparisons, provider/key/privacy decisions and explicit budgets.
 - Capacity now depends on moments, participants, the authored-first subset and per-world admission, with the simultaneous-player burst retained only as an estimated stress case. Unmeasured small-model RAM claims are not planning inputs, and no provider prices are invented.
 - The cited BAL-2 robot-fight counts are historical measured evidence, not general co-presence measurements. The loose proposed meeting aim and labelled AI participation refer to Prompt 2's pending world-activity proposal, not approved frequency changes.
-- The proposed multi-account human pilot waits for S6; autonomous harness observers can assess factual agreement and variety separately. Within-session callbacks can be tested with in-memory memory; only cross-restart continuity requires persistence.
+- The proposed multi-account human pilot waits for an approved participant
+  policy and applicable S6-4b/story-storage decisions, not the already-deployed
+  S6 identity foundation. Autonomous harness observers can assess factual
+  agreement and variety separately. Within-session callbacks can be tested
+  with in-memory memory; cross-restart continuity additionally requires the
+  approved story-memory schema and recovery policy.
 - The measured local ONNX timings and authored fallback describe current evidence and implementation, not restrictions on model/provider choice. No story work is active and no code, content, tests, balance, rules versions or fingerprints change through this proposal.
 
 ## Source documents consulted
