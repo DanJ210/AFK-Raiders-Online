@@ -56,16 +56,16 @@ public sealed class ActivityContentTests
     [Theory]
     [InlineData(
         "hub-office-vending-argument",
-        "vending-patience",
-        "handler-certification-office")]
+        "handler-certification-office",
+        "Gadgeteer")]
     [InlineData(
         "hub-gear-locker-inspection",
-        "locker-inventory",
-        "gear-weirdos")]
+        "gear-weirdos",
+        "Hoarder")]
     public void ContentKitActivitiesRemainEffectFreeAndSelectable(
         string activityId,
-        string stageId,
-        string hubPlaceId)
+        string hubPlaceId,
+        string primaryTrait)
     {
         var content = ActivityContent.LoadBundled();
         var activity = Assert.IsType<ActivityDefinition>(content.Find(activityId));
@@ -74,12 +74,30 @@ public sealed class ActivityContentTests
         var selector = new ActivitySelector(content, enabled: true);
         var selected = selector.TrySelect(Request(
             $"content-kit:{activityId}",
-            stageId: stageId,
-            hubPlaceId: hubPlaceId));
+            hubPlaceId: hubPlaceId,
+            primaryTrait: primaryTrait));
 
         Assert.NotNull(selected);
         Assert.Equal(activityId, selected.Activity.Id);
-        Assert.Equal(stageId, selected.Stage.Id);
+    }
+
+    [Theory]
+    [InlineData("hub-arc-paperwork", "handler-certification-office")]
+    [InlineData("hub-gear-tinkering", "gear-weirdos")]
+    public void ExistingHubFallbackRemainsSelectable(
+        string activityId,
+        string hubPlaceId)
+    {
+        var selector = new ActivitySelector(
+            ActivityContent.LoadBundled(),
+            enabled: true);
+        var selected = selector.TrySelect(Request(
+            $"content-kit:fallback:{activityId}",
+            hubPlaceId: hubPlaceId,
+            primaryTrait: "Cautious"));
+
+        Assert.NotNull(selected);
+        Assert.Equal(activityId, selected.Activity.Id);
     }
 
     [Fact]
@@ -472,11 +490,12 @@ public sealed class ActivityContentTests
         string? stageId = null,
         IReadOnlyList<string>? cooledDownActivityIds = null,
         int? remainingSeconds = 600,
-        string hubPlaceId = "handler-certification-office") => new(
+        string hubPlaceId = "handler-certification-office",
+        string primaryTrait = "Cautious") => new(
             key,
             "HUB",
             HubPlaceId: hubPlaceId,
-            PrimaryTrait: "Cautious",
+            PrimaryTrait: primaryTrait,
             GearNeeds: ["any"],
             CooledDownActivityIds: cooledDownActivityIds,
             RemainingSeconds: remainingSeconds,

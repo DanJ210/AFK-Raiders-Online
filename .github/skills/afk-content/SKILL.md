@@ -31,8 +31,9 @@ balance.
 Output only activity JSON catalog content. The skill may add or update JSON
 files under
 `server/AFKRaiders.Server/Content/Activities/`; it must not edit server C#,
-schema, test code, frontend, timing, eligibility, selection, Handler actions,
-rules, ledger, ownership or persistence.
+schema, test code, frontend, timing or selection implementation, Handler
+actions, rules, ledger, ownership or persistence. It may fill the existing
+`eligibility` JSON fields only with approved schema values.
 
 For the current runtime, add the requested definitions to the existing bundled
 Hub catalog rather than creating an unbundled standalone JSON file. Never
@@ -69,19 +70,32 @@ deadline only.
    Condition change, Handler action, travel or raid outcome.
 8. Keep the existing fallback for an exact context. Mark new alternatives
    `isFallback: false` unless the task explicitly introduces a new approved
-   context with no fallback.
-9. Run:
+   context with no fallback. Never add an always-eligible normal candidate
+   beside an existing fallback: constrain the new content with existing
+   Condition, trait, gear-need or deadline-stage eligibility so the fallback
+   remains reachable for another valid request. A rotation change requires
+   separate approval and is not part of this skill.
+9. Run the content linter:
 
    ```powershell
    node tools\validate-activity-content.mjs
-   node --test tools\validate-activity-content.test.mjs
    ```
 
-   Fix JSON/schema/content errors until both pass. Do not weaken the linter or
-   schema to accommodate a draft.
-10. Report the exact activity IDs, file path, effect boundary, linter result and
-    any intentional narration fingerprint change. Do not claim runtime behavior
-    beyond the contexts the bundled catalog actually serves.
+   Fix JSON/schema/content errors until the linter passes. Do not weaken the
+   linter or schema to accommodate a draft.
+10. Hand off the following updates to the enclosing `/afk-slice` or
+    implementation agent after any bundled catalog addition:
+    - the expected bundled activity count;
+    - the pinned Hub narration fingerprint;
+    - focused selection tests proving the existing fallback and each new
+      non-fallback remain reachable without forcing `StageId`;
+    - the final verifier run.
+    Those are coordinated server-test expectations, not JSON linter errors,
+    and the content skill must not edit them.
+11. Report the exact activity IDs, file path, effect boundary, linter result,
+    intentional narration fingerprint change and the required enclosing-slice
+    handoff. Do not claim runtime behavior beyond the contexts the bundled
+    catalog actually serves.
 
 ## Stop conditions
 

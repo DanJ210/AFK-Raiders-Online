@@ -207,10 +207,16 @@ would use `isFallback: false` when another fallback already exists at
 
 ## Validation loop
 
-From the repository root:
+From the repository root, the JSON-only skill runs:
 
 ```powershell
 node tools\validate-activity-content.mjs
+```
+
+The enclosing implementation slice then updates the bundled activity-count and
+fingerprint expectations and runs the coordinated checks:
+
+```powershell
 node --test tools\validate-activity-content.test.mjs
 node tools\copilot\verify-change-set.mjs
 ```
@@ -219,3 +225,9 @@ For a pure catalog JSON change, the verifier selects Fast. Fast still runs the
 activity linter and its fixture suite, plus the pinned Hub narration fingerprint
 test and the narration compatibility test. Schema, loader, selector, domain or
 other server-code changes are not content-only and select the broader checks.
+
+When a normal non-fallback activity shares a context with an existing fallback,
+give the new activity selective eligibility. The selector intentionally
+prefers eligible normal candidates over fallbacks, so an always-eligible
+addition would hide the old activity. Keep selection tests for both old and new
+activities without forcing a `StageId`.
