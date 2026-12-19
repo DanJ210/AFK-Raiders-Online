@@ -2,7 +2,66 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-18
+Last updated: 2026-12-19
+
+### CONTENT-KIT-1 - safe activity content authoring (2026-12-19)
+
+- **Status:** **Implemented, verified locally and PR review feedback addressed**
+  on
+  `content-kit-1`, based from merged `main`
+  `8e7e373` after ACTIVITY-1b.
+- **Authority:** the explicit CONTENT-KIT-1 implementation request. It
+  authorizes authoring documentation, the `/afk-content` Copilot skill,
+  content-only verifier tier selection and exactly two new effect-free Hub
+  activities in the existing bundled activity catalog.
+- **Bounded scope:** add `docs/CONTENT_AUTHORING.md`; add the repository
+  `/afk-content` skill with `context + theme + count` input and JSON-only
+  output; classify pure `Content/Activities` additions/updates as Fast while
+  retaining linter and narration fingerprint coverage; use the skill to add
+  “Arguing with the vending machine” and “Locker inspection”; update workflow,
+  index, provenance and this handoff, then create the requested PR.
+- **Prerequisites:** ACTIVITY-1a/1b are merged, the embedded loader and
+  selector remain unchanged, all new content uses existing server-owned Hub
+  deadlines and allowed Hub contexts, and Fast retains the activity linter plus
+  the pinned activity/raid narration fingerprint tests.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; Home/admission timing; deterministic
+  selection; autonomous economy; Canteen and service charges; ownership;
+  settlement; extraction/KO; UI/transport/persistence; and S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** none. The two demonstrations are live-selectable
+  display-only alternatives in existing Hub contexts; they do not add
+  contexts, effects, timers or runtime capability.
+- **Stop conditions:** any loader/schema/selector/domain change; new effects
+  or Handler action; unsupported context; copy claiming uncommitted healing,
+  trade, repair, ownership or raid facts; rules/S6-1 drift; Fast skipping the
+  linter/fingerprint checks; or failure to lint exactly two new activities.
+- **Implemented:** `CONTENT_AUTHORING.md`, `/afk-content`, explicit Copilot
+  workflow entries, a pure `Content/Activities` Fast-tier exception with
+  loader/schema still Full, and the two live-selectable catalog alternatives
+  `hub-office-vending-argument` and `hub-gear-locker-inspection`. Every new
+  stage remains effect-free and both contexts retain their existing fallback.
+  Vending eligibility is Gadgeteer-only and locker eligibility is
+  Brawler-only, so the existing fallback remains reachable for other valid
+  traits; both paths are proven through the live coordinator. This is content
+  eligibility only, not a rotation or selector change.
+  The catalog version is `desperanza-hub-activities-v2`.
+- **Verification (2026-12-19):** the activity linter passed; its fixture suite
+  passed **47/47**; Copilot verifier tests passed **23/23**; focused
+  activity/coordinator/hosting selection passed **125/125** after the second
+  review fix; and the automatic changed-set verifier selected **Full** because
+  the coordinator regression suite contains Full-tier fixtures. It passed
+  hygiene, customization syntax, the linter, verifier tests, the complete
+  server tier and the frozen S6-1 parity hash, including pinned Hub-activity
+  and narration compatibility fingerprints. The activity
+  narration fingerprint changed intentionally from
+  `64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE` to
+  `9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587`.
+- **Limitations:** this slice does not add multi-file runtime catalog loading.
+  The skill updates the existing bundled Hub JSON because a standalone
+  catalog file would lint but would not be live.
+- **Next action:** run the final verifier on the completed documentation
+  handoff, then commit/push `content-kit-1` and create the requested PR.
 
 ### ACTIVITY-1b - staged display-only Hub activities (2026-12-18)
 
@@ -2210,8 +2269,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **ACTIVITY-KO-0 review feedback verified on 2026-12-18 on `activity-ko-0`.** The corrected 64-seed/33-profile matrix completed with 4,224 Raider runs, focused 5/5 tests passed, and the final changed-set Full tier plus S6-1 parity, hygiene and UI guard passed. No served gameplay changed. |
-| Active implementation | **ACTIVITY-1b is implemented and locally verified on `activity-1b`, based from latest `main` at `8d7832b`; release gate and PR creation remain.** The slice contains only six display-only Hub catalogs, existing-deadline ActivityView/Now presentation, staged Diary ownership, tests, UI guards and the report. No gameplay effects, rules, timing, ledger, ownership or migration work changed. ACTIVITY-1a, EXTRACT-RECIPIENT-1 and ACTIVITY-KO-0 remain separately active review lanes. |
+| Last verified step | **ACTIVITY-1b merged to `main` through PR #61 at `8e7e373`.** It keeps display-only Hub activities behind the existing server-owned deadlines; its prior local evidence includes 37/37 activity checks, 947/947 Full server tests, 30 Playwright tests, unchanged S6-1 parity and the intentional activity catalog fingerprint change. |
+| Active implementation | **CONTENT-KIT-1 is implemented and verified on `content-kit-1`; PR #62 review feedback is addressed and awaiting the fix commit/push.** Scope is authoring docs, the `/afk-content` skill, Fast-tier classification for pure activity JSON, exactly two effect-free Hub additions and workflow/progress handoff. Loader, schema, selector, gameplay, rules and S6-1 behavior remain frozen. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2233,7 +2292,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
 | Next proposed step | Review the ACTIVITY-KO-0 report and let the designer choose a Medical Wing timeout, Revive cost and request-timing interpretation. No `ACTIVITY-KO-1` runtime work is implied or active. EXTRACT-RECIPIENT-1 PR #59 and ACTIVITY-1a PR #58 remain separate review lanes. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Run the ACTIVITY-1b changed-set release gate, commit/push `activity-1b`, create the requested PR with screenshots and stop at review. Continue to keep `ACTIVITY-KO-1` separate until its designer selection. |
+| Next action | Commit and push the verified PR #62 review fixes, resolve the addressed threads and return to merge review. Continue to keep `ACTIVITY-KO-1` separate until its designer selection. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

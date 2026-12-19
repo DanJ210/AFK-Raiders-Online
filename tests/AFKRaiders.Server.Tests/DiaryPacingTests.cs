@@ -84,6 +84,61 @@ public sealed class DiaryPacingTests
                 entry.Kind is "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted"));
     }
 
+    [Theory]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, "Arguing with the vending machine")]
+    [InlineData(RaiderPrimaryTrait.Cautious, "A.R.C. paperwork queue")]
+    public void CoordinatorRoutesOfficeTraitsBetweenNewAndFallbackActivity(
+        RaiderPrimaryTrait trait,
+        string expectedHeader)
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock,
+            trait,
+            107,
+            pacingEnabled: true,
+            stateStore: store,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-office-route");
+        coordinator.ResetPreparationForTesting(enrolled.AccessToken, 500, Start);
+
+        PrepareOfficeCoverageVisit(store, clock.Now);
+        coordinator.AdvanceRaids();
+        var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        var activity = Assert.IsType<ActivityView>(projection.Now!.Activity);
+
+        Assert.Equal(expectedHeader, activity.Header);
+        Assert.Equal("Handler Certification Office", activity.ContextLabel);
+    }
+
+    [Theory]
+    [InlineData(RaiderPrimaryTrait.Brawler, "Locker inspection")]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, "Tinkering at Gear Weirdos")]
+    public void CoordinatorRoutesGearWeirdosTraitsBetweenNewAndFallbackActivity(
+        RaiderPrimaryTrait trait,
+        string expectedHeader)
+    {
+        var clock = new FixedClock(Start);
+        var store = new InMemoryGameStateStore();
+        var coordinator = CreateCoordinator(
+            clock,
+            trait,
+            109,
+            pacingEnabled: true,
+            stateStore: store,
+            activitiesEnabled: true);
+        var enrolled = coordinator.EnrollHandler("raider-one", "activity-gear-route");
+
+        PrepareGearWeirdosVisit(store);
+        coordinator.AdvanceRaids();
+        var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
+        var activity = Assert.IsType<ActivityView>(projection.Now!.Activity);
+
+        Assert.Equal(expectedHeader, activity.Header);
+        Assert.Equal("Gear Weirdos", activity.ContextLabel);
+    }
+
     [Fact]
     public void RestartMidStagedHubActivityResumesExactStageWithoutReroll()
     {
@@ -2415,6 +2470,47 @@ public sealed class DiaryPacingTests
                     storeValue, [entry.Key, restored]);
             }
         }
+    }
+
+    private static void PrepareGearWeirdosVisit(InMemoryGameStateStore store)
+    {
+        var state = SingleRaiderState(store);
+        var stateType = state.GetType();
+        stateType.GetProperty("LastRaidWeaponWore")!.SetValue(state, true);
+        stateType.GetProperty("HubThread")!.SetValue(state, null);
+
+        var visited = Assert.IsAssignableFrom<ICollection<string>>(
+            stateType.GetProperty("HubPlacesVisitedThisStay")!.GetValue(state));
+        visited.Clear();
+        visited.Add("Water Ration Desk");
+        visited.Add("Hydroponic Arguments");
+        visited.Add("Hatch Outpost");
+        visited.Add("Last Call Canteen");
+    }
+
+    private static void PrepareOfficeCoverageVisit(
+        InMemoryGameStateStore store,
+        DateTimeOffset at)
+    {
+        var state = SingleRaiderState(store);
+        var stateType = state.GetType();
+        var pendingErrands = Assert.IsAssignableFrom<System.Collections.IList>(
+            stateType.GetProperty("PendingErrands")!.GetValue(state));
+        Assert.NotEmpty(pendingErrands.Cast<object>());
+        stateType.GetProperty("HomeAvailableAt")!.SetValue(state, at.AddMinutes(1));
+        stateType.GetProperty("HubThread")!.SetValue(state, null);
+    }
+
+    private static object SingleRaiderState(InMemoryGameStateStore store)
+    {
+        var field = typeof(InMemoryGameStateStore).GetField(
+            "raiderStores", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var stores = (System.Collections.IDictionary)field.GetValue(store)!;
+        return Assert.Single(stores.Values
+            .Cast<object>()
+            .Select(value => (IPersistentStateStore)value)
+            .SelectMany(value => value.PersistentEntries())
+            .Select(entry => entry.Value));
     }
 
     private static void RoundTripRaidersWithoutActivityReceipts(

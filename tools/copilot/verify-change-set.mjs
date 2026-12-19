@@ -486,8 +486,12 @@ export const S61_PARITY_SHA256 =
   "520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74";
 const fullTierTrait = "TestTier.Full";
 const fullTierPathPatterns = [
-  // Gameplay, rules/balance, narration, Diary routing/pacing and authored content.
-  /^server\/AFKRaiders\.Server\/(?:Domain|AI|Content)\//u,
+  // Gameplay, rules/balance, narration and Diary routing/pacing. Pure
+  // Content/Activities catalog JSON stays Fast; schema/loader work below is still Full.
+  /^server\/AFKRaiders\.Server\/(?:Domain|AI)\//u,
+  /^server\/AFKRaiders\.Server\/Content\/(?!Activities\/)/u,
+  /^server\/AFKRaiders\.Server\/Content\/Activities\/activity-definition\.schema\.json$/u,
+  /^server\/AFKRaiders\.Server\/Content\/Activities\/(?!.*\.json$).+$/u,
   /^server\/AFKRaiders\.Server\/AFKRaiders\.Server\.csproj$/u,
   // Full-tier matrices, their shared helpers and the test project.
   /^tests\/AFKRaiders\.Server\.Tests\/(?:G6RiskRewardTests|HighReadinessGateTests|DiaryVarietyTests|BalanceMeasurementTests|NarrationCompatibilityTests|FingerprintCulture|TestTier)\.cs$/u,

@@ -104,7 +104,8 @@ activity gates fall back, and gameplay/rules/fingerprints are unchanged. See the
 - [BAL-2 proposal](docs/balance/BAL-2-proposal.md): approved experimental robot profiles, replacement defeat rewards, allocation/extraction contract, weapon-inventory deferral, paired-measurement plan and self-contained implementation prompt. The [ledger](docs/IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint) tracks implementation and verification.
 - [BAL-4 tuning proposal](docs/balance/BAL-4-proposal.md) and [BAL-4 experiment arms](docs/balance/BAL-4-arms.md): the measured first arm, the 2026-11-03 designer decisions and bands, and the three measured follow-up arms (High HP 45 restored, 25% overflow sell-back, first-24h High readiness gate) with comparison tables and open accept/hold decisions.
 - [Copilot instructions](.github/copilot-instructions.md): project-wide implementation guardrails and progress-maintenance workflow.
-- [Copilot CLI workflow](docs/COPILOT_WORKFLOW.md): reusable `/afk-slice` skill, read-only invariant reviewer, release hook, prompt template and one-shot CLI examples.
+- [Copilot CLI workflow](docs/COPILOT_WORKFLOW.md): reusable `/afk-slice` and `/afk-content` skills, read-only invariant reviewer, release hook, prompt template and one-shot CLI examples.
+- [Activity content authoring](docs/CONTENT_AUTHORING.md): JSON layout, field meanings, line/caption limits, context tags, voice rules, worked example and lint fixes.
 
 Read these alongside this README before extending the game. The progress ledger distinguishes completed technical work from unimplemented proposals and unvalidated balance.
 
@@ -133,13 +134,14 @@ lore-backed visits at Last Call Canteen, Hatch Outpost, the Water Ration Desk, H
 Arguments and the existing preparation stops; a paused or offline Raider
 continues the same cycle. Display-only staged activities wrap those existing
 Hub deadlines at the Medbay, Coupon Barons, Gear Weirdos, A.R.C. paperwork
-queue, rumor board and gate queue. `Now` shows the server-confirmed activity
-header, changing stage caption and 5%-step progress; the browser never owns or
-completes the timer. Captions do not add Diary rows. A staged activity starts
-and finishes/interrupts with one Diary line and owns the Hub silence window, so
-legacy quiet filler yields until the final line. The catalog has no gameplay
-effects, and it does not imply healing, a trade or a repair without a separate
-committed receipt. A paused Raider may autonomously visit the Canteen
+queue, rumor board and gate queue. The bundled catalog now also contains the
+effect-free “Arguing with the vending machine” and “Locker inspection”
+alternatives. `Now` shows the server-confirmed activity header, changing stage
+caption and 5%-step progress; the browser never owns or completes the timer.
+Captions do not add Diary rows. A staged activity starts and finishes/interrupts
+with one Diary line and owns the Hub silence window, so legacy quiet filler
+yields until the final line. The catalog has no gameplay effects, and it does
+not imply healing, a trade or a repair without a separate committed receipt. A paused Raider may autonomously visit the Canteen
 for 5 coins, charged once when the visit begins; active-duty visits and
 minute-level Comms are
 effect-free. Raiders with fewer than 5 coins choose another activity rather
@@ -608,6 +610,18 @@ Hub/medical/bureaucracy tone at
 `f62d088a41da951a1fbe9ed7215d2957a933ce50`; none of the authored runtime
 lines, weights, conditions, effects or timing was imported. The definitions
 contain no gameplay effects and wrap existing server-owned Hub deadlines.
+
+CONTENT-KIT-1 adds the two original effect-free alternatives
+“Arguing with the vending machine” and “Locker inspection” to that bundled
+catalog as content version `desperanza-hub-activities-v2`. For broad AFK-original
+Hub concepts it reviewed `src/content/hub_events.json`,
+`src/content/flavor.json` and `src/content/arcs/arcs.json` at sibling revision
+`f62d088a41da951a1fbe9ed7215d2957a933ce50`; no legacy sentence, weight,
+condition, timer, balance value or effect was imported. The authored activity
+narration fingerprint intentionally changes from
+`64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE` to
+`9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587`; raid
+narration compatibility fingerprints and S6-1 gameplay parity remain frozen.
 
 BAL-1S adds three original placeholder shield names (Courtesy Bubble, Reasonable Bubble, Excessive Bubble) and six hub shield narration lines; no source-game shield names or wiki prose are used ([PARODY_MAPPING.md](docs/lore/PARODY_MAPPING.md), [traders.md](docs/lore/entities/traders.md)). The upgrade line reuses only the phrase "mostly theoretical, emotionally proven" from `hub_gear_weirdo_shield_pitch` in the original `src/content/hub_events.json` at revision `4deaef9fb3dc678a38bdc9637bf44bbb78f3ea10` (verified 2026-11-01); its weight, conditions and effects are not imported. Recharge amounts +20 / +35 / +50 match the reference values previously recorded from the original `shield_rechargers.json`; tier charge/mitigation/prices are accepted online experimental defaults, not imported balance.
 

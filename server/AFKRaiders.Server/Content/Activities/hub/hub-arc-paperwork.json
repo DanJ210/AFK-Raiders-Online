@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-hub-activities-v1",
+  "contentVersion": "desperanza-hub-activities-v2",
   "activities": [
     {
       "id": "hub-medbay-patch-up",
@@ -87,6 +87,102 @@
         ]
       }
     },
+    {
+            "id": "hub-office-vending-argument",
+            "displayName": "Arguing with the vending machine",
+            "context": { "kind": "HUB", "hubPlaceId": "handler-certification-office" },
+            "eligibility": { "gearNeeds": ["any"], "traits": ["Gadgeteer"] },
+            "duration": { "mode": "server-owned", "deadline": "current-activity" },
+            "weight": 7, "cooldownTicks": 6, "isFallback": false,
+            "stages": [
+              {
+                "id": "vending-patience", "caption": "Testing the machine's patience", "progressFromPermille": 0, "progressToPermille": 500,
+                "lines": [
+                  { "id": "vending-patience-hum", "text": "I state my request to the vending machine. It hums through the same opening argument.", "family": "vending-hum", "weight": 10, "tags": ["vending", "machine"] },
+                  { "id": "vending-patience-light", "text": "I point at the unhelpful button. Its light takes a procedural tone.", "family": "vending-panel", "weight": 10, "tags": ["vending", "panel"] },
+                  { "id": "vending-patience-coin", "text": "I show the machine a coin. The machine requests a broader policy for coins.", "family": "vending-payment", "weight": 10, "tags": ["vending", "coin"] },
+                  { "id": "vending-patience-number", "text": "I repeat the selection. The machine treats repetition as a new complaint.", "family": "vending-argument", "weight": 10, "tags": ["vending", "argument"] },
+                  { "id": "vending-patience-window", "text": "I inspect the glass. Everything behind it retains plausible deniability.", "family": "vending-window", "weight": 10, "tags": ["vending", "glass"] }
+                ], "effects": []
+              },
+              {
+                "id": "vending-panel", "caption": "Negotiating with the selection panel", "progressFromPermille": 500, "progressToPermille": 1000,
+                "lines": [
+                  { "id": "vending-panel-letter", "text": "I press the letter without confidence. The panel recognizes the hesitation.", "family": "vending-panel", "weight": 10, "tags": ["vending", "button"] },
+                  { "id": "vending-panel-photo", "text": "I compare the snack photo with its shelf. Both refuse to be witnesses.", "family": "vending-window", "weight": 10, "tags": ["vending", "snack"] },
+                  { "id": "vending-panel-return", "text": "I request my coin back in plain language. The slot begins a second review.", "family": "vending-payment", "weight": 10, "tags": ["vending", "coin"] },
+                  { "id": "vending-panel-sticker", "text": "I cite the no-refund sticker. The machine refers me to its older sticker.", "family": "vending-argument", "weight": 10, "tags": ["vending", "sticker"] },
+                  { "id": "vending-panel-hum", "text": "I listen to the final hum. It contains no purchase, promise or concession.", "family": "vending-hum", "weight": 10, "tags": ["vending", "no-effect"] }
+                ], "effects": []
+              }
+            ],
+            "outcomes": {
+              "completed": { "lines": [
+                { "id": "vending-complete-coin", "text": "I finish the argument with my coin's ownership still unchanged.", "family": "vending-complete", "weight": 10, "tags": ["vending", "completion"] },
+                { "id": "vending-complete-panel", "text": "I leave the panel to reconsider the exchange. Nothing was dispensed.", "family": "vending-complete", "weight": 10, "tags": ["vending", "no-effect"] },
+                { "id": "vending-complete-window", "text": "I step away from the glass with the internal contents undisturbed.", "family": "vending-complete", "weight": 10, "tags": ["vending", "glass"] },
+                { "id": "vending-complete-argument", "text": "I conclude the negotiation. The vending machine keeps its argument for the next Raider.", "family": "vending-complete", "weight": 10, "tags": ["vending", "machine"] },
+                { "id": "vending-complete-slot", "text": "I leave the slot exactly as found. No trade is implied.", "family": "vending-complete", "weight": 10, "tags": ["vending", "no-effect"] }
+              ], "transitionPolicy": "presentation-only-complete" },
+              "interrupted": [
+                { "reason": "raid-admission", "outcome": { "lines": [
+                  { "id": "vending-interrupt-gate", "text": "I leave the machine when admission begins. The argument remains unscheduled.", "family": "vending-interrupted", "weight": 10, "tags": ["vending", "admission"] },
+                  { "id": "vending-interrupt-coin", "text": "I step away from the slot for the gate. No coin moves with the conversation.", "family": "vending-interrupted", "weight": 10, "tags": ["vending", "coin"] },
+                  { "id": "vending-interrupt-panel", "text": "I abandon the panel mid-negotiation. It keeps the current selection to itself.", "family": "vending-interrupted", "weight": 10, "tags": ["vending", "panel"] },
+                  { "id": "vending-interrupt-hum", "text": "I hear the gate call over the machine hum. Only the departure becomes official.", "family": "vending-interrupted", "weight": 10, "tags": ["vending", "admission"] },
+                  { "id": "vending-interrupt-window", "text": "I leave the display window untouched when the queue calls. Nothing is dispensed.", "family": "vending-interrupted", "weight": 10, "tags": ["vending", "no-effect"] }
+                ], "transitionPolicy": "none" }}
+              ]
+            }
+          },
+          {
+            "id": "hub-gear-locker-inspection",
+            "displayName": "Locker inspection",
+            "context": { "kind": "HUB", "hubPlaceId": "gear-weirdos" },
+            "eligibility": { "gearNeeds": ["any"], "traits": ["Brawler"] },
+            "duration": { "mode": "server-owned", "deadline": "current-activity" },
+            "weight": 8, "cooldownTicks": 6, "isFallback": false,
+            "stages": [
+              {
+                "id": "locker-inventory", "caption": "Checking the locker inventory", "progressFromPermille": 0, "progressToPermille": 500,
+                "lines": [
+                  { "id": "locker-inventory-label", "text": "I read the locker label. It has revised its account of my belongings.", "family": "locker-label", "weight": 10, "tags": ["locker", "label"] },
+                  { "id": "locker-inventory-shelf", "text": "I inspect the shelf. Every mark has become evidence for the shelf alone.", "family": "locker-shelf", "weight": 10, "tags": ["locker", "shelf"] },
+                  { "id": "locker-inventory-hook", "text": "I count the empty hooks. Each hook claims an independent storage policy.", "family": "locker-inventory", "weight": 10, "tags": ["locker", "hook"] },
+                  { "id": "locker-inventory-hinge", "text": "I check the hinge before it requests written notice.", "family": "locker-hardware", "weight": 10, "tags": ["locker", "hinge"] },
+                  { "id": "locker-inventory-mirror", "text": "I consult the locker mirror. It reports the same person and no new equipment.", "family": "locker-mirror", "weight": 10, "tags": ["locker", "mirror"] }
+                ], "effects": []
+              },
+              {
+                "id": "locker-latch", "caption": "Returning the latch to neutral", "progressFromPermille": 500, "progressToPermille": 1000,
+                "lines": [
+                  { "id": "locker-latch-test", "text": "I test the latch once. The latch files a request for a less active schedule.", "family": "locker-hardware", "weight": 10, "tags": ["locker", "latch"] },
+                  { "id": "locker-latch-door", "text": "I align the door with the frame. The frame accepts this as temporary progress.", "family": "locker-door", "weight": 10, "tags": ["locker", "door"] },
+                  { "id": "locker-latch-label", "text": "I straighten the inventory label without changing the inventory.", "family": "locker-label", "weight": 10, "tags": ["locker", "label"] },
+                  { "id": "locker-latch-shelf", "text": "I return the shelf edge to its prior position. It remains unclaimed.", "family": "locker-shelf", "weight": 10, "tags": ["locker", "no-effect"] },
+                  { "id": "locker-latch-quiet", "text": "I close the locker quietly. The quiet has no effect on custody.", "family": "locker-door", "weight": 10, "tags": ["locker", "no-effect"] }
+                ], "effects": []
+              }
+            ],
+            "outcomes": {
+              "completed": { "lines": [
+                { "id": "locker-complete-label", "text": "I finish the inspection with the label and contents unchanged.", "family": "locker-complete", "weight": 10, "tags": ["locker", "completion"] },
+                { "id": "locker-complete-door", "text": "I close the locker. The door records the inspection as observational.", "family": "locker-complete", "weight": 10, "tags": ["locker", "door"] },
+                { "id": "locker-complete-shelf", "text": "I leave the shelf exactly as found. No object moved or changed hands.", "family": "locker-complete", "weight": 10, "tags": ["locker", "no-effect"] },
+                { "id": "locker-complete-hardware", "text": "I end the latch check. Its condition remains the same under both names.", "family": "locker-complete", "weight": 10, "tags": ["locker", "latch"] },
+                { "id": "locker-complete-mirror", "text": "I step away from the mirror without gaining equipment or confidence.", "family": "locker-complete", "weight": 10, "tags": ["locker", "mirror"] }
+              ], "transitionPolicy": "presentation-only-complete" },
+              "interrupted": [
+                { "reason": "raid-admission", "outcome": { "lines": [
+                  { "id": "locker-interrupt-gate", "text": "I leave the locker when admission begins. The latch stays unresolved.", "family": "locker-interrupted", "weight": 10, "tags": ["locker", "admission"] },
+                  { "id": "locker-interrupt-label", "text": "I close the inspection note for the gate. Nothing was added to the contents.", "family": "locker-interrupted", "weight": 10, "tags": ["locker", "label"] },
+                  { "id": "locker-interrupt-shelf", "text": "I abandon the shelf review at admission. Every object remains where it was.", "family": "locker-interrupted", "weight": 10, "tags": ["locker", "shelf"] },
+                  { "id": "locker-interrupt-door", "text": "I shut the door before departure. The closure changes no inventory.", "family": "locker-interrupted", "weight": 10, "tags": ["locker", "door"] },
+                  { "id": "locker-interrupt-mirror", "text": "I leave the mirror behind for the gate. My equipment claim stays unchanged.", "family": "locker-interrupted", "weight": 10, "tags": ["locker", "admission"] }
+                ], "transitionPolicy": "none" }}
+              ]
+            }
+          },
     {
       "id": "hub-trader-haggling",
       "displayName": "Haggling at Coupon Barons",
