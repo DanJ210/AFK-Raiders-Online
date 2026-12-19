@@ -363,27 +363,51 @@ function validateInternalConsistency(cohort, scope) {
   for (let index = 0; index < supportedSlots.length; index += 1) {
     const slot = supportedSlots[index];
     const records = telemetryBySlot.get(slot).Run.Records;
-    const expected = {
-      raids: records.length,
-      extractions: records.filter(record => !record.Sample.KnockedOut).length,
-      knockouts: records.filter(record => record.Sample.KnockedOut).length,
-      securedValue: records.reduce(
-        (value, record) => value + record.Sample.ValueSecured,
-        0,
-      ),
+    const samples = records.map(record => record.Sample);
+    const counters = samples.map(sample => {
+      const shielded = sample.DeployShieldTier !== null && sample.DeployShieldTier !== "None";
+      return {
+        ...sample,
+        Raids: 1,
+        Extractions: Number(!sample.KnockedOut),
+        KnockOuts: Number(sample.KnockedOut),
+        RobotFights: Number(sample.RobotFought),
+        RobotsDefeated: Number(sample.RobotResolution === "Defeated"),
+        RobotsEscaped: Number(sample.RobotResolution === "Escaped"),
+        RobotFightsUnresolved: Number(sample.RobotResolution === "Unresolved"),
+        SharedRobotFights: Number(sample.SharedRobotFight),
+        WeaponsLost: Number(sample.WeaponLost),
+        UnshieldedRaids: Number(sample.DeployShieldTier === "None"),
+        LightShieldRaids: Number(sample.DeployShieldTier === "Light"),
+        MediumShieldRaids: Number(sample.DeployShieldTier === "Medium"),
+        HeavyShieldRaids: Number(sample.DeployShieldTier === "Heavy"),
+        // ShieldRules.WeakDurabilityCenti for the supported rules version.
+        WeakShieldRaids: Number(shielded && sample.DeployShieldDurabilityCenti > 0
+          && sample.DeployShieldDurabilityCenti <= 2_500),
+        BrokenShieldRaids: Number(shielded && sample.DeployShieldDurabilityCenti <= 0),
+        ShieldsLost: Number(sample.ShieldLost),
+      };
+    });
+    const stats = cohort.Stats[index];
+    const reconcile = (actual, rows, location) => {
+      for (const field of dangerIntegerFields) {
+        const expected = rows.reduce((sum, row) => sum + row[field], 0);
+        if (actual[field] !== expected)
+          fail(`${location}.${field}`,
+            `does not agree with ${slot} telemetry: ${actual[field]} versus ${expected}`);
+      }
     };
-    const actual = {
-      raids: cohort.Stats[index].Total.Raids,
-      extractions: cohort.Stats[index].Total.Extractions,
-      knockouts: cohort.Stats[index].Total.KnockOuts,
-      securedValue: cohort.Stats[index].Total.ValueSecured,
-    };
-    for (const [field, value] of Object.entries(expected)) {
-      if (actual[field] !== value)
-        fail(
-          `${scope}.Stats[${index}].Total.${field}`,
-          `does not agree with ${slot} telemetry: ${actual[field]} versus ${value}`,
-        );
+    reconcile(stats.Total, counters, `${scope}.Stats[${index}].Total`);
+    const dangers = new Set(stats.ByDanger.map(value => value.Danger));
+    for (const sample of samples) {
+      if (!dangers.has(sample.Danger))
+        fail(`${scope}.Stats[${index}].ByDanger`,
+          `is missing telemetry danger '${sample.Danger}'`);
+    }
+    for (let dangerIndex = 0; dangerIndex < stats.ByDanger.length; dangerIndex += 1) {
+      const danger = stats.ByDanger[dangerIndex];
+      reconcile(danger, counters.filter(row => row.Danger === danger.Danger),
+        `${scope}.Stats[${index}].ByDanger[${dangerIndex}]`);
     }
   }
 
