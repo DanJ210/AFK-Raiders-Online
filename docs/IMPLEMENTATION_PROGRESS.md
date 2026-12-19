@@ -65,7 +65,7 @@ Last updated: 2026-12-19
 
 ### TOOLING-S61-COMPARE-1 - local advisory detail comparison (2026-12-19)
 
-- **Status:** **Implemented and locally verified; stopped for review.**
+- **Status:** **PR #64 review fixes implemented and locally verified.**
 - **Authority:** the approved S6-1 comparison plan. This authorizes only the
   standalone comparator, focused tests and command documentation; it does not
   authorize gameplay, export, verifier, CI, deployment or rules-version work.
@@ -93,7 +93,8 @@ Last updated: 2026-12-19
   label-only `KnockOutCause` classification and exit codes 0/1/2; focused
   fixtures in `tools/compare-s61-details.test.mjs`; and the README command
   contract.
-- **Verification (2026-12-19):** the focused Node suite passed **14/14**.
+- **Verification (2026-12-19):** the focused Node suite passed **18/18**
+  after review fixes.
   `node --check`, the `--help` path and `git diff --check` passed. The
   changed-set verifier passed repository hygiene plus unstaged/staged
   whitespace. No gameplay, export, report, verifier or CI file changed.
@@ -103,9 +104,13 @@ Last updated: 2026-12-19
   caller's hours, arm, rules version or Signal-policy implementation were
   actually used; those remain explicit caller attestations. Real-export smoke
   is a separate manual step.
-- **Next action:** stop for review. If useful, run the documented manual smoke
-  with two existing real harness exports outside this slice; do not wire the
-  advisory command into the verifier or CI without separate approval.
+- **Review-fix scope:** reject negative settlement counters, render structured
+  differences, preserve complete inline option values and repair two inconsistent
+  test fixtures. No gameplay, exporter, verifier, CI or hash changes.
+- **Next action:** update PR #64 and resolve the addressed threads. If useful,
+  run the documented manual smoke with two existing real harness exports outside
+  this slice; do not wire the advisory command into the verifier or CI without
+  separate approval.
 
 ### ACTIVITY-1b - staged display-only Hub activities (2026-12-18)
 

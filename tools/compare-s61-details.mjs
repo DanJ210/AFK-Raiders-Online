@@ -197,6 +197,10 @@ function validateType(value, type, scope) {
     case "integer":
       if (!Number.isSafeInteger(value)) fail(scope, "must be a safe integer");
       return;
+    case "nonnegative-integer":
+      if (!Number.isSafeInteger(value) || value < 0)
+        fail(scope, "must be a nonnegative safe integer");
+      return;
     case "number":
       if (typeof value !== "number" || !Number.isFinite(value)) fail(scope, "must be a finite number");
       return;
@@ -243,7 +247,7 @@ function validateArray(value, validateItem, scope) {
 
 function validateDanger(value, scope) {
   const fields = { Danger: "string" };
-  for (const field of dangerIntegerFields) fields[field] = "integer";
+  for (const field of dangerIntegerFields) fields[field] = "nonnegative-integer";
   validateClosedObject(value, fields, scope);
   for (const [field, type] of Object.entries(fields)) validateType(value[field], type, `${scope}.${field}`);
 }
@@ -258,7 +262,9 @@ function validateEconomy(value, scope) {
 function validateRaidSample(value, scope) {
   validateClosedObject(value, raidSampleFields, scope);
   for (const [field, type] of Object.entries(raidSampleFields))
-    validateType(value[field], type, `${scope}.${field}`);
+    validateType(value[field],
+      type === "integer" && dangerIntegerFields.includes(field) ? "nonnegative-integer" : type,
+      `${scope}.${field}`);
 }
 
 function validateSettledRecord(value, scope) {
@@ -507,6 +513,7 @@ export function validateExport(value, declaration, source = "export") {
 function formatValue(value) {
   if (typeof value === "string") return JSON.stringify(value);
   if (value === undefined) return "<missing>";
+  if (value !== null && typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
 
@@ -820,7 +827,9 @@ export function parseArguments(arguments_) {
   for (let index = 0; index < arguments_.length; index += 1) {
     const argument = arguments_[index];
     if (argument.startsWith("--")) {
-      const [name, inlineValue] = argument.slice(2).split("=", 2);
+      const equals = argument.indexOf("=");
+      const name = argument.slice(2, equals === -1 ? undefined : equals);
+      const inlineValue = equals === -1 ? undefined : argument.slice(equals + 1);
       const value = inlineValue ?? arguments_[++index];
       if (value === undefined || value.startsWith("--"))
         throw new ComparisonIncompleteError(`--${name} requires a value`);

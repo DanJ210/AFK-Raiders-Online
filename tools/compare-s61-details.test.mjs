@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   compareExports,
+  parseArguments,
   renderComparison,
   runComparison,
   supportedPolicies,
@@ -311,6 +312,7 @@ test("extraction, knockout and secured value changes are measured", () => {
   const record = rightCohort.Telemetry[0].Run.Records[0];
   record.Sample.KnockedOut = true;
   record.Sample.KnockOutCause = "hazard";
+  record.Sample.ItemsSecured = 0;
   record.Sample.ValueSecured = 75;
   for (const stats of rightCohort.Stats.slice(0, 1)) {
     stats.Total.Extractions = 0;
@@ -349,6 +351,42 @@ test("stats and telemetry inconsistencies make a comparison incomplete", () => {
   );
 });
 
+test("negative settlement counters are invalid even in identical consistent exports", () => {
+  for (const field of ["MedicalUsed", "ValueSecured"]) {
+    const invalid = smallExport();
+    const cohort = invalid[0].Cohorts[0];
+    cohort.Stats[0].Total[field] = -1;
+    cohort.Stats[0].ByDanger[0][field] = -1;
+    cohort.Telemetry[0].Run.Records[0].Sample[field] = -1;
+    assert.throws(
+      () => compareExports(invalid, structuredClone(invalid), declaration(["AlwaysSpend"], [1])),
+      new RegExp(`${field}.*nonnegative safe integer`, "u"),
+    );
+  }
+});
+
+test("negative sample counters cannot cancel against other settlements", () => {
+  const invalid = smallExport();
+  const cohort = invalid[0].Cohorts[0];
+  const records = cohort.Telemetry[0].Run.Records;
+  const second = structuredClone(records[0]);
+  second.RaidId = "id1:raider-one:0002";
+  records[0].Sample.MedicalUsed = -1;
+  second.Sample.MedicalUsed = 1;
+  records.push(second);
+  for (const bucket of [cohort.Stats[0].Total, cohort.Stats[0].ByDanger[0]]) {
+    bucket.Raids = 2;
+    bucket.Extractions = 2;
+    bucket.ItemsSecured = 2;
+    bucket.ValueSecured = 200;
+    bucket.UnshieldedRaids = 2;
+  }
+  assert.throws(
+    () => compareExports(invalid, structuredClone(invalid), declaration(["AlwaysSpend"], [1])),
+    /Sample\.MedicalUsed.*nonnegative safe integer/u,
+  );
+});
+
 test("identity drift is incomplete rather than measured", () => {
   const left = smallExport();
   const right = structuredClone(left);
@@ -362,9 +400,30 @@ test("non-KnockOutCause string drift is measured", () => {
   const left = smallExport();
   const right = structuredClone(left);
   right[0].Cohorts[0].Telemetry[0].Run.Records[0].Sample.Danger = "Extreme";
+  right[0].Cohorts[0].Stats[0].ByDanger[0].Danger = "Extreme";
   const result = compareExports(left, right, declaration(["AlwaysSpend"], [1]));
   assert.equal(result.result, "differences-found");
   assert.ok(result.measured.some(change => change.path.endsWith(".Danger")));
+});
+
+test("nullable structured changes expose event and streak values", () => {
+  const left = smallExport();
+  const right = structuredClone(left);
+  const leftCohort = left[0].Cohorts[0];
+  const rightCohort = right[0].Cohorts[0];
+  leftCohort.Telemetry[0].Run.HighAdmissionEvents = null;
+  rightCohort.Telemetry[0].Run.HighAdmissionEvents = [{
+    At: "2026-10-14T12:05:00.000+00:00",
+    RaidId: "id1:raider-one:0002",
+    Kind: "Offered",
+  }];
+  rightCohort.Stats[0].ShieldStreaks = { Current: 1, Longest: 2, Streaks: 3 };
+  const result = compareExports(left, right, declaration(["AlwaysSpend"], [1]));
+  assert.equal(result.result, "differences-found");
+  const output = renderComparison(result, options(declaration(["AlwaysSpend"], [1])));
+  assert.match(output, /"Kind":"Offered"/u);
+  assert.match(output, /"Current":1,"Longest":2,"Streaks":3/u);
+  assert.doesNotMatch(output, /\[object Object\]/u);
 });
 
 test("added array entries are expanded to measured leaf fields", () => {
@@ -430,6 +489,19 @@ test("oversized seed declarations fail closed with exit 2", () => {
   assert.equal(code, 2);
   assert.match(errors.join("\n"), /result: comparison-incomplete/u);
   assert.match(errors.join("\n"), /at most 10000 seeds/u);
+});
+
+test("inline options preserve everything after the first equals sign", () => {
+  const args = [
+    "left.json", "right.json", "--seeds=1-1", "--hours=24",
+    "--arm=Arm3Baseline", `--rules-version=${supportedRulesVersion}`,
+    "--policies=AlwaysSpend", "--left-label=before=revision",
+  ];
+  assert.equal(parseArguments(args).leftLabel, "before=revision");
+  args[3] = "--hours=24=garbage";
+  const errors = [];
+  assert.equal(runComparison(args, { log: () => {}, error: value => errors.push(value) }), 2);
+  assert.match(errors.join("\n"), /--hours must be a positive safe integer/u);
 });
 
 test("CLI emits the three exit-code classes", () => {
