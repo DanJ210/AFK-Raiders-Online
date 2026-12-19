@@ -239,8 +239,12 @@ internal sealed partial class DiaryPacingState(
         if (activeStagedThreadId == threadId)
             activeStagedThreadId = null;
         lastVisibleAt = at;
-        lastQuietAt = null;
-        nextQuietAt = null;
+        lastQuietAt = at;
+        nextQuietAt = at + TimeSpan.FromSeconds(
+            options.FillerMinimumGapSeconds
+            + Roll(0, $"staged-final:{threadId}:{at.ToUnixTimeSeconds()}")
+            % (uint)(options.FillerMaximumGapSeconds
+                - options.FillerMinimumGapSeconds + 1));
     }
 
     internal QuietCapEntry? MaybeQuietCap(

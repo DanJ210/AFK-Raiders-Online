@@ -72,6 +72,10 @@ deadlines, and the next legacy filler resumes from the final visible line.
 Material Hub receipts remain separate. A two-minute observed Hub interruption
 fixture is bounded to the start and final rows, with no per-caption or
 quiet-cap row.
+PR review fixes also seed the 360-600 second post-activity filler gap, finalize
+expired staged threads on the next pulse when admission is blocked, and keep
+minute Hub commits thread-only during staged runs even when Diary pacing is
+disabled.
 
 ## Content and provenance
 
@@ -107,7 +111,7 @@ Focused checks:
 
 Full/release checks:
 
-- Full `AFKRaiders.Server.Tests`: **943/943 passed**.
+- Full `AFKRaiders.Server.Tests`: **946/946 passed** after PR-review fixes.
 - The repository's final changed-set release gate is part of PR preparation.
 
 The Playwright fixture verifies short and long headers/captions, 0/50/95%

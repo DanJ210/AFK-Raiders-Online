@@ -2856,7 +2856,7 @@ public sealed class RaidCoordinator
                 if (handler.HubActivityCommits.Count > RetainedHubActivityCommits)
                     handler.HubActivityCommits.RemoveRange(
                         0, handler.HubActivityCommits.Count - RetainedHubActivityCommits);
-                if (pacingEnabled)
+                if (pacingEnabled || handler.HubThread?.StagedActivity is not null)
                 {
                     if (handler.HubThread is { } thread && thread.StartedAt <= activityAt &&
                         activityAt < thread.ExpectedEndsAt)
@@ -2954,7 +2954,7 @@ public sealed class RaidCoordinator
             if (completed.StagedActivity is not null &&
                 handler.DutyEnabled &&
                 handler.HomeAvailableAt is { } admissionAt &&
-                admissionAt <= at)
+                admissionAt == at)
                 return;
             if (completed.StagedActivity is not null ||
                 completed.ActivityId.Contains(":Gate:", StringComparison.Ordinal) is false &&
