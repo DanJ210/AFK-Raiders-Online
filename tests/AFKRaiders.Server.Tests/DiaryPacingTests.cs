@@ -282,14 +282,14 @@ public sealed class DiaryPacingTests
             clock.Now = Start.AddSeconds(seconds);
             coordinator.AdvanceRaids();
             var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
-            if (projection.Now?.Activity is not { } activity ||
-                projection.CurrentThread is not { } thread)
-                continue;
-            if (!observedThreads.Add(thread.ThreadId))
-                continue;
-            if (previousByLocation.TryGetValue(thread.Location, out var previous))
-                Assert.NotEqual(previous, thread.Summary);
-            previousByLocation[thread.Location] = thread.Summary;
+            if (projection.Now?.Activity is not null &&
+                projection.CurrentThread is { } thread &&
+                observedThreads.Add(thread.ThreadId))
+            {
+                if (previousByLocation.TryGetValue(thread.Location, out var previous))
+                    Assert.NotEqual(previous, thread.Summary);
+                previousByLocation[thread.Location] = thread.Summary;
+            }
 
             if (seconds == 60 * 30)
             {

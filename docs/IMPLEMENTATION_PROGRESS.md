@@ -6,7 +6,8 @@ Last updated: 2026-12-18
 
 ### ACTIVITY-1b - staged display-only Hub activities (2026-12-18)
 
-- **Status:** **Implemented and verified locally** on `activity-1b`.
+- **Status:** **Implemented and verified locally; PR #61 review feedback
+  addressed** on `activity-1b`.
 - **Authority:** the explicit ACTIVITY-1b implementation request, the approved
   `ACTIVITY-1-plan.md` amendments, and sections 5 and 6. This display-only
   slice authorizes the six Hub catalogs, existing-deadline presentation,
@@ -41,11 +42,14 @@ Last updated: 2026-12-18
   authored activity catalog fingerprint changed intentionally from
   `388DCA501CC3BD3EE77EDFF71362110BC3FB8879D1D69C3123B91DF2165993ED` to
   `64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE`.
+  The final restart-control-flow review fix passed its focused test and the
+  post-review changed-set Full tier with the same S6-1 parity hash; no
+  unresolved review threads remain.
 - **Limitations:** no RAID, extraction, tube, Medical Wing or gameplay-effect
   runtime is included; this slice uses start/final cadence plus active-run
   silence ownership, not a new long-filler timer.
-- **Next action:** run the final changed-set release gate, then commit/push
-  and create the authorized PR with the 390/1280 screenshots attached.
+- **Next action:** commit/push the verified review fix to PR #61, then stop at
+  final merge review with the 390/1280 screenshots attached.
 
 ### ACTIVITY-KO-0 - Medical Wing knockout lockout measurement (2026-12-18)
 
