@@ -633,11 +633,15 @@ export function compareExports(leftInput, rightInput, declaration) {
     if (leftIds.length === rightIds.length && !sameSet(leftIds, rightIds)) {
       incomplete.push(`${prefix}.NudgeOutcomes.CommandId differs`);
     } else {
-      const outcomeDifferences = collectDifferences(
-        leftCohort.NudgeOutcomes,
-        rightCohort.NudgeOutcomes,
-        "NudgeOutcomes",
-      );
+      const leftById = new Map(leftCohort.NudgeOutcomes.map(outcome => [outcome.CommandId, outcome]));
+      const rightById = new Map(rightCohort.NudgeOutcomes.map(outcome => [outcome.CommandId, outcome]));
+      const outcomeDifferences = [...new Set([...leftIds, ...rightIds])]
+        .sort((a, b) => a.localeCompare(b))
+        .flatMap((id, index) => collectDifferences(
+          leftById.get(id),
+          rightById.get(id),
+          `NudgeOutcomes[${index}]`,
+        ));
       for (const difference of outcomeDifferences) {
         if (/\.CommandId$/u.test(difference.path)
             && difference.left !== undefined
