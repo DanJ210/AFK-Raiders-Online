@@ -12,6 +12,8 @@ namespace AFKRaiders.Server.Tests;
 public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
 {
     public const string ReportPathVariable = "AFK_BALANCE_KO_REPORT_PATH";
+    public const string ReportPathVariable0b = "AFK_BALANCE_KO_0B_REPORT_PATH";
+    public const string EvidenceDirectoryVariable0b = "AFK_BALANCE_KO_0B_EVIDENCE_DIR";
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-10-14T12:00:00Z");
     private static readonly string[] Slots = ["raider-one", "raider-two"];
     private static readonly int[] Horizons = [4, 8, 24];
@@ -39,9 +41,10 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     }
 
     private sealed record Profile(
-        int TimeoutHours,
+        double TimeoutHours,
         RevivePolicy Policy,
-        RequestTiming Timing)
+        RequestTiming Timing,
+        bool LockoutEnabled = true)
     {
         public int? ReviveCost => Policy switch
         {
@@ -59,7 +62,17 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             _ => TimeSpan.MaxValue
         };
 
-        public string Key => $"{TimeoutHours}h-{PolicyLabel()}-{TimingLabel()}";
+        public TimeSpan Timeout => TimeSpan.FromHours(TimeoutHours);
+
+        public string Key => LockoutEnabled
+            ? $"{TimeoutLabel()}-{PolicyLabel()}-{TimingLabel()}"
+            : "current-no-lockout";
+
+        public string TimeoutLabel() => LockoutEnabled
+            ? Timeout == TimeSpan.FromMinutes(30)
+                ? "30m"
+                : $"{TimeoutHours.ToString("G", CultureInfo.InvariantCulture)}h"
+            : "none";
 
         public string PolicyLabel() => Policy switch
         {
@@ -81,6 +94,15 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     }
 
     private sealed record RaidOutcome(string Danger, bool KnockedOut);
+
+    private sealed record CurrentBehaviorKoEvidence(
+        Profile Profile,
+        int Seed,
+        string Slot,
+        string Trait,
+        string RaidId,
+        DateTimeOffset KnockedOutAt,
+        string Danger);
 
     private sealed record RaiderCheckpoint(
         Profile Profile,
@@ -145,7 +167,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         Profile Profile,
         int Seed,
         IReadOnlyList<RaiderCheckpoint> Checkpoints,
-        IReadOnlyList<RecoveryEvidence> Recoveries);
+        IReadOnlyList<RecoveryEvidence> Recoveries,
+        IReadOnlyList<CurrentBehaviorKoEvidence> CurrentBehaviorKOs);
 
     private sealed record ProfileRun(
         Profile Profile,
@@ -203,6 +226,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             }
         }
     }
+
+    private sealed record EvidenceFileInfo(string FileName, int Rows, int Bytes);
 
     private sealed class MedicalWingOverlay(
         Profile profile,
@@ -332,7 +357,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 snapshot.Trait,
                 summary.RaidId,
                 summary.ExtractedAt,
-                summary.ExtractedAt + TimeSpan.FromHours(profile.TimeoutHours),
+                summary.ExtractedAt + profile.Timeout,
                 profile.Timing == RequestTiming.Never
                     ? null
                     : summary.ExtractedAt + profile.RequestDelay,
@@ -529,6 +554,76 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void CurrentBehaviorControlHasNoMeasurementOverlay()
+    {
+        var control = CurrentBehaviorProfile();
+        var first = RunSeed(control, seed: 7);
+        var second = RunSeed(control, seed: 7);
+
+        Assert.Empty(first.Recoveries);
+        Assert.All(first.Checkpoints, checkpoint =>
+            Assert.Equal(0, checkpoint.MedicalWingSeconds));
+        Assert.Equal(
+            JsonSerializer.Serialize(first.Checkpoints),
+            JsonSerializer.Serialize(second.Checkpoints));
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void NaturalTimeoutProfileUsesTheExactLockoutDuration(double timeoutHours)
+    {
+        var profile = new Profile(
+            timeoutHours,
+            RevivePolicy.None,
+            RequestTiming.Never);
+        var run = RunSeed(profile, seed: 7);
+
+        Assert.NotEmpty(run.Recoveries);
+        Assert.All(run.Recoveries, recovery =>
+        {
+            Assert.Equal(profile.Timeout, recovery.TimeoutAt - recovery.KnockedOutAt);
+            Assert.Equal("not_applicable", recovery.RequestOutcome);
+            if (recovery.RecoveredAt is { } recoveredAt)
+                Assert.Equal(profile.Timeout, recoveredAt - recovery.KnockedOutAt);
+        });
+    }
+
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public void ShortLockoutProfilesMatchFiveSecondSweepParity()
+    {
+        var profiles = new[]
+        {
+            CurrentBehaviorProfile(),
+            new Profile(0.5, RevivePolicy.None, RequestTiming.Never),
+            new Profile(1, RevivePolicy.None, RequestTiming.Never),
+            new Profile(2, RevivePolicy.ThreeSignal, RequestTiming.Immediate),
+            new Profile(4, RevivePolicy.ThreeSignal, RequestTiming.Never)
+        };
+
+        foreach (var profile in profiles)
+        {
+            var thirtySecond = RunSeed(profile, seed: 11, horizons: [4]);
+            var fiveSecond = RunSeed(profile, seed: 11, sweepSeconds: 5, horizons: [4]);
+            Assert.Equal(
+                JsonSerializer.Serialize(thirtySecond.Checkpoints),
+                JsonSerializer.Serialize(fiveSecond.Checkpoints));
+            Assert.Equal(
+                JsonSerializer.Serialize(thirtySecond.Recoveries, new JsonSerializerOptions
+                {
+                    IncludeFields = true
+                }),
+                JsonSerializer.Serialize(fiveSecond.Recoveries, new JsonSerializerOptions
+                {
+                    IncludeFields = true
+                }));
+        }
+    }
+
+    [Fact]
     [Trait(TestTier.Category, TestTier.Full)]
     public void WriteActivityKoReportWhenRequested()
     {
@@ -570,6 +665,57 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             $"Wrote ACTIVITY-KO-0 report to {fullPath} ({reportBytes:N0} bytes).");
     }
 
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public void WriteActivityKo0bReportWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable(ReportPathVariable0b);
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            output.WriteLine($"Set {ReportPathVariable0b} to generate the ACTIVITY-KO-0b report.");
+            return;
+        }
+
+        var seedCount = int.Parse(
+            Environment.GetEnvironmentVariable("AFK_BALANCE_KO_0B_SEEDS") ?? "64",
+            CultureInfo.InvariantCulture);
+        var profiles = Build0bProfiles();
+        var work = profiles
+            .SelectMany(profile => Enumerable.Range(1, seedCount).Select(seed =>
+                (Profile: profile, Seed: seed)))
+            .ToArray();
+        var runs = ParallelRuns.Map(
+            work,
+            item => RunSeed(item.Profile, item.Seed),
+            _ => 24d);
+        var profileRuns = profiles.Select(profile =>
+            new ProfileRun(profile, runs.Where(run => run.Profile == profile).ToArray())).ToArray();
+        Assert.Equal(13, profileRuns.Length);
+        Assert.All(profileRuns, run => Assert.Equal(seedCount, run.Seeds.Count));
+        Assert.All(profileRuns, run => Assert.Equal(seedCount * Slots.Length,
+            run.Checkpoints(24).Count));
+
+        var fullPath = Path.GetFullPath(path);
+        var evidenceDirectory = Path.GetFullPath(
+            Environment.GetEnvironmentVariable(EvidenceDirectoryVariable0b)
+            ?? Path.Combine(
+                Path.GetDirectoryName(fullPath)!,
+                "evidence",
+                "ACTIVITY-KO-0b"));
+        var evidence = Write0bEvidence(profileRuns, evidenceDirectory);
+        var report = Render0bReport(profileRuns, evidence);
+        var reportBytes = Encoding.UTF8.GetByteCount(report);
+        if (reportBytes >= 100_000)
+            throw new InvalidDataException(
+                $"ACTIVITY-KO-0b report is {reportBytes:N0} bytes; the report limit is 100 KB.");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, report, new UTF8Encoding(false));
+        output.WriteLine(
+            $"Wrote ACTIVITY-KO-0b report to {fullPath} ({reportBytes:N0} bytes) "
+            + $"and {evidence.Count} evidence files.");
+    }
+
     private static Profile[] BuildProfiles()
     {
         var profiles = new List<Profile>();
@@ -583,11 +729,273 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         return profiles.ToArray();
     }
 
+    private static Profile[] Build0bProfiles()
+    {
+        var profiles = new List<Profile> { CurrentBehaviorProfile() };
+        foreach (var timeout in new[] { 0.5, 1, 2, 4 })
+        {
+            profiles.Add(new(timeout, RevivePolicy.None, RequestTiming.Never));
+            profiles.Add(new(timeout, RevivePolicy.ThreeSignal, RequestTiming.Immediate));
+            profiles.Add(new(timeout, RevivePolicy.ThreeSignal, RequestTiming.Never));
+        }
+        return profiles.ToArray();
+    }
+
+    private static Profile CurrentBehaviorProfile() =>
+        new(0, RevivePolicy.None, RequestTiming.Never, LockoutEnabled: false);
+
+    private static IReadOnlyList<EvidenceFileInfo> Write0bEvidence(
+        IReadOnlyList<ProfileRun> profiles,
+        string directory)
+    {
+        Directory.CreateDirectory(directory);
+        var files = new List<EvidenceFileInfo>();
+
+        var checkpointRows = profiles
+            .SelectMany(profile => profile.Seeds)
+            .SelectMany(seed => seed.Checkpoints)
+            .Where(checkpoint => checkpoint.Hours == 24)
+            .OrderBy(checkpoint => checkpoint.Profile.Key, StringComparer.Ordinal)
+            .ThenBy(checkpoint => checkpoint.Seed)
+            .ThenBy(checkpoint => checkpoint.Slot, StringComparer.Ordinal)
+            .Select(checkpoint => new string[]
+            {
+                checkpoint.Profile.Key,
+                checkpoint.Seed.ToString(CultureInfo.InvariantCulture),
+                checkpoint.Slot,
+                checkpoint.Trait,
+                checkpoint.Raids.ToString(CultureInfo.InvariantCulture),
+                checkpoint.Extractions.ToString(CultureInfo.InvariantCulture),
+                checkpoint.KnockOuts.ToString(CultureInfo.InvariantCulture),
+                F(PerDay(checkpoint.CreditsDelta, 24)),
+                F(PerDay(checkpoint.NetAssetsDelta, 24)),
+                F(PerDay(checkpoint.MedicalWingSeconds / 3600, 24))
+            })
+            .ToArray();
+        files.Add(WriteCsv(
+            directory,
+            "raider-checkpoints-24h.csv",
+            [
+                "Profile", "Seed", "Slot", "Trait", "Raids/day", "Extractions/day",
+                "KO/day", "Credits/day", "Net assets/day", "Medical Wing h/day"
+            ],
+            checkpointRows));
+
+        var controlRows = profiles
+            .Where(profile => !profile.Profile.LockoutEnabled)
+            .SelectMany(profile => profile.Seeds)
+            .SelectMany(seed => seed.CurrentBehaviorKOs)
+            .OrderBy(item => item.Seed)
+            .ThenBy(item => item.Slot, StringComparer.Ordinal)
+            .ThenBy(item => item.KnockedOutAt)
+            .Select(item => new string[]
+            {
+                item.Profile.Key,
+                item.Seed.ToString(CultureInfo.InvariantCulture),
+                item.Slot,
+                item.Trait,
+                item.RaidId,
+                item.Danger,
+                F((item.KnockedOutAt - Start).TotalHours)
+            })
+            .ToArray();
+        files.Add(WriteCsv(
+            directory,
+            "ko-current-no-lockout.csv",
+            ["Profile", "Seed", "Slot", "Trait", "Raid", "Danger", "KO h"],
+            controlRows));
+
+        foreach (var timeout in profiles
+            .Where(profile => profile.Profile.LockoutEnabled)
+            .Select(profile => profile.Profile.TimeoutLabel())
+            .Distinct(StringComparer.Ordinal))
+        {
+            var rows = profiles
+                .Where(profile => profile.Profile.LockoutEnabled
+                    && profile.Profile.TimeoutLabel() == timeout)
+                .SelectMany(profile => profile.Recoveries.Select(recovery =>
+                    (Profile: profile.Profile, Recovery: recovery)))
+                .OrderBy(item => item.Profile.Key, StringComparer.Ordinal)
+                .ThenBy(item => item.Recovery.Seed)
+                .ThenBy(item => item.Recovery.Slot, StringComparer.Ordinal)
+                .ThenBy(item => item.Recovery.KnockedOutAt)
+                .Select(item => new string[]
+                {
+                    item.Profile.Key,
+                    item.Recovery.Seed.ToString(CultureInfo.InvariantCulture),
+                    item.Recovery.Slot,
+                    item.Recovery.Trait,
+                    item.Recovery.RaidId,
+                    F((item.Recovery.KnockedOutAt - Start).TotalHours),
+                    F((item.Recovery.TimeoutAt - Start).TotalHours),
+                    item.Recovery.RequestAt is { } requestAt
+                        ? F((requestAt - Start).TotalHours)
+                        : "never",
+                    item.Recovery.RequestOutcome,
+                    Nullable(item.Recovery.SignalBefore),
+                    Nullable(item.Recovery.SignalAfter),
+                    NullableHours(item.Recovery.RecoveredAt),
+                    item.Recovery.RecoveryReason ?? "active",
+                    NullableHours(item.Recovery.NextAdmissionAt)
+                })
+                .ToArray();
+            files.Add(WriteCsv(
+                directory,
+                $"ko-recovery-{timeout}.csv",
+                [
+                    "Profile", "Seed", "Slot", "Trait", "Raid", "KO h", "Timeout h",
+                    "Request h", "Outcome", "Before", "After", "Recovery h", "Reason",
+                    "Next admission h"
+                ],
+                rows));
+        }
+
+        return files;
+    }
+
+    private static EvidenceFileInfo WriteCsv(
+        string directory,
+        string fileName,
+        IReadOnlyList<string> header,
+        IReadOnlyList<string[]> rows)
+    {
+        var content = new StringBuilder();
+        AppendCsvRow(content, header);
+        foreach (var row in rows)
+            AppendCsvRow(content, row);
+        var bytes = Encoding.UTF8.GetByteCount(content.ToString());
+        if (bytes >= 1_000_000)
+            throw new InvalidDataException(
+                $"{fileName} is {bytes:N0} bytes; the evidence CSV limit is 1 MB.");
+        File.WriteAllText(
+            Path.Combine(directory, fileName),
+            content.ToString(),
+            new UTF8Encoding(false));
+        return new(fileName, rows.Count, bytes);
+    }
+
+    private static void AppendCsvRow(
+        StringBuilder content,
+        IReadOnlyList<string> cells)
+    {
+        content.AppendLine(string.Join(",", cells.Select(CsvCell)));
+    }
+
+    private static string CsvCell(string value) =>
+        value.IndexOfAny([',', '"', '\r', '\n']) >= 0
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
+
+    private static string Render0bReport(
+        IReadOnlyList<ProfileRun> profiles,
+        IReadOnlyList<EvidenceFileInfo> evidence)
+    {
+        var control = profiles.Single(profile => !profile.Profile.LockoutEnabled);
+        var controlMetrics = DistributionMetrics(control.Checkpoints(24), 24)
+            .ToDictionary(metric => metric.Name, StringComparer.Ordinal);
+        var sb = new StringBuilder(
+            """
+            # ACTIVITY-KO-0b Medical Wing timeout comparison
+
+            **Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
+
+            ## 24h cumulative summary
+
+            The control is the unmodified no-lockout current behavior. Percentage change columns compare each arm's percentile with the corresponding control percentile.
+
+            | Arm | Lockout | Revive | Request | Raids/day p5 | p50 | p95 | Raids % change p5 | p50 | p95 | Credits/day p5 | p50 | p95 | Credits % change p5 | p50 | p95 | Net assets/day p5 | p50 | p95 | Medical Wing h/day p5 | p50 | p95 | Revive success/KOs |
+            |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+
+            """);
+
+        foreach (var run in profiles)
+        {
+            var metrics = DistributionMetrics(run.Checkpoints(24), 24)
+                .ToDictionary(metric => metric.Name, StringComparer.Ordinal);
+            var raids = metrics["Raids/day"];
+            var credits = metrics["Credits/day"];
+            var assets = metrics["Net assets/day"];
+            var wing = metrics["Medical Wing idle h/day"];
+            var controlRaids = controlMetrics["Raids/day"];
+            var controlCredits = controlMetrics["Credits/day"];
+            sb.Append("| ")
+                .Append(run.Profile.LockoutEnabled ? "Timeout" : "Control")
+                .Append(" | ").Append(run.Profile.TimeoutLabel())
+                .Append(" | ").Append(run.Profile.LockoutEnabled
+                    ? run.Profile.PolicyLabel()
+                    : "none")
+                .Append(" | ").Append(run.Profile.LockoutEnabled
+                    ? run.Profile.TimingLabel()
+                    : "not applicable")
+                .Append(" | ")
+                .Append(F(raids.P5)).Append(" | ")
+                .Append(F(raids.P50)).Append(" | ")
+                .Append(F(raids.P95)).Append(" | ")
+                .Append(PercentChange(raids.P5, controlRaids.P5)).Append(" | ")
+                .Append(PercentChange(raids.P50, controlRaids.P50)).Append(" | ")
+                .Append(PercentChange(raids.P95, controlRaids.P95)).Append(" | ")
+                .Append(F(credits.P5)).Append(" | ")
+                .Append(F(credits.P50)).Append(" | ")
+                .Append(F(credits.P95)).Append(" | ")
+                .Append(PercentChange(credits.P5, controlCredits.P5)).Append(" | ")
+                .Append(PercentChange(credits.P50, controlCredits.P50)).Append(" | ")
+                .Append(PercentChange(credits.P95, controlCredits.P95)).Append(" | ")
+                .Append(F(assets.P5)).Append(" | ")
+                .Append(F(assets.P50)).Append(" | ")
+                .Append(F(assets.P95)).Append(" | ")
+                .Append(F(wing.P5)).Append(" | ")
+                .Append(F(wing.P50)).Append(" | ")
+                .Append(F(wing.P95)).Append(" | ")
+                .Append(SuccessAmongKos(run, 24))
+                .AppendLine(" |");
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("## Designer rulings and limits");
+        sb.AppendLine();
+        sb.AppendLine("- 24h and 8h timeout options are rejected for this follow-up.");
+        sb.AppendLine("- Revive cost is fixed at 3 Signal. The three lockout rows per timeout are Revive none, 3-Signal at-KO, and 3-Signal never.");
+        sb.AppendLine("- The 3-Signal never rows are never-request controls for the same lockout, not a new served behavior.");
+        sb.AppendLine("- No row is selected, accepted or proposed as the runtime default by this report.");
+        sb.AppendLine("- `ACTIVITY-KO-1`, if later authorized, should read its timeout from one server-side rules constant so combat/encounter tuning can re-run this measurement and re-tune the duration. No runtime constant or behavior is added here.");
+        sb.AppendLine();
+        sb.AppendLine("## Method and assumptions");
+        sb.AppendLine();
+        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-v1`.");
+        sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
+        sb.AppendLine("- Seeds 1-64, two Raiders/seed, 128 Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
+        sb.AppendLine("- The no-lockout control passes no autonomy overlay to the coordinator and follows the current served Arm 3 behavior.");
+        sb.AppendLine("- Lockout arms use the existing counterfactual overlay, 30-second aligned sweeps plus exact KO, Revive-request, natural-timeout and 24h checkpoint instants.");
+        sb.AppendLine("- Focused five-second parity covers the control plus 30m none/never, 1h none/never, 2h 3-Signal/at-KO and 4h 3-Signal/never on seed 11. It is not a full-matrix equivalence claim.");
+        sb.AppendLine("- Every KO is a separate recovery instance. A natural timeout wins an exact request tie; insufficient Signal spends nothing and never retries.");
+        sb.AppendLine("- Medical Wing h/day is disjoint from raid and Home time in this test overlay. A successful request resumes the existing paced Home preparation at the recovery instant.");
+        sb.AppendLine("- Percentiles use linear interpolation over per-Raider 24h values. A percentage change is omitted when the control percentile is zero.");
+        sb.AppendLine();
+        sb.AppendLine("## Evidence");
+        sb.AppendLine();
+        sb.AppendLine("| File | Rows | Bytes |");
+        sb.AppendLine("|---|---:|---:|");
+        foreach (var file in evidence)
+            sb.AppendLine($"| [`{file.FileName}`](evidence/ACTIVITY-KO-0b/{file.FileName}) | {file.Rows} | {file.Bytes} |");
+        sb.AppendLine();
+        sb.AppendLine("## Re-run command");
+        sb.AppendLine();
+        sb.AppendLine("```powershell");
+        sb.AppendLine($"$env:{ReportPathVariable0b} = Join-Path $PWD 'docs\\ACTIVITY-KO-0b-report.md'");
+        sb.AppendLine($"$env:{EvidenceDirectoryVariable0b} = Join-Path $PWD 'docs\\evidence\\ACTIVITY-KO-0b'");
+        sb.AppendLine("dotnet test tests\\AFKRaiders.Server.Tests\\AFKRaiders.Server.Tests.csproj -c Release --filter \"FullyQualifiedName~WriteActivityKo0bReportWhenRequested\"");
+        sb.AppendLine("```");
+        sb.AppendLine();
+        return sb.ToString();
+    }
+
     private static SeedRun RunSeed(
         Profile profile,
         int seed,
-        int sweepSeconds = 30)
+        int sweepSeconds = 30,
+        IReadOnlyList<int>? horizons = null)
     {
+        var measurementHorizons = horizons ?? Horizons;
         var clock = new Clock();
         var tokensByAccount = new Dictionary<string, string>(StringComparer.Ordinal);
         RaidCoordinator? coordinator = null;
@@ -602,8 +1010,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         coordinator = CreateCoordinator(
             clock,
             seed,
-            canParticipateAutonomously: CanParticipate);
-        overlay = new MedicalWingOverlay(profile, seed, coordinator, clock, tokensByAccount);
+            canParticipateAutonomously: profile.LockoutEnabled ? CanParticipate : null);
+        if (profile.LockoutEnabled)
+            overlay = new MedicalWingOverlay(profile, seed, coordinator, clock, tokensByAccount);
         var enrolled = Slots.Select(slot => coordinator.EnrollHandler(slot)).ToArray();
         foreach (var handler in enrolled)
             tokensByAccount[$"account:{handler.Projection.PlayerId}"] = $"token:{handler.Projection.PlayerId}";
@@ -612,32 +1021,38 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             handler => $"token:{handler.Projection.PlayerId}",
             handler => handler.AccessToken,
             StringComparer.Ordinal);
-        overlay.SetTokenResolver(token => tokens[token]);
+        overlay?.SetTokenResolver(token => tokens[token]);
 
         var initialCoins = enrolled.ToDictionary(
             handler => $"token:{handler.Projection.PlayerId}",
             handler => coordinator.GetHandlerProjection(handler.AccessToken).Coins,
             StringComparer.Ordinal);
         var captured = new List<RaiderCheckpoint>();
+        var currentBehaviorKOs = new List<CurrentBehaviorKoEvidence>();
 
-        var end = Start.AddHours(Horizons[^1]);
+        var end = Start.AddHours(measurementHorizons[^1]);
         var at = Start;
         while (at <= end)
         {
             clock.Now = at;
             coordinator.AdvanceRaids();
-            overlay.ObserveAndProcess();
-            if (overlay.StateChanged)
+            overlay?.ObserveAndProcess();
+            if (overlay?.StateChanged == true)
                 coordinator.AdvanceRaids();
             var elapsed = (int)(at - Start).TotalSeconds;
             if (elapsed % 30 == 0)
             {
-                overlay.ObserveAdmissions(coordinator.GetAdmissionProbeSnapshot());
+                overlay?.ObserveAdmissions(coordinator.GetAdmissionProbeSnapshot());
             }
 
-            if (Horizons.All(hours => hours * 3600 != elapsed))
+            if (measurementHorizons.All(hours => hours * 3600 != elapsed))
             {
-                at = NextSweep(at, end, sweepSeconds, overlay.NextDeadline);
+                at = NextSweep(
+                    at,
+                    end,
+                    sweepSeconds,
+                    overlay?.NextDeadline,
+                    measurementHorizons);
                 continue;
             }
             var horizon = elapsed / 3600;
@@ -645,7 +1060,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             {
                 var token = $"token:{handler.Projection.PlayerId}";
                 var projection = coordinator.GetHandlerProjection(handler.AccessToken);
-                overlay.AssertMedicalWingStateIsFrozen(projection);
+                overlay?.AssertMedicalWingStateIsFrozen(projection);
                 var telemetry = coordinator.GetSettlementTelemetry(handler.AccessToken);
                 var raiderProbe = coordinator.GetAdmissionProbeSnapshot()
                     .Single(probe => probe.PlayerId == projection.PlayerId);
@@ -654,7 +1069,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 var idle = CalculateIdle(
                     telemetry,
                     raiderProbe,
-                    overlay.Recoveries.Where(recovery => recovery.Token == token),
+                    overlay?.Recoveries.Where(recovery => recovery.Token == token)
+                        ?? Enumerable.Empty<RecoveryEvidence>(),
                     Start.AddHours(horizon));
                 var outcomes = telemetry.Records
                     .Where(record => record.SettledAt <= clock.Now)
@@ -662,6 +1078,21 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                         record.Sample.Danger,
                         record.Sample.KnockedOut))
                     .ToArray();
+                if (!profile.LockoutEnabled && horizon == 24)
+                {
+                    foreach (var record in telemetry.Records.Where(record =>
+                        record.SettledAt <= clock.Now && record.Sample.KnockedOut))
+                    {
+                        currentBehaviorKOs.Add(new(
+                            profile,
+                            seed,
+                            projection.Slot,
+                            projection.PrimaryTrait,
+                            record.RaidId,
+                            record.SettledAt,
+                            record.Sample.Danger));
+                    }
+                }
                 var economy = stats.Economy;
                 captured.Add(new RaiderCheckpoint(
                     profile,
@@ -687,19 +1118,31 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     economy.SuppliesBought,
                     outcomes));
             }
-            at = NextSweep(at, end, sweepSeconds, overlay.NextDeadline);
+            at = NextSweep(
+                at,
+                end,
+                sweepSeconds,
+                overlay?.NextDeadline,
+                measurementHorizons);
         }
 
-        Assert.Equal(Horizons.Length * Slots.Length, captured.Count);
-        return new SeedRun(profile, seed, captured, overlay.Recoveries.ToArray());
+        Assert.Equal(measurementHorizons.Count * Slots.Length, captured.Count);
+        return new SeedRun(
+            profile,
+            seed,
+            captured,
+            overlay?.Recoveries.ToArray() ?? [],
+            currentBehaviorKOs);
     }
 
     private static DateTimeOffset NextSweep(
         DateTimeOffset at,
         DateTimeOffset end,
         int sweepSeconds,
-        DateTimeOffset? overlayDeadline)
+        DateTimeOffset? overlayDeadline,
+        IReadOnlyList<int>? horizons = null)
     {
+        var measurementHorizons = horizons ?? Horizons;
         if (at >= end)
             return end.AddSeconds(1);
         var elapsedSeconds = (int)(at - Start).TotalSeconds;
@@ -710,7 +1153,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             nextGridSweep,
             end
         };
-        foreach (var hours in Horizons)
+        foreach (var hours in measurementHorizons)
         {
             var checkpoint = Start.AddHours(hours);
             if (checkpoint > at)
@@ -1097,7 +1540,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     private static string SuccessAmongKos(ProfileRun run, int hours)
     {
         var endpoint = Start.AddHours(hours);
-        var kos = run.Recoveries.Count(item => item.KnockedOutAt <= endpoint);
+        var kos = run.Profile.LockoutEnabled
+            ? run.Recoveries.Count(item => item.KnockedOutAt <= endpoint)
+            : run.Checkpoints(hours).Sum(item => item.KnockOuts);
         var successes = run.Recoveries.Count(item =>
             item.RequestOutcome == "successful"
             && item.RequestProcessedAt <= endpoint);
@@ -1158,6 +1603,12 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     private static string Pct(int numerator, int denominator) => denominator == 0
         ? "-"
         : (100d * numerator / denominator).ToString("F1", CultureInfo.InvariantCulture) + "%";
+
+    private static string PercentChange(double value, double control) =>
+        Math.Abs(control) < 0.0000001
+            ? "-"
+            : (100d * (value - control) / control)
+                .ToString("+0.0;-0.0;0.0", CultureInfo.InvariantCulture) + "%";
 
     private static string F(double value) => value.ToString("F2", CultureInfo.InvariantCulture);
 
