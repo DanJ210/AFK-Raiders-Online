@@ -12,6 +12,7 @@ Reference repo: https://github.com/DanJ210/AFK-Raiders-Online (branch main). Rea
 | [ui-reference/](ui-reference/) | Curated 390 px WebP references for Home, Raid, Diary, Records and Gear. Slice evidence belongs on PR attachments, not in the repository. | Current UI reference |
 | [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md) | Reconciled current contract for authoritative events, Diary versus Activities/Events, shared participation, combat, ownership, privacy, maps and future expansion. | Local cross-system authority |
 | [COPILOT_WORKFLOW.md](COPILOT_WORKFLOW.md) | Repository-level Copilot CLI skill, read-only reviewer, verification hook, prompt structure and programmatic command patterns. | Workflow customization |
+| [CONTENT_AUTHORING.md](CONTENT_AUTHORING.md) | Safe activity JSON layout, fields, line/caption limits, voice/context rules, worked example and lint fixes. | Content workflow |
 | [GAME_DESIGN.md](GAME_DESIGN.md) | The original offline game design document; the main-game design baseline (autonomous loop, Comms Log, loot, stash, survival, Handler interactions). | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/GAME_DESIGN.md) |
 | [MULTIPLAYER_REBUILD_BRIEF.md](MULTIPLAYER_REBUILD_BRIEF.md) | The confirmed product direction and milestone brief for the server-authoritative shared-world rebuild. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/MULTIPLAYER_REBUILD_BRIEF.md) |
 | [AI_SYSTEMS_DESIGN.md](AI_SYSTEMS_DESIGN.md) | AI architecture decisions and current implementation: local ONNX narration with authored fallback. | [GitHub](https://github.com/DanJ210/AFK-Raiders-Online/blob/main/docs/AI_SYSTEMS_DESIGN.md) |
@@ -103,6 +104,7 @@ The lore wiki is the source of truth for parody canon and the legal guardrails.
 Raw URLs are easier for tools and assistants to read than the normal GitHub pages. Pattern: `https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/<path>`
 
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/IMPLEMENTATION_PROGRESS.md
+- https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/CONTENT_AUTHORING.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/GAME_DESIGN.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/MULTIPLAYER_REBUILD_BRIEF.md
 - https://raw.githubusercontent.com/DanJ210/AFK-Raiders-Online/main/docs/AI_SYSTEMS_DESIGN.md
