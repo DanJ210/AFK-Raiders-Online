@@ -59,8 +59,7 @@ Last updated: 2026-12-19
   `9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587`.
 - **Limitations:** this slice does not add multi-file runtime catalog loading.
   The skill updates the existing bundled Hub JSON because a standalone
-  catalog file would lint but would not be live. No Full S6-1 parity matrix was
-  rerun for this content/tooling-only slice.
+  catalog file would lint but would not be live.
 - **Next action:** run the final verifier on the completed documentation
   handoff, then commit/push `content-kit-1` and create the requested PR.
 
