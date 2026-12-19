@@ -286,6 +286,9 @@ test("server tier selects Full for gameplay, narration, rules and Full-tier test
     "server/AFKRaiders.Server/Domain/DiaryPacingState.cs",
     "server/AFKRaiders.Server/Domain/BalanceExperimentRules.cs",
     "server/AFKRaiders.Server/Domain/RaidNarrator.cs",
+    "server/AFKRaiders.Server/Content/ActivityContent.cs",
+    "server/AFKRaiders.Server/Content/Activities/activity-definition.schema.json",
+    "server/AFKRaiders.Server/Content/Activities/ActivityCatalogHelper.cs",
     "server/AFKRaiders.Server/Content/narration-catalog.json",
     "server/AFKRaiders.Server/Content/aside-pool-catalog.json",
     "server/AFKRaiders.Server/AI/TemplateNarrativeGenerator.cs",
@@ -315,6 +318,18 @@ test("server tier selects Full for gameplay, narration, rules and Full-tier test
 
   const deleted = classifyChangedFiles(["tests/AFKRaiders.Server.Tests/RemovedMatrixTests.cs"], () => null);
   assert.equal(serverTestTier(deleted), "full");
+});
+
+test("pure activity catalog JSON selects Fast with content validation", () => {
+  for (const file of [
+    "server/AFKRaiders.Server/Content/Activities/hub/hub-arc-paperwork.json",
+    "server/AFKRaiders.Server/Content/Activities/raid/new-activity.json",
+  ]) {
+    const categories = classifyChangedFiles([file]);
+    assert.equal(categories.activityContent, true, file);
+    assert.equal(categories.fullServerTier, false, file);
+    assert.equal(serverTestTier(categories), "fast", file);
+  }
 });
 
 test("server test environment strips inherited report switches", () => {

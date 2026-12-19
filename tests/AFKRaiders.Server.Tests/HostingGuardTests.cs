@@ -27,7 +27,7 @@ public sealed class HostingGuardTests
         var content = factory.Services.GetRequiredService<ActivityContent>();
         var selector = factory.Services.GetRequiredService<ActivitySelector>();
 
-        Assert.Equal(6, content.Activities.Count);
+        Assert.Equal(8, content.Activities.Count);
         Assert.All(content.Activities, activity => Assert.Equal("HUB", activity.Context.Kind));
         Assert.NotNull(selector.TrySelect(new ActivitySelectionRequest(
             "startup-disabled",

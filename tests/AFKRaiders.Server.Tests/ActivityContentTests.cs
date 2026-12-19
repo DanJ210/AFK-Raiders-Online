@@ -23,7 +23,7 @@ public sealed class ActivityContentTests
             .ToArray();
 
         Assert.Equal(
-            "64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE",
+            "9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587",
             Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
                 string.Join('\n', lines)))));
     }
@@ -32,11 +32,13 @@ public sealed class ActivityContentTests
     public void BundledCatalogLoadsAndRemainsDisabledForSelection()
     {
         var content = ActivityContent.LoadBundled();
-        Assert.Equal(6, content.Activities.Count);
-        Assert.Equal("desperanza-hub-activities-v1", content.ContentVersion);
+        Assert.Equal(8, content.Activities.Count);
+        Assert.Equal("desperanza-hub-activities-v2", content.ContentVersion);
         var activity = Assert.IsType<ActivityDefinition>(content.Find("hub-arc-paperwork"));
         Assert.Equal("hub-arc-paperwork", activity.Id);
         Assert.True(activity.IsFallback);
+        Assert.NotNull(content.Find("hub-office-vending-argument"));
+        Assert.NotNull(content.Find("hub-gear-locker-inspection"));
         Assert.All(activity.Stages, stage => Assert.Empty(stage.Effects));
         Assert.All(content.Activities, definition =>
             Assert.All(definition.Stages, stage => Assert.Empty(stage.Effects)));
@@ -49,6 +51,35 @@ public sealed class ActivityContentTests
         Assert.NotNull(first);
         Assert.Equal(activity.Id, first.Activity.Id);
         Assert.Equal("taking-a-number", first.Stage.Id);
+    }
+
+    [Theory]
+    [InlineData(
+        "hub-office-vending-argument",
+        "vending-patience",
+        "handler-certification-office")]
+    [InlineData(
+        "hub-gear-locker-inspection",
+        "locker-inventory",
+        "gear-weirdos")]
+    public void ContentKitActivitiesRemainEffectFreeAndSelectable(
+        string activityId,
+        string stageId,
+        string hubPlaceId)
+    {
+        var content = ActivityContent.LoadBundled();
+        var activity = Assert.IsType<ActivityDefinition>(content.Find(activityId));
+        Assert.All(activity.Stages, stage => Assert.Empty(stage.Effects));
+
+        var selector = new ActivitySelector(content, enabled: true);
+        var selected = selector.TrySelect(Request(
+            $"content-kit:{activityId}",
+            stageId: stageId,
+            hubPlaceId: hubPlaceId));
+
+        Assert.NotNull(selected);
+        Assert.Equal(activityId, selected.Activity.Id);
+        Assert.Equal(stageId, selected.Stage.Id);
     }
 
     [Fact]
@@ -317,7 +348,10 @@ public sealed class ActivityContentTests
             LocationId: "market")));
         Assert.Null(selector.TrySelect(Request(
             "cooled",
-            cooledDownActivityIds: ["hub-arc-paperwork"])));
+            cooledDownActivityIds: [
+                "hub-arc-paperwork",
+                "hub-office-vending-argument"
+            ])));
     }
 
     [Fact]

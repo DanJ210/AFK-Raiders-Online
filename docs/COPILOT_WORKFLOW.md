@@ -10,6 +10,7 @@ components below carry process-specific detail only when relevant.
 | Component | Use |
 | --- | --- |
 | `/afk-slice` | Start a bounded design, implementation, review or handoff slice from the authoritative ledger. |
+| `/afk-content` | Add an exact count of effect-free staged activities from `context + theme + count`, using only activity JSON and the linter. |
 | `afk-invariant-reviewer` | Read-only preflight of a proposed multi-file change against product, ownership, determinism, privacy and progress invariants. |
 | `tools\copilot\verify-change-set.mjs` | Select server tests (Fast or Full tier), the web build, tooling checks and whitespace checks from the current changed files. |
 | `.github\hooks\release-quality-gates.json` | Block a shell-based `git commit` or `gh pr create` when the changed-file quality gate fails. |
@@ -63,6 +64,20 @@ conflict with the progress checkpoint. Do not edit.
 The reviewer has only read and search tools. A separate main agent should own
 the implementation and decide how to address its findings.
 
+## Author new staged activities
+
+Use:
+
+```text
+Use /afk-content with context=HUB, theme="<setting or joke target>", count=<n>.
+```
+
+The skill follows [CONTENT_AUTHORING.md](CONTENT_AUTHORING.md), writes only
+activity JSON, keeps every effect list empty and stops before any server-code,
+schema, timing, rules, ownership or Handler-action change. The current runtime
+loads the existing bundled Hub catalog, so the skill adds to that catalog rather
+than creating an unbundled file that would only pass lint.
+
 ## Validate before a handoff or release operation
 
 Run from the repository root:
@@ -104,8 +119,10 @@ these:
 - `server/AFKRaiders.Server/Domain/**`. This covers RaidSimulation,
   RaidCoordinator, balance and rules (`BalanceExperimentRules`), RaidNarrator,
   DiaryEventRouting and Diary pacing.
-- `server/AFKRaiders.Server/Content/**`, which holds the narration, aside-pool,
-  loot, shop, robot and deadline catalogs and the selectors.
+- `server/AFKRaiders.Server/Content/**`, except catalog JSON below
+  `Content/Activities/**`. This includes narration, aside-pool, loot, shop,
+  robot and deadline catalogs and the selectors. Activity schema or loader
+  changes still select Full.
 - `server/AFKRaiders.Server/AI/**`, because template narration feeds the
   narration fingerprints.
 - The server or test `.csproj`, any `Directory.Build`/`Directory.Packages`
@@ -117,8 +134,15 @@ these:
   deleted test `.cs` file, because it may have held Full-tier tests.
 
 Any other server or test change runs **Fast**. That includes hosting,
-identity, persistence, realtime, `Program.cs`, appsettings and ordinary test
-files. Override the automatic choice with one flag:
+identity, persistence, realtime, `Program.cs`, appsettings, pure catalog JSON
+under `server/AFKRaiders.Server/Content/Activities/**` and ordinary test files.
+Pure activity content is still required to run the activity linter and its
+fixture suite; the Fast server tier also runs the pinned Hub narration
+fingerprint test and the narration compatibility fingerprint test. This is the
+cheapest tier that preserves both content checks without expanding a JSON-only
+addition into the long gameplay matrices.
+
+Override the automatic choice with one flag:
 
 ```powershell
 node tools\copilot\verify-change-set.mjs --full        # force Full
