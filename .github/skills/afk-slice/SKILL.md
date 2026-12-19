@@ -12,7 +12,7 @@ authorization.
 Read these in order:
 
 1. `docs/START-HERE.md`
-2. The Agent handoff checkpoint at the top of
+2. The named Agent handoff checkpoint in
    `docs/IMPLEMENTATION_PROGRESS.md`
 3. The active slice's referenced reports, proposals and design documents
 4. `.github/copilot-instructions.md`

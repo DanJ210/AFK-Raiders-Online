@@ -165,6 +165,9 @@ longer match the staged snapshot. Deleted server, web and tooling paths still
 select their suites, while deleted customization files are skipped by the
 syntax parser.
 
+To create a PR with a multiline body, write the body file in a separate tool
+call, then run `gh pr create --body-file <path>`.
+
 Manual repository operations and specialized non-shell tools are still covered
 by running the verifier yourself.
 
