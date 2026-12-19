@@ -71,7 +71,7 @@ Keep these roles distinct. Implemented prototype rules are not validated balance
 From the workspace root on Windows:
 
 ```powershell
-dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj
+dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release
 Set-Location web
 npm run build
 ```
