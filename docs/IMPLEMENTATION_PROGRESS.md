@@ -42,16 +42,18 @@ Last updated: 2026-12-19
   `hub-office-vending-argument` and `hub-gear-locker-inspection`. Every new
   stage remains effect-free and both contexts retain their existing fallback.
   Vending eligibility is Gadgeteer-only and locker eligibility is
-  Hoarder-only, so the existing fallback remains reachable for other valid
-  traits; this is content eligibility only, not a rotation or selector change.
+  Brawler-only, so the existing fallback remains reachable for other valid
+  traits; both paths are proven through the live coordinator. This is content
+  eligibility only, not a rotation or selector change.
   The catalog version is `desperanza-hub-activities-v2`.
 - **Verification (2026-12-19):** the activity linter passed; its fixture suite
   passed **47/47**; Copilot verifier tests passed **23/23**; focused
-  activity/hosting selection passed **56/56** after the review fix; and the
-  automatic changed-set
-  verifier selected **Fast** and passed hygiene, customization syntax, the
-  linter, verifier tests and the complete Fast server tier, including pinned
-  Hub-activity and narration compatibility fingerprints. The activity
+  activity/coordinator/hosting selection passed **125/125** after the second
+  review fix; and the automatic changed-set verifier selected **Full** because
+  the coordinator regression suite contains Full-tier fixtures. It passed
+  hygiene, customization syntax, the linter, verifier tests, the complete
+  server tier and the frozen S6-1 parity hash, including pinned Hub-activity
+  and narration compatibility fingerprints. The activity
   narration fingerprint changed intentionally from
   `64AB90291E3A1814116B8413C66A5E0588876AD37F063CB13D4FF8668881DDBE` to
   `9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587`.

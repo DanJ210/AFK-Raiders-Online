@@ -139,7 +139,7 @@
             "id": "hub-gear-locker-inspection",
             "displayName": "Locker inspection",
             "context": { "kind": "HUB", "hubPlaceId": "gear-weirdos" },
-            "eligibility": { "gearNeeds": ["any"], "traits": ["Hoarder"] },
+            "eligibility": { "gearNeeds": ["any"], "traits": ["Brawler"] },
             "duration": { "mode": "server-owned", "deadline": "current-activity" },
             "weight": 8, "cooldownTicks": 6, "isFallback": false,
             "stages": [

@@ -227,7 +227,25 @@ test and the narration compatibility test. Schema, loader, selector, domain or
 other server-code changes are not content-only and select the broader checks.
 
 When a normal non-fallback activity shares a context with an existing fallback,
-give the new activity selective eligibility. The selector intentionally
+give the new activity route-safe trait eligibility. The selector intentionally
 prefers eligible normal candidates over fallbacks, so an always-eligible
-addition would hide the old activity. Keep selection tests for both old and new
-activities without forcing a `StageId`.
+addition would hide the old activity. Current Hub requests provide a primary
+trait, `gearNeeds: ["any"]` and a remaining duration, but no Condition, Credits
+or deadline stage. Keep `gearNeeds` at `any`; use only traits that actually
+reach the chosen Hub place; and leave another routed trait eligible for the
+fallback. Other filters require a separate runtime slice.
+
+Current route boundaries are:
+
+| Hub place | Traits that can reach the context |
+| --- | --- |
+| `handler-certification-office` | Any trait through settling coverage |
+| `gear-weirdos` | Gadgeteer through trader upkeep or gear upkeep; Brawler through gear upkeep |
+| `coupon-barons` | Hoarder through trader browsing |
+| `medbay` | A trait meeting the conditional Rest candidate |
+| `rumor-board` | Any trait through the departure-board visit |
+| `gate-queue` | Any trait waiting for duty admission |
+
+Keep selection tests for both old and new activities without forcing a
+`StageId`, and include coordinator-level proof that real Hub routing supplies
+the expected trait/context pair.

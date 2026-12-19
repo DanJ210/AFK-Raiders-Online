@@ -71,10 +71,29 @@ deadline only.
 8. Keep the existing fallback for an exact context. Mark new alternatives
    `isFallback: false` unless the task explicitly introduces a new approved
    context with no fallback. Never add an always-eligible normal candidate
-   beside an existing fallback: constrain the new content with existing
-   Condition, trait, gear-need or deadline-stage eligibility so the fallback
-   remains reachable for another valid request. A rotation change requires
-   separate approval and is not part of this skill.
+   beside an existing fallback. For current Hub content, constrain the new
+   activity with one or more routed `traits` and keep
+   `"gearNeeds": ["any"]`; leave at least one trait that reaches the same Hub
+   place eligible for the fallback. Current Hub requests do not supply
+   Condition, Credits or deadline-stage values, and a specific gear need can
+   make an activity permanently ineligible. Those filters require a separate
+   runtime change, not a content-only addition. A rotation change also needs
+   separate approval.
+
+   Use only a real coordinator route for the selected Hub place:
+
+   | Hub place | Traits with a current route |
+   | --- | --- |
+   | `handler-certification-office` | Any trait through `Settling` coverage |
+   | `gear-weirdos` | `Gadgeteer` through `Trader` or `GearUpkeep`; `Brawler` through `GearUpkeep` |
+   | `coupon-barons` | `Hoarder` through `Trader` |
+   | `medbay` | A trait that reaches the conditional `Rest` candidate |
+   | `rumor-board` | Any trait through `HatchBoard` |
+   | `gate-queue` | Any trait in the duty gate wait |
+
+   The route table identifies possible trait delivery, not a guaranteed visit;
+   the enclosing coordinator test must prove the requested new and existing
+   fallback selections.
 9. Run the content linter:
 
    ```powershell

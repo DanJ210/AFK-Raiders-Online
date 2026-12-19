@@ -61,7 +61,7 @@ public sealed class ActivityContentTests
     [InlineData(
         "hub-gear-locker-inspection",
         "gear-weirdos",
-        "Hoarder")]
+        "Brawler")]
     public void ContentKitActivitiesRemainEffectFreeAndSelectable(
         string activityId,
         string hubPlaceId,
