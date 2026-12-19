@@ -150,3 +150,19 @@ designer decision blocks this documentation review.
 - Final changed-set verification: the repository verifier passed hygiene,
   whitespace, Copilot customization syntax and verifier tests after the report
   and checkpoint were finalized.
+
+## PR review remediation (2026-12-19)
+
+Four inline review comments on PR #66 were accepted:
+
+1. The docs reviewer now stops at the first subsequent heading of any level
+   after the checkpoint's `Current value` table, so it cannot enter the
+   historical `###` archive.
+2. GAME_DESIGN now states that The Courtesy Flash downs every still-deployed
+   nonterminal Raider, including Raiders calling extraction or waiting to
+   depart.
+3. SYSTEMS_CONTRACT documents both minimum-age exceptions: deadline urgency and
+   low health with a non-empty Backpack.
+4. SYSTEMS_CONTRACT scopes start/effect/end-only narration to the implemented
+   Hub slice and preserves 6-10 minute ordinary Diary lines for future longer
+   staged activities, with 6-9 minutes for Medical Wing planning.

@@ -118,9 +118,10 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
    currently served action contract. If extraction completes before the DOWNED
    timer expires, the raid succeeds and returns straight to HUB. If the DOWNED
    timer expires first, the raid transitions to KNOCKED_OUT and commits the
-   existing failed-raid settlement. If the raid timer itself hits zero with no
-   extraction running, the online Courtesy Flash clears the still-deployed
-   Raider into terminal settlement.
+   existing failed-raid settlement. At the raid deadline, The Courtesy Flash
+   downs every still-deployed, nonterminal Raider, including a Raider calling
+   extraction or waiting to depart, and the existing terminal settlement path
+   follows.
 
 ### RAIDING Conditions: DOWNED and EXTRACTING
 `RAIDING` is the field phase. `DOWNED` and `EXTRACTING` are timed conditions that can overlap during RAIDING:
@@ -128,9 +129,11 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
 - **DOWNED** means the raider is still in the raid but unable to perform normal actions. Normal raiding/extraction events pause unless a comms event explicitly requires the DOWNED condition.
 - EXTRACTING and DOWNED also write progress into the active-thread log so timed danger is visible separately from ordinary diary chatter.
 - If DOWNED and EXTRACTING overlap, the timers race. Extraction completing first is a successful return; the DOWNED timer expiring first transitions `RAIDING → KNOCKED_OUT`.
-- **Raid timeout / The Courtesy Flash:** the online nuke clears anyone still
-  deployed at the server-owned deadline. Existing settlement remains the
-  authority; this note does not add a new rescue or overlap rule.
+- **Raid timeout / The Courtesy Flash:** the online nuke downs every
+  still-deployed nonterminal Raider at the server-owned deadline, including
+  Raiders already calling extraction or waiting to depart. Existing terminal
+  settlement remains the authority; starting extraction does not grant extra
+  time, and this note does not add a new rescue or overlap rule.
 - Reviving a future in-raid Downed state is reserved to a possible future
   **Revive** action. Panic Paddles and Handler rescue remain separate design
   work, not synonyms for Medical Wing Discharge.

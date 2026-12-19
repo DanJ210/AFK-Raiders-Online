@@ -46,6 +46,10 @@ Last updated: 2026-12-19
   The changed-set is documentation/agent-only, so no server or web suite was
   selected. Rules version remains
   `desperanza-bal-4-arm3-econ3b-v1`.
+- **PR review remediation (2026-12-19):** accepted four inline comments on PR
+  #66 and corrected the reviewer checkpoint cutoff, deadline-all-nonterminal
+  wording, the two G6 minimum-age exceptions and the Hub-versus-future Diary
+  cadence boundary. The slice remains documentation-only and rules-neutral.
 - **Limitations:** Medical Wing/Discharge and low-health retreat remain
   unimplemented; the exact Medical Wing timeout/request timing waits for
   ACTIVITY-KO-0b. The repository's local Copilot CLI could not load models

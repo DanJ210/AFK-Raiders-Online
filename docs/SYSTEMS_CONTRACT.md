@@ -74,8 +74,12 @@ product decision and authorization.
 The existing G6 exit is a probabilistic **extraction attempt**, not a
 guaranteed retreat action or a second lifecycle. On each 30-second decision
 deadline, `RaidSimulation.CurrentExtractChance` normally remains zero before the
-danger-specific minimum extraction age. A Raider with `Health <= 18` and a
-non-empty Backpack is the narrow exception to that lockout. `RaidConditions.ExtractChance`
+danger-specific minimum extraction age. The lockout has two exceptions:
+deadline urgency (the exit window has 180 seconds or less of margin) bypasses
+the minimum age for any eligible Raider, and a Raider with `Health <= 18` plus
+a non-empty Backpack can attempt early even without urgency. An urgent late
+entrant can therefore attempt extraction while healthy and with an empty
+Backpack. `RaidConditions.ExtractChance`
 adds 0.10 to the ordinary roll chance at that health threshold, and
 `RaidSimulation.ProcessWorldTime` performs the deterministic roll. On a
 successful roll it sets `EmergencyExtract`, interrupts the current eligible
@@ -348,12 +352,14 @@ ownership, settlement or Signal validation; or invent a policy. Every request
 is revalidated and committed by authoritative server code; failure must not
 produce success narration.
 
-The Diary cadence rule is: stage captions are not Diary rows; an activity
-owns the relevant quiet window and emits only its committed start and
-completion/interruption lines. The general staged Medical Wing cadence is
-6-10 minutes, with the approved future Medical Wing planning target of 6-9
-minutes plus the existing 10-minute hard-silence safeguard. Actual material
-facts remain immediate and separate from optional activity narration.
+For the implemented Hub slice, stage captions are not Diary rows; one staged
+Hub activity owns the quiet window and emits its committed start, any
+committed-effect receipt and its completion/interruption. Future longer staged
+activities follow the plan's 6-10 minute ordinary Diary cadence in addition
+to those start/effect/end facts. The approved future Medical Wing planning
+target is 6-9 minutes plus the existing 10-minute hard-silence safeguard.
+Actual material facts remain immediate and separate from optional activity
+narration.
 
 The reconciled plan and implementation boundary are in
 [ACTIVITY-1-plan.md](ACTIVITY-1-plan.md). See

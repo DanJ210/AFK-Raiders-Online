@@ -27,11 +27,13 @@ Read `.github/copilot-instructions.md` and compare:
   `docs/IMPLEMENTATION_PROGRESS.md`;
 - every touched plan or report named by the caller.
 
-Read only the checkpoint section that starts at `## Agent handoff checkpoint`.
-Stop at the next same-level heading. Never read the progress archive before or
-after that section, and do not use historical entries as current authority.
-Current claims in old design/proposal text are valid only when an explicit dated
-supersession note or the active authority chain reconciles them.
+Read only the checkpoint introduction and its `Current value` table. Locate
+`## Agent handoff checkpoint`, then stop at the first subsequent heading of any
+level, including the historical `###` entries that follow the table. Never read
+the progress archive before or after the checkpoint table, and do not use
+historical entries as current authority. Current claims in old design/proposal
+text are valid only when an explicit dated supersession note or the active
+authority chain reconciles them.
 
 For a design/rules/content slice, also read the touched proposal or plan, its
 referenced report and the exact runtime terminology that the documents claim is
