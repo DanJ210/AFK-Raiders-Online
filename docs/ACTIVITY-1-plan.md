@@ -9,8 +9,9 @@ authorize runtime, gameplay, content, migration or rules changes.
 > contexts still require their bounded slices. The post-KO Medical Wing action
 > is now named **Discharge** (provisional 3 Signal), and **Revive** is reserved
 > for a possible future in-raid Downed rescue. The 24h and 8h natural-timeout
-> candidates are rejected. Final timeout/request timing remains pending
-> ACTIVITY-KO-0b. Historical `Revive` labels retained below refer to the
+> candidates are rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; the final
+> timeout/request-timing selection remains pending. Historical `Revive`
+> labels retained below refer to the
 > ACTIVITY-KO-0 measurement arm for what is now Discharge; they are not current
 > runtime terminology.
 
@@ -36,9 +37,9 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
   ten-minute Home interval. **Approved.**
 - Medical Wing and **Discharge** are separate **GAMEPLAY** work under
   `ACTIVITY-KO`. Discharge has a provisional 3-Signal cost; 24h and 8h are
-  rejected timeout candidates. The final tunable natural-timeout value and
-  request timing remain pending ACTIVITY-KO-0b. This is approved direction, not
-  implementation.
+  rejected timeout candidates. ACTIVITY-KO-0b measured 30m/1h/2h/4h; final
+  timeout/request-timing selection remains pending. This is approved direction,
+  not implementation.
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
@@ -61,7 +62,8 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 3. Extraction platform copy may be interrupted only by an encounter current
    rules already allow.
 4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. Current direction
-   rejects 24h/8h; the final tunable value remains pending ACTIVITY-KO-0b.
+   rejects 24h/8h. ACTIVITY-KO-0b measured 30m/1h/2h/4h; final designer
+   selection remains pending.
 5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
    direction provisionally selects 3-Signal Discharge; implementation remains
    separately gated.
@@ -1422,7 +1424,7 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
 | Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
 | Six starter names and 8-line Medbay/trader/gate quotas | Approved |
 | `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |
-| Medical Wing timeout | 24h and 8h rejected; final tunable value pending ACTIVITY-KO-0b |
+| Medical Wing timeout | 24h and 8h rejected; ACTIVITY-KO-0b measured 30m/1h/2h/4h; final designer selection pending |
 | Discharge cost | 3 Signal provisional approved direction; not implemented |
 | ACTIVITY-1e policy list and individual ceilings | Deferred to a future GAMEPLAY design decision |
 
