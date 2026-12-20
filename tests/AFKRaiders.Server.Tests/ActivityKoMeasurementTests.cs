@@ -1601,7 +1601,13 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
 
             **Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
 
-            > Historical “Revive” labels name the measured future post-KO Discharge action. They do not refer to in-raid rescue.
+            > **Supersession note (2026-12-19):** these historical “Revive”
+            > measurements refer to future post-KO **Discharge**, provisionally
+            > costing 3 Signal. The 24h/8h timeout candidates are rejected;
+            > [ACTIVITY-KO-0b](ACTIVITY-KO-0b-report.md) measured 30m/1h/2h/4h.
+            > Final timeout/request-timing selection remains pending. `Revive`
+            > is reserved for a possible future in-raid Downed rescue. These
+            > measurements are not implementation approval.
 
             ## Frozen scope
 
