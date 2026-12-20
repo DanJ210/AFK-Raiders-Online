@@ -965,7 +965,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-v1`.");
         sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
-        sb.AppendLine("- Seeds 1-64, two Raiders/seed, 128 Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
+        sb.AppendLine($"- Seeds 1-{control.Seeds.Count}, {Slots.Length} Raiders/seed, {control.Seeds.Count * Slots.Length} Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
         sb.AppendLine("- The no-lockout control passes no autonomy overlay to the coordinator and follows the current served Arm 3 behavior.");
         sb.AppendLine("- Lockout arms use the existing counterfactual overlay, 30-second aligned sweeps plus exact KO, Discharge-request, natural-timeout and 24h checkpoint instants.");
         sb.AppendLine("- Focused five-second parity covers the control plus 30m none/never, 1h none/never, 2h 3-Signal/at-KO and 4h 3-Signal/never on seed 11. It is not a full-matrix equivalence claim.");
