@@ -1609,21 +1609,6 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             > is reserved for a possible future in-raid Downed rescue. These
             > measurements are not implementation approval.
 
-            ## Frozen scope
-
-            - Served rules: `desperanza-bal-4-arm3-econ3b-v1`.
-            - Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
-            - Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, 30-second measurement sweeps and exact knockout/request/timing checkpoints.
-            - Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows.
-            - Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.
-
-            ## Measurement assumptions
-
-            - Every KO is a separate recovery instance.
-            - Requests occur once at the exact configured deadline, including immediately affordable requests at KO.
-            - A natural timeout wins an exact request tie; requests after natural recovery are not attempted.
-            - Window values are per-Raider deltas normalized by window duration.
-
             ## Nine-arm cumulative 24h summary
 
             Each row is one timeout x Revive arm. Timed values show the observed min-max range across at-KO, 2h, 6h and 12h requests; `none` is the never-request control.
@@ -1765,6 +1750,21 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
 
         sb.AppendLine();
         RenderRecommendationTable(sb, profiles);
+        sb.AppendLine();
+        sb.AppendLine("## Frozen scope");
+        sb.AppendLine();
+        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-v1`.");
+        sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
+        sb.AppendLine("- Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, 30-second measurement sweeps and exact knockout/request/timing checkpoints.");
+        sb.AppendLine("- Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows.");
+        sb.AppendLine("- Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.");
+        sb.AppendLine();
+        sb.AppendLine("## Measurement assumptions");
+        sb.AppendLine();
+        sb.AppendLine("- Every KO is a separate recovery instance.");
+        sb.AppendLine("- Requests occur once at the exact configured deadline, including immediately affordable requests at KO.");
+        sb.AppendLine("- A natural timeout wins an exact request tie; requests after natural recovery are not attempted.");
+        sb.AppendLine("- Window values are per-Raider deltas normalized by window duration.");
         sb.AppendLine();
         sb.AppendLine("## Evidence files");
         sb.AppendLine();
@@ -1966,7 +1966,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         StringBuilder sb,
         IReadOnlyList<ProfileRun> profiles)
     {
-        sb.AppendLine("## Designer recommendation table (decision intentionally pending)");
+        sb.AppendLine("## Historical designer recommendation table (decision intentionally pending)");
         sb.AppendLine();
         sb.AppendLine("Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h requests; they do not select a winner.");
         sb.AppendLine();
