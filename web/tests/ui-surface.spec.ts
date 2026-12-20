@@ -52,6 +52,7 @@ const settlementScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-4')
 const uiFix5ScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-5')
 const uxMotionScreenshotDirectory = path.join(evidenceDirectory, 'ux-motion')
 const activityScreenshotDirectory = path.join(evidenceDirectory, 'activity-1b')
+const koScreenshotDirectory = path.join(evidenceDirectory, 'activity-ko-1')
 const uiReferenceEvidenceDirectory = path.join(evidenceDirectory, 'ui-reference')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
@@ -60,6 +61,7 @@ mkdirSync(settlementScreenshotDirectory, { recursive: true })
 mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
 mkdirSync(uxMotionScreenshotDirectory, { recursive: true })
 mkdirSync(activityScreenshotDirectory, { recursive: true })
+mkdirSync(koScreenshotDirectory, { recursive: true })
 mkdirSync(uiReferenceEvidenceDirectory, { recursive: true })
 
 const tabLabels = {
@@ -246,6 +248,52 @@ function projectionFor(state: string): FixtureProjection {
       maxCondition: 40,
     })
     projection.raid!.myHealth = 40
+  } else if (state.startsWith('home-medical-wing')) {
+    const disabled = state === 'home-medical-wing-disabled'
+    projection.dutyEnabled = false
+    projection.isHome = true
+    projection.canReadyUp = false
+    projection.signalCurrent = disabled ? 2 : 3
+    projection.signalMax = 9
+    projection.now = {
+      phase: 'Medical Wing',
+      sentence: 'I am too weak to leave the Medical Wing.',
+      progressPermille: disabled ? 650 : 350,
+      progressKind: 'time',
+      endsAt: '2026-12-11T19:24:00Z',
+      startedAt: '2026-12-11T18:24:00Z',
+      encounter: null,
+      activity: {
+        header: 'Medical Wing',
+        stageCaption: disabled
+          ? 'Waiting for Discharge or timeout'
+          : 'Waiting under quiet observation',
+        contextLabel: 'Desperanza Medical Wing',
+        progressPermille: disabled ? 650 : 350,
+        stageIndex: disabled ? 3 : 2,
+        stageCount: 3,
+        startedAt: '2026-12-11T18:24:00Z',
+        endsAt: '2026-12-11T19:24:00Z',
+      },
+    }
+    projection.actionAvailability = [
+      {
+        action: 'ReadyUp',
+        available: false,
+        reasonCode: 'medical_wing',
+        reasonText: 'Unavailable while the Raider is in the Medical Wing.',
+        cost: 2,
+      },
+      {
+        action: 'Discharge',
+        available: !disabled,
+        reasonCode: disabled ? 'insufficient_signal' : 'available',
+        reasonText: disabled
+          ? 'Not enough Signal - next point in 60 minutes.'
+          : 'Available now.',
+        cost: 3,
+      },
+    ]
   } else if (state === 'home-empty') {
     projection.hubResidents = projection.hubResidents.filter(
       resident => resident.slot === projection.slot,
@@ -801,6 +849,48 @@ test('populated Home covers D-1, D-2, every tab and mobile B-1', async ({
       path: path.join(screenshotDirectory, 'diary-settlement-390.png'),
     })
   }
+})
+
+test('Medical Wing shows enabled and disabled Discharge states', async ({
+  page,
+}, testInfo) => {
+  test.slow()
+  const width = page.viewportSize()!.width
+
+  await openFixture(page, 'home-medical-wing-enabled')
+  await selectTab(page, 'handler')
+  await expect(page.locator('[data-ui-surface="now-current"]')).toContainText(
+    'Medical Wing')
+  const enabledButton = page.getByRole('button', { name: 'Discharge' }).last()
+  await expect(enabledButton).toBeEnabled()
+  await expect(page.locator('[data-ui-surface="handler-action-card"]')
+    .filter({ hasText: 'Discharge' })).toBeVisible()
+  const enabledPath = path.join(
+    koScreenshotDirectory,
+    `medical-wing-discharge-enabled-${width}.png`,
+  )
+  await page.screenshot({ path: enabledPath, fullPage: true })
+  await testInfo.attach(`medical-wing-discharge-enabled-${width}`, {
+    path: enabledPath,
+    contentType: 'image/png',
+  })
+
+  await openFixture(page, 'home-medical-wing-disabled')
+  await selectTab(page, 'handler')
+  await expect(page.locator('[data-ui-surface="now-current"]')).toContainText(
+    'Medical Wing')
+  const disabledButton = page.getByRole('button', { name: 'Unavailable' }).last()
+  await expect(disabledButton).toBeDisabled()
+  await expect(page.getByText(/Not enough Signal/)).toBeVisible()
+  const disabledPath = path.join(
+    koScreenshotDirectory,
+    `medical-wing-discharge-disabled-${width}.png`,
+  )
+  await page.screenshot({ path: disabledPath, fullPage: true })
+  await testInfo.attach(`medical-wing-discharge-disabled-${width}`, {
+    path: disabledPath,
+    contentType: 'image/png',
+  })
 })
 
 test('staged Hub activity owns Now and changes only on server revision', async ({

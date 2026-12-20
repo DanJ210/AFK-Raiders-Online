@@ -57,6 +57,7 @@ function displayCost(action: ActionAvailabilityView) {
     <div class="handler-action-grid">
       <article v-for="action in visibleActions" :key="action.action"
         class="handler-action-card"
+        data-ui-surface="handler-action-card"
         :class="{ unavailable: !action.available }">
         <div class="action-title-row">
           <div>

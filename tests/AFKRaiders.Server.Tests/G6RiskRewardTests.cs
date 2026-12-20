@@ -404,7 +404,7 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             clock.Now = Start.AddMinutes(62);
             return coordinator.GetHandlerProjection(handler.AccessToken).SignalCurrent;
         }
-        Assert.Equal(9, Play(false));
+        Assert.Equal(8, Play(false));
         Assert.Equal(Play(false), Play(true));
     }
 

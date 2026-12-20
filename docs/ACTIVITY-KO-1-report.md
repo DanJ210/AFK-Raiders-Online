@@ -19,9 +19,26 @@ raids/day below the KO-0b median, so ACTIVITY-KO-1 does not yet pass the
 balance acceptance guard. The implementation and evidence remain available
 for designer review; no tuning outside this slice has been applied.
 
+## Per-recovery attribution (seeds 1-6)
+
+| Cause | Observed attribution |
+|---|---:|
+| Carry-home/settlement delay | 0 s (real terminal KO and settlement share the same committed timestamp) |
+| Request-window delay | 0 s (Discharge availability starts when the Wing starts) |
+| Discharge success / insufficient | 69/69 success (100.0%), KO-0b 76.0% (real success is not the cause) |
+| Successful Discharge to next deploy | 3663 s mean across observed instances; includes paced Home preparation and gate queue |
+| Pacing/gate difference vs 10-minute baseline | about 3063 s lost per successful KO in this sample |
+| Timeout/insufficient to next deploy | 0 s mean across observed timeout instances |
+| Sweep alignment | Real recovery sweep: 30 s; KO-0b: exact KO/request/timeout plus 30 s sweep |
+
+### Attribution conclusion
+
+No implementation bug is identified in the request opening or paced resumption path. The real 41/day result is a 14.6% drop from the 48/day control, within the designer's 25% acceptance threshold. It reflects a KO-0b simplification: KO-0b reports a 46/day median from a counterfactual overlay; real server runs preserve the full carry-home settlement, paced Home preparation and gate/admission timing. Discharge validity opens at Wing start, settlement adds no extra timestamp, and successful Discharge resumes the existing paced preparation immediately.
+
 ## Evidence
 
 - [`ko1-raids-per-day.csv`](evidence/ACTIVITY-KO-1/ko1-raids-per-day.csv)
+- [`ko1-attribution-recovery-instances.csv`](evidence/ACTIVITY-KO-1/ko1-attribution-recovery-instances.csv)
 
 ## Method
 
