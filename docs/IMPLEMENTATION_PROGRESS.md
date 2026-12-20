@@ -6,10 +6,23 @@ Last updated: 2026-12-19
 
 Historical dated entries are retained without editorial changes in [the 2026 progress archive](archive/progress-2026.md); relative links were adjusted for the archive folder, and recent merged-slice status/release lines were corrected on 2026-12-19.
 
+### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
+
+- **Status:** **Merged through PR #66** on 2026-12-19 after final verifier,
+  documentation-review and inline-review remediation. It is not an active
+  implementation step.
+- **Authority:** documentation-only alignment of the systems contract,
+  implementation ledger, proposals and active report; no gameplay, rules,
+  UI, runtime content or persistence behavior changed.
+- **Outcome:** reconcile ACTIVITY-1/G6 status, Discharge/Revive terminology,
+  proposal banners and the documentation reading order. PR #66 is merged;
+  ACTIVITY-KO-0b and its separate gating remain unchanged.
+
 ### DOCS-SIZE-1 - Readable reports and bounded evidence (2026-12-19)
 
 - **Status:** **Implemented and verified locally** on `docs-size-1`, based
-  from latest `main`; PR creation is pending.
+  from latest `main`; PR #65 is open and contains the review remediation
+  below.
 - **Authority:** the explicit DOCS-SIZE-1 implementation request authorizes documentation restructuring and verifier size enforcement only; it does not authorize product, gameplay, rules, content, persistence, UI, deployment or runtime changes.
 - **Bounded scope:** keep `ACTIVITY-KO-0-report.md` under 100 KB with summary-first nine-arm cumulative-24h tables; move unchanged aggregate, per-checkpoint and per-KO rows to evidence CSVs under 1 MB; archive dated progress entries; reject oversized Markdown and evidence CSV; update the Copilot workflow and `/afk-slice`; run Fast and create the requested PR.
 - **Prerequisites:** the ACTIVITY-KO-0 measurement is merged, latest `main` is the branch base, and the existing changed-set verifier and Fast tier remain authoritative.
@@ -36,7 +49,7 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   Fast Release server tier passed **918/918**.
 - **Limitations:** the archived ledger is historical; use this checkpoint for active status.
 - **Review remediation (2026-12-19):** the KO exporter now regenerates the summary and CSV evidence together, the report distinguishes per-Raider and per-KO populations, and all moved historical heading fragments have compatibility stubs.
-- **Next action:** rerun the focused exporter smoke check and changed-set verifier, then push the remediation and resolve the addressed PR threads.
+- **Next action:** rerun the focused exporter smoke check and changed-set verifier, resolve addressed PR threads, then keep PR #65 open for final review. No `ACTIVITY-KO-1` implementation is authorized.
 
 ## Agent handoff checkpoint
 
@@ -65,9 +78,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Review the summary-first ACTIVITY-KO-0 report and let the designer choose a Medical Wing timeout, Revive cost and request-timing interpretation. No `ACTIVITY-KO-1` runtime work is implied or active. |
+| Next proposed step | Review ACTIVITY-KO-0b and let the designer choose among the remaining 30m/1h/2h/4h lockout candidates. The future post-KO Discharge action remains fixed at 3 Signal for that comparison (historical measurement label: Revive); no `ACTIVITY-KO-1` runtime work is implied or active. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Push the PR review remediation on `docs-size-1`, rerun verification and resolve the addressed review threads. Then continue the separately gated ACTIVITY-KO-0 designer review; no `ACTIVITY-KO-1` work is authorized. |
+| Next action | Resolve the addressed PR #65 review threads after final verification. Keep PR #65 open for review and continue only the separately gated ACTIVITY-KO-0b/ACTIVITY-KO-1 designer workflow; no `ACTIVITY-KO-1` work is authorized. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

@@ -2,6 +2,15 @@
 
 **Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
 
+> **Supersession note (2026-12-19):** every “Revive” label below is a historical
+> ACTIVITY-KO-0 measurement-arm name for the future post-KO Medical Wing action.
+> Current direction names that action **Discharge**, provisionally costs
+> 3 Signal and rejects 24h/8h natural-timeout candidates. ACTIVITY-KO-0b
+> [measured 30m/1h/2h/4h candidates](ACTIVITY-KO-0b-report.md); final
+> timeout/request-timing selection remains pending.
+> `Revive` is reserved for a possible future in-raid Downed rescue. These
+> measurements remain unchanged and are not implementation approval.
+
 ## Nine-arm cumulative 24h summary
 
 Each row is one timeout x Revive arm. Timed Revive values are the observed min-max range across at-KO, 2h, 6h and 12h requests; `none` is the never-request control. All values use the cumulative 24h checkpoint. Throughput, economy and idle percentiles are per-Raider rates; recovery and affordability percentiles cover per-KO measurements observed by that checkpoint, and Signal balance percentiles cover successful Revive attempts only.
@@ -160,7 +169,7 @@ Each row is one timeout x Revive arm. Timed Revive values are the observed min-m
 | 4h | 3-Signal | 0.00-1.00 | 3.00-4.00 | 6.00 |
 | 4h | 5-Signal | 0.00 | 2.00-3.00 | 4.00 |
 
-## Designer recommendation table (decision intentionally pending)
+## Historical designer recommendation table (decision intentionally pending)
 
 Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h requests; they do not select a winner.
 
