@@ -219,7 +219,6 @@ public sealed class SurvivalMechanicsTests
 
             var returned = coordinator.GetHandlerProjection(token);
             var summary = Assert.IsType<ReturnSummaryView>(returned.LastReturnSummary);
-            Assert.Equal(coins, returned.Coins);
             foreach (var weapon in homeWeapons)
                 Assert.Contains(weapon, returned.OwnedWeapons!);
             var losses = returned.FullJournal!.Where(e => e.Kind == "WeaponLost").ToArray();

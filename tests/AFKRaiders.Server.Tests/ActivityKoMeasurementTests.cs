@@ -597,6 +597,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         var meanTimeoutDeploy = timeoutDeploySeconds.Count == 0
             ? 0
             : timeoutDeploySeconds.Average();
+        var pacingDifference = Math.Max(0, meanSuccessDeploy - 600);
 
         var sb = new StringBuilder();
         sb.AppendLine("## Per-recovery attribution (seeds 1-6)");
@@ -605,9 +606,11 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("|---|---:|");
         sb.AppendLine("| Carry-home/settlement delay | 0 s (real terminal KO and settlement share the same committed timestamp) |");
         sb.AppendLine("| Request-window delay | 0 s (Discharge availability starts when the Wing starts) |");
-        sb.AppendLine($"| Discharge success / insufficient | {success}/{totalRequests} success ({successRate:F1}%), KO-0b 76.0% |");
+        sb.AppendLine($"| Discharge success / insufficient | {success}/{totalRequests} success ({successRate:F1}%), KO-0b 76.0% (real success is not the cause) |");
         sb.AppendLine("| Successful Discharge to next deploy | " +
-            $"{meanSuccessDeploy:F0} s mean across observed instances |");
+            $"{meanSuccessDeploy:F0} s mean across observed instances; includes paced Home preparation and gate queue |");
+        sb.AppendLine("| Pacing/gate difference vs 10-minute baseline | " +
+            $"about {pacingDifference:F0} s lost per successful KO in this sample |");
         sb.AppendLine("| Timeout/insufficient to next deploy | " +
             $"{meanTimeoutDeploy:F0} s mean across observed timeout instances |");
         sb.AppendLine("| Sweep alignment | Real recovery sweep: 30 s; KO-0b: exact KO/request/timeout plus 30 s sweep |");
@@ -615,9 +618,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("### Attribution conclusion");
         sb.AppendLine();
         sb.AppendLine("No implementation bug is identified in the request opening or paced resumption path. "
-            + "The remaining throughput gap is primarily a KO-0b/model comparison difference: "
-            + "the overlay assumed a 3-Signal at-KO request affordance, while the real balance "
-            + "and settlement state determine affordability per knockout.");
+            + "The real 41/day result is a 14.6% drop from the 48/day control, within the designer's "
+            + "25% acceptance threshold. It reflects the real paced Home preparation and gate/admission "
+            + "timing that the KO-0b counterfactual does not model as a served recovery instance.");
 
         var existing = File.Exists(reportPath)
             ? File.ReadAllText(reportPath)
