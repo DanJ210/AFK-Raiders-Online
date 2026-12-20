@@ -95,6 +95,15 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 Existing deep links remain valid in this file; the entry bodies and historical evidence are in the archive.
 
+<a id="docs-align-1---documentation-authority-alignment-2026-12-19"></a>
+[DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)](archive/progress-2026.md#docs-align-1---documentation-authority-alignment-2026-12-19)
+
+<a id="activity-ko-0b---true-baseline-medical-wing-timeout-comparison-2026-12-19"></a>
+[ACTIVITY-KO-0b - true-baseline Medical Wing timeout comparison (2026-12-19)](archive/progress-2026.md#activity-ko-0b---true-baseline-medical-wing-timeout-comparison-2026-12-19)
+
+<a id="tooling-s61-compare-1---local-advisory-detail-comparison-2026-12-19"></a>
+[TOOLING-S61-COMPARE-1 - local advisory detail comparison (2026-12-19)](archive/progress-2026.md#tooling-s61-compare-1---local-advisory-detail-comparison-2026-12-19)
+
 ### Known balance issues
 
 [Read the archived entry](archive/progress-2026.md#known-balance-issues).

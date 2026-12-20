@@ -816,9 +816,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 intervalRows));
 
             var recoveryRows = timeoutProfiles
-                .Select(profile =>
+                .SelectMany(profile => Horizons.SelectMany(hours =>
                 {
-                    var endpoint = Start.AddHours(24);
+                    var endpoint = Start.AddHours(hours);
                     var relevant = profile.Recoveries
                         .Where(item => item.KnockedOutAt <= endpoint)
                         .ToArray();
@@ -831,6 +831,17 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     var insufficient = attempted
                         .Where(item => item.RequestOutcome == "insufficient_signal")
                         .ToArray();
+                    var notAttempted = relevant.Count(item =>
+                        item.RequestOutcome == "not_attempted_after_timeout"
+                        && item.RecoveredAt <= endpoint);
+                    var timedOut = relevant.Count(item =>
+                        item.RecoveredAt is { } at && at <= endpoint
+                        && item.RecoveryReason == "timeout");
+                    var revived = relevant.Count(item =>
+                        item.RecoveredAt is { } at && at <= endpoint
+                        && item.RecoveryReason == "revive");
+                    var active = relevant.Count(item =>
+                        item.RecoveredAt is null || item.RecoveredAt > endpoint);
                     var delays = relevant
                         .Where(item => item.NextAdmissionAt is { } at && at <= endpoint)
                         .Select(item => (item.NextAdmissionAt!.Value - item.KnockedOutAt).TotalHours)
@@ -845,37 +856,46 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                         .Where(item => item.FirstAffordableAt is { } at && at <= endpoint)
                         .Select(item => (item.FirstAffordableAt!.Value - item.KnockedOutAt).TotalHours)
                         .ToArray();
-                    return new string[]
+                    return new[]
                     {
-                        profile.Profile.Key,
-                        relevant.Length.ToString(CultureInfo.InvariantCulture),
-                        successful.Length.ToString(CultureInfo.InvariantCulture),
-                        insufficient.Length.ToString(CultureInfo.InvariantCulture),
-                        attempted.Length.ToString(CultureInfo.InvariantCulture),
-                        Pct(successful.Length, relevant.Length),
-                        Pct(successful.Length, attempted.Length),
-                        Pct(insufficient.Length, attempted.Length),
-                        P(delays, 0.05),
-                        P(delays, 0.50),
-                        P(delays, 0.95),
-                        P(before, 0.05),
-                        P(before, 0.50),
-                        P(before, 0.95),
-                        P(after, 0.05),
-                        P(after, 0.50),
-                        P(after, 0.95),
-                        P(affordable, 0.05),
-                        P(affordable, 0.50),
-                        P(affordable, 0.95)
+                        new string[]
+                        {
+                            profile.Profile.Key,
+                            hours.ToString(CultureInfo.InvariantCulture),
+                            relevant.Length.ToString(CultureInfo.InvariantCulture),
+                            successful.Length.ToString(CultureInfo.InvariantCulture),
+                            insufficient.Length.ToString(CultureInfo.InvariantCulture),
+                            attempted.Length.ToString(CultureInfo.InvariantCulture),
+                            Pct(successful.Length, relevant.Length),
+                            Pct(successful.Length, attempted.Length),
+                            Pct(insufficient.Length, attempted.Length),
+                            notAttempted.ToString(CultureInfo.InvariantCulture),
+                            timedOut.ToString(CultureInfo.InvariantCulture),
+                            revived.ToString(CultureInfo.InvariantCulture),
+                            active.ToString(CultureInfo.InvariantCulture),
+                            P(delays, 0.05),
+                            P(delays, 0.50),
+                            P(delays, 0.95),
+                            P(before, 0.05),
+                            P(before, 0.50),
+                            P(before, 0.95),
+                            P(after, 0.05),
+                            P(after, 0.50),
+                            P(after, 0.95),
+                            P(affordable, 0.05),
+                            P(affordable, 0.50),
+                            P(affordable, 0.95)
+                        }
                     };
-                })
+                }))
                 .ToArray();
             files.Add(WriteCsv(
                 directory,
                 $"arm-recovery-{timeout}h.csv",
                 [
-                    "Profile", "KOs", "Successful", "Insufficient", "Attempts",
+                    "Profile", "h", "KOs", "Successful", "Insufficient", "Attempts",
                     "Success/KOs", "Success/attempts", "Insufficient/attempts",
+                    "Not attempted after timeout", "Natural timeout", "Revived", "Active/censored",
                     "KO-next p5", "KO-next p50", "KO-next p95",
                     "Signal before p5", "Signal before p50", "Signal before p95",
                     "Signal after p5", "Signal after p50", "Signal after p95",
@@ -982,34 +1002,41 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             var checkpointRows = timeoutProfiles
                 .SelectMany(profile => profile.Seeds)
                 .SelectMany(seed => seed.Checkpoints)
-                .Where(checkpoint => checkpoint.Hours == 24)
                 .OrderBy(checkpoint => checkpoint.Profile.Key, StringComparer.Ordinal)
                 .ThenBy(checkpoint => checkpoint.Seed)
                 .ThenBy(checkpoint => checkpoint.Slot, StringComparer.Ordinal)
+                .ThenBy(checkpoint => checkpoint.Hours)
                 .Select(checkpoint => new string[]
                 {
                     checkpoint.Profile.Key,
                     checkpoint.Seed.ToString(CultureInfo.InvariantCulture),
                     checkpoint.Slot,
                     checkpoint.Trait,
-                    F(PerDay(checkpoint.Raids, 24)),
-                    F(PerDay(checkpoint.CreditsDelta, 24)),
-                    F(PerDay(checkpoint.NetAssetsDelta, 24)),
-                    F(PerDay(checkpoint.HomeIdleSeconds / 3600, 24)),
-                    F(PerDay(checkpoint.MedicalWingSeconds / 3600, 24)),
-                    F(PerDay(checkpoint.OtherIdleSeconds / 3600, 24)),
-                    F(PerDay(checkpoint.Trades, 24)),
-                    F(PerDay(checkpoint.WeaponRepairs, 24)),
-                    F(PerDay(checkpoint.ShieldRepairPoints, 24)),
-                    F(PerDay(checkpoint.SuppliesUsed, 24)),
-                    F(PerDay(checkpoint.SuppliesBought, 24))
+                    checkpoint.Hours.ToString(CultureInfo.InvariantCulture),
+                    checkpoint.Raids.ToString(CultureInfo.InvariantCulture),
+                    checkpoint.Extractions.ToString(CultureInfo.InvariantCulture),
+                    checkpoint.KnockOuts.ToString(CultureInfo.InvariantCulture),
+                    DangerResult(checkpoint, "Low"),
+                    DangerResult(checkpoint, "Medium"),
+                    DangerResult(checkpoint, "High"),
+                    F(PerDay(checkpoint.CreditsDelta, checkpoint.Hours)),
+                    F(PerDay(checkpoint.NetAssetsDelta, checkpoint.Hours)),
+                    F(PerDay(checkpoint.HomeIdleSeconds / 3600, checkpoint.Hours)),
+                    F(PerDay(checkpoint.MedicalWingSeconds / 3600, checkpoint.Hours)),
+                    F(PerDay(checkpoint.OtherIdleSeconds / 3600, checkpoint.Hours)),
+                    F(PerDay(checkpoint.Trades, checkpoint.Hours)),
+                    F(PerDay(checkpoint.WeaponRepairs, checkpoint.Hours)),
+                    F(PerDay(checkpoint.ShieldRepairPoints, checkpoint.Hours)),
+                    F(PerDay(checkpoint.SuppliesUsed, checkpoint.Hours)),
+                    F(PerDay(checkpoint.SuppliesBought, checkpoint.Hours))
                 })
                 .ToArray();
             files.Add(WriteCsv(
                 directory,
                 $"raider-checkpoints-{timeout}h.csv",
                 [
-                    "Profile", "Seed", "Slot", "Trait", "Raids/day", "Credits/day",
+                    "Profile", "Seed", "Slot", "Trait", "h", "Raids", "Extracted",
+                    "KO", "Low E/KO", "Medium E/KO", "High E/KO", "Credits/day",
                     "Net assets/day", "Home h/day", "Medical Wing h/day", "Other h/day",
                     "Trades/day", "Weapon repairs/day", "Shield repair points/day",
                     "Supplies used/day", "Supplies bought/day"
@@ -1576,6 +1603,21 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
 
             > Historical “Revive” labels name the measured future post-KO Discharge action. They do not refer to in-raid rescue.
 
+            ## Frozen scope
+
+            - Served rules: `desperanza-bal-4-arm3-econ3b-v1`.
+            - Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+            - Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, 30-second measurement sweeps and exact knockout/request/timing checkpoints.
+            - Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows.
+            - Profiles: 3 no-Revive controls plus 6 timeout/cost arms x 5 request profiles = 33 fresh profiles.
+
+            ## Measurement assumptions
+
+            - Every KO is a separate recovery instance.
+            - Requests occur once at the exact configured deadline, including immediately affordable requests at KO.
+            - A natural timeout wins an exact request tie; requests after natural recovery are not attempted.
+            - Window values are per-Raider deltas normalized by window duration.
+
             ## Nine-arm cumulative 24h summary
 
             Each row is one timeout x Revive arm. Timed values show the observed min-max range across at-KO, 2h, 6h and 12h requests; `none` is the never-request control.
@@ -1603,6 +1645,84 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 .Select(item => PerDay(item.MedicalWingSeconds / 3600, 24)))).ToArray();
             sb.AppendLine($"| {timeout}h | {never.Profile.PolicyLabel()} | "
                 + $"{Range(raids)} | {Range(credits)} | {Range(assets)} | {Range(wing)} |");
+        }
+
+        foreach (var metricName in new[]
+                 {
+                     "Raids/day",
+                     "Credits/day",
+                     "Net assets/day",
+                     "Home idle h/day",
+                     "Medical Wing idle h/day",
+                     "Other idle h/day",
+                     "Trades/day",
+                     "Weapon repairs/day",
+                     "Shield repair points/day",
+                     "Supplies used/day",
+                     "Supplies bought/day"
+                 })
+        {
+            sb.AppendLine();
+            sb.AppendLine($"### {metricName}");
+            sb.AppendLine();
+            sb.AppendLine("| Timeout | Revive | p5 range | p50 range | p95 range |");
+            sb.AppendLine("|---:|---|---|---|---|");
+            foreach (var timeout in new[] { 24, 8, 4 })
+            foreach (var policy in Enum.GetValues<RevivePolicy>())
+            {
+                var core = profiles.Where(run => run.Profile.TimeoutHours == timeout
+                    && run.Profile.Policy == policy).ToArray();
+                var timed = policy == RevivePolicy.None
+                    ? core
+                    : core.Where(run => run.Profile.Timing != RequestTiming.Never).ToArray();
+                var never = core.Single(run => run.Profile.Timing == RequestTiming.Never);
+                var metricP5 = timed.Select(run =>
+                    DistributionMetrics(run.Checkpoints(24), 24)
+                        .Single(metric => metric.Name == metricName).P5).ToArray();
+                var metricP50 = timed.Select(run =>
+                    DistributionMetrics(run.Checkpoints(24), 24)
+                        .Single(metric => metric.Name == metricName).P50).ToArray();
+                var metricP95 = timed.Select(run =>
+                    DistributionMetrics(run.Checkpoints(24), 24)
+                        .Single(metric => metric.Name == metricName).P95).ToArray();
+                sb.AppendLine($"| {timeout}h | {never.Profile.PolicyLabel()} | "
+                    + $"{Range(metricP5)} | {Range(metricP50)} | {Range(metricP95)} |");
+            }
+        }
+
+        sb.AppendLine();
+        sb.AppendLine("### Recovery, affordability and successful Signal attempts");
+        sb.AppendLine();
+        sb.AppendLine("| Timeout | Revive | Success/KOs | Signal before p5/p50/p95 | Signal after p5/p50/p95 | Time to afford p5/p50/p95 h | KO-to-next raid p5/p50/p95 h |");
+        sb.AppendLine("|---:|---|---|---|---|---|---|");
+        foreach (var timeout in new[] { 24, 8, 4 })
+        foreach (var policy in Enum.GetValues<RevivePolicy>())
+        {
+            var core = profiles.Where(run => run.Profile.TimeoutHours == timeout
+                && run.Profile.Policy == policy).ToArray();
+            var timed = policy == RevivePolicy.None
+                ? core
+                : core.Where(run => run.Profile.Timing != RequestTiming.Never).ToArray();
+            var never = core.Single(run => run.Profile.Timing == RequestTiming.Never);
+            var success = timed.Select(run =>
+                SuccessAmongKos(run, 24)).FirstOrDefault(item => item.Length > 0) ?? "-";
+            var before = timed.SelectMany(run => run.Recoveries
+                .Where(item => item.RequestOutcome == "successful")
+                .Select(item => (double)item.SignalBefore!.Value)).ToArray();
+            var after = timed.SelectMany(run => run.Recoveries
+                .Where(item => item.RequestOutcome == "successful")
+                .Select(item => (double)item.SignalAfter!.Value)).ToArray();
+            var affordable = timed.SelectMany(run => run.Recoveries
+                .Where(item => item.FirstAffordableAt is { })
+                .Select(item => (item.FirstAffordableAt!.Value - item.KnockedOutAt).TotalHours)).ToArray();
+            var delays = timed.SelectMany(run => run.Recoveries
+                .Where(item => item.NextAdmissionAt is { })
+                .Select(item => (item.NextAdmissionAt!.Value - item.KnockedOutAt).TotalHours)).ToArray();
+            sb.AppendLine($"| {timeout}h | {never.Profile.PolicyLabel()} | {success} | "
+                + $"{P(before, 0.05)}/{P(before, 0.50)}/{P(before, 0.95)} | "
+                + $"{P(after, 0.05)}/{P(after, 0.50)}/{P(after, 0.95)} | "
+                + $"{P(affordable, 0.05)}/{P(affordable, 0.50)}/{P(affordable, 0.95)} | "
+                + $"{P(delays, 0.05)}/{P(delays, 0.50)}/{P(delays, 0.95)} |");
         }
 
         sb.AppendLine();

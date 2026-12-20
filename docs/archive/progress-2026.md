@@ -4,6 +4,161 @@ New here? Start with the documentation index: [START-HERE.md](../START-HERE.md).
 
 Last updated: 2026-12-19
 
+### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
+
+- **Status:** **Implemented and reviewed on `docs-align-1`; PR #66 is open**
+  after the final changed-set verification.
+- **Authority:** the explicit documentation-only DOCS-ALIGN-1 implementation
+  request and the reconciled direction recorded in this entry. It authorizes
+  dated supersession notes, proposal banners, a read-only documentation
+  reviewer, workflow updates and the slice report. It does not authorize
+  gameplay, rules, UI, runtime content or persistence work.
+- **Bounded scope:** align `GAME_DESIGN.md`, `SYSTEMS_CONTRACT.md`,
+  `START-HERE.md`, the ACTIVITY-1 plan/KO measurement report and overlapping
+  proposals; add `.github/agents/afk-docs-reviewer.agent.md`; require that
+  reviewer in `/afk-slice` and `COPILOT_WORKFLOW.md`; then run the verifier and
+  reviewer before creating the requested PR.
+- **Prerequisites:** the ACTIVITY-1 and ACTIVITY-KO-0 evidence exists; the
+  existing G6 extraction seams and UX-2 deadline wording can be documented
+  without changing runtime behavior; branch `docs-align-1` starts from latest
+  `main`; and the expected rules version remains
+  `desperanza-bal-4-arm3-econ3b-v1`.
+- **Frozen behavior:** all server/client behavior, timing, outcomes,
+  ownership, settlement, content catalogs, rules versions and S6-1 parity.
+  The Medical Wing/Discharge flow is approved direction only and remains
+  unimplemented; the exact natural timeout remains pending ACTIVITY-KO-0b.
+- **Unresolved decisions:** only the future Medical Wing natural-timeout
+  constant and final request-timing interpretation remain pending. The
+  post-KO action is named **Discharge**; **Revive** is reserved for a possible
+  future in-raid Downed rescue.
+- **Stop conditions:** any runtime or rules change; a proposal presented as
+  implemented; unsourced current gameplay wording; a stale `Revive` collision;
+  PvP/theft implied by existing cooperation/contest/shared-combat slices; a
+  verifier failure; or any blocker/high reviewer mismatch left unresolved.
+- **Implemented and reviewed:** added the 2026-12-19 GAME_DESIGN supersession
+  notes, reconciled ACTIVITY-1/G6 exit/current-status contracts, supersession
+  banners for overlapping proposals/plans, the START-HERE reading order,
+  `afk-docs-reviewer`, and mandatory pre-PR workflow wiring. The final
+  documentation review found **0 blocker, 0 high and 0 lower mismatches**.
+  `DOCS-ALIGN-1-report.md` records the complete output and file-size evidence.
+- **Verification (2026-12-19):** the verifier passed repository hygiene,
+  unstaged/staged whitespace, Copilot customization syntax and verifier tests.
+  The changed-set is documentation/agent-only, so no server or web suite was
+  selected. Rules version remains
+  `desperanza-bal-4-arm3-econ3b-v1`.
+- **PR review remediation (2026-12-19):** accepted four inline comments on PR
+  #66 and corrected the reviewer checkpoint cutoff, deadline-all-nonterminal
+  wording, the two G6 minimum-age exceptions and the Hub-versus-future Diary
+  cadence boundary. The slice remains documentation-only and rules-neutral.
+- **Limitations:** Medical Wing/Discharge and low-health retreat remain
+  unimplemented; the exact Medical Wing timeout/request timing waits for
+  ACTIVITY-KO-0b. The repository's local Copilot CLI could not load models
+  because its API DNS was unavailable, so the exact checked-in docs-reviewer
+  specification was executed by the available read-only reviewer agent.
+- **Next action:** review and land PR #66. The verifier, documentation review
+  and release diff review are complete, and the DOCS-ALIGN-1 report is the
+  durable review evidence.
+
+### ACTIVITY-KO-0b - true-baseline Medical Wing timeout comparison (2026-12-19)
+
+- **Status:** **Implemented and verified** on `activity-ko-0b`, based from
+  latest `main`; PR creation is pending.
+- **Authority:** the explicit ACTIVITY-KO-0b implementation request and the
+  designer rulings that reject 24h/8h timeouts and fix the future post-KO
+  Discharge action at 3 Signal (the historical measurement label is Revive).
+  This authorizes measurement tooling, the report and raw evidence only; it
+  does not authorize `ACTIVITY-KO-1`, served Medical Wing/Discharge behavior,
+  UI, content, persistence, migration, deployment or a rules/version change.
+- **Bounded scope:** compare the current no-lockout Arm 3 behavior with 30m,
+  1h, 2h and 4h lockouts using Revive none, 3-Signal at-KO and 3-Signal never.
+  Reuse seeds 1-64, two Raiders/seed and fresh state/profile; report only
+  cumulative 24h p5/p50/p95 raids/day, Credits/day, net assets/day, Medical
+  Wing h/day, Revive success/KOs and raids/Credits percentage change versus
+  the true control. Keep all checkpoint and per-KO evidence in bounded CSVs.
+- **Prerequisites:** the ACTIVITY-KO-0 overlay, real Signal regeneration/spend
+  probe, recurring Arm 3 coordinator, deterministic pinned seeds/IDs and
+  unchanged S6-1 parity target remain authoritative.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; gameplay, settlement, ownership,
+  autonomous economy, Signal regeneration, UI, content, transport,
+  persistence and S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** no timeout is selected and `ACTIVITY-KO-1` remains
+  separately gated. If implemented later, that slice should read the timeout
+  from one server-side rules constant so the value can be re-tuned after
+  combat/encounter slices reduce the KO rate.
+- **Stop conditions:** any served-code/UI/content/rules change; a baseline
+  that still uses a lockout overlay; S6-1/rules/narration drift; exact
+  deadline or deterministic-sweep mismatch; lost/changed evidence rows; report
+  at or above 100 KB; or evidence CSV at or above 1 MB.
+- **Implemented:** true unmodified no-lockout control; 13-profile matrix;
+  exact TimeSpan deadlines including 30 minutes; 24h-only summary writer;
+  control checkpoint/KO evidence plus split timeout recovery CSVs; focused
+  control, natural-timeout and five-second parity coverage; generated
+  [ACTIVITY-KO-0b-report.md](ACTIVITY-KO-0b-report.md).
+- **Verification (2026-12-19):** focused KO measurement selection passed
+  **12/12**. The 64-seed generation passed with 13 profiles, 832 seed runs and
+  1,664 Raider records in 1h06m. The report remains under 100 KB and the
+  largest evidence CSV is 283,278 bytes. The changed-set Full tier passed and
+  the exact S6-1 parity hash remained
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+  After the subsequent terminology/EOF corrections, the final release
+  verifier passed hygiene, whitespace and the Fast server tier.
+- **Limitations:** the five-second comparison is representative rather than
+  full-matrix: control plus 30m none/never, 1h none/never, 2h 3-Signal at-KO
+  and 4h 3-Signal/never on seed 11. The report is counterfactual evidence,
+  not served Medical Wing state or a runtime design approval.
+- **Next action:** commit/push `activity-ko-0b` and create the PR.
+
+### TOOLING-S61-COMPARE-1 - local advisory detail comparison (2026-12-19)
+
+- **Status:** **PR #64 review fixes implemented and locally verified.**
+- **Authority:** the approved S6-1 comparison plan. This authorizes only the
+  standalone comparator, focused tests and command documentation; it does not
+  authorize gameplay, export, verifier, CI, deployment or rules-version work.
+- **Bounded scope:** compare two existing `AFK_S61_DETAIL_PATH` JSON files and
+  report measured per-policy/seed/slot differences, label-only
+  `KnockOutCause` changes and incomplete inputs. The command will not simulate
+  raids, generate S6-1 reports or perform Git checkouts.
+- **Prerequisites:** current frozen Arm 3 S6-1 export contract; caller
+  attestation for seeds, hours, arm, rules version and Signal policies because
+  the detail JSON does not encode those run settings; no changes to the
+  authoritative harness or report.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; gameplay, ownership, economy, settlement,
+  timing, RNG, the S6-1 exporter, the verifier and parity hash
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** none for this implementation. v1 treats only
+  `KnockOutCause` as label-only, treats identity/schema drift as incomplete,
+  and returns label-only-only comparisons as no measured differences.
+- **Stop conditions:** any rules-version, gameplay, hash, exporter, verifier or
+  CI change; automatic report generation or checkout; or a schema/input that
+  cannot be classified completely.
+- **Implemented:** `tools/compare-s61-details.mjs` with caller-declared matrix
+  validation, closed-shape current-export validation, positional
+  `Stats`-to-slot pairing, per-policy/seed/slot measured differences, explicit
+  label-only `KnockOutCause` classification and exit codes 0/1/2; focused
+  fixtures in `tools/compare-s61-details.test.mjs`; and the README command
+  contract.
+- **Verification (2026-12-19):** the focused Node suite passed **18/18**
+  after review fixes.
+  `node --check`, the `--help` path and `git diff --check` passed. The
+  changed-set verifier passed repository hygiene plus unstaged/staged
+  whitespace. No gameplay, export, report, verifier or CI file changed.
+- **Limitations:** no harness simulation or real `AFK_S61_DETAIL_PATH` report
+  was generated in this slice. The command validates the current exported
+  shape and each declared matrix, but it cannot independently prove that the
+  caller's hours, arm, rules version or Signal-policy implementation were
+  actually used; those remain explicit caller attestations. Real-export smoke
+  is a separate manual step.
+- **Review-fix scope:** reject negative settlement counters, render structured
+  differences, preserve complete inline option values and repair two inconsistent
+  test fixtures. No gameplay, exporter, verifier, CI or hash changes.
+- **Next action:** update PR #64 and resolve the addressed threads. If useful,
+  run the documented manual smoke with two existing real harness exports outside
+  this slice; do not wire the advisory command into the verifier or CI without
+  separate approval.
+
 ### CONTENT-KIT-1 - safe activity content authoring (2026-12-19)
 
 - **Status:** **Merged to `main` through PR #62** as `b7987c5`.
