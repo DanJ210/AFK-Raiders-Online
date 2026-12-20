@@ -2,6 +2,12 @@
 
 **Status: Original proposal retained for context. Designer authorized slice 1 Parts A/B on 2026-11-11; Part C requires review after Part B. Broader options remain proposals. See the [measured audit](DIARY_VARIETY_AUDIT.md) and [handoff](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint).**
 
+> **Supersession note (2026-12-19):** ACTIVITY-1 now owns the staged-activity
+> contexts, JSON whitelist and Hub silence/Diary rules. This proposal remains
+> authority for only the separately approved diary-variety slices; it does not
+> authorize new activity contexts, effects, lifecycle actions or other game
+> behavior.
+
 The slice-1 decision supersedes this proposal's original blanket prohibition on
 narration-only content-version/compatibility changes: only those may change, with
 explanation. Gameplay rules, outcome fingerprints, state, timing and balance stay

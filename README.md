@@ -734,4 +734,47 @@ The historical pre-migration text/simulation fingerprint was `20E1569D4BB57C2A40
 
 See the [implementation progress ledger](docs/IMPLEMENTATION_PROGRESS.md) for C2-C5 status, verification evidence, and limitations. Weights and category mappings are experimental; automated coverage is not human comedy or balance approval.
 
+### Comparing existing S6-1 detail exports
+
+`tools/compare-s61-details.mjs` is a local, read-only advisory command for two
+existing `AFK_S61_DETAIL_PATH` JSON files. It does not run the S6-1 simulation,
+generate either report, change the frozen parity hash or call Git:
+
+```powershell
+node tools/compare-s61-details.mjs path\to\before.json path\to\after.json `
+  --seeds 1-8 `
+  --hours 24 `
+  --arm Arm3Baseline `
+  --rules-version desperanza-bal-4-arm3-econ3b-v1 `
+  --policies None,AlwaysSpend,AlwaysSave,Alternate
+```
+
+The detail export contains `Policy`, seed, aggregate statistics, per-Raider
+settlement telemetry and Signal-policy outcomes, but it does **not** encode the
+simulated-hour horizon, experiment arm, rules version or a completeness
+marker. Every option above is therefore a caller declaration: missing
+declarations, a wrong matrix, duplicate/missing cohorts, unsupported fields or
+internally inconsistent data return `comparison-incomplete` rather than a
+match.
+
+The command pairs Raiders by policy, seed and slot. It compares extractions,
+knockouts, secured value and final coins from committed settlement telemetry,
+then reports all other measured field differences. Per-cohort rows are printed
+before aggregate totals, so changes in opposite cohorts remain visible even
+when their totals cancel. Only `Records[].Sample.KnockOutCause` is classified
+as label-only; label-only-only drift is shown as
+`no-measured-differences`.
+
+| Result | Exit code | Meaning |
+|---|---:|---|
+| `no-measured-differences` | 0 | Supported measured fields match; label-only drift, if any, is listed separately. |
+| `differences-found` | 1 | At least one measured field changed. This is advisory, not a release verifier result. |
+| `comparison-incomplete` | 2 | Inputs are missing, invalid, incompatible or cannot be classified completely. |
+
+Focused tests:
+
+```powershell
+node --test tools/compare-s61-details.test.mjs
+```
+
 Run the server tests with `dotnet test AFKRaidersOnline.slnx -c Release`. TEST-SPEED adds two tiers. Fast is `dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release --filter "Category!=Full"`. Full runs every test plus the S6-1 parity hash check through `node tools\copilot\verify-change-set.mjs --full`. Without a flag, the verifier picks the tier from the changed files. See [COPILOT_WORKFLOW.md](docs/COPILOT_WORKFLOW.md#server-test-tiers-test-speed) and [TEST-SPEED-report.md](docs/TEST-SPEED-report.md).

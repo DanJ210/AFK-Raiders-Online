@@ -1,6 +1,15 @@
 # ACTIVITY-KO-0 Medical Wing lockout measurements
 
-**Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
+**Measurement only. No Medical Wing, Discharge, rule, content, UI, persistence or served gameplay decision has been implemented.**
+
+> **Supersession note (2026-12-19):** every “Revive” label below is a historical
+> ACTIVITY-KO-0 measurement-arm name for the future post-KO Medical Wing action.
+> Current direction names that action **Discharge**, provisionally costs
+> 3 Signal and rejects 24h/8h natural-timeout candidates. The final tunable
+> timeout/request-timing interpretation remains pending ACTIVITY-KO-0b.
+> `Revive` is reserved for a possible future in-raid Downed rescue. The
+> measurements themselves remain unchanged and are not implementation
+> approval.
 
 ## Frozen scope
 
@@ -32883,7 +32892,7 @@ Times are simulated hours from enrollment. A blank next-admission value is censo
 | 8h-none-never | 64 | raider-one | Cautious | activity-ko-64-0010 | 2.99 | 10.99 | never | not_applicable |  |  |  | 10.99 | timeout | 11.31 | 8.32 |
 | 8h-none-never | 64 | raider-two | Hoarder | activity-ko-64-0009 | 2.81 | 10.81 | never | not_applicable |  |  |  | 10.81 | timeout | 10.98 | 8.17 |
 | 8h-none-never | 64 | raider-two | Hoarder | activity-ko-64-0041 | 19.88 | 27.88 | never | not_applicable |  |  |  |  | active |  |  |
-## Designer recommendation table (decision intentionally pending)
+## Designer recommendation table (historical report state; superseded in part 2026-12-19)
 
 Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h requests; they do not select a winner.
 
@@ -32899,5 +32908,9 @@ Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h r
 | 4h | 3-Signal | 20.00-41.00 | 66.00-109.50 | 177.50-543.00 | 4.00-16.00 | 81.9% | 20.00 raids/day | Pending |
 | 4h | 5-Signal | 20.00-35.00 | 66.00-102.00 | 177.50-493.50 | 8.00-16.00 | 60.5% | 20.00 raids/day | Pending |
 
-No row is accepted, rejected, ranked or proposed as the implementation default. The designer must choose
-the timeout, Revive cost and interpretation of the timing sensitivity using these measurements.
+At report time, no row had been accepted, rejected, ranked or proposed as the
+implementation default. The 2026-12-19 direction now rejects the 24h and 8h
+natural-timeout candidates and provisionally selects 3-Signal **Discharge**.
+The remaining decision is the final tunable timeout and request-timing
+interpretation in ACTIVITY-KO-0b; this report's measurements and historical
+`Revive` labels remain unchanged.

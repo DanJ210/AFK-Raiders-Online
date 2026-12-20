@@ -6,6 +6,27 @@
 > persistence, combat, and shared-world supersession notes below control the
 > server rebuild.
 
+## Online supersession decisions (2026-12-19)
+
+These dated notes supersede conflicting wording below for the online rebuild:
+
+- **The Courtesy Flash:** the raid deadline is the named nuke clearing anyone
+  still deployed. Use the UX-2 §1.8a stage words `Sky clear` → `Siren testing`
+  → `Warheads warming` → `Inbound`. This is current behavior and presentation,
+  not a new deadline or settlement path.
+- **KNOCKED_OUT recovery direction (approved, not implemented):** future
+  `KNOCKED_OUT` flow is carried home → Desperanza Medical Wing → **Discharge**
+  to Hub through a Handler Signal action (provisionally 3 Signal), or through a
+  natural server-owned timeout. The 24h and 8h candidates are rejected. The
+  final tunable timeout remains pending ACTIVITY-KO-0b; it is not a rules
+  constant yet.
+- **Revive name:** `Revive` is reserved for a possible future in-raid Downed
+  rescue action. The post-KO Medical Wing action is **Discharge**.
+- **PvP/theft:** parked — **"not now, maybe later."** Any implementation
+  requires its own dated design decision. Cooperation, opportunity contests,
+  shared combat and shared extraction do not imply PvP, theft or forced
+  transfer.
+
 > An autonomous extraction comedy game where you, the Handler, prepare a Raider, manage emerging danger, and help them bring home increasingly valuable loot. Their encounters and terrible decisions create the story.
 
 - **Genre:** Autonomous / idle / text-driven extraction comedy — inspired by [Godville](https://wiki.godvillegame.com/Main_Page), with meaningful Handler intervention
@@ -26,7 +47,9 @@ The core tension is: **"The backpack is getting valuable. Can I keep this idiot 
 - **Readable danger and meaningful intervention:** Threats expose enough information and response time to support a decision. Healing, shield recharge, Signal spending, and extraction must affect outcomes, not just produce feedback text.
 - **Loot worth bringing home:** Secured loot supports preparation, progression, or concrete goals. More time raiding offers upside while putting the current haul at risk.
 - **Offline continuity without mandatory vigilance:** Unattended raids remain playable and can succeed, especially on Low danger. Attention should improve results without requiring continuous monitoring to avoid account-wide ruin.
-- **Social uncertainty:** Real-player encounters, including PvP, are a core target alongside robots. Cooperation, competition, and recurring rivals should produce stakes and stories that scripted flavor cannot substitute for.
+- **Social uncertainty:** Real-player cooperation and shared events are an
+  approved direction alongside robots. PvP and theft remain parked under the
+  2026-12-19 supersession decision above.
 - **Comedy with consequences:** Diary personality and continuity complement clear combat/support feedback. The player should understand what happened and why their intervention mattered.
 
 ### Document status and precedence
@@ -84,7 +107,21 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
 3. **Raid diary and active threads:** Ambient raid diary lines cover loot finds, weather, suspicious noises, Raider commentary, and manual shield-recharger use/progress. Multi-tick active threads cover searches, extraction drama, DOWNED recovery, and robot fights. The selected condition sets a `dangerLevel` (Low/Medium/High), which then drives the danger-level profile for both upside (loot value/rarity) and risk (ambient downed pressure, robot pressure, extraction danger).
    - Raider **mood** now provides a tiny secondary bias to loot quality: positive mood slightly improves higher-rarity odds, while negative mood slightly favors lower-rarity outcomes. Greed adds a second small loot-appetite bias toward higher-rarity finds.
 4. **The Greed Check™ (signature mechanic):** Every eligible tick in active RAIDING, the Raider rolls to start extracting *or* keep looting. Ordinary natural extraction is locked out early in the raid, scaled by danger: roughly the first half of RAIDING on Low danger (30 ticks / 15 minutes), longer on Medium (38 ticks) and High (46 ticks). Deadline urgency overrides that guard and can interrupt combat: most surviving Raiders should call extraction with time for their zone's countdown, but ignoring the deadline and losing remains possible. CALL EXTRACT bypasses both rolls and, when consumed on the next tick, immediately starts EXTRACTING while interrupting any active raid activity or shield recharge thread. **Greed rises slowly when the Raider keeps pushing deeper**, can jump from specific raiding/extraction-condition events, and is modified by Handler actions (Calm lowers it, Pressure raises it). Higher greed directly suppresses the extraction roll — the Raider wants one more crate — and also nudges rare loot odds, makes risky robot/extraction events more likely, and decays into major-condition momentum after successful returns. Failed raids that reach KNOCKED_OUT reset greed to 0. Elapsed raid time independently increases dangerous-encounter pressure and favors valuable loot; danger-level profiles remain the primary risk/reward lever. The Raider continues autonomously, but the Handler can manage support resources and call extraction to protect the haul.
-5. **Extract or get knocked out:** Extraction is a timed condition layered on RAIDING, not a separate phase. During that window **extraction events** can fire — the shuttle may arrive early, the beacon may get jammed and clear the extracting condition, or the raider may get DOWNED at the LZ. DOWNED is also a RAIDING condition: the raider is incapacitated, normal events/actions stop, and a short revive timer starts. Revive costs 5 Signal, clears DOWNED, and restores 25 HP; the in-raid Panic Paddles field med can do the same if found before the disaster. If extraction completes before the DOWNED timer expires, the raid succeeds and returns straight to HUB. If the DOWNED timer expires first, the raid transitions to KNOCKED_OUT, then briefly resets to HUB with a sheepish wake-up log entry. If the raid timer itself hits zero with no extraction running, the round is simply over: the raid goes straight to KNOCKED_OUT.
+5. **Extract or get knocked out:** Extraction is a timed condition layered on
+   RAIDING, not a separate phase. During that window **extraction events** can
+   fire — the shuttle may arrive early, the beacon may get jammed and clear the
+   extracting condition, or the raider may get DOWNED at the LZ. DOWNED is also
+   a RAIDING condition: the raider is incapacitated, normal events/actions
+   stop, and a short rescue timer starts. The legacy prototype's 5-Signal
+   Revive and Panic Paddles descriptions are historical; for the online
+   rebuild `Revive` remains reserved for a future in-raid rescue and has no
+   currently served action contract. If extraction completes before the DOWNED
+   timer expires, the raid succeeds and returns straight to HUB. If the DOWNED
+   timer expires first, the raid transitions to KNOCKED_OUT and commits the
+   existing failed-raid settlement. At the raid deadline, The Courtesy Flash
+   downs every still-deployed, nonterminal Raider, including a Raider calling
+   extraction or waiting to depart, and the existing terminal settlement path
+   follows.
 
 ### RAIDING Conditions: DOWNED and EXTRACTING
 `RAIDING` is the field phase. `DOWNED` and `EXTRACTING` are timed conditions that can overlap during RAIDING:
@@ -92,10 +129,24 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
 - **DOWNED** means the raider is still in the raid but unable to perform normal actions. Normal raiding/extraction events pause unless a comms event explicitly requires the DOWNED condition.
 - EXTRACTING and DOWNED also write progress into the active-thread log so timed danger is visible separately from ordinary diary chatter.
 - If DOWNED and EXTRACTING overlap, the timers race. Extraction completing first is a successful return; the DOWNED timer expiring first transitions `RAIDING → KNOCKED_OUT`.
-- **Raid timeout:** if the RAIDING timer hits zero with no extraction in progress, the raid goes straight to `KNOCKED_OUT` — no DOWNED window. If extraction is already running at timeout, a one-shot DOWNED race starts instead; reviving during that race escapes the expired timer for good, leaving extraction to decide the outcome.
-- Reviving (Handler REVIVE or Panic Paddles) clears DOWNED and closes the DOWNED active-thread entry immediately.
-- **Danger-level scaling:** Extraction timers vary by zone difficulty, so safer routes extract faster and hostile zones take longer. DOWNED currently uses the standard short revive window; high-danger compressed DOWNED variants are content prototypes for a later activity-owned lifecycle pass.
-- **KNOCKED_OUT** is the short recovery/reset phase after failed revival or raid-timeout loss. `KNOCKED_OUT → HUB` performs failed-raid bookkeeping.
+- **Raid timeout / The Courtesy Flash:** the online nuke downs every
+  still-deployed nonterminal Raider at the server-owned deadline, including
+  Raiders already calling extraction or waiting to depart. Existing terminal
+  settlement remains the authority; starting extraction does not grant extra
+  time, and this note does not add a new rescue or overlap rule.
+- Reviving a future in-raid Downed state is reserved to a possible future
+  **Revive** action. Panic Paddles and Handler rescue remain separate design
+  work, not synonyms for Medical Wing Discharge.
+- **Danger-level scaling:** Extraction timers vary by zone difficulty, so
+  safer routes extract faster and hostile zones take longer. DOWNED uses the
+  current short expiry window; a future in-raid Revive or compressed Downed
+  variants remain separate design work.
+- **KNOCKED_OUT (online approved direction, not implemented):** future flow is
+  carried home → Medical Wing → Hub by provisional 3-Signal **Discharge** or
+  a tunable natural timeout. The 24h and 8h values are rejected; the final
+  timeout remains pending ACTIVITY-KO-0b. The existing served online
+  transition still follows current recovery/return code, not this future
+  design.
 
 ### The Home Stash
 Loot that makes it home goes into the **Stash** — a persistent collection that survives raids, deaths, and sessions:
@@ -316,12 +367,18 @@ Progression should reinforce the survival-and-loot loop: a player should be able
 - **Quest** — planned parody fetch-quest concept; narrative arcs are a separate existing story system
 - *(Planned multiplayer: shared encounters and player relationships; schema not yet selected)*
 
-## 8. Social Encounters and PvP (planned)
-**Selected direction:** Asynchronous encounters between real players' autonomous Raiders. Both Handlers need not be online. This is a product target, not an implemented feature or approval of a particular combat model.
+## 8. Social Encounters (PvP/theft parked)
+
+**Selected current direction:** actual same-world Raiders can continue to meet
+through separately approved cooperation, contests, shared combat and shared
+extraction. **PvP and theft are parked — not now, maybe later.** Any future
+design requires its own dated decision; this section does not authorize direct
+attacks, targeting, theft or forced transfer.
 
 ### Experience requirements
 - Player identity and encounter history make another Raider recognizable as a person with an owner, not an interchangeable robot or anonymous event.
-- Encounters must support meaningful social uncertainty and PvP stakes. Cooperation, contested loot, rescue, and rivalry are candidate interactions; their exact rules still need approval.
+- Cooperation and contests must not imply PvP stakes, theft, rescue or rivalry.
+  Those later mechanics remain candidate designs requiring separate approval.
 - Handler preparation and supported interventions should matter without direct aiming or a requirement that both participants respond live.
 - Offline participation must have defined limits on exposure and loss. Continuous monitoring must not become the only defense against repeated targeting or griefing.
 - Scripted rivals can test mechanics but must be identified as NPCs; they do not validate real-player social engagement. Leaderboards and spectating do not replace encounters.

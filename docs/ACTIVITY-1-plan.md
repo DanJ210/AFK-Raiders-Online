@@ -1,7 +1,18 @@
 # ACTIVITY-1 - staged, data-driven activity plan
 
-Status: **proposal for designer review**. This document does not implement or
+Status: **partially approved plan; ACTIVITY-1a/1b implemented, remaining
+contexts separately gated**. This document does not by itself implement or
 authorize runtime, gameplay, content, migration or rules changes.
+
+> **Supersession note (2026-12-19):** the staged-activity architecture and
+> display-only Hub implementation are approved/implemented; remaining
+> contexts still require their bounded slices. The post-KO Medical Wing action
+> is now named **Discharge** (provisional 3 Signal), and **Revive** is reserved
+> for a possible future in-raid Downed rescue. The 24h and 8h natural-timeout
+> candidates are rejected. Final timeout/request timing remains pending
+> ACTIVITY-KO-0b. Historical `Revive` labels retained below refer to the
+> ACTIVITY-KO-0 measurement arm for what is now Discharge; they are not current
+> runtime terminology.
 
 Branch: `activity-1-plan`
 Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
@@ -23,9 +34,11 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 - The one-minute tube ride describes the first minute after an existing
   successful extraction settlement. It does not add time to the current
   ten-minute Home interval. **Approved.**
-- Medical Wing and Revive are separate **GAMEPLAY** work under `ACTIVITY-KO`.
-  The timeout (24h, 8h or 4h) and Revive cost (3 or 5 Signal) remain deferred
-  until the `ACTIVITY-KO-0` matrix compares every combination.
+- Medical Wing and **Discharge** are separate **GAMEPLAY** work under
+  `ACTIVITY-KO`. Discharge has a provisional 3-Signal cost; 24h and 8h are
+  rejected timeout candidates. The final tunable natural-timeout value and
+  request timing remain pending ACTIVITY-KO-0b. This is approved direction, not
+  implementation.
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
@@ -47,8 +60,11 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
    minute, with no lifecycle extension.
 3. Extraction platform copy may be interrupted only by an encounter current
    rules already allow.
-4. Medical Wing timeout remains deferred to `ACTIVITY-KO-0`.
-5. Revive cost remains deferred to `ACTIVITY-KO-0`; measure both 3 and 5 Signal.
+4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. Current direction
+   rejects 24h/8h; the final tunable value remains pending ACTIVITY-KO-0b.
+5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
+   direction provisionally selects 3-Signal Discharge; implementation remains
+   separately gated.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
 7. The Medbay healing ruling allowed only existing medical consumption, with
    the same bounds and guards. Since that policy has no Home healing target,
@@ -80,7 +96,7 @@ stateDiagram-v2
 
     RAID --> KO_CARRIED: existing terminal KO settles
     KO_CARRIED --> MEDICAL_WING: short carried-home activity completes
-    MEDICAL_WING --> HUB: Revive succeeds or recovery timeout expires
+    MEDICAL_WING --> HUB: Discharge succeeds or recovery timeout expires
 ```
 
 Context variants are:
@@ -106,7 +122,7 @@ shared-event participation beyond exact `LocationId`.
 | tube -> `HUB` | existing `HomeAvailableAt`, optional projection subphase | Reclassify the first minute of the existing Home return as the tube ride. Keep the original Home deadline. If implementation would extend the lifecycle, stop and reclassify the slice as GAMEPLAY. |
 | `RAID -> KO/carried` | existing raid settlement ID, KO time, recovery ID, carry end | Existing KO loss/pocket/weapon/shield settlement commits first and once. Carry-home is display/narration over that result. |
 | carried -> Medical Wing | recovery timeout, next Diary deadline, content version | The recovery clock starts at the KO commit; carry time is inside it. Startup uses persisted wall-clock deadlines, not browser catch-up. |
-| Medical Wing Revive | recovery ID, command ID, action receipt, Signal charge marker, recovered-at | Owner, state and Signal validation plus the debit, receipt and transition share one coordinator/store transaction. Same command ID replays; a later second command reports `already_recovered`; neither spends twice. |
+| Medical Wing Discharge | recovery ID, command ID, action receipt, Signal charge marker, recovered-at | Owner, state and Signal validation plus the debit, receipt and transition share one coordinator/store transaction. Same command ID replays; a later second command reports `already_recovered`; neither spends twice. |
 
 ACTIVITY-1a-c should add only optional, backward-compatible fields to existing
 JSON snapshots, so no SQL migration is expected. ACTIVITY-KO may still use
@@ -161,7 +177,7 @@ Proposed activity event kinds are:
 - `ActivityCompleted`;
 - `ActivityInterrupted`;
 - `MedicalWingStarted`;
-- `MedicalWingReviveApplied`.
+- `MedicalWingDischargeApplied`.
 
 Each kind must be registered in routing, `PresentationViews`, server filter
 buckets and `web/src/journal.ts`. A stage line does not replace its committed
@@ -552,7 +568,7 @@ The example below is JSON Schema 2020-12.
                       "the-courtesy-flash",
                       "knocked-out",
                       "robot-encounter",
-                      "revive",
+                      "discharge",
                       "invalidated"
                     ]
                   },
@@ -1122,7 +1138,7 @@ Home and Now show:
 - `Carried to the Medical Wing`;
 - `Desperanza Medical Wing`;
 - the approved recovery timeout bar in 5% steps;
-- `Revive · [approved Signal cost]`;
+- `Discharge · [provisional 3 Signal]`;
 - available/insufficient/inapplicable/already-recovered states.
 
 During recovery there is no raid, trader, repair or loadout decision. The
@@ -1139,7 +1155,7 @@ forms, the ceiling and overheard Raiders. It has no mechanical effect.
 | Existing robot encounter | Fights |
 | Existing committed loot outcome | Loot |
 | Carried/Medical Wing | Hub |
-| Revive command receipt | Handler |
+| Discharge command receipt | Handler |
 
 Bucket labels do not turn presentation lines into receipts. A failed effect
 cannot appear as a successful loot, damage, heal or purchase story.
@@ -1152,7 +1168,7 @@ Add fixtures at 390 and 1280 px for:
 - every extraction platform/tube stage;
 - RAID zone caption with all four deadline labels;
 - Medical Wing at 0%, 5%, 50% and 95%;
-- Revive available, insufficient, duplicate/pending and completed;
+- Discharge available, insufficient, duplicate/pending and completed;
 - expanded/collapsed panels and short/long Diary text.
 
 Guards assert:
@@ -1250,7 +1266,7 @@ part of ACTIVITY-1.
 | `ACTIVITY-1d` | bounded existing server effects behind feature gate; Hub Medbay healing excluded pending separate design and approval | **GAMEPLAY** | Full + SQL crash/retry + balance | hash, rules version and narration fingerprints change with disclosure |
 | `ACTIVITY-1e` | designer-approved list of small new effect policies, for example found Credits or minor state bumps, each hard-bounded and separately sim-measured | **GAMEPLAY** | Full + policy-by-policy matched sim | no runtime JSON invention; hash/rules/fingerprint impact disclosed per approved policy |
 | `ACTIVITY-KO-0` | simulation and decision gate | **GAMEPLAY MEASUREMENT** | Full measurement | no served change |
-| `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Revive | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
+| `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Discharge | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
 
 ACTIVITY-1c is blocked until `EXTRACT-RECIPIENT-1` is separately verified.
 
@@ -1273,7 +1289,7 @@ and record cumulative measurements at exactly 4h, 8h and 24h. All arms use:
   gives 32 Raider runs of each Cautious, Hoarder, Brawler and Gadgeteer trait
   per arm/profile;
 - the current served Arm 3 rules, no Signal economy nudge other than the
-  named Revive action, and the same unattended baseline inputs;
+  named historical Revive/Discharge action, and the same unattended baseline inputs;
 - fresh deterministic state for each profile, not a continuation of another
   arm.
 
@@ -1284,7 +1300,7 @@ and Credits/day, report both raw totals and the normalized per-24h value at
 every cumulative checkpoint. The 4h, 8h and 24h timeout values are therefore
 compared on the same seed, trait, starting-state and scheduler protocol.
 
-| Timeout | Revive policy | Notes |
+| Timeout | Historical Revive policy (future name: Discharge) | Notes |
 |---:|---|---|
 | 24 h | no Revive | unattended natural timeout |
 | 24 h | 3 Signal when affordable | lower-cost Revive arm |
@@ -1296,7 +1312,7 @@ compared on the same seed, trait, starting-state and scheduler protocol.
 | 4 h | 3 Signal when affordable | lower-cost Revive arm |
 | 4 h | 5 Signal when affordable | higher-cost Revive arm |
 
-For each 3-Signal and 5-Signal Revive arm, rerun the full 64-seed/128-Raider
+For each 3-Signal and 5-Signal historical Revive arm, rerun the full 64-seed/128-Raider
 cohort for five Handler request profiles: one attempt at KO, or at 2h, 6h or
 12h after KO, or never. A request is a single explicit attempt in that profile:
 insufficient Signal is rejected, is not debt and does not implicitly retry.
@@ -1309,8 +1325,8 @@ Required report:
 - raids/day, with raw raids and normalized rates at 4h, 8h and 24h;
 - Credits/day and net assets/day at the same checkpoints;
 - idle hours/day, separated into Home, Medical Wing and raid-free time;
-- Signal balance immediately before and after a successful Revive;
-- successful Revive rate, insufficient-Signal rate and time to affordability;
+- Signal balance immediately before and after a successful historical Revive/Discharge;
+- successful historical Revive/Discharge rate, insufficient-Signal rate and time to affordability;
 - KO-to-next-raid delay;
 - trades, repairs and supplies used per day;
 - extraction/KO rates by danger and trait;
@@ -1325,15 +1341,17 @@ comparison, then rerun the actual KO implementation against the baseline if
 approved. The timeout and cost remain undecided until all timeout/cost results
 are reviewed.
 
-### 8.2 Revive proposal and Signal economics
+### 8.2 Discharge proposal and Signal economics
 
-- Cost candidates: **3 Signal or 5 Signal**, deferred to the nine-arm sim.
+- Historical cost candidates: **3 Signal or 5 Signal**, measured by the
+  nine-arm sim. Current approved direction is a provisional **3 Signal**
+  Discharge.
 - Regeneration: the implemented rate is 1 Signal per 60 minutes.
 - Recovery cost: 3 and 5 Signal equal three and five hours of natural
   regeneration, subject to the current 9-Signal cap and balance at KO time.
 - No Credit cost and no item consumption.
 - Availability: owner, gameplay-authorized account, `KNOCKED_OUT/medical-wing`,
-  the approved cost and not already recovered.
+  the approved cost and not already discharged/recovered.
 - Cooldown: none beyond one completed action per recovery instance.
 - Same `commandId`: replay original result.
 - Different command after apply: `already_recovered`.
@@ -1341,10 +1359,10 @@ are reviewed.
 - Transaction: Signal debit, command receipt, recovery transition and journal
   fact commit together and are restart-safe.
 
-At 5 Signal, an unattended Handler may be unable to Revive when the current
+At 5 Signal, an unattended Handler may be unable to Discharge when the current
 3-Signal starting balance is unchanged; at 3 Signal the immediate affordability
 is materially different. The sim must report actual affordability, balance
-immediately before/after Revive, throughput and Signal recovery across both
+immediately before/after Discharge, throughput and Signal recovery across both
 cost candidates rather than assume the Raider starts with 5 or 9 Signal.
 
 ### 8.3 Medical Wing cadence and effects
@@ -1404,8 +1422,8 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
 | Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
 | Six starter names and 8-line Medbay/trader/gate quotas | Approved |
 | `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |
-| Medical Wing timeout: 24h, 8h or 4h | Deferred to ACTIVITY-KO-0 |
-| Revive cost: 3 or 5 Signal | Deferred to ACTIVITY-KO-0 |
+| Medical Wing timeout | 24h and 8h rejected; final tunable value pending ACTIVITY-KO-0b |
+| Discharge cost | 3 Signal provisional approved direction; not implemented |
 | ACTIVITY-1e policy list and individual ceilings | Deferred to a future GAMEPLAY design decision |
 
 ## Documentation validation and stop

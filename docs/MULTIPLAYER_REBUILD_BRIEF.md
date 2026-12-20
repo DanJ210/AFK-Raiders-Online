@@ -26,11 +26,19 @@ This workspace contains the M1 networking proof, independent server-owned journe
 
 ## 1. Product direction
 
+**PvP/theft supersession (2026-12-19):** direct PvP and theft are parked —
+**"not now, maybe later."** They require a separate dated product/design
+decision. Existing real-Raider cooperation, opportunity contests, shared robot
+combat and shared extraction do not imply targeting, attack, theft or forced
+transfer.
+
 **G6 runtime clarification (2026-10-15):** The two-identity in-memory experiment now has one seeded condition/zone/danger profile per world, one shared danger-specific robot, finite unique loot, timed residence diaries and autonomous risk/extraction. Raiders live at Desperanza between raids and deploy in single-person pods; the initial tunnel-to-surface trip takes 60 seconds. At extraction, a train or service elevator arrives after 60 seconds with doors opening on all four sides. Each Raider must independently commit to extracting and reach the platform during the shared 30-second boarding window to join that vehicle; departures and haul settlement remain individual. A Handler may confirm their Raider's departure when it arrives; otherwise that Raider leaves autonomously at the window's end. Admission closes at world age 300 seconds; the world expires at 1320 seconds. Forecasts and impacts use actual location/time, and extracting interrupts only the owner's unfinished activities/search membership. Decisions run on server deadlines; projection polling and optional narration cannot drive outcomes. Calm/Pressure and CallExtract are bounded spendable-Signal actions, not mandatory input. Private vitals, appetite/exit telemetry and loot remain owner-filtered. The Hub roster shows the two enrolled Development identities' home presence only; transition comms are event-driven, with no fabricated idle chatter. The normal Development server uses full-speed timing; fast pacing is enabled only by tests. The new shared-extraction behavior and travel timings are experimental and require fresh balance verification. G6 does not complete M2/M3, public matching, persistence, direct PvP or theft. Frozen technical acceptance and severe High-balance limitations are recorded in the [implementation ledger](IMPLEMENTATION_PROGRESS.md#g6-autonomous-riskreward-conditions-and-broader-parody-content); human comedy/pacing approval remains pending.
 
-- The game needs meaningful PvP alongside environmental robot threats.
+- Future meaningful PvP remains possible only after its separate decision;
+  it is not part of the current approved product work.
 - Interactions must be real and live: players should feel they are meeting another person's actual Raider, whether friend or enemy.
-- The selected stakes direction is contested prizes plus bounded backpack theft, rather than unrestricted full-haul PvP loss.
+- The historical contested-prize/backpack-theft direction is superseded for
+  the current phase by the 2026-12-19 parked decision above.
 - Previous client-side implementation code need not remain intact. Retain the original main-game design and parody identity while rebuilding its execution on the authoritative server.
 - The core product is an autonomous zero-player RPG that plays itself, expanding the original solo concept with live social integration.
 - Crates provide events or contests when Raiders cross paths during a server-owned raid. Gameplay factors resolve those encounters; Handler click speed is not the intended competition.
@@ -182,7 +190,11 @@ Raiders reside in Desperanza between raids and autonomously enter ongoing server
 - The server resolves encounters even when neither Handler responds.
 - Every participant uses the same server clock and receives a projection of the same committed world outcomes.
 
-Meeting a friend means meeting their actual Raider in the same current raid instance. A theft transfers one real item: it disappears from their backpack and appears in yours. Different private views or narration must not create contradictory ownership or independently simulated stories.
+Meeting a friend means meeting their actual Raider in the same current raid
+instance. The historical theft example described below is superseded for the
+current phase by the 2026-12-19 parked decision; it is not an approved transfer
+path. Different private views or narration must not create contradictory
+ownership or independently simulated stories.
 
 Illustrative zone topology:
 
@@ -229,7 +241,11 @@ Standing orders are conditional behavior, not an attack/defense bonus system wit
 
 A shared robot and noise escalation should make fighting costly enough that cooperation or escape can be sensible. Do not reduce PvPvE to unrelated player combat plus occasional random damage.
 
-### Timing hypotheses to playtest
+### Historical PvP/theft timing hypotheses (parked 2026-12-19)
+
+The values and loss/protection proposals in this subsection are historical
+design material. They are not active acceptance criteria and require a new
+dated decision before implementation.
 
 - Command acknowledgement and preset messages: immediate live delivery.
 - Opening encounter response window: roughly 10-15 seconds.
@@ -429,7 +445,12 @@ The next bounded slice replaces the raid-wide itinerary with per-Raider activity
 
 Use the [README](../README.md) for exact implemented rules and the [progress ledger](IMPLEMENTATION_PROGRESS.md) for verification evidence. Acceptance includes actual co-presence, exact search cutoff behavior, no duplicate finite loot, identical shared receipts, independent settlement, absent-Handler progression, stable simultaneous ordering, and results independent of scheduler frequency or admission order.
 
-The current runtime does not yet implement the target Desperanza cycle: recurring autonomous admission from the hub, an ongoing organic real-Raider population, optional Handler influence, or the associated repeat/offline safeguards. These are future stages requiring a bounded design. Richer social choices, bounded theft, and durable accounts also remain unimplemented; S4 supplies only one experimental environmental threat and does not substitute for validating social encounters with actual Raiders.
+**Historical M1 snapshot, superseded:** at that stage the runtime did not yet
+implement the target Desperanza cycle. S5 and later work now implement recurring
+autonomous Home/raid admission, while S6-2/S6-3/S6-4 provide deployed durable
+identity/state/settlement foundations. Wider organic population and S6-4b
+capacity/fairness remain separate gates. Richer social choices, PvP and theft
+are parked under the 2026-12-19 decision rather than unimplemented active work.
 
 ### M2: Consequential encounters and organic social participation
 

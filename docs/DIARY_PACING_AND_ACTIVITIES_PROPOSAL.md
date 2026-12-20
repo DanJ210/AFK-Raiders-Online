@@ -3,6 +3,12 @@
 **Status: Proposal, awaiting designer review. Design only. No implementation is
 authorized.**
 
+> **Supersession note (2026-12-19):** P1/P2 and the display-only staged Hub
+> activity slice have been implemented under their recorded reports and the
+> ACTIVITY-1 plan. The staged-activity context/effect/Diary rules are now
+> governed by [SYSTEMS_CONTRACT.md](SYSTEMS_CONTRACT.md). Short Thoughts, Part 6
+> perks/leveling and any future Medical Wing runtime remain proposal-only.
+
 This proposal does not change or approve code, runtime content, catalogs,
 simulation state, timing, Raider decisions, balance values, rules versions,
 fingerprints, persistence, or any frozen rule. It does not load draft lines and
@@ -751,22 +757,30 @@ New proposed state:
 | pacing pressure / next narration deadline | per Raider presentation | Phase 1 can be in-memory; persisted continuity depends on S6. |
 | approved title/cosmetic unlocks | per account | No gameplay authority. |
 
-Current Development state is in memory. Durable accounts, save recovery,
-concurrent migration, replay versioning, export/deletion and privacy policy are
-S6 prerequisites. A restart during a visit or pending narration must not
-silently invent completion, XP, a perk, or gameplay recovery.
+The implemented Development activity/pacing path and the deployed Production
+durable identity/state/ledger foundation are distinct surfaces.
+ACTIVITY-1/Hub activity recovery uses the implemented contracts in the active
+reports. Any future Short Thoughts, visit-history, XP, perk or gameplay state
+would still need its own durable schema, migration, concurrency, replay,
+export/deletion and privacy design; completed S6 foundations do not authorize
+that state. A restart during a visit or pending narration must not silently
+invent completion, XP, a perk or gameplay recovery.
 
 ## Review report
 
 - **File added:** `docs/DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md`.
 - **Index/ledger documentation:** [START-HERE.md](START-HERE.md) and
-  [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) record this as a
-  proposal only, not active implementation.
+  [IMPLEMENTATION_PROGRESS.md](IMPLEMENTATION_PROGRESS.md) record P1/P2 and
+  the display-only staged Hub slice as implemented under their reports.
+  Short Thoughts, Part 6 and future Medical Wing runtime remain proposal-only;
+  the whole original document is not an active implementation authorization.
 - **Key measured numbers:** 7,786-7,937 full-journal entries per 24h;
   0s/4s/29-36s p10/median/p90 spacing; longest silence 60-90s; about 39-40%
   of sampled time has no current activity thread; Hub-channel entries are about
   917-946 per day.
-- **Open decisions:** pacing thresholds/gaps/caps, outpost naming, effect-free
-  activity eligibility, 24-line Short Thoughts pools, future perk policy,
-  story-only leveling versus any power, level/XP curve, Arm 4B + Arm 5
-  combined baseline, and S6 persistence scope.
+- **Resolved for their bounded slices:** P1/P2 pacing thresholds/gaps/caps,
+  outpost naming and the ACTIVITY-1 effect-free Hub activity eligibility
+  contract. See their reports and the progress checkpoint.
+- **Open future decisions:** 24-line Short Thoughts pools, future perk policy,
+  story-only leveling versus any power, level/XP curve, Arm 4B + Arm 5 combined
+  baseline, and durable schemas for any new Part 6 state.
