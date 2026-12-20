@@ -179,9 +179,9 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                 + stats.Total.MediumShieldRaids + stats.Total.HeavyShieldRaids);
             Assert.InRange(stats.Total.ShieldsLost, 0, stats.Total.KnockOuts);
             Assert.InRange(stats.Total.BrokenShieldRaids, 0, stats.Total.Raids - stats.Total.UnshieldedRaids);
-            Assert.InRange(stats.Economy.UnshieldedDeployDecisions,
+            Assert.Equal(
                 stats.Total.UnshieldedRaids,
-                stats.Total.Raids * 3);
+                stats.Economy.UnshieldedDeployDecisions);
         }
     }
 

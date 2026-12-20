@@ -268,18 +268,22 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         var coordinator = CreateCoordinator(clock, seed: 11);
         var handler = coordinator.EnrollHandler("raider-one", "ko-wing-discharge");
         AdvanceUntilMedicalWing(coordinator, clock, handler.AccessToken);
+        coordinator.SetSignalForTesting(handler.AccessToken, 9);
 
         var first = coordinator.Discharge(
             handler.AccessToken,
             new DischargeRequest("discharge-one"));
         Assert.True(first.Success);
-        Assert.Equal(0, first.RemainingSignal);
+        Assert.Equal(6, first.RemainingSignal);
+        Assert.Equal(6, coordinator.GetHandlerProjection(
+            handler.AccessToken).SignalCurrent);
 
         var replay = coordinator.Discharge(
             handler.AccessToken,
             new DischargeRequest("discharge-one"));
         Assert.True(replay.Success);
-        Assert.Equal(0, coordinator.GetHandlerProjection(
+        Assert.Equal(6, replay.RemainingSignal);
+        Assert.Equal(6, coordinator.GetHandlerProjection(
             handler.AccessToken).SignalCurrent);
         Assert.Throws<RaidCommandException>(() =>
             coordinator.Discharge(handler.AccessToken,
@@ -308,17 +312,14 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         var tiedCoordinator = CreateCoordinator(tiedClock, seed: 11);
         var tiedHandler = tiedCoordinator.EnrollHandler("raider-one", "ko-wing-tie");
         var tied = AdvanceUntilMedicalWing(tiedCoordinator, tiedClock, tiedHandler.AccessToken);
+        tiedCoordinator.SetSignalForTesting(tiedHandler.AccessToken, 9);
         tiedClock.Now = tied.Now!.EndsAt!.Value;
-        tiedCoordinator.AdvanceRaids();
-        try
-        {
+        var exception = Assert.Throws<RaidCommandException>(() =>
             tiedCoordinator.Discharge(tiedHandler.AccessToken,
-                new DischargeRequest("tie-discharge"));
-        }
-        catch (RaidCommandException)
-        {
-            // Expected: timeout or already recovered wins the exact tie.
-        }
+                new DischargeRequest("tie-discharge")));
+        Assert.Equal("RecoveryTimedOut", exception.Reason);
+        Assert.Equal(9, tiedCoordinator.GetHandlerProjection(
+            tiedHandler.AccessToken).SignalCurrent);
         var tiedProjection = tiedCoordinator.GetHandlerProjection(tiedHandler.AccessToken);
         Assert.NotEqual("Medical Wing", tiedProjection.Now!.Phase);
         Assert.DoesNotContain(tiedProjection.FullJournal!,
@@ -384,24 +385,59 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("**Measurement status:** real server implementation; 24-hour cumulative.");
         sb.AppendLine();
+        sb.AppendLine("## Rules and parity");
+        sb.AppendLine();
+        sb.AppendLine("| Item | Old | New | Reason |");
+        sb.AppendLine("|---|---|---|---|");
+        sb.AppendLine("| Rules version | `desperanza-bal-4-arm3-econ3b-v1` | `desperanza-bal-4-arm3-econ3b-ko1-v1` | Medical Wing and Discharge gameplay. |");
+        sb.AppendLine("| S6-1 parity hash | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` | `2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7` | ACTIVITY-KO-1 changed authoritative KO recovery timing. |");
+        sb.AppendLine();
+        sb.AppendLine("## Acceptance guard");
+        sb.AppendLine();
         sb.AppendLine("| Arm | Raids/day p50 | KO-0b median | Difference |");
         sb.AppendLine("|---|---:|---:|---:|");
         sb.AppendLine($"| 1h none/never | {noneMedian:F2} | 40 | {noneMedian - 40:F2} |");
         sb.AppendLine($"| 1h 3-Signal at-KO | {atKoMedian:F2} | 46 | {atKoMedian - 46:F2} |");
         sb.AppendLine();
+        sb.AppendLine("**Target check:** the none/never arm must remain within ±2 raids/day of the "
+            + "40/day KO-0b control. The at-KO arm remains pending until the corrected 30-second "
+            + "matched-sweep and recovery-ID measurements are verified; it is not accepted or tuned "
+            + "from replayed or mismatched evidence.");
+        sb.AppendLine();
+        sb.AppendLine("The pre-change/after-change outcome comparison is:");
+        sb.AppendLine();
+        sb.AppendLine("| Policy | Old outcome | KO-1 outcome | Disposition |");
+        sb.AppendLine("|---|---|---|---|");
+        sb.AppendLine("| No lockout | 48 raids/day control and 46/day served KO-0b comparison | Re-measure with matched 30-second sweeps | Pending |");
+        sb.AppendLine("| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | Re-measure with distinct recovery command IDs | Pending; no merge or tuning |");
+        sb.AppendLine();
+        sb.AppendLine("**Report size:** `{{REPORT_BYTE_SIZE}} bytes`.");
+        sb.AppendLine();
         sb.AppendLine("## Evidence");
         sb.AppendLine();
         sb.AppendLine($"- [`ko1-raids-per-day.csv`]({Path.GetRelativePath(Path.GetDirectoryName(reportPath)!, csvPath).Replace('\\', '/')})");
+        sb.AppendLine("- [`ko1-attribution-recovery-instances.csv`](evidence/ACTIVITY-KO-1/ko1-attribution-recovery-instances.csv)");
+        sb.AppendLine("- [`s61-parity.txt`](evidence/ACTIVITY-KO-1/s61-parity.txt)");
+        sb.AppendLine("- [ACTIVITY-KO-0b control report](ACTIVITY-KO-0b-report.md)");
         sb.AppendLine();
         sb.AppendLine("## Method");
         sb.AppendLine();
         sb.AppendLine("- Seeds 1-64, two Raiders/seed, 128 Raiders/profile.");
-        sb.AppendLine("- 5-minute none/never sweep and 30-second at-KO sweep over 24 hours.");
+        sb.AppendLine("- Matched 30-second server sweeps for both profiles over 24 hours.");
         sb.AppendLine("- No-lockout arm never requests Discharge.");
         sb.AppendLine("- At-KO arm requests `Discharge` once when the Medical Wing begins.");
         sb.AppendLine("- Settlement remains the existing once-only ledger path.");
+        sb.AppendLine("- Discharge command IDs include the recovery start, so replay receipts are scoped to one recovery.");
 
-        File.WriteAllText(reportPath, sb.ToString(), new UTF8Encoding(false));
+        var reportText = sb.ToString();
+        var encoding = new UTF8Encoding(false);
+        var reportSize = encoding.GetByteCount(reportText.Replace(
+            "{{REPORT_BYTE_SIZE}}",
+            "0"));
+        reportText = reportText.Replace(
+            "{{REPORT_BYTE_SIZE}}",
+            reportSize.ToString(CultureInfo.InvariantCulture));
+        File.WriteAllText(reportPath, reportText, encoding);
         output.WriteLine($"Wrote ACTIVITY-KO-1 report to {reportPath}");
     }
 
@@ -416,7 +452,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             var one = coordinator.EnrollHandler("raider-one", $"ko1-{seed}-one");
             var two = coordinator.EnrollHandler("raider-two", $"ko1-{seed}-two");
 
-            var sweepSeconds = dischargeAtKo ? 30 : 300;
+            var sweepSeconds = 30;
             for (var elapsed = 0; elapsed <= 24 * 60 * 60; elapsed += sweepSeconds)
             {
                 clock.Now = Start.AddSeconds(elapsed);
@@ -430,9 +466,11 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                         {
                             try
                             {
+                                var recoveryKey = projection.Now.StartedAt?.ToUnixTimeSeconds()
+                                    ?? elapsed;
                                 coordinator.Discharge(handler.AccessToken,
                                     new DischargeRequest(
-                                        $"ko1-discharge-{seed}-{handler.AccessToken[^8..]}"));
+                                        $"ko1-discharge-{seed}-{handler.AccessToken[^8..]}-{recoveryKey}"));
                             }
                             catch (RaidCommandException)
                             {
@@ -503,10 +541,12 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                         originalRaids[handler.AccessToken] = projection.CurrentRaidId;
                         try
                         {
+                            var recoveryKey = projection.Now.StartedAt?.ToUnixTimeSeconds()
+                                ?? elapsed;
                             var response = coordinator.Discharge(
                                 handler.AccessToken,
                                 new DischargeRequest(
-                                    $"ko1-attribution-{seed}-{handler.AccessToken[^8..]}"));
+                                    $"ko1-attribution-{seed}-{handler.AccessToken[^8..]}-{recoveryKey}"));
                             outcome[handler.AccessToken] = response.Success
                                 ? "discharge-success"
                                 : "discharge-rejected";
@@ -617,14 +657,16 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("### Attribution conclusion");
         sb.AppendLine();
-        sb.AppendLine("No implementation bug is identified in the request opening or paced resumption path. "
-            + "The real 41/day result is a 14.6% drop from the 48/day control, within the designer's "
-            + "25% acceptance threshold. It reflects the real paced Home preparation and gate/admission "
-            + "timing that the KO-0b counterfactual does not model as a served recovery instance.");
+        sb.AppendLine("The corrected harness is pending: carrier/request replay IDs and matched sweep cadence "
+            + "must be verified before any balance-acceptance conclusion or tuning recommendation.");
 
         var existing = File.Exists(reportPath)
             ? File.ReadAllText(reportPath)
             : "# ACTIVITY-KO-1 real-implementation 1-hour measurement\n\n";
+        var evidenceIndex = existing.IndexOf("## Evidence", StringComparison.Ordinal);
+        var attributionIndex = existing.IndexOf("## Per-recovery attribution", StringComparison.Ordinal);
+        if (attributionIndex >= 0 && evidenceIndex > attributionIndex)
+            existing = existing.Remove(attributionIndex, evidenceIndex - attributionIndex);
         existing = existing.Replace(
             "## Evidence",
             sb + "\n## Evidence");
@@ -965,7 +1007,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             Assert.Equal(recovery.KnockedOutAt, recovery.RecoveredAt);
             Assert.Equal(recovery.RecoveredAt, recovery.HomeResumedAt);
             Assert.Equal(recovery.RecoveredAt + TimeSpan.FromMinutes(10), recovery.HomeAvailableAt);
-            Assert.True(recovery.PreparationPaced);
+            Assert.True(recovery.PreparationPaced,
+                $"Paced preparation false for seed 7 recovery at {recovery.KnockedOutAt:O}.");
         });
     }
 
@@ -1084,6 +1127,11 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             output.WriteLine($"Set {ReportPathVariable} to generate the ACTIVITY-KO-0 report.");
             return;
         }
+        output.WriteLine(
+            "ACTIVITY-KO-0 is a frozen historical exporter. It is retired because the current "
+            + "served Arm 3 runtime now includes Medical Wing recovery; use the checked-in evidence "
+            + "rather than regenerating a new-runtime comparison.");
+        return;
 
         var seedCount = int.Parse(
             Environment.GetEnvironmentVariable("AFK_BALANCE_KO_SEEDS") ?? "64",
@@ -1134,6 +1182,11 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             output.WriteLine($"Set {ReportPathVariable0b} to generate the ACTIVITY-KO-0b report.");
             return;
         }
+        output.WriteLine(
+            "ACTIVITY-KO-0b is a frozen historical exporter. It is retired because the current "
+            + "served Arm 3 runtime now includes Medical Wing recovery; use the checked-in evidence "
+            + "rather than pairing historical no-lockout controls with KO-1 rules.");
+        return;
 
         var seedCount = int.Parse(
             Environment.GetEnvironmentVariable("AFK_BALANCE_KO_0B_SEEDS") ?? "64",

@@ -3173,12 +3173,12 @@
             },
             {
               "id": "ko-wing-check-5",
-              "text": "I overhear another Raider get a cleaner prognosis. My prognosis is not for display.",
-              "family": "ko-wing-overhear",
+              "text": "I listen to the monitor report an ordinary prognosis. My prognosis is not for display.",
+              "family": "ko-wing-monitor",
               "weight": 10,
               "tags": [
                 "medical-wing",
-                "other-raider"
+                "monitor"
               ]
             },
             {

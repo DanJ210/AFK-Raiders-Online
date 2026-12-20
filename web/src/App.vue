@@ -268,6 +268,7 @@ const error = ref('')
 const connecting = ref(false)
 const readyUpPending = ref(false)
 let readyUpIntent: { sessionKey: string; commandId: string } | null = null
+let dischargeIntent: { sessionKey: string; recoveryDeadline: string; commandId: string } | null = null
 const authState = ref<AuthSession['state']>('anonymous')
 const providers = ref({ microsoft: false, google: false, development: false })
 const observationCohortPending = ref(false)
@@ -639,6 +640,8 @@ function openRecords() {
 function acceptedActionText(action: string) {
   return action === 'ReadyUp'
     ? 'Ready Up applied. The Raider is queued for the next eligible admission.'
+    : action === 'Discharge'
+      ? 'Discharge applied. The Raider left the Medical Wing and resumed paced preparation.'
     : action === 'CallExtract'
       ? 'The vehicle request was applied. Safe arrival is still not guaranteed.'
       : action === 'Board'
@@ -653,6 +656,8 @@ function acceptedActionText(action: string) {
 }
 
 function rejectedActionText(message: string) {
+  if (message.includes('AlreadyRecovered')) return 'The Raider is already out of the Medical Wing. No Signal was spent.'
+  if (message.includes('RecoveryTimedOut')) return 'The recovery timeout won. No Signal was spent.'
   if (message.includes('InsufficientSignal')) return 'Not enough Signal. Wait for the next point.'
   if (message.includes('HandlerActionPending')) return 'A previous Signal is still resolving.'
   if (message.includes('ExtractionAlreadyInProgress')) return 'Extraction is already requested.'
@@ -690,6 +695,7 @@ function clearSession(_targetSlot?: string, message?: string) {
   knockoutMotionRaidId.value = null
   knockoutLostItems.value = []
   readyUpIntent = null
+  dischargeIntent = null
   actionReceipts.value = {}
   readyUpPending.value = false
   supportActionPending.value = false
@@ -1079,6 +1085,7 @@ async function applySessionState(state: AuthSession, access: HandlerAccess, sequ
     journalConsumerKey = null
     journalCursor = null
     readyUpIntent = null
+    dischargeIntent = null
     actionReceipts.value = {}
     readyUpPending.value = false
     supportActionPending.value = false
@@ -1412,7 +1419,16 @@ async function discharge() {
   supportPendingAction.value = 'Discharge'
   supportActionFeedback.value = ''
   supportActionError.value = false
-  const commandId = `discharge:${crypto.randomUUID()}`
+  const recoveryDeadline = currentNow.value.endsAt ?? currentNow.value.activity?.startedAt ?? access.sessionKey
+  if (dischargeIntent?.sessionKey !== access.sessionKey
+      || dischargeIntent.recoveryDeadline !== recoveryDeadline) {
+    dischargeIntent = {
+      sessionKey: access.sessionKey,
+      recoveryDeadline,
+      commandId: `discharge:${crypto.randomUUID()}`,
+    }
+  }
+  const commandId = dischargeIntent.commandId
   actionReceipts.value.Discharge = {
     state: 'accepted',
     text: 'Discharge reached the server. Waiting for the recovery receipt.',
@@ -1431,9 +1447,16 @@ async function discharge() {
       || !gameplayAccessEnabled.value) return
     actionReceipts.value.Discharge = {
       state: response.success ? 'applied' : 'rejected',
-      text: response.message,
+      text: response.success
+        ? acceptedActionText('Discharge')
+        : rejectedActionText(response.message),
       remainingSignal: response.remainingSignal,
       commandId,
+    }
+    if (response.success
+      || response.message.includes('AlreadyRecovered')
+      || response.message.includes('RecoveryTimedOut')) {
+      dischargeIntent = null
     }
     await refreshProjection()
   } catch (cause) {

@@ -14,10 +14,19 @@
 | 1h none/never | 39.00 | 40 | -1.00 |
 | 1h 3-Signal at-KO | 41.00 | 46 | -5.00 |
 
-**Target check:** the none/never arm is within ±2. The at-KO arm is 5
-raids/day below the KO-0b median, but the 41/day result is only a 14.6%
-drop from the 48/day control, within the designer's 25% acceptance threshold.
-No tuning or merge is proposed.
+**Target check:** the none/never arm was within ±2 in the original run. The
+at-KO result remains pending until replay-safe, matched-sweep evidence is
+regenerated. No tuning or merge is proposed.
+
+**Report size:** 3219 bytes.
+
+## Before/after outcome
+
+| Policy | Before | After | Outcome |
+|---|---|---|---|
+| No lockout | Historical 40/day KO-0b median | Original 39/day none/never run | Within ±2, but pending remeasurement |
+| 1h/3-Signal at-KO | Historical 46/day KO-0b median | Original 41/day run | Pending correction and acceptance |
+| Rules/deployment | Pre-KO1 Arm 3 rules and in-flight checkpoint compatibility | KO1 rules with a compatible Arm 3 checkpoint policy | Active rollout guard required |
 
 ## Per-recovery attribution (seeds 1-6)
 
@@ -33,33 +42,22 @@ No tuning or merge is proposed.
 
 ### Attribution conclusion
 
-No implementation bug is identified in the request opening or paced resumption path. The real 41/day result is a 14.6% drop from the 48/day control, within the designer's 25% acceptance threshold. It reflects a KO-0b simplification: KO-0b reports a 46/day median from a counterfactual overlay; real server runs preserve the full carry-home settlement, paced Home preparation and gate/admission timing. Discharge validity opens at Wing start, settlement adds no extra timestamp, and successful Discharge resumes the existing paced preparation immediately.
-
-## Per-recovery attribution (seeds 1-6)
-
-| Cause | Observed attribution |
-|---|---:|
-| Carry-home/settlement delay | 0 s (real terminal KO and settlement share the same committed timestamp) |
-| Request-window delay | 0 s (Discharge availability starts when the Wing starts) |
-| Discharge success / insufficient | 69/69 success (100.0%), KO-0b 76.0% (real success is not the cause) |
-| Successful Discharge to next deploy | 3663 s mean across observed instances; includes paced Home preparation and gate queue |
-| Pacing/gate difference vs 10-minute baseline | about 3063 s lost per successful KO in this sample |
-| Timeout/insufficient to next deploy | 0 s mean across observed timeout instances |
-| Sweep alignment | Real recovery sweep: 30 s; KO-0b: exact KO/request/timeout plus 30 s sweep |
-
-### Attribution conclusion
-
-No implementation bug is identified in the request opening or paced resumption path. The real 41/day result is a 14.6% drop from the 48/day control, within the designer's 25% acceptance threshold. It reflects the real paced Home preparation and gate/admission timing that the KO-0b counterfactual does not model as a served recovery instance.
+The original attribution sample found no carry-home or request-window delay.
+Its 69/69 success figure is not accepted because the harness reused discharge
+command IDs. Recovered instances must use one distinct ID per recovery and
+matched 30-second sweeps before this evidence can support a balance decision.
 
 ## Evidence
 
 - [`ko1-raids-per-day.csv`](evidence/ACTIVITY-KO-1/ko1-raids-per-day.csv)
 - [`ko1-attribution-recovery-instances.csv`](evidence/ACTIVITY-KO-1/ko1-attribution-recovery-instances.csv)
+- [`s61-parity.txt`](evidence/ACTIVITY-KO-1/s61-parity.txt)
+- [ACTIVITY-KO-0b control report](ACTIVITY-KO-0b-report.md)
 
 ## Method
 
 - Seeds 1-64, two Raiders/seed, 128 Raiders/profile.
-- 5-minute none/never sweep and 30-second at-KO sweep over 24 hours.
+- Matched 30-second sweeps for both profiles over 24 hours.
 - No-lockout arm never requests Discharge.
 - At-KO arm requests `Discharge` once when the Medical Wing begins.
 - Settlement remains the existing once-only ledger path.

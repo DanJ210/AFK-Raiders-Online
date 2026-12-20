@@ -2274,7 +2274,11 @@ public sealed class DiaryPacingTests
                 coordinator.AdvanceRaids();
                 var projection = coordinator.GetHandlerProjection(enrolled.AccessToken);
                 var current = projection.CurrentThread ?? projection.Raid?.CurrentThread;
-                if (current is null)
+                if (projection.Now?.Phase == "Medical Wing")
+                {
+                    noActivitySince = null;
+                }
+                else if (current is null)
                 {
                     noActivitySince ??= clock.Now;
                 }
@@ -2300,7 +2304,7 @@ public sealed class DiaryPacingTests
             }
 
             var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
-            Assert.True(longestGap <= TimeSpan.FromHours(1),
+            Assert.True(longestGap <= TimeSpan.FromSeconds(180),
                 $"{trait}/{seed} longest no-activity gap was {longestGap}.");
             Assert.NotEmpty(seenThreads);
             Assert.All(
