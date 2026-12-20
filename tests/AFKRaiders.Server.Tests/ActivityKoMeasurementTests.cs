@@ -1038,9 +1038,13 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     item.Recovery.RequestOutcome,
                     Nullable(item.Recovery.SignalBefore),
                     Nullable(item.Recovery.SignalAfter),
+                    NullableHours(item.Recovery.FirstAffordableAt),
                     NullableHours(item.Recovery.RecoveredAt),
                     item.Recovery.RecoveryReason ?? "active",
-                    NullableHours(item.Recovery.NextAdmissionAt)
+                    NullableHours(item.Recovery.NextAdmissionAt),
+                    item.Recovery.NextAdmissionAt is { } next
+                        ? F((next - item.Recovery.KnockedOutAt).TotalHours)
+                        : ""
                 })
                 .ToArray();
             files.Add(WriteCsv(
@@ -1048,8 +1052,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 $"ko-recovery-{timeout}h.csv",
                 [
                     "Profile", "Seed", "Slot", "Trait", "Raid", "KO h", "Timeout h",
-                    "Request h", "Outcome", "Before", "After", "Recovery h", "Reason",
-                    "Next admission h"
+                    "Request h", "Outcome", "Before", "After", "Affordable h", "Recovery h", "Reason",
+                    "Next admission h", "Delay h"
                 ],
                 koRows));
         }
