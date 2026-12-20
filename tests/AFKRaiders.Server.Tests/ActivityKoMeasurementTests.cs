@@ -1704,25 +1704,49 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 ? core
                 : core.Where(run => run.Profile.Timing != RequestTiming.Never).ToArray();
             var never = core.Single(run => run.Profile.Timing == RequestTiming.Never);
-            var success = timed.Select(run =>
-                SuccessAmongKos(run, 24)).FirstOrDefault(item => item.Length > 0) ?? "-";
-            var before = timed.SelectMany(run => run.Recoveries
-                .Where(item => item.RequestOutcome == "successful")
-                .Select(item => (double)item.SignalBefore!.Value)).ToArray();
-            var after = timed.SelectMany(run => run.Recoveries
-                .Where(item => item.RequestOutcome == "successful")
-                .Select(item => (double)item.SignalAfter!.Value)).ToArray();
-            var affordable = timed.SelectMany(run => run.Recoveries
-                .Where(item => item.FirstAffordableAt is { })
-                .Select(item => (item.FirstAffordableAt!.Value - item.KnockedOutAt).TotalHours)).ToArray();
-            var delays = timed.SelectMany(run => run.Recoveries
-                .Where(item => item.NextAdmissionAt is { })
-                .Select(item => (item.NextAdmissionAt!.Value - item.KnockedOutAt).TotalHours)).ToArray();
+            var endpoint = Start.AddHours(24);
+            var successRates = timed.Select(run =>
+            {
+                var kos = run.Recoveries.Count(item => item.KnockedOutAt <= endpoint);
+                var successes = run.Recoveries.Count(item =>
+                    item.RequestOutcome == "successful"
+                    && item.RequestProcessedAt <= endpoint);
+                return kos == 0 ? (double?)null : 100d * successes / kos;
+            }).Where(rate => rate.HasValue)
+                .Select(rate => rate.GetValueOrDefault()).ToArray();
+            var success = successRates.Length == 0 ? "-"
+                : successRates.Min() == successRates.Max()
+                    ? successRates[0].ToString("F1", CultureInfo.InvariantCulture) + "%"
+                    : successRates.Min().ToString("F1", CultureInfo.InvariantCulture) + "%-"
+                        + successRates.Max().ToString("F1", CultureInfo.InvariantCulture) + "%";
+
+            static string PercentileRanges(IEnumerable<IEnumerable<double>> samples)
+            {
+                var populations = samples
+                    .Select(values => values.OrderBy(value => value).ToArray())
+                    .Where(values => values.Length > 0)
+                    .ToArray();
+                return string.Join("/", new[] { 0.05, 0.50, 0.95 }.Select(percentile =>
+                    Range(populations.Select(values => Percentile(values, percentile)))));
+            }
+
+            var before = timed.Select(run => run.Recoveries
+                .Where(item => item.RequestOutcome == "successful"
+                    && item.RequestProcessedAt <= endpoint)
+                .Select(item => (double)item.SignalBefore!.Value));
+            var after = timed.Select(run => run.Recoveries
+                .Where(item => item.RequestOutcome == "successful"
+                    && item.RequestProcessedAt <= endpoint)
+                .Select(item => (double)item.SignalAfter!.Value));
+            var affordable = timed.Select(run => run.Recoveries
+                .Where(item => item.FirstAffordableAt is { } at && at <= endpoint)
+                .Select(item => (item.FirstAffordableAt!.Value - item.KnockedOutAt).TotalHours));
+            var delays = timed.Select(run => run.Recoveries
+                .Where(item => item.NextAdmissionAt is { } at && at <= endpoint)
+                .Select(item => (item.NextAdmissionAt!.Value - item.KnockedOutAt).TotalHours));
             sb.AppendLine($"| {timeout}h | {never.Profile.PolicyLabel()} | {success} | "
-                + $"{P(before, 0.05)}/{P(before, 0.50)}/{P(before, 0.95)} | "
-                + $"{P(after, 0.05)}/{P(after, 0.50)}/{P(after, 0.95)} | "
-                + $"{P(affordable, 0.05)}/{P(affordable, 0.50)}/{P(affordable, 0.95)} | "
-                + $"{P(delays, 0.05)}/{P(delays, 0.50)}/{P(delays, 0.95)} |");
+                + $"{PercentileRanges(before)} | {PercentileRanges(after)} | "
+                + $"{PercentileRanges(affordable)} | {PercentileRanges(delays)} |");
         }
 
         sb.AppendLine();
