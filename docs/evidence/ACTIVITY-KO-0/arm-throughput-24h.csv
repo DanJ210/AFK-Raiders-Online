@@ -1,0 +1,364 @@
+Timeout,Revive,Request,h,Metric,Cohort raw,Cohort/day,Per-Raider p5,Per-Raider p50,Per-Raider p95
+24h,none,never,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,none,never,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,none,never,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,none,never,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,none,never,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,none,never,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,none,never,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,none,never,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,none,never,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,none,never,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,none,never,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,none,never,8,Raids/day,633.00,1899.00,3.00,12.00,43.95
+24h,none,never,8,Credits/day,4985.00,14955.00,0.00,85.50,382.95
+24h,none,never,8,Net assets/day,7429.00,22287.00,-90.00,42.00,835.35
+24h,none,never,8,Home idle h/day,112.75,338.26,0.50,2.00,8.09
+24h,none,never,8,Medical Wing idle h/day,765.55,2296.64,5.40,19.95,23.15
+24h,none,never,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,none,never,8,Trades/day,1842.00,5526.00,0.00,19.50,167.85
+24h,none,never,8,Weapon repairs/day,109.00,327.00,0.00,0.00,9.00
+24h,none,never,8,Shield repair points/day,7745.00,23235.00,0.00,0.00,779.70
+24h,none,never,8,Supplies used/day,681.00,2043.00,0.00,6.00,74.85
+24h,none,never,8,Supplies bought/day,697.00,2091.00,0.00,6.00,74.85
+24h,none,never,24,Raids/day,677.00,677.00,1.00,4.00,14.65
+24h,none,never,24,Credits/day,5120.00,5120.00,0.00,28.50,129.30
+24h,none,never,24,Net assets/day,6567.00,6567.00,-30.00,14.00,271.30
+24h,none,never,24,Home idle h/day,119.84,119.84,0.17,0.67,2.70
+24h,none,never,24,Medical Wing idle h/day,2795.77,2795.77,17.80,22.65,23.72
+24h,none,never,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,none,never,24,Trades/day,2048.00,2048.00,0.00,6.50,55.95
+24h,none,never,24,Weapon repairs/day,117.00,117.00,0.00,0.00,3.00
+24h,none,never,24,Shield repair points/day,8765.00,8765.00,0.00,0.00,259.90
+24h,none,never,24,Supplies used/day,786.00,786.00,0.00,2.00,24.95
+24h,none,never,24,Supplies bought/day,793.00,793.00,0.00,2.00,24.95
+24h,3-Signal,at-KO,4,Raids/day,865.00,5190.00,12.00,45.00,60.00
+24h,3-Signal,at-KO,4,Credits/day,5725.00,34350.00,0.00,204.00,715.80
+24h,3-Signal,at-KO,4,Net assets/day,15261.00,91566.00,-180.00,423.00,2364.30
+24h,3-Signal,at-KO,4,Home idle h/day,173.11,1038.66,2.04,9.84,11.99
+24h,3-Signal,at-KO,4,Medical Wing idle h/day,144.37,866.24,0.00,2.15,19.65
+24h,3-Signal,at-KO,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,at-KO,4,Trades/day,2482.00,14892.00,0.00,123.00,228.00
+24h,3-Signal,at-KO,4,Weapon repairs/day,154.00,924.00,0.00,6.00,21.90
+24h,3-Signal,at-KO,4,Shield repair points/day,8349.00,50094.00,0.00,369.00,1053.60
+24h,3-Signal,at-KO,4,Supplies used/day,746.00,4476.00,0.00,30.00,81.90
+24h,3-Signal,at-KO,4,Supplies bought/day,895.00,5370.00,0.00,36.00,96.00
+24h,3-Signal,at-KO,8,Raids/day,1344.00,4032.00,6.00,27.00,57.00
+24h,3-Signal,at-KO,8,Credits/day,6497.00,19491.00,0.00,97.50,513.90
+24h,3-Signal,at-KO,8,Net assets/day,19192.00,57576.00,-90.00,151.50,1830.00
+24h,3-Signal,at-KO,8,Home idle h/day,273.05,819.16,1.02,5.06,12.46
+24h,3-Signal,at-KO,8,Medical Wing idle h/day,443.37,1330.11,0.00,13.08,21.83
+24h,3-Signal,at-KO,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,at-KO,8,Trades/day,4400.00,13200.00,0.00,72.00,231.00
+24h,3-Signal,at-KO,8,Weapon repairs/day,246.00,738.00,0.00,4.50,18.00
+24h,3-Signal,at-KO,8,Shield repair points/day,14684.00,44052.00,0.00,265.50,901.65
+24h,3-Signal,at-KO,8,Supplies used/day,1582.00,4746.00,0.00,27.00,93.00
+24h,3-Signal,at-KO,8,Supplies bought/day,1730.00,5190.00,0.00,27.00,99.00
+24h,3-Signal,at-KO,24,Raids/day,2592.00,2592.00,2.00,9.00,56.00
+24h,3-Signal,at-KO,24,Credits/day,16824.00,16824.00,0.00,28.50,251.30
+24h,3-Signal,at-KO,24,Net assets/day,35505.00,35505.00,-30.00,22.50,1128.90
+24h,3-Signal,at-KO,24,Home idle h/day,522.10,522.10,0.34,1.69,11.87
+24h,3-Signal,at-KO,24,Medical Wing idle h/day,1927.05,1927.05,0.00,20.36,23.28
+24h,3-Signal,at-KO,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,at-KO,24,Trades/day,9876.00,9876.00,0.00,24.00,251.95
+24h,3-Signal,at-KO,24,Weapon repairs/day,505.00,505.00,0.00,2.00,16.00
+24h,3-Signal,at-KO,24,Shield repair points/day,33141.00,33141.00,0.00,90.00,962.85
+24h,3-Signal,at-KO,24,Supplies used/day,3869.00,3869.00,0.00,9.00,103.65
+24h,3-Signal,at-KO,24,Supplies bought/day,4027.00,4027.00,0.00,9.00,109.25
+24h,3-Signal,2h,4,Raids/day,682.00,4092.00,12.00,30.00,54.00
+24h,3-Signal,2h,4,Credits/day,5654.00,33924.00,0.00,195.00,737.40
+24h,3-Signal,2h,4,Net assets/day,13511.00,81066.00,-180.00,423.00,2068.80
+24h,3-Signal,2h,4,Home idle h/day,131.39,788.34,2.04,5.96,10.89
+24h,3-Signal,2h,4,Medical Wing idle h/day,228.39,1370.35,0.00,12.00,20.00
+24h,3-Signal,2h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,2h,4,Trades/day,1848.00,11088.00,0.00,72.00,213.90
+24h,3-Signal,2h,4,Weapon repairs/day,105.00,630.00,0.00,6.00,18.00
+24h,3-Signal,2h,4,Shield repair points/day,6297.00,37782.00,0.00,90.00,1069.50
+24h,3-Signal,2h,4,Supplies used/day,528.00,3168.00,0.00,18.00,72.00
+24h,3-Signal,2h,4,Supplies bought/day,646.00,3876.00,0.00,24.00,84.00
+24h,3-Signal,2h,8,Raids/day,1302.00,3906.00,15.00,27.00,51.00
+24h,3-Signal,2h,8,Credits/day,7919.00,23757.00,20.10,150.00,499.35
+24h,3-Signal,2h,8,Net assets/day,22254.00,66762.00,-58.65,352.50,1572.30
+24h,3-Signal,2h,8,Home idle h/day,255.43,766.30,3.06,5.73,9.28
+24h,3-Signal,2h,8,Medical Wing idle h/day,470.87,1412.62,2.65,12.00,18.00
+24h,3-Signal,2h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,2h,8,Trades/day,4154.00,12462.00,10.05,88.50,201.90
+24h,3-Signal,2h,8,Weapon repairs/day,239.00,717.00,0.00,6.00,15.00
+24h,3-Signal,2h,8,Shield repair points/day,14212.00,42636.00,0.00,246.00,937.80
+24h,3-Signal,2h,8,Supplies used/day,1386.00,4158.00,0.00,27.00,78.00
+24h,3-Signal,2h,8,Supplies bought/day,1557.00,4671.00,1.05,30.00,87.00
+24h,3-Signal,2h,24,Raids/day,4028.00,4028.00,21.35,32.00,42.00
+24h,3-Signal,2h,24,Credits/day,13712.00,13712.00,12.35,92.00,255.25
+24h,3-Signal,2h,24,Net assets/day,50476.00,50476.00,-4.65,314.00,994.00
+24h,3-Signal,2h,24,Home idle h/day,825.49,825.49,4.44,6.48,8.82
+24h,3-Signal,2h,24,Medical Wing idle h/day,1292.23,1292.23,4.00,10.00,15.34
+24h,3-Signal,2h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,2h,24,Trades/day,14919.00,14919.00,55.35,117.50,182.65
+24h,3-Signal,2h,24,Weapon repairs/day,807.00,807.00,1.00,6.00,13.00
+24h,3-Signal,2h,24,Shield repair points/day,49497.00,49497.00,83.40,361.50,660.40
+24h,3-Signal,2h,24,Supplies used/day,5598.00,5598.00,16.00,43.00,72.65
+24h,3-Signal,2h,24,Supplies bought/day,5900.00,5900.00,17.00,45.50,76.95
+24h,3-Signal,6h,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,3-Signal,6h,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,3-Signal,6h,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,3-Signal,6h,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,3-Signal,6h,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,3-Signal,6h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,6h,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,3-Signal,6h,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,3-Signal,6h,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,3-Signal,6h,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,3-Signal,6h,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,3-Signal,6h,8,Raids/day,781.00,2343.00,7.05,15.00,43.95
+24h,3-Signal,6h,8,Credits/day,5389.00,16167.00,0.00,88.50,378.90
+24h,3-Signal,6h,8,Net assets/day,11417.00,34251.00,-87.90,171.00,967.05
+24h,3-Signal,6h,8,Home idle h/day,145.60,436.79,1.19,2.97,8.09
+24h,3-Signal,6h,8,Medical Wing idle h/day,700.80,2102.40,5.40,18.00,21.37
+24h,3-Signal,6h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,6h,8,Trades/day,2258.00,6774.00,0.00,36.00,167.85
+24h,3-Signal,6h,8,Weapon repairs/day,126.00,378.00,0.00,3.00,9.00
+24h,3-Signal,6h,8,Shield repair points/day,8289.00,24867.00,0.00,90.00,779.70
+24h,3-Signal,6h,8,Supplies used/day,738.00,2214.00,0.00,9.00,74.85
+24h,3-Signal,6h,8,Supplies bought/day,828.00,2484.00,0.00,12.00,74.85
+24h,3-Signal,6h,24,Raids/day,2311.00,2311.00,7.00,15.00,29.00
+24h,3-Signal,6h,24,Credits/day,10334.00,10334.00,8.00,68.50,197.30
+24h,3-Signal,6h,24,Net assets/day,32735.00,32735.00,-17.65,150.00,938.45
+24h,3-Signal,6h,24,Home idle h/day,432.85,432.85,1.20,2.95,6.32
+24h,3-Signal,6h,24,Medical Wing idle h/day,2099.82,2099.82,12.00,17.85,21.76
+24h,3-Signal,6h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,6h,24,Trades/day,8315.00,8315.00,7.35,54.50,128.00
+24h,3-Signal,6h,24,Weapon repairs/day,451.00,451.00,0.00,3.00,10.00
+24h,3-Signal,6h,24,Shield repair points/day,27906.00,27906.00,0.00,168.00,582.80
+24h,3-Signal,6h,24,Supplies used/day,3086.00,3086.00,1.35,19.00,52.65
+24h,3-Signal,6h,24,Supplies bought/day,3250.00,3250.00,1.70,21.00,56.95
+24h,3-Signal,12h,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,3-Signal,12h,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,3-Signal,12h,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,3-Signal,12h,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,3-Signal,12h,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,3-Signal,12h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,12h,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,3-Signal,12h,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,3-Signal,12h,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,3-Signal,12h,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,3-Signal,12h,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,3-Signal,12h,8,Raids/day,633.00,1899.00,3.00,12.00,43.95
+24h,3-Signal,12h,8,Credits/day,4985.00,14955.00,0.00,85.50,382.95
+24h,3-Signal,12h,8,Net assets/day,7429.00,22287.00,-90.00,42.00,835.35
+24h,3-Signal,12h,8,Home idle h/day,112.75,338.26,0.50,2.00,8.09
+24h,3-Signal,12h,8,Medical Wing idle h/day,765.55,2296.64,5.40,19.95,23.15
+24h,3-Signal,12h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,12h,8,Trades/day,1842.00,5526.00,0.00,19.50,167.85
+24h,3-Signal,12h,8,Weapon repairs/day,109.00,327.00,0.00,0.00,9.00
+24h,3-Signal,12h,8,Shield repair points/day,7745.00,23235.00,0.00,0.00,779.70
+24h,3-Signal,12h,8,Supplies used/day,681.00,2043.00,0.00,6.00,74.85
+24h,3-Signal,12h,8,Supplies bought/day,697.00,2091.00,0.00,6.00,74.85
+24h,3-Signal,12h,24,Raids/day,1386.00,1386.00,3.00,8.00,27.00
+24h,3-Signal,12h,24,Credits/day,8216.00,8216.00,0.35,44.00,189.90
+24h,3-Signal,12h,24,Net assets/day,18473.00,18473.00,-28.30,59.50,719.90
+24h,3-Signal,12h,24,Home idle h/day,253.93,253.93,0.51,1.53,5.15
+24h,3-Signal,12h,24,Medical Wing idle h/day,2501.12,2501.12,12.00,20.72,23.15
+24h,3-Signal,12h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,12h,24,Trades/day,4632.00,4632.00,0.35,23.00,115.20
+24h,3-Signal,12h,24,Weapon repairs/day,255.00,255.00,0.00,1.00,7.65
+24h,3-Signal,12h,24,Shield repair points/day,17436.00,17436.00,0.00,78.00,480.95
+24h,3-Signal,12h,24,Supplies used/day,1694.00,1694.00,0.00,8.00,44.00
+24h,3-Signal,12h,24,Supplies bought/day,1773.00,1773.00,0.00,8.00,48.30
+24h,3-Signal,never,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,3-Signal,never,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,3-Signal,never,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,3-Signal,never,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,3-Signal,never,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,3-Signal,never,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,never,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,3-Signal,never,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,3-Signal,never,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,3-Signal,never,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,3-Signal,never,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,3-Signal,never,8,Raids/day,633.00,1899.00,3.00,12.00,43.95
+24h,3-Signal,never,8,Credits/day,4985.00,14955.00,0.00,85.50,382.95
+24h,3-Signal,never,8,Net assets/day,7429.00,22287.00,-90.00,42.00,835.35
+24h,3-Signal,never,8,Home idle h/day,112.75,338.26,0.50,2.00,8.09
+24h,3-Signal,never,8,Medical Wing idle h/day,765.55,2296.64,5.40,19.95,23.15
+24h,3-Signal,never,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,never,8,Trades/day,1842.00,5526.00,0.00,19.50,167.85
+24h,3-Signal,never,8,Weapon repairs/day,109.00,327.00,0.00,0.00,9.00
+24h,3-Signal,never,8,Shield repair points/day,7745.00,23235.00,0.00,0.00,779.70
+24h,3-Signal,never,8,Supplies used/day,681.00,2043.00,0.00,6.00,74.85
+24h,3-Signal,never,8,Supplies bought/day,697.00,2091.00,0.00,6.00,74.85
+24h,3-Signal,never,24,Raids/day,677.00,677.00,1.00,4.00,14.65
+24h,3-Signal,never,24,Credits/day,5120.00,5120.00,0.00,28.50,129.30
+24h,3-Signal,never,24,Net assets/day,6567.00,6567.00,-30.00,14.00,271.30
+24h,3-Signal,never,24,Home idle h/day,119.84,119.84,0.17,0.67,2.70
+24h,3-Signal,never,24,Medical Wing idle h/day,2795.77,2795.77,17.80,22.65,23.72
+24h,3-Signal,never,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,3-Signal,never,24,Trades/day,2048.00,2048.00,0.00,6.50,55.95
+24h,3-Signal,never,24,Weapon repairs/day,117.00,117.00,0.00,0.00,3.00
+24h,3-Signal,never,24,Shield repair points/day,8765.00,8765.00,0.00,0.00,259.90
+24h,3-Signal,never,24,Supplies used/day,786.00,786.00,0.00,2.00,24.95
+24h,3-Signal,never,24,Supplies bought/day,793.00,793.00,0.00,2.00,24.95
+24h,5-Signal,at-KO,4,Raids/day,579.00,3474.00,6.00,24.00,60.00
+24h,5-Signal,at-KO,4,Credits/day,4508.00,27048.00,0.00,156.00,599.40
+24h,5-Signal,at-KO,4,Net assets/day,9883.00,59298.00,-180.00,75.00,2130.00
+24h,5-Signal,at-KO,4,Home idle h/day,108.49,650.97,1.00,4.00,11.25
+24h,5-Signal,at-KO,4,Medical Wing idle h/day,270.68,1624.10,0.00,15.89,22.29
+24h,5-Signal,at-KO,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,at-KO,4,Trades/day,1619.00,9714.00,0.00,39.00,231.90
+24h,5-Signal,at-KO,4,Weapon repairs/day,100.00,600.00,0.00,0.00,18.00
+24h,5-Signal,at-KO,4,Shield repair points/day,6047.00,36282.00,0.00,0.00,1021.20
+24h,5-Signal,at-KO,4,Supplies used/day,504.00,3024.00,0.00,12.00,75.90
+24h,5-Signal,at-KO,4,Supplies bought/day,592.00,3552.00,0.00,12.00,99.90
+24h,5-Signal,at-KO,8,Raids/day,787.00,2361.00,3.00,12.00,52.95
+24h,5-Signal,at-KO,8,Credits/day,4618.00,13854.00,0.00,70.50,363.15
+24h,5-Signal,at-KO,8,Net assets/day,9600.00,28800.00,-90.00,16.50,1627.35
+24h,5-Signal,at-KO,8,Home idle h/day,144.35,433.06,0.50,2.00,10.33
+24h,5-Signal,at-KO,8,Medical Wing idle h/day,697.55,2092.65,0.00,19.95,23.15
+24h,5-Signal,at-KO,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,at-KO,8,Trades/day,2444.00,7332.00,0.00,19.50,225.00
+24h,5-Signal,at-KO,8,Weapon repairs/day,145.00,435.00,0.00,0.00,15.00
+24h,5-Signal,at-KO,8,Shield repair points/day,9102.00,27306.00,0.00,0.00,911.40
+24h,5-Signal,at-KO,8,Supplies used/day,897.00,2691.00,0.00,6.00,84.00
+24h,5-Signal,at-KO,8,Supplies bought/day,934.00,2802.00,0.00,6.00,90.00
+24h,5-Signal,at-KO,24,Raids/day,1073.00,1073.00,1.00,4.00,42.55
+24h,5-Signal,at-KO,24,Credits/day,5172.00,5172.00,0.00,24.50,133.25
+24h,5-Signal,at-KO,24,Net assets/day,9560.00,9560.00,-30.00,5.00,443.60
+24h,5-Signal,at-KO,24,Home idle h/day,192.11,192.11,0.17,0.67,7.77
+24h,5-Signal,at-KO,24,Medical Wing idle h/day,2623.33,2623.33,4.43,22.65,23.72
+24h,5-Signal,at-KO,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,at-KO,24,Trades/day,3807.00,3807.00,0.00,6.50,189.40
+24h,5-Signal,at-KO,24,Weapon repairs/day,211.00,211.00,0.00,0.00,9.00
+24h,5-Signal,at-KO,24,Shield repair points/day,13883.00,13883.00,0.00,0.00,545.40
+24h,5-Signal,at-KO,24,Supplies used/day,1506.00,1506.00,0.00,2.00,74.15
+24h,5-Signal,at-KO,24,Supplies bought/day,1547.00,1547.00,0.00,2.00,76.10
+24h,5-Signal,2h,4,Raids/day,682.00,4092.00,12.00,30.00,54.00
+24h,5-Signal,2h,4,Credits/day,5654.00,33924.00,0.00,195.00,737.40
+24h,5-Signal,2h,4,Net assets/day,13511.00,81066.00,-180.00,423.00,2068.80
+24h,5-Signal,2h,4,Home idle h/day,131.39,788.34,2.04,5.96,10.89
+24h,5-Signal,2h,4,Medical Wing idle h/day,228.39,1370.35,0.00,12.00,20.00
+24h,5-Signal,2h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,2h,4,Trades/day,1848.00,11088.00,0.00,72.00,213.90
+24h,5-Signal,2h,4,Weapon repairs/day,105.00,630.00,0.00,6.00,18.00
+24h,5-Signal,2h,4,Shield repair points/day,6297.00,37782.00,0.00,90.00,1069.50
+24h,5-Signal,2h,4,Supplies used/day,528.00,3168.00,0.00,18.00,72.00
+24h,5-Signal,2h,4,Supplies bought/day,646.00,3876.00,0.00,24.00,84.00
+24h,5-Signal,2h,8,Raids/day,1123.00,3369.00,6.00,27.00,48.00
+24h,5-Signal,2h,8,Credits/day,7085.00,21255.00,0.00,99.00,553.95
+24h,5-Signal,2h,8,Net assets/day,17853.00,53559.00,-90.00,151.50,1596.45
+24h,5-Signal,2h,8,Home idle h/day,210.93,632.79,1.02,5.10,8.86
+24h,5-Signal,2h,8,Medical Wing idle h/day,554.20,1662.60,3.55,12.00,22.00
+24h,5-Signal,2h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,2h,8,Trades/day,3593.00,10779.00,0.00,76.50,195.00
+24h,5-Signal,2h,8,Weapon repairs/day,209.00,627.00,0.00,3.00,15.00
+24h,5-Signal,2h,8,Shield repair points/day,13055.00,39165.00,0.00,234.00,927.90
+24h,5-Signal,2h,8,Supplies used/day,1283.00,3849.00,0.00,25.50,78.00
+24h,5-Signal,2h,8,Supplies bought/day,1390.00,4170.00,0.00,28.50,84.90
+24h,5-Signal,2h,24,Raids/day,2335.00,2335.00,2.00,11.00,44.00
+24h,5-Signal,2h,24,Credits/day,10187.00,10187.00,0.00,33.00,275.10
+24h,5-Signal,2h,24,Net assets/day,24940.00,24940.00,-30.00,18.50,872.15
+24h,5-Signal,2h,24,Home idle h/day,433.21,433.21,0.34,2.01,8.45
+24h,5-Signal,2h,24,Medical Wing idle h/day,2082.21,2082.21,4.40,19.73,23.33
+24h,5-Signal,2h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,2h,24,Trades/day,8812.00,8812.00,0.00,31.00,203.30
+24h,5-Signal,2h,24,Weapon repairs/day,492.00,492.00,0.00,1.50,13.65
+24h,5-Signal,2h,24,Shield repair points/day,32632.00,32632.00,0.00,84.50,858.75
+24h,5-Signal,2h,24,Supplies used/day,3508.00,3508.00,0.00,11.00,86.65
+24h,5-Signal,2h,24,Supplies bought/day,3624.00,3624.00,0.00,11.00,91.65
+24h,5-Signal,6h,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,5-Signal,6h,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,5-Signal,6h,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,5-Signal,6h,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,5-Signal,6h,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,5-Signal,6h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,6h,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,5-Signal,6h,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,5-Signal,6h,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,5-Signal,6h,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,5-Signal,6h,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,5-Signal,6h,8,Raids/day,781.00,2343.00,7.05,15.00,43.95
+24h,5-Signal,6h,8,Credits/day,5389.00,16167.00,0.00,88.50,378.90
+24h,5-Signal,6h,8,Net assets/day,11417.00,34251.00,-87.90,171.00,967.05
+24h,5-Signal,6h,8,Home idle h/day,145.60,436.79,1.19,2.97,8.09
+24h,5-Signal,6h,8,Medical Wing idle h/day,700.80,2102.40,5.40,18.00,21.37
+24h,5-Signal,6h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,6h,8,Trades/day,2258.00,6774.00,0.00,36.00,167.85
+24h,5-Signal,6h,8,Weapon repairs/day,126.00,378.00,0.00,3.00,9.00
+24h,5-Signal,6h,8,Shield repair points/day,8289.00,24867.00,0.00,90.00,779.70
+24h,5-Signal,6h,8,Supplies used/day,738.00,2214.00,0.00,9.00,74.85
+24h,5-Signal,6h,8,Supplies bought/day,828.00,2484.00,0.00,12.00,74.85
+24h,5-Signal,6h,24,Raids/day,2311.00,2311.00,7.00,15.00,29.00
+24h,5-Signal,6h,24,Credits/day,10334.00,10334.00,8.00,68.50,197.30
+24h,5-Signal,6h,24,Net assets/day,32735.00,32735.00,-17.65,150.00,938.45
+24h,5-Signal,6h,24,Home idle h/day,432.85,432.85,1.20,2.95,6.32
+24h,5-Signal,6h,24,Medical Wing idle h/day,2099.82,2099.82,12.00,17.85,21.76
+24h,5-Signal,6h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,6h,24,Trades/day,8315.00,8315.00,7.35,54.50,128.00
+24h,5-Signal,6h,24,Weapon repairs/day,451.00,451.00,0.00,3.00,10.00
+24h,5-Signal,6h,24,Shield repair points/day,27906.00,27906.00,0.00,168.00,582.80
+24h,5-Signal,6h,24,Supplies used/day,3086.00,3086.00,1.35,19.00,52.65
+24h,5-Signal,6h,24,Supplies bought/day,3250.00,3250.00,1.70,21.00,56.95
+24h,5-Signal,12h,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,5-Signal,12h,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,5-Signal,12h,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,5-Signal,12h,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,5-Signal,12h,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,5-Signal,12h,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,12h,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,5-Signal,12h,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,5-Signal,12h,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,5-Signal,12h,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,5-Signal,12h,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,5-Signal,12h,8,Raids/day,633.00,1899.00,3.00,12.00,43.95
+24h,5-Signal,12h,8,Credits/day,4985.00,14955.00,0.00,85.50,382.95
+24h,5-Signal,12h,8,Net assets/day,7429.00,22287.00,-90.00,42.00,835.35
+24h,5-Signal,12h,8,Home idle h/day,112.75,338.26,0.50,2.00,8.09
+24h,5-Signal,12h,8,Medical Wing idle h/day,765.55,2296.64,5.40,19.95,23.15
+24h,5-Signal,12h,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,12h,8,Trades/day,1842.00,5526.00,0.00,19.50,167.85
+24h,5-Signal,12h,8,Weapon repairs/day,109.00,327.00,0.00,0.00,9.00
+24h,5-Signal,12h,8,Shield repair points/day,7745.00,23235.00,0.00,0.00,779.70
+24h,5-Signal,12h,8,Supplies used/day,681.00,2043.00,0.00,6.00,74.85
+24h,5-Signal,12h,8,Supplies bought/day,697.00,2091.00,0.00,6.00,74.85
+24h,5-Signal,12h,24,Raids/day,1386.00,1386.00,3.00,8.00,27.00
+24h,5-Signal,12h,24,Credits/day,8216.00,8216.00,0.35,44.00,189.90
+24h,5-Signal,12h,24,Net assets/day,18473.00,18473.00,-28.30,59.50,719.90
+24h,5-Signal,12h,24,Home idle h/day,253.93,253.93,0.51,1.53,5.15
+24h,5-Signal,12h,24,Medical Wing idle h/day,2501.12,2501.12,12.00,20.72,23.15
+24h,5-Signal,12h,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,12h,24,Trades/day,4632.00,4632.00,0.35,23.00,115.20
+24h,5-Signal,12h,24,Weapon repairs/day,255.00,255.00,0.00,1.00,7.65
+24h,5-Signal,12h,24,Shield repair points/day,17436.00,17436.00,0.00,78.00,480.95
+24h,5-Signal,12h,24,Supplies used/day,1694.00,1694.00,0.00,8.00,44.00
+24h,5-Signal,12h,24,Supplies bought/day,1773.00,1773.00,0.00,8.00,48.30
+24h,5-Signal,never,4,Raids/day,539.00,3234.00,6.00,24.00,54.00
+24h,5-Signal,never,4,Credits/day,4979.00,29874.00,0.00,174.00,729.00
+24h,5-Signal,never,4,Net assets/day,8545.00,51270.00,-180.00,99.00,1968.90
+24h,5-Signal,never,4,Home idle h/day,98.16,588.98,1.00,4.00,11.04
+24h,5-Signal,never,4,Medical Wing idle h/day,290.97,1745.84,0.00,15.89,22.29
+24h,5-Signal,never,4,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,never,4,Trades/day,1452.00,8712.00,0.00,39.00,210.00
+24h,5-Signal,never,4,Weapon repairs/day,90.00,540.00,0.00,0.00,18.00
+24h,5-Signal,never,4,Shield repair points/day,5744.00,34464.00,0.00,0.00,1045.80
+24h,5-Signal,never,4,Supplies used/day,470.00,2820.00,0.00,12.00,69.90
+24h,5-Signal,never,4,Supplies bought/day,522.00,3132.00,0.00,12.00,84.00
+24h,5-Signal,never,8,Raids/day,633.00,1899.00,3.00,12.00,43.95
+24h,5-Signal,never,8,Credits/day,4985.00,14955.00,0.00,85.50,382.95
+24h,5-Signal,never,8,Net assets/day,7429.00,22287.00,-90.00,42.00,835.35
+24h,5-Signal,never,8,Home idle h/day,112.75,338.26,0.50,2.00,8.09
+24h,5-Signal,never,8,Medical Wing idle h/day,765.55,2296.64,5.40,19.95,23.15
+24h,5-Signal,never,8,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,never,8,Trades/day,1842.00,5526.00,0.00,19.50,167.85
+24h,5-Signal,never,8,Weapon repairs/day,109.00,327.00,0.00,0.00,9.00
+24h,5-Signal,never,8,Shield repair points/day,7745.00,23235.00,0.00,0.00,779.70
+24h,5-Signal,never,8,Supplies used/day,681.00,2043.00,0.00,6.00,74.85
+24h,5-Signal,never,8,Supplies bought/day,697.00,2091.00,0.00,6.00,74.85
+24h,5-Signal,never,24,Raids/day,677.00,677.00,1.00,4.00,14.65
+24h,5-Signal,never,24,Credits/day,5120.00,5120.00,0.00,28.50,129.30
+24h,5-Signal,never,24,Net assets/day,6567.00,6567.00,-30.00,14.00,271.30
+24h,5-Signal,never,24,Home idle h/day,119.84,119.84,0.17,0.67,2.70
+24h,5-Signal,never,24,Medical Wing idle h/day,2795.77,2795.77,17.80,22.65,23.72
+24h,5-Signal,never,24,Other idle h/day,0.00,0.00,0.00,0.00,0.00
+24h,5-Signal,never,24,Trades/day,2048.00,2048.00,0.00,6.50,55.95
+24h,5-Signal,never,24,Weapon repairs/day,117.00,117.00,0.00,0.00,3.00
+24h,5-Signal,never,24,Shield repair points/day,8765.00,8765.00,0.00,0.00,259.90
+24h,5-Signal,never,24,Supplies used/day,786.00,786.00,0.00,2.00,24.95
+24h,5-Signal,never,24,Supplies bought/day,793.00,793.00,0.00,2.00,24.95

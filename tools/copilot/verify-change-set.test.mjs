@@ -7,6 +7,9 @@ import {
   classifyChangedFiles,
   extractHookCommand,
   isolatedTestEnvironment,
+  MAX_ARCHIVE_MARKDOWN_BYTES,
+  MAX_EVIDENCE_CSV_BYTES,
+  MAX_MARKDOWN_BYTES,
   MAX_NON_REFERENCE_IMAGE_BYTES,
   MAX_STAGED_FILE_BYTES,
   MAX_UI_REFERENCE_IMAGE_BYTES,
@@ -126,6 +129,66 @@ test("repository hygiene applies curated UI reference image limits", () => {
       },
     ])[0],
     /not under the 300 KB UI reference limit/u
+  );
+});
+
+test("repository hygiene bounds Markdown with an archive exemption", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      { status: "A", path: "docs/report.md", size: MAX_MARKDOWN_BYTES },
+      {
+        status: "M",
+        path: "docs/archive/history.md",
+        size: MAX_ARCHIVE_MARKDOWN_BYTES,
+      },
+      {
+        status: "D",
+        path: "docs/retired.md",
+        size: null,
+      },
+    ]),
+    []
+  );
+
+  const violations = repositoryHygieneViolations([
+    { status: "A", path: "docs/report.md", size: MAX_MARKDOWN_BYTES + 1 },
+    {
+      status: "M",
+      path: "docs/archive/history.md",
+      size: MAX_ARCHIVE_MARKDOWN_BYTES + 1,
+    },
+  ]);
+  assert.equal(violations.length, 2);
+  assert.match(violations[0], /exceeds the 200 KB Markdown limit/u);
+  assert.match(violations[1], /exceeds the 1 MB docs\/archive Markdown limit/u);
+});
+
+test("repository hygiene bounds tracked evidence CSV files", () => {
+  assert.deepEqual(
+    repositoryHygieneViolations([
+      {
+        status: "A",
+        path: "docs/evidence/sample.csv",
+        size: MAX_EVIDENCE_CSV_BYTES,
+      },
+      {
+        status: "A",
+        path: "other/sample.csv",
+        size: MAX_EVIDENCE_CSV_BYTES + 1,
+      },
+    ]),
+    []
+  );
+
+  assert.match(
+    repositoryHygieneViolations([
+      {
+        status: "M",
+        path: "docs/evidence/ACTIVITY-KO-0/rows.csv",
+        size: MAX_EVIDENCE_CSV_BYTES + 1,
+      },
+    ])[0],
+    /exceeds the 1 MB evidence CSV limit/u
   );
 });
 

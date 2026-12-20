@@ -48,6 +48,12 @@ are the curated 390 px WebP references in
 [`docs/ui-reference/`](ui-reference/), each below 300 KB; update them only when
 the current UI meaningfully changes.
 
+Reports must put their summary tables first: a reader should see the decision
+surface before method, assumptions or evidence navigation. Keep bulk
+per-seed, per-event and per-checkpoint rows under `docs/evidence/` rather than
+embedding them in the human-readable report. Reports remain linked to the
+exact evidence files and preserve the original row values.
+
 Keep one branch and one active objective per CLI session. If the next request
 is a different stable step, PR, incident or design slice, start a new session
 rather than changing the purpose of a long one.
@@ -112,6 +118,11 @@ The verifier inspects staged, unstaged and untracked files:
   `node_modules`) or in a `.trx` file;
 - staged or branch-new files larger than 5 MiB (`5,242,880` bytes) also fail;
   deletions are allowed so generated output can be removed from history;
+- tracked Markdown additions or modifications over 200 KB (`200,000` bytes)
+  fail; Markdown under `docs/archive/` may be up to 1 MB (`1,000,000` bytes);
+- CSV additions or modifications under `docs/evidence/` over 1 MB
+  (`1,000,000` bytes) fail, so bulk evidence should be split by logical
+  horizon, arm or batch before commit;
 - staged or branch-new WebM/MP4 files fail anywhere; images over 500 KB fail
   outside `docs/ui-reference/`, whose curated images must remain below 300 KB;
 - server or test changes run the server test project in Release (the tier is

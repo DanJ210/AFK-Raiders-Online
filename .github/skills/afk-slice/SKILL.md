@@ -63,6 +63,13 @@ Before modifying content, inspect the relevant AFK-original source and record
 the actual imported source revision and paths in the README when runtime
 content is reused.
 
+For measurement and implementation reports, put summary tables before method,
+assumptions and detailed evidence. Keep bulk per-seed, per-event and
+per-checkpoint rows in linked files under `docs/evidence/`; do not make the
+human report carry raw matrices. Tracked Markdown must stay at or below
+200 KB, `docs/archive/` Markdown at or below 1 MB and evidence CSVs at or
+below 1 MB.
+
 ## 4. Validate the changed surface
 
 Use the smallest test selection while iterating. Before handoff, commit or PR
