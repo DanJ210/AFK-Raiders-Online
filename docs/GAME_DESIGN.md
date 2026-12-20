@@ -14,12 +14,11 @@ These dated notes supersede conflicting wording below for the online rebuild:
   still deployed. Use the UX-2 §1.8a stage words `Sky clear` → `Siren testing`
   → `Warheads warming` → `Inbound`. This is current behavior and presentation,
   not a new deadline or settlement path.
-- **KNOCKED_OUT recovery direction (approved, not implemented):** future
+- **KNOCKED_OUT recovery supersession (ACTIVITY-KO-1 implemented):**
   `KNOCKED_OUT` flow is carried home → Desperanza Medical Wing → **Discharge**
-  to Hub through a Handler Signal action (provisionally 3 Signal), or through a
-  natural server-owned timeout. The 24h and 8h candidates are rejected.
-  ACTIVITY-KO-0b measured the remaining 30m/1h/2h/4h candidates; designer
-  selection remains pending. No runtime rules constant exists yet.
+  through a 3-Signal Handler action, or through a natural 1-hour server-owned
+  timeout. The timeout is read from `MedicalWingRecoveryDuration`; it is not
+  duplicated in presentation or content. Timeout wins an exact request tie.
 - **Revive name:** `Revive` is reserved for a possible future in-raid Downed
   rescue action. The post-KO Medical Wing action is **Discharge**.
 - **PvP/theft:** parked — **"not now, maybe later."** Any implementation
@@ -141,13 +140,11 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
   safer routes extract faster and hostile zones take longer. DOWNED uses the
   current short expiry window; a future in-raid Revive or compressed Downed
   variants remain separate design work.
-- **KNOCKED_OUT (online approved direction, not implemented):** future flow is
-  carried home → Medical Wing → Hub by provisional 3-Signal **Discharge** or
-  a tunable natural timeout. The 24h and 8h values are rejected. ACTIVITY-KO-0b
-  measured 30m/1h/2h/4h; the designer's final timeout selection remains
-  pending. The existing served online
-  transition still follows current recovery/return code, not this future
-  design.
+- **KNOCKED_OUT (ACTIVITY-KO-1 implemented):** the existing carried-home
+  settlement enters a persisted 1-hour Desperanza Medical Wing. A 3-Signal
+  **Discharge** or natural timeout exits the Wing and resumes paced Home
+  preparation; timeout wins an exact tie. The at-KO balance guard remains
+  open for designer review.
 
 ### The Home Stash
 Loot that makes it home goes into the **Stash** — a persistent collection that survives raids, deaths, and sessions:

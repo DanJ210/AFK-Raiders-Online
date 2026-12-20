@@ -19,7 +19,7 @@ public sealed class NarrationCompatibilityTests(ITestOutputHelper output)
 
         // Narration/projection fingerprints change only for approved slices. EXTRACT-RECIPIENT-1
         // replaces broad world recipients with exact active extraction-platform participants.
-        Assert.Equal("ADA7CC4C3F119DFF70039FD9B3162D587E15E6044A51BB7A6893B830B7C43391",
+        Assert.Equal("1A9637D54ED34D44DDDD20B7663D9809CA36923219326A7CBBDA2F05219F7137",
             fingerprints[BalanceExperimentArm.Arm3Baseline]);
         Assert.Equal("04F381320F1E696A6DFA49EA402E602BB7430658A978729436EC23016F1AEE8D",
             fingerprints[BalanceExperimentArm.Arm4A]);

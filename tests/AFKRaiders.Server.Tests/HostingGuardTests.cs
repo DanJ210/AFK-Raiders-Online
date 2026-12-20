@@ -27,8 +27,9 @@ public sealed class HostingGuardTests
         var content = factory.Services.GetRequiredService<ActivityContent>();
         var selector = factory.Services.GetRequiredService<ActivitySelector>();
 
-        Assert.Equal(8, content.Activities.Count);
-        Assert.All(content.Activities, activity => Assert.Equal("HUB", activity.Context.Kind));
+        Assert.Equal(9, content.Activities.Count);
+        Assert.All(content.Activities, activity =>
+            Assert.True(activity.Context.Kind is "HUB" or "KNOCKED_OUT"));
         Assert.NotNull(selector.TrySelect(new ActivitySelectionRequest(
             "startup-disabled",
             "HUB",
@@ -134,7 +135,7 @@ public sealed class HostingGuardTests
         Assert.NotNull(payload);
         Assert.Equal("AFK Raiders Online", payload.Service);
         Assert.Equal(environment, payload.Environment);
-        Assert.Equal("desperanza-bal-4-arm3-econ3b-v1", payload.RulesVersion);
+        Assert.Equal("desperanza-bal-4-arm3-econ3b-ko1-v1", payload.RulesVersion);
         Assert.Equal("InMemory", payload.StatePersistence);
         Assert.Equal(gameplayEnabled, payload.GameplayEndpointsEnabled);
         Assert.Equal(gameplayEnabled ? "Everyone" : "Off", payload.GameplayMode);

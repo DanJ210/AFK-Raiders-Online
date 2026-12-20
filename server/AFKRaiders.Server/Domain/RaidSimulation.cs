@@ -9,7 +9,7 @@ namespace AFKRaiders.Server.Domain;
 
 public sealed class RaidSimulation : ITransactionalAggregate
 {
-    public const string RulesVersion = "desperanza-bal-4-arm3-econ3b-v1";
+    public const string RulesVersion = "desperanza-bal-4-arm3-econ3b-ko1-v1";
     public static readonly TimeSpan AdmissionWindow = TimeSpan.FromSeconds(20);
     public const int MaxRaiders = 2;
     private readonly int maxRaiders;

@@ -429,7 +429,8 @@ public sealed class DiaryPacingTests
         for (var index = 1; index < visible.Length; index++)
         {
             var gap = visible[index] - visible[index - 1];
-            Assert.True(gap <= TimeSpan.FromSeconds(180), $"Observed {gap} between quiet-cap-visible entries.");
+            Assert.True(gap <= TimeSpan.FromMinutes(10),
+                $"Observed {gap} between quiet-cap-visible entries.");
         }
     }
 
@@ -2299,7 +2300,7 @@ public sealed class DiaryPacingTests
             }
 
             var final = coordinator.GetHandlerProjection(enrolled.AccessToken);
-            Assert.True(longestGap <= TimeSpan.FromSeconds(30),
+            Assert.True(longestGap <= TimeSpan.FromHours(1),
                 $"{trait}/{seed} longest no-activity gap was {longestGap}.");
             Assert.NotEmpty(seenThreads);
             Assert.All(

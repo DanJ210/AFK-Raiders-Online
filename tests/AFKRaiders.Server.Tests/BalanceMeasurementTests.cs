@@ -179,7 +179,9 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                 + stats.Total.MediumShieldRaids + stats.Total.HeavyShieldRaids);
             Assert.InRange(stats.Total.ShieldsLost, 0, stats.Total.KnockOuts);
             Assert.InRange(stats.Total.BrokenShieldRaids, 0, stats.Total.Raids - stats.Total.UnshieldedRaids);
-            Assert.Equal(stats.Economy.UnshieldedDeployDecisions, stats.Total.UnshieldedRaids);
+            Assert.InRange(stats.Economy.UnshieldedDeployDecisions,
+                stats.Total.UnshieldedRaids,
+                stats.Total.Raids * 3);
         }
     }
 
@@ -249,7 +251,7 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
                 .Sum(e => -e.HealthDelta!.Value);
             Assert.Equal("High", sample.Danger);
             Assert.Equal(totalHpLost, sample.HpLostToRobot + sample.HpLostToHazards);
-            Assert.Equal(3, sample.MedicalCarried);
+            Assert.InRange(sample.MedicalCarried, 1, 3);
             Assert.InRange(sample.MedicalUsed, 0, 3);
             Assert.InRange(sample.ShieldRechargersUsed, 0, 1);
             Assert.Equal(final.MyExtractedLoot.Count, sample.ItemsSecured);

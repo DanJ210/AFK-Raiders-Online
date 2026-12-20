@@ -258,7 +258,7 @@ const developmentIdentities = [
 ] as const
 type DevelopmentSlot = typeof developmentIdentities[number]['slot']
 
-const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-v1'
+const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-ko1-v1'
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
 const slot = ref<DevelopmentSlot>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
 const session = shallowRef<HandlerAccess | null>(null)
@@ -604,6 +604,10 @@ function useHandlerAction(action: string) {
   }
   if (action === 'Board') {
     void triggerSupportAction('DepartExtraction')
+    return
+  }
+  if (action === 'Discharge') {
+    void discharge()
     return
   }
   if (action === 'CallExtract' || action === 'Calm' || action === 'Pressure' ||
@@ -1394,6 +1398,62 @@ async function toggleDuty() {
       return
     } else {
       error.value = cause instanceof Error ? cause.message : 'Unable to update autonomous duty'
+    }
+  }
+}
+
+async function discharge() {
+  const access = session.value
+  if (!access || supportActionPending.value) return
+  const dischargeAction = actionAvailability.value.find(action => action.action === 'Discharge')
+  if (!dischargeAction?.available || signalCurrent.value < dischargeAction.cost) return
+  const requestSequence = ++supportActionSequence
+  supportActionPending.value = true
+  supportPendingAction.value = 'Discharge'
+  supportActionFeedback.value = ''
+  supportActionError.value = false
+  const commandId = `discharge:${crypto.randomUUID()}`
+  actionReceipts.value.Discharge = {
+    state: 'accepted',
+    text: 'Discharge reached the server. Waiting for the recovery receipt.',
+    commandId,
+  }
+  try {
+    const response = await request<HandlerSupportActionResponse>(
+      '/api/dev/handler/discharge',
+      access,
+      {
+        method: 'POST',
+        body: JSON.stringify({ commandId }),
+      })
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== access.sessionKey
+      || !gameplayAccessEnabled.value) return
+    actionReceipts.value.Discharge = {
+      state: response.success ? 'applied' : 'rejected',
+      text: response.message,
+      remainingSignal: response.remainingSignal,
+      commandId,
+    }
+    await refreshProjection()
+  } catch (cause) {
+    if (requestSequence !== supportActionSequence
+      || session.value?.sessionKey !== access.sessionKey) return
+    if (isUnauthorized(cause)) {
+      clearSession(access.slot, 'Your session expired. Please sign in again.')
+      return
+    }
+    const message = cause instanceof Error ? cause.message : 'Unable to discharge'
+    actionReceipts.value.Discharge = {
+      state: 'rejected',
+      text: message,
+      commandId,
+    }
+  } finally {
+    if (requestSequence === supportActionSequence
+      && session.value?.sessionKey === access.sessionKey) {
+      supportActionPending.value = false
+      supportPendingAction.value = null
     }
   }
 }

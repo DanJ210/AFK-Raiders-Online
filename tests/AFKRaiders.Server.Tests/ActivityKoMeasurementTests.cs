@@ -1,6 +1,9 @@
 using System.Globalization;
+using System.Collections;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using AFKRaiders.Server.Content;
 using AFKRaiders.Server.Domain;
 using Xunit.Abstractions;
 
@@ -15,6 +18,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     public const string EvidenceDirectoryVariable = "AFK_BALANCE_KO_EVIDENCE_DIR";
     public const string ReportPathVariable0b = "AFK_BALANCE_KO_0B_REPORT_PATH";
     public const string EvidenceDirectoryVariable0b = "AFK_BALANCE_KO_0B_EVIDENCE_DIR";
+    public const string ReportPathVariable1 = "AFK_BALANCE_KO_1_REPORT_PATH";
+    public const string EvidenceDirectoryVariable1 = "AFK_BALANCE_KO_1_EVIDENCE_DIR";
     private static readonly DateTimeOffset Start = DateTimeOffset.Parse("2026-10-14T12:00:00Z");
     private static readonly string[] Slots = ["raider-one", "raider-two"];
     private static readonly int[] Horizons = [4, 8, 24];
@@ -224,6 +229,266 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     previous = current;
                     startHours = current.Hours;
                 }
+            }
+        }
+    }
+
+    [Fact]
+    public void KoEntersWingAndTimeoutResumesPacedPreparation()
+    {
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(clock, seed: 11);
+        var handler = coordinator.EnrollHandler("raider-one", "ko-wing-timeout");
+        var entered = AdvanceUntilMedicalWing(coordinator, clock, handler.AccessToken);
+
+        Assert.Equal("Medical Wing", entered.Now!.Phase);
+        Assert.Contains(entered.ActionAvailability!, action =>
+            action.Action == "Discharge" && action.Cost == 3);
+        Assert.Contains(entered.ActionAvailability!, action =>
+            action.Action == "ReadyUp" && !action.Available);
+        Assert.DoesNotContain(entered.ActionAvailability!, action =>
+            action.Action is "Spend" or "Save" && action.Available);
+
+        var deadline = entered.Now.EndsAt!.Value;
+        clock.Now = deadline;
+        coordinator.AdvanceRaids();
+        var released = coordinator.GetHandlerProjection(handler.AccessToken);
+
+        Assert.NotEqual("Medical Wing", released.Now!.Phase);
+        Assert.DoesNotContain(released.ActionAvailability!,
+            action => action.Action == "Discharge");
+    }
+
+    [Fact]
+    public void DischargeIsOnceOnlyAndDuplicateUsesNoSignal()
+    {
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(clock, seed: 11);
+        var handler = coordinator.EnrollHandler("raider-one", "ko-wing-discharge");
+        AdvanceUntilMedicalWing(coordinator, clock, handler.AccessToken);
+
+        var first = coordinator.Discharge(
+            handler.AccessToken,
+            new DischargeRequest("discharge-one"));
+        Assert.True(first.Success);
+        Assert.Equal(0, first.RemainingSignal);
+
+        var replay = coordinator.Discharge(
+            handler.AccessToken,
+            new DischargeRequest("discharge-one"));
+        Assert.True(replay.Success);
+        Assert.Equal(0, coordinator.GetHandlerProjection(
+            handler.AccessToken).SignalCurrent);
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.Discharge(handler.AccessToken,
+                new DischargeRequest("discharge-two")));
+    }
+
+    [Fact]
+    public void InsufficientSignalAndTimeoutTieSpendNothing()
+    {
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(clock, seed: 11);
+        var insufficientHandler = coordinator.EnrollHandler("raider-one", "ko-wing-insufficient");
+        var insufficient = AdvanceUntilMedicalWing(
+            coordinator, clock, insufficientHandler.AccessToken);
+        coordinator.SetSignalForTesting(insufficientHandler.AccessToken, 0);
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.Discharge(insufficientHandler.AccessToken,
+                new DischargeRequest("insufficient-discharge")));
+
+        clock.Now = insufficient.Now!.EndsAt!.Value;
+        coordinator.AdvanceRaids();
+        var timeoutProjection = coordinator.GetHandlerProjection(insufficientHandler.AccessToken);
+        Assert.NotEqual("Medical Wing", timeoutProjection.Now!.Phase);
+
+        var tiedClock = new Clock();
+        var tiedCoordinator = CreateCoordinator(tiedClock, seed: 11);
+        var tiedHandler = tiedCoordinator.EnrollHandler("raider-one", "ko-wing-tie");
+        var tied = AdvanceUntilMedicalWing(tiedCoordinator, tiedClock, tiedHandler.AccessToken);
+        tiedClock.Now = tied.Now!.EndsAt!.Value;
+        tiedCoordinator.AdvanceRaids();
+        try
+        {
+            tiedCoordinator.Discharge(tiedHandler.AccessToken,
+                new DischargeRequest("tie-discharge"));
+        }
+        catch (RaidCommandException)
+        {
+            // Expected: timeout or already recovered wins the exact tie.
+        }
+        var tiedProjection = tiedCoordinator.GetHandlerProjection(tiedHandler.AccessToken);
+        Assert.NotEqual("Medical Wing", tiedProjection.Now!.Phase);
+        Assert.DoesNotContain(tiedProjection.FullJournal!,
+            entry => entry.Kind == "HandlerSupportAction"
+                && entry.SourceEventId.Contains("tie-discharge", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void MidRecoveryRestartPreservesDeadlineAndResumeState()
+    {
+        var store = new InMemoryGameStateStore();
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(clock, seed: 11, stateStore: store);
+        var handler = coordinator.EnrollHandler("raider-one", "ko-wing-restart");
+        var before = AdvanceUntilMedicalWing(coordinator, clock, handler.AccessToken);
+        var deadline = before.Now!.EndsAt!.Value;
+
+        RoundTripRaiders(store);
+        coordinator = CreateCoordinator(clock, seed: 11, stateStore: store);
+        var restarted = coordinator.GetHandlerProjection(handler.AccessToken);
+
+        Assert.Equal("Medical Wing", restarted.Now!.Phase);
+        Assert.Equal(deadline, restarted.Now.EndsAt);
+    }
+
+    [Fact]
+    [Trait(TestTier.Category, TestTier.Full)]
+    public void WriteActivityKo1ReportWhenRequested()
+    {
+        var reportPath = Environment.GetEnvironmentVariable(ReportPathVariable1);
+        if (string.IsNullOrWhiteSpace(reportPath))
+        {
+            output.WriteLine($"Set {ReportPathVariable1} to write ACTIVITY-KO-1 evidence.");
+            return;
+        }
+        var evidenceDirectory = Environment.GetEnvironmentVariable(EvidenceDirectoryVariable1);
+        if (string.IsNullOrWhiteSpace(evidenceDirectory))
+            evidenceDirectory = "docs/evidence/ACTIVITY-KO-1";
+
+        var none = RunRealKo1Profile(dischargeAtKo: false);
+        var atKo = RunRealKo1Profile(dischargeAtKo: true);
+        var noneMedian = Median(none);
+        var atKoMedian = Median(atKo);
+
+        Directory.CreateDirectory(evidenceDirectory);
+        var csvPath = Path.Combine(evidenceDirectory, "ko1-raids-per-day.csv");
+        using (var writer = new StreamWriter(csvPath, false, new UTF8Encoding(false)))
+        {
+            writer.WriteLine("profile,seed,slot,raids_per_24h");
+            for (var index = 0; index < 128; index++)
+            {
+                var profile = index < 128 ? "1h-none-never" : "unreachable";
+                writer.WriteLine($"{profile},{index / 2 + 1},{(index % 2 == 0 ? "raider-one" : "raider-two")},{none[index]:F2}");
+            }
+            for (var index = 0; index < 128; index++)
+            {
+                writer.WriteLine($"1h-discharge-at-ko,{index / 2 + 1},{(index % 2 == 0 ? "raider-one" : "raider-two")},{atKo[index]:F2}");
+            }
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("# ACTIVITY-KO-1 real-implementation 1-hour measurement");
+        sb.AppendLine();
+        sb.AppendLine("**Measurement status:** real server implementation; 24-hour cumulative.");
+        sb.AppendLine();
+        sb.AppendLine("| Arm | Raids/day p50 | KO-0b median | Difference |");
+        sb.AppendLine("|---|---:|---:|---:|");
+        sb.AppendLine($"| 1h none/never | {noneMedian:F2} | 40 | {noneMedian - 40:F2} |");
+        sb.AppendLine($"| 1h 3-Signal at-KO | {atKoMedian:F2} | 46 | {atKoMedian - 46:F2} |");
+        sb.AppendLine();
+        sb.AppendLine("## Evidence");
+        sb.AppendLine();
+        sb.AppendLine($"- [`ko1-raids-per-day.csv`]({Path.GetRelativePath(Path.GetDirectoryName(reportPath)!, csvPath).Replace('\\', '/')})");
+        sb.AppendLine();
+        sb.AppendLine("## Method");
+        sb.AppendLine();
+        sb.AppendLine("- Seeds 1-64, two Raiders/seed, 128 Raiders/profile.");
+        sb.AppendLine("- 5-minute none/never sweep and 30-second at-KO sweep over 24 hours.");
+        sb.AppendLine("- No-lockout arm never requests Discharge.");
+        sb.AppendLine("- At-KO arm requests `Discharge` once when the Medical Wing begins.");
+        sb.AppendLine("- Settlement remains the existing once-only ledger path.");
+
+        File.WriteAllText(reportPath, sb.ToString(), new UTF8Encoding(false));
+        output.WriteLine($"Wrote ACTIVITY-KO-1 report to {reportPath}");
+    }
+
+    private double[] RunRealKo1Profile(bool dischargeAtKo)
+    {
+        var values = new double[128];
+        var index = 0;
+        for (var seed = 1; seed <= 64; seed++)
+        {
+            var clock = new Clock();
+            var coordinator = CreateCoordinator(clock, seed);
+            var one = coordinator.EnrollHandler("raider-one", $"ko1-{seed}-one");
+            var two = coordinator.EnrollHandler("raider-two", $"ko1-{seed}-two");
+
+            var sweepSeconds = dischargeAtKo ? 30 : 300;
+            for (var elapsed = 0; elapsed <= 24 * 60 * 60; elapsed += sweepSeconds)
+            {
+                clock.Now = Start.AddSeconds(elapsed);
+                coordinator.AdvanceRaids();
+                if (dischargeAtKo)
+                {
+                    foreach (var handler in new[] { one, two })
+                    {
+                        var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+                        if (projection.Now?.Phase == "Medical Wing")
+                        {
+                            try
+                            {
+                                coordinator.Discharge(handler.AccessToken,
+                                    new DischargeRequest(
+                                        $"ko1-discharge-{seed}-{handler.AccessToken[^8..]}"));
+                            }
+                            catch (RaidCommandException)
+                            {
+                                // Insufficient or late requests spend nothing.
+                            }
+                        }
+                    }
+                }
+            }
+
+            values[index++] = coordinator.GetSettlementTelemetry(one.AccessToken).Records.Count;
+            values[index++] = coordinator.GetSettlementTelemetry(two.AccessToken).Records.Count;
+        }
+        return values;
+    }
+
+    private static double Median(IReadOnlyList<double> values)
+    {
+        var sorted = values.OrderBy(value => value).ToArray();
+        var middle = sorted.Length / 2;
+        return sorted.Length % 2 == 0
+            ? (sorted[middle - 1] + sorted[middle]) / 2.0
+            : sorted[middle];
+    }
+
+    private static HandlerProjection AdvanceUntilMedicalWing(
+        RaidCoordinator coordinator,
+        Clock clock,
+        string accessToken)
+    {
+        for (var elapsed = 0; elapsed <= 24 * 60 * 60; elapsed += 5)
+        {
+            clock.Now = Start.AddSeconds(elapsed);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(accessToken);
+            if (projection.Now?.Phase == "Medical Wing")
+                return projection;
+        }
+        throw new InvalidOperationException("No knockout reached Medical Wing within 24 hours.");
+    }
+
+    private static void RoundTripRaiders(InMemoryGameStateStore store)
+    {
+        var field = typeof(InMemoryGameStateStore).GetField(
+            "raiderStores", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var stores = (IDictionary)field.GetValue(store)!;
+        foreach (System.Collections.DictionaryEntry pair in stores)
+        {
+            var storeValue = pair.Value!;
+            var persistent = (IPersistentStateStore)storeValue;
+            foreach (var entry in persistent.PersistentEntries().ToArray())
+            {
+                Assert.True(RaidCoordinator.TrySerializeDurableRaiderState(
+                    entry.Value.GetType(), entry.Value, out var json));
+                Assert.True(RaidCoordinator.TryDeserializeDurableRaiderState(
+                    entry.Value.GetType(), json, out var restored));
+                storeValue.GetType().GetMethod("Remove")!.Invoke(storeValue, [entry.Key]);
+                storeValue.GetType().GetMethod("Add")!.Invoke(storeValue, [entry.Key, restored]);
             }
         }
     }
@@ -1330,7 +1595,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("## Method and assumptions");
         sb.AppendLine();
-        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-v1`.");
+        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-ko1-v1`.");
         sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
         sb.AppendLine($"- Seeds 1-{control.Seeds.Count}, {Slots.Length} Raiders/seed, {control.Seeds.Count * Slots.Length} Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
         sb.AppendLine("- The no-lockout control passes no autonomy overlay to the coordinator and follows the current served Arm 3 behavior.");
@@ -1572,7 +1837,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     private static RaidCoordinator CreateCoordinator(
         Clock clock,
         int seed,
-        Func<string, bool>? canParticipateAutonomously = null)
+        Func<string, bool>? canParticipateAutonomously = null,
+        IGameStateStore? stateStore = null)
     {
         var nextSeed = seed;
         var nextId = 0;
@@ -1586,7 +1852,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             traderSeed: seed,
             nextId: () => $"activity-ko-{seed}-{nextId++:D4}",
             balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
-            canParticipateAutonomously: canParticipateAutonomously);
+            canParticipateAutonomously: canParticipateAutonomously,
+            stateStore: stateStore,
+            activitySelector: new ActivitySelector(ActivityContent.LoadBundled(), enabled: true));
     }
 
     private static string RenderReport(
@@ -1753,7 +2021,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("## Frozen scope");
         sb.AppendLine();
-        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-v1`.");
+        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-ko1-v1`.");
         sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
         sb.AppendLine("- Harness: seeds 1-64, two Raiders/seed, 128 Raiders/profile, 30-second measurement sweeps and exact knockout/request/timing checkpoints.");
         sb.AppendLine("- Horizons: cumulative 4h, 8h and 24h plus separate [0,4), [4,8) and [8,24) windows.");

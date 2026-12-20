@@ -2,7 +2,7 @@
 
 Status: **COMBAT-ATTACK-1A implemented and fixed-equivalent (2026-12-12).**
 
-Current rules version: `desperanza-bal-4-arm3-econ3b-v1`.
+Current rules version: `desperanza-bal-4-arm3-econ3b-ko1-v1`.
 
 The systems-alignment decision was clarified on 2026-12-12: reviewed
 deterministic attack identity is approved for the three robots currently

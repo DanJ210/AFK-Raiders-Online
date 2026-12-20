@@ -70,7 +70,7 @@ function uniquifyActivity(activity, suffix) {
 }
 
 test("production sample catalog passes content lint", () => {
-  assert.equal(validateActivityContentFile(sampleFile).activities.length, 8);
+  assert.equal(validateActivityContentFile(sampleFile).activities.length, 9);
 });
 
 test("schema is pinned and closes every required definition", () => {

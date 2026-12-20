@@ -404,7 +404,7 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
             clock.Now = Start.AddMinutes(62);
             return coordinator.GetHandlerProjection(handler.AccessToken).SignalCurrent;
         }
-        Assert.Equal(8, Play(false));
+        Assert.Equal(9, Play(false));
         Assert.Equal(Play(false), Play(true));
     }
 
@@ -498,8 +498,8 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
                 $"net secured={net}, mean per return={net / (double)(extracted + knockedOut):F2}, " +
                 $"observed danger={string.Join(",", conditions.Order())}. Raider economy trades are active; balance is not validated.";
             Assert.Equal(attended
-                    ? "8h recurring attended: returns=775, extracts=683, KO=92, net secured=62693, mean per return=80.89, observed danger=Low,Medium. Raider economy trades are active; balance is not validated."
-                    : "8h recurring unattended: returns=800, extracts=680, KO=120, net secured=62382, mean per return=77.98, observed danger=High,Low,Medium. Raider economy trades are active; balance is not validated.",
+                    ? "8h recurring attended: returns=683, extracts=624, KO=59, net secured=55965, mean per return=81.94, observed danger=Low,Medium. Raider economy trades are active; balance is not validated."
+                    : "8h recurring unattended: returns=646, extracts=552, KO=94, net secured=48916, mean per return=75.72, observed danger=High,Low,Medium. Raider economy trades are active; balance is not validated.",
                 line);
             output.WriteLine(line);
             Assert.True(net > 0);

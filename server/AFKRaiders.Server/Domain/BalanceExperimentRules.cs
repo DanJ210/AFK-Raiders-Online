@@ -29,7 +29,7 @@ internal static class BalanceExperimentRules
 
     public static string RulesVersion(BalanceExperimentArm arm) => arm switch
     {
-        BalanceExperimentArm.Arm3Baseline => "desperanza-bal-4-arm3-econ3b-v1",
+        BalanceExperimentArm.Arm3Baseline => "desperanza-bal-4-arm3-econ3b-ko1-v1",
         BalanceExperimentArm.Arm4A => "desperanza-bal-4-arm4a-v1",
         BalanceExperimentArm.Arm4B => "desperanza-bal-4-arm4b-v1",
         BalanceExperimentArm.Arm5 => "desperanza-bal-4-arm5-v1",
