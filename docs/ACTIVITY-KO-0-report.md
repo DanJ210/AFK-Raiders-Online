@@ -207,7 +207,9 @@ the server's 1-per-60-minute regeneration/cap-9 state; an insufficient attempt s
 - Trades/day counts weapon, shield and supply purchase units plus committed item-sale transactions. Emergency shields are already included in their tier counter.
 - Supplies/day is reported separately for units bought and units consumed (medical, revive and shield recharger).
 - Window values are per-Raider deltas between adjacent cumulative checkpoints, normalized by the window duration before percentile aggregation.
-- Percentiles use linear interpolation over per-Raider checkpoint rates or per-event recovery durations.
+- Throughput, economy and idle percentiles use linear interpolation over per-Raider checkpoint rates.
+- Recovery and affordability percentiles sample individual KOs, so a Raider with repeated KOs contributes repeated observations.
+- Signal-before and Signal-after percentiles include successful attempts only.
 - No threshold below is a recommendation or an implementation decision.
 
 ## Evidence files
@@ -237,3 +239,11 @@ The complete aggregate, per-seed/checkpoint and per-KO source rows are retained 
 | [`arm-danger-trait-intervals-4h.csv`](evidence/ACTIVITY-KO-0/arm-danger-trait-intervals-4h.csv) | 396 | 31845 |
 | [`raider-checkpoints-4h.csv`](evidence/ACTIVITY-KO-0/raider-checkpoints-4h.csv) | 4224 | 502071 |
 | [`ko-recovery-4h.csv`](evidence/ACTIVITY-KO-0/ko-recovery-4h.csv) | 6333 | 771979 |
+
+## Re-run command
+
+```powershell
+$env:AFK_BALANCE_KO_REPORT_PATH = Join-Path $PWD 'docs\ACTIVITY-KO-0-report.md'
+$env:AFK_BALANCE_KO_EVIDENCE_DIR = Join-Path $PWD 'docs\evidence\ACTIVITY-KO-0'
+dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release --filter "FullyQualifiedName~WriteActivityKoReportWhenRequested"
+```
