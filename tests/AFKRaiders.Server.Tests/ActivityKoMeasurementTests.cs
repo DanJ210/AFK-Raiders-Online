@@ -897,13 +897,15 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             """
             # ACTIVITY-KO-0b Medical Wing timeout comparison
 
-            **Measurement only. No Medical Wing, Revive, rule, content, UI, persistence or served gameplay decision has been made.**
+            **Measurement only. No Medical Wing, Discharge (historical Revive label), rule, content, UI, persistence or served gameplay decision has been made.**
+
+            Historical “Revive” labels in this follow-up are the measured name for the future post-KO Discharge action; they do not refer to an in-raid Downed rescue.
 
             ## 24h cumulative summary
 
             The control is the unmodified no-lockout current behavior. Percentage change columns compare each arm's percentile with the corresponding control percentile.
 
-            | Arm | Lockout | Revive | Request | Raids/day p5 | p50 | p95 | Raids % change p5 | p50 | p95 | Credits/day p5 | p50 | p95 | Credits % change p5 | p50 | p95 | Net assets/day p5 | p50 | p95 | Medical Wing h/day p5 | p50 | p95 | Revive success/KOs |
+            | Arm | Lockout | Revive (future Discharge) | Request | Raids/day p5 | p50 | p95 | Raids % change p5 | p50 | p95 | Credits/day p5 | p50 | p95 | Credits % change p5 | p50 | p95 | Net assets/day p5 | p50 | p95 | Medical Wing h/day p5 | p50 | p95 | Revive (future Discharge) success/KOs |
             |---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 
             """);
@@ -954,7 +956,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("## Designer rulings and limits");
         sb.AppendLine();
         sb.AppendLine("- 24h and 8h timeout options are rejected for this follow-up.");
-        sb.AppendLine("- Revive cost is fixed at 3 Signal. The three lockout rows per timeout are Revive none, 3-Signal at-KO, and 3-Signal never.");
+        sb.AppendLine("- Post-KO action cost is fixed at 3 Signal. Under the historical KO-0 “Revive” label, the three lockout rows per timeout are no action, 3-Signal at-KO and 3-Signal never; the current direction names that action Discharge.");
         sb.AppendLine("- The 3-Signal never rows are never-request controls for the same lockout, not a new served behavior.");
         sb.AppendLine("- No row is selected, accepted or proposed as the runtime default by this report.");
         sb.AppendLine("- `ACTIVITY-KO-1`, if later authorized, should read its timeout from one server-side rules constant so combat/encounter tuning can re-run this measurement and re-tune the duration. No runtime constant or behavior is added here.");
@@ -965,7 +967,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
         sb.AppendLine("- Seeds 1-64, two Raiders/seed, 128 Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
         sb.AppendLine("- The no-lockout control passes no autonomy overlay to the coordinator and follows the current served Arm 3 behavior.");
-        sb.AppendLine("- Lockout arms use the existing counterfactual overlay, 30-second aligned sweeps plus exact KO, Revive-request, natural-timeout and 24h checkpoint instants.");
+        sb.AppendLine("- Lockout arms use the existing counterfactual overlay, 30-second aligned sweeps plus exact KO, Discharge-request, natural-timeout and 24h checkpoint instants.");
         sb.AppendLine("- Focused five-second parity covers the control plus 30m none/never, 1h none/never, 2h 3-Signal/at-KO and 4h 3-Signal/never on seed 11. It is not a full-matrix equivalence claim.");
         sb.AppendLine("- Every KO is a separate recovery instance. A natural timeout wins an exact request tie; insufficient Signal spends nothing and never retries.");
         sb.AppendLine("- Medical Wing h/day is disjoint from raid and Home time in this test overlay. A successful request resumes the existing paced Home preparation at the recovery instant.");
@@ -985,7 +987,6 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine($"$env:{EvidenceDirectoryVariable0b} = Join-Path $PWD 'docs\\evidence\\ACTIVITY-KO-0b'");
         sb.AppendLine("dotnet test tests\\AFKRaiders.Server.Tests\\AFKRaiders.Server.Tests.csproj -c Release --filter \"FullyQualifiedName~WriteActivityKo0bReportWhenRequested\"");
         sb.AppendLine("```");
-        sb.AppendLine();
         return sb.ToString();
     }
 

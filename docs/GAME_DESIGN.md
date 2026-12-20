@@ -17,9 +17,9 @@ These dated notes supersede conflicting wording below for the online rebuild:
 - **KNOCKED_OUT recovery direction (approved, not implemented):** future
   `KNOCKED_OUT` flow is carried home → Desperanza Medical Wing → **Discharge**
   to Hub through a Handler Signal action (provisionally 3 Signal), or through a
-  natural server-owned timeout. The 24h and 8h candidates are rejected. The
-  final tunable timeout remains pending ACTIVITY-KO-0b; it is not a rules
-  constant yet.
+  natural server-owned timeout. The 24h and 8h candidates are rejected.
+  ACTIVITY-KO-0b measured the remaining 30m/1h/2h/4h candidates; designer
+  selection remains pending. No runtime rules constant exists yet.
 - **Revive name:** `Revive` is reserved for a possible future in-raid Downed
   rescue action. The post-KO Medical Wing action is **Discharge**.
 - **PvP/theft:** parked — **"not now, maybe later."** Any implementation
@@ -143,8 +143,9 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
   variants remain separate design work.
 - **KNOCKED_OUT (online approved direction, not implemented):** future flow is
   carried home → Medical Wing → Hub by provisional 3-Signal **Discharge** or
-  a tunable natural timeout. The 24h and 8h values are rejected; the final
-  timeout remains pending ACTIVITY-KO-0b. The existing served online
+  a tunable natural timeout. The 24h and 8h values are rejected. ACTIVITY-KO-0b
+  measured 30m/1h/2h/4h; the designer's final timeout selection remains
+  pending. The existing served online
   transition still follows current recovery/return code, not this future
   design.
 

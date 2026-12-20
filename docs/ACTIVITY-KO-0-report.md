@@ -5,8 +5,8 @@
 > **Supersession note (2026-12-19):** every “Revive” label below is a historical
 > ACTIVITY-KO-0 measurement-arm name for the future post-KO Medical Wing action.
 > Current direction names that action **Discharge**, provisionally costs
-> 3 Signal and rejects 24h/8h natural-timeout candidates. The final tunable
-> timeout/request-timing interpretation remains pending ACTIVITY-KO-0b.
+> 3 Signal and rejects 24h/8h natural-timeout candidates. ACTIVITY-KO-0b
+> measured 30m/1h/2h/4h; final timeout/request-timing selection remains pending.
 > `Revive` is reserved for a possible future in-raid Downed rescue. The
 > measurements themselves remain unchanged and are not implementation
 > approval.
@@ -32911,6 +32911,7 @@ Timed-profile columns show the observed p50 range across at-KO, 2h, 6h and 12h r
 At report time, no row had been accepted, rejected, ranked or proposed as the
 implementation default. The 2026-12-19 direction now rejects the 24h and 8h
 natural-timeout candidates and provisionally selects 3-Signal **Discharge**.
-The remaining decision is the final tunable timeout and request-timing
-interpretation in ACTIVITY-KO-0b; this report's measurements and historical
-`Revive` labels remain unchanged.
+ACTIVITY-KO-0b now supplies the true-control 30m/1h/2h/4h comparison; the
+remaining decision is the designer's final timeout and request-timing
+selection. This report's measurements and historical `Revive` labels remain
+unchanged.

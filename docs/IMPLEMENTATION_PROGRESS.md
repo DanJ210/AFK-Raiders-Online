@@ -59,6 +59,57 @@ Last updated: 2026-12-19
   and release diff review are complete, and the DOCS-ALIGN-1 report is the
   durable review evidence.
 
+### ACTIVITY-KO-0b - true-baseline Medical Wing timeout comparison (2026-12-19)
+
+- **Status:** **Implemented and verified** on `activity-ko-0b`, based from
+  latest `main`; PR creation is pending.
+- **Authority:** the explicit ACTIVITY-KO-0b implementation request and the
+  designer rulings that reject 24h/8h timeouts and fix the future post-KO
+  Discharge action at 3 Signal (the historical measurement label is Revive).
+  This authorizes measurement tooling, the report and raw evidence only; it
+  does not authorize `ACTIVITY-KO-1`, served Medical Wing/Discharge behavior,
+  UI, content, persistence, migration, deployment or a rules/version change.
+- **Bounded scope:** compare the current no-lockout Arm 3 behavior with 30m,
+  1h, 2h and 4h lockouts using Revive none, 3-Signal at-KO and 3-Signal never.
+  Reuse seeds 1-64, two Raiders/seed and fresh state/profile; report only
+  cumulative 24h p5/p50/p95 raids/day, Credits/day, net assets/day, Medical
+  Wing h/day, Revive success/KOs and raids/Credits percentage change versus
+  the true control. Keep all checkpoint and per-KO evidence in bounded CSVs.
+- **Prerequisites:** the ACTIVITY-KO-0 overlay, real Signal regeneration/spend
+  probe, recurring Arm 3 coordinator, deterministic pinned seeds/IDs and
+  unchanged S6-1 parity target remain authoritative.
+- **Frozen behavior:** rules
+  `desperanza-bal-4-arm3-econ3b-v1`; gameplay, settlement, ownership,
+  autonomous economy, Signal regeneration, UI, content, transport,
+  persistence and S6-1 parity
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+- **Unresolved decisions:** no timeout is selected and `ACTIVITY-KO-1` remains
+  separately gated. If implemented later, that slice should read the timeout
+  from one server-side rules constant so the value can be re-tuned after
+  combat/encounter slices reduce the KO rate.
+- **Stop conditions:** any served-code/UI/content/rules change; a baseline
+  that still uses a lockout overlay; S6-1/rules/narration drift; exact
+  deadline or deterministic-sweep mismatch; lost/changed evidence rows; report
+  at or above 100 KB; or evidence CSV at or above 1 MB.
+- **Implemented:** true unmodified no-lockout control; 13-profile matrix;
+  exact TimeSpan deadlines including 30 minutes; 24h-only summary writer;
+  control checkpoint/KO evidence plus split timeout recovery CSVs; focused
+  control, natural-timeout and five-second parity coverage; generated
+  [ACTIVITY-KO-0b-report.md](ACTIVITY-KO-0b-report.md).
+- **Verification (2026-12-19):** focused KO measurement selection passed
+  **12/12**. The 64-seed generation passed with 13 profiles, 832 seed runs and
+  1,664 Raider records in 1h06m. The report remains under 100 KB and the
+  largest evidence CSV is 283,278 bytes. The changed-set Full tier passed and
+  the exact S6-1 parity hash remained
+  `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
+  After the subsequent terminology/EOF corrections, the final release
+  verifier passed hygiene, whitespace and the Fast server tier.
+- **Limitations:** the five-second comparison is representative rather than
+  full-matrix: control plus 30m none/never, 1h none/never, 2h 3-Signal at-KO
+  and 4h 3-Signal/never on seed 11. The report is counterfactual evidence,
+  not served Medical Wing state or a runtime design approval.
+- **Next action:** commit/push `activity-ko-0b` and create the PR.
+
 ### CONTENT-KIT-1 - safe activity content authoring (2026-12-19)
 
 - **Status:** **Implemented, verified locally and PR review feedback addressed**
@@ -2373,8 +2424,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **ACTIVITY-1b merged to `main` through PR #61 at `8e7e373`.** It keeps display-only Hub activities behind the existing server-owned deadlines; its prior local evidence includes 37/37 activity checks, 947/947 Full server tests, 30 Playwright tests, unchanged S6-1 parity and the intentional activity catalog fingerprint change. |
-| Active implementation | **DOCS-ALIGN-1 is implemented and reviewed on `docs-align-1`; PR #66 is open.** It aligns current decisions and overlapping proposal/plan terminology, adds the read-only docs reviewer, and does not change gameplay, rules, runtime content, UI or persistence. CONTENT-KIT-1's prior handoff remains recorded separately. |
+| Last verified step | **ACTIVITY-KO-0b implemented and verified locally on `activity-ko-0b`.** The 13-profile true-control matrix, 24h summary report and bounded raw evidence passed 12/12 focused tests, the Full server tier and exact S6-1 parity `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`. |
+| Active implementation | **None.** ACTIVITY-KO-0b is implemented and verified on `activity-ko-0b`; the report/evidence passed the Full server tier and exact S6-1 parity, and PR creation is pending. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -2394,9 +2445,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Create the verified DOCS-ALIGN-1 PR. The next design decision is ACTIVITY-KO-0b: the Medical Wing direction remains approved but unimplemented, 3-Signal Discharge is provisional, 24h and 8h are rejected, and the final natural-timeout value/request timing remains pending. No `ACTIVITY-KO-1` runtime work is implied or active. |
+| Next proposed step | Review ACTIVITY-KO-0b's true-control comparison and let the designer choose among the remaining 30m/1h/2h/4h lockout candidates. The future post-KO Discharge action remains fixed at 3 Signal for this comparison (historical measurement label: Revive); no `ACTIVITY-KO-1` runtime work is implied or active. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Review and land PR #66 from the reviewed and verified `docs-align-1` branch. Keep `ACTIVITY-KO-1` separate until ACTIVITY-KO-0b supplies the final timeout/request-timing decision. |
+| Next action | Commit/push `activity-ko-0b` and create the requested PR. Keep `ACTIVITY-KO-1` separately gated. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): the P1/P2 pacing/router and ACTIVITY-1 display-only Hub implementation are recorded as completed in their reports. Short Thoughts, Part 6 perks/outcome-economy values, XP state and future Medical Wing runtime remain proposal-only and require separate decisions. |
