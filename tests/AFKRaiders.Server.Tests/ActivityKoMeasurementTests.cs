@@ -703,7 +703,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                 "evidence",
                 "ACTIVITY-KO-0b"));
         var evidence = Write0bEvidence(profileRuns, evidenceDirectory);
-        var report = Render0bReport(profileRuns, evidence);
+        var report = Render0bReport(profileRuns, evidence, fullPath, evidenceDirectory);
         var reportBytes = Encoding.UTF8.GetByteCount(report);
         if (reportBytes >= 100_000)
             throw new InvalidDataException(
@@ -886,9 +886,32 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             ? $"\"{value.Replace("\"", "\"\"")}\""
             : value;
 
+    private static string EvidenceLink(
+        string reportPath,
+        string evidenceDirectory,
+        string fileName)
+    {
+        var reportDirectory = Path.GetDirectoryName(Path.GetFullPath(reportPath))
+            ?? throw new InvalidOperationException(
+                $"Could not resolve the report directory from {reportPath}.");
+        var evidencePath = Path.Combine(
+            Path.GetFullPath(evidenceDirectory),
+            fileName);
+        var relativePath = Path.GetRelativePath(reportDirectory, evidencePath);
+        if (Path.IsPathFullyQualified(relativePath))
+            return new Uri(evidencePath).AbsoluteUri;
+
+        return string.Join(
+            '/',
+            relativePath.Replace('\\', '/').Split('/')
+                .Select(Uri.EscapeDataString));
+    }
+
     private static string Render0bReport(
         IReadOnlyList<ProfileRun> profiles,
-        IReadOnlyList<EvidenceFileInfo> evidence)
+        IReadOnlyList<EvidenceFileInfo> evidence,
+        string reportPath,
+        string evidenceDirectory)
     {
         var control = profiles.Single(profile => !profile.Profile.LockoutEnabled);
         var controlMetrics = DistributionMetrics(control.Checkpoints(24), 24)
@@ -978,7 +1001,10 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("| File | Rows | Bytes |");
         sb.AppendLine("|---|---:|---:|");
         foreach (var file in evidence)
-            sb.AppendLine($"| [`{file.FileName}`](evidence/ACTIVITY-KO-0b/{file.FileName}) | {file.Rows} | {file.Bytes} |");
+        {
+            var link = EvidenceLink(reportPath, evidenceDirectory, file.FileName);
+            sb.AppendLine($"| [`{file.FileName}`]({link}) | {file.Rows} | {file.Bytes} |");
+        }
         sb.AppendLine();
         sb.AppendLine("## Re-run command");
         sb.AppendLine();
