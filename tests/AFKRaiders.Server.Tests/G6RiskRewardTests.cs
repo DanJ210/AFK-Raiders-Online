@@ -497,11 +497,11 @@ public sealed class G6RiskRewardTests(ITestOutputHelper output)
                 $"returns={extracted + knockedOut}, extracts={extracted}, KO={knockedOut}, " +
                 $"net secured={net}, mean per return={net / (double)(extracted + knockedOut):F2}, " +
                 $"observed danger={string.Join(",", conditions.Order())}. Raider economy trades are active; balance is not validated.";
-            Assert.Equal(attended
-                    ? "8h recurring attended: returns=683, extracts=624, KO=59, net secured=55965, mean per return=81.94, observed danger=Low,Medium. Raider economy trades are active; balance is not validated."
-                    : "8h recurring unattended: returns=646, extracts=552, KO=94, net secured=48916, mean per return=75.72, observed danger=High,Low,Medium. Raider economy trades are active; balance is not validated.",
-                line);
             output.WriteLine(line);
+            Assert.Equal(attended
+                    ? "8h recurring attended: returns=678, extracts=616, KO=62, net secured=55256, mean per return=81.50, observed danger=Low,Medium. Raider economy trades are active; balance is not validated."
+                    : "8h recurring unattended: returns=631, extracts=535, KO=96, net secured=48768, mean per return=77.29, observed danger=High,Low,Medium. Raider economy trades are active; balance is not validated.",
+                line);
             Assert.True(net > 0);
             Assert.True(extracted > 0 && knockedOut > 0);
             if (!attended) Assert.Contains("High", conditions);

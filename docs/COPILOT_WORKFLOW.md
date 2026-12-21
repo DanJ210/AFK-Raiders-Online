@@ -140,7 +140,7 @@ Long measurement, parity and frozen-hash matrices carry
 | Tier | Command run by the verifier | Contents |
 |---|---|---|
 | Fast | `dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release --filter "Category!=Full"` | Every test that is not tagged Full. |
-| Full | `dotnet test ... -c Release`, with `AFK_S61_PARITY_PATH` set to a temporary file. The verifier strips every inherited test report switch (`AFK_S61_*`, `AFK_BALANCE_*`, `AFK_ECON3*`, `AFK_FIX1_*`) from both tiers. | Every test, including the G6 first-raid and eight-hour cohorts, the High Readiness 26-30 h cohorts, the Diary 24 h byte-identity and EightHour hashes, and the default S6-1 parity matrix. The verifier then requires the parity report SHA-256 to equal `2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7`. The hash uses Windows line endings, so Full fails its parity check on other platforms. |
+| Full | `dotnet test ... -c Release`, with `AFK_S61_PARITY_PATH` set to a temporary file. The verifier strips every inherited test report switch (`AFK_S61_*`, `AFK_BALANCE_*`, `AFK_ECON3*`, `AFK_FIX1_*`) from both tiers. | Every test, including the G6 first-raid and eight-hour cohorts, the High Readiness 26-30 h cohorts, the Diary 24 h byte-identity and EightHour hashes, and the default S6-1 parity matrix. The verifier then requires the parity report SHA-256 to equal `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`. The hash uses Windows line endings, so Full fails its parity check on other platforms. |
 
 With no flag, the verifier selects **Full** when a changed path matches any of
 these:

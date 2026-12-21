@@ -267,7 +267,7 @@ public sealed class SurvivalMechanicsTests
             Assert.Equal(losses.Length, retried.FullJournal!.Count(e => e.Kind == "WeaponLost"));
             if (summary.Outcome == "KnockedOut")
             {
-                clock.Now += TimeSpan.FromMinutes(10);
+                clock.Now += TimeSpan.FromMinutes(70);
                 coordinator.AdvanceRaids();
                 var recovered = coordinator.GetHandlerProjection(token);
                 Assert.NotNull(recovered.EquippedWeapon);

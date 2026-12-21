@@ -23,7 +23,7 @@ public sealed class ActivityContentTests
             .ToArray();
 
         Assert.Equal(
-            "94B008C3AF21B98017CD2188994AEB2AEFFA5FA8C9C6172E40118FFD1BE3407B",
+            "297E2A2F8C8372AC3FA49FF3176E50F8D218B45D6D2F1036089E7380D66ECA01",
             Convert.ToHexString(SHA256.HashData(
                 Encoding.UTF8.GetBytes(string.Join('\n', lines)))));
     }

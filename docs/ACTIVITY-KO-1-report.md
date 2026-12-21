@@ -7,7 +7,15 @@
 | Item | Old | New | Reason |
 |---|---|---|---|
 | Rules version | `desperanza-bal-4-arm3-econ3b-v1` | `desperanza-bal-4-arm3-econ3b-ko1-v1` | Medical Wing and Discharge gameplay. |
-| S6-1 parity hash | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` | `2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7` | ACTIVITY-KO-1 changed authoritative KO recovery timing. |
+| S6-1 parity hash | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` | `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D` | ACTIVITY-KO-1 changed authoritative KO recovery timing; the previously pinned 2CE0035 candidate did not match the current implementation report. |
+
+**Parity remediation:** the previous KO-1 candidate pin
+`2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7`
+did not match the current Windows line-ending report. The regenerated
+8-seed/24-hour evidence is 55,262 bytes and hashes to
+`EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`.
+The changed outcome is the authoritative post-KO-1 replay report, not a tuning
+acceptance or rules change.
 
 | Arm | Raids/day p50 | KO-0b median | Difference |
 |---|---:|---:|---:|

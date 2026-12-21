@@ -515,7 +515,7 @@ function repositoryHygieneCheck(mode) {
 // Server test tiers (docs/COPILOT_WORKFLOW.md). Full adds the long measurement, parity and frozen-hash
 // matrices tagged [Trait("Category", "Full")] plus the S6-1 parity hash; Fast excludes them.
 export const S61_PARITY_SHA256 =
-  "2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7";
+  "EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D";
 const fullTierTrait = "TestTier.Full";
 const fullTierPathPatterns = [
   // Gameplay, rules/balance, narration and Diary routing/pacing. Pure

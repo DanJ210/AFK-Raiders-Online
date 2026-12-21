@@ -2,9 +2,30 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-19
+Last updated: 2026-12-20
 
 Historical dated entries are retained without editorial changes in [the 2026 progress archive](archive/progress-2026.md); relative links were adjusted for the archive folder, and recent merged-slice status/release lines were corrected on 2026-12-19.
+
+### TEST-FIX-1 - ACTIVITY-KO-1 test baseline remediation (2026-12-20)
+
+- **Status:** Implemented and verified locally on `activity-ko-1`; no runtime,
+  rules, catalog, transport, persistence or gameplay behavior changed.
+- **Scope:** corrected the terminal settlement test to the 1-hour Medical Wing
+  deadline plus paced preparation, pinned the real bundled activity catalog
+  fingerprint, and refreshed the post-KO1 8-hour Diary hash and G6 recurring
+  cohort baselines.
+- **Verification:** focused fingerprint/settlement tests passed 3/3,
+  the post-KO1 8-hour Diary theory passed 12/12, the isolated G6 recurring
+  cohort passed 1/1, and the complete server suite passed 969/969.
+- **Parity:** the Full verifier found the earlier KO-1 pin
+  `2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7`
+  stale; the current implementation report is
+  `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`,
+  with 55,262-byte regenerated evidence.
+- **Limitations:** the at-KO balance guard, matched-sweep evidence and
+  distinct recovery-ID evidence remain pending separate designer review.
+- **Next action:** rerun the matched-sweep and replay-safe KO-1 evidence; do
+  not tune or merge based on the test-only baseline refresh.
 
 ### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
 
@@ -57,7 +78,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 
 | Field | Current value |
 |---|---|
-| Last verified step | **DOCS-SIZE-1 implemented and verified on `docs-size-1`.** The summary-first KO report, unchanged linked evidence CSVs, compact progress ledger, archive, verifier limits and workflow guidance passed focused row/link/size checks and Fast 918/918. |
+| Last verified step | **TEST-FIX-1 completed on `activity-ko-1` (2026-12-20).** The post-KO1 fingerprint, settlement recovery, 8-hour Diary hashes and G6 cohort baselines passed focused checks and the complete server suite 969/969. The prior DOCS-SIZE-1 verification remains 918/918. |
 | Active implementation | **ACTIVITY-KO-1 - implementation review remediation completed** on `activity-ko-1`. Scope: 1-hour persisted Medical Wing recovery, cost-3 Discharge, timeout/Discharge replay, 8-line cadence, Now/action UI, rules/S6-1 parity bump and the KO-1 report/evidence. Settlement, combat, extraction, economy decisions and unrelated activities remain frozen. Original 39/41 raids/day and 69/69 attribution figures are not accepted: the harness reused discharge IDs and used mismatched sweeps. Remediation now restores exact balances, deadline scheduling, transactionality, active-recovery guards and replay-safe measurement IDs; all 34 PR #69 review threads are resolved. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
@@ -80,7 +101,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
 | Next proposed step | Regenerate matched-sweep and distinct-recovery-ID evidence. Review ACTIVITY-KO-1 only after those measurements pass; tune or accept balance only under a separate later decision. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Verification: focused KO/pacing set passed 5/5 and the web production build passed. The full changed-set verifier remains blocked by a testhost DLL lock and the intentional-fixture UI transport timeout in this environment; rerun it in an isolated server/test process. Regenerate replay-safe matched-sweep evidence before balance acceptance or merge. PR #69 stays open with all review threads resolved and without merge or tuning. |
+| Next action | Verification: the full server suite passes 969/969. Regenerate replay-safe matched-sweep and distinct-recovery-ID evidence before balance acceptance or merge. PR #69 stays open with all review threads resolved and without merge or tuning. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |
