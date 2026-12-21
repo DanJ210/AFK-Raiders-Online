@@ -10,6 +10,11 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
 
 - **Status:** Proposal drafted for designer review; no runtime, rules, authored
   content, UI, balance or migration implementation is authorized.
+- **PR #71 revision:** the review pass removes higher-danger movement from
+  LIFE-1A, retains the current five-location graph, fixes 0-1/permille/0-100
+  normalization, separates LIFE content from ACTIVITY-1, splits LIFE-1A/B/C and
+  MAP-1, adds the proposed below-10%-health GAMEPLAY arm and grounds Diary
+  decision/outcome lines in choice plus reason tokens.
 - **Scope:** [LIFE-1-plan.md](LIFE-1-plan.md) audits the existing Hub, raid,
   extraction, tube and Medical Wing choices; proposes a deterministic 30-second
   utility brain; defines stay-vs-go safety; and describes a unified server-event
