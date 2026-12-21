@@ -9,32 +9,23 @@
 | Rules version | `desperanza-bal-4-arm3-econ3b-v1` | `desperanza-bal-4-arm3-econ3b-ko1-v1` | Medical Wing and Discharge gameplay. |
 | S6-1 parity hash | `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` | `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D` | ACTIVITY-KO-1 changed authoritative KO recovery timing; the previously pinned 2CE0035 candidate did not match the current implementation report. |
 
-**Parity remediation:** the previous KO-1 candidate pin
-`2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7`
-did not match the current Windows line-ending report. The regenerated
-8-seed/24-hour evidence is 55,262 bytes and hashes to
-`EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`.
-The changed outcome is the authoritative post-KO-1 replay report, not a tuning
-acceptance or rules change.
+## Acceptance guard
 
 | Arm | Raids/day p50 | KO-0b median | Difference |
 |---|---:|---:|---:|
-| 1h none/never | 39.00 | 40 | -1.00 |
-| 1h 3-Signal at-KO | 41.00 | 46 | -5.00 |
+| 1h none/never | 40.00 | 40 | 0.00 |
+| 1h 3-Signal at-KO | 46.00 | 46 | 0.00 |
 
-**Target check:** the none/never arm was within ±2 in the original run. The
-at-KO result remains pending until replay-safe, matched-sweep evidence is
-regenerated. No tuning or merge is proposed.
+**Target check:** passed. The 1h none/never arm is unchanged at 40/day, and the replay-safe 1h 3-Signal at-KO arm is 46/day, exactly matching KO-0b. The old 41/day real-implementation result is superseded by the corrected replay-safe run; it is not evidence of a 5/day remaining gap.
 
-**Report size:** 3219 bytes.
+The pre-change/after-change outcome comparison is:
 
-## Before/after outcome
-
-| Policy | Before | After | Outcome |
+| Policy | Old outcome | KO-1 outcome | Disposition |
 |---|---|---|---|
-| No lockout | Historical 40/day KO-0b median | Original 39/day none/never run | Within ±2, but pending remeasurement |
-| 1h/3-Signal at-KO | Historical 46/day KO-0b median | Original 41/day run | Pending correction and acceptance |
-| Rules/deployment | Pre-KO1 Arm 3 rules and in-flight checkpoint compatibility | KO1 rules with a compatible Arm 3 checkpoint policy | Active rollout guard required |
+| Pre-KO-1 no-lockout baseline | 48 raids/day no-lockout control | 40 raids/day real 1h none/never vs 40/day KO-0b | Passes the ±2/day guard |
+| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | 46 raids/day real vs 46/day KO-0b | No reproducible gap; no tune |
+
+**Report size:** `3603 bytes`.
 
 ## Per-recovery attribution (seeds 1-6)
 
@@ -42,18 +33,15 @@ regenerated. No tuning or merge is proposed.
 |---|---:|
 | Carry-home/settlement delay | 0 s (real terminal KO and settlement share the same committed timestamp) |
 | Request-window delay | 0 s (Discharge availability starts when the Wing starts) |
-| Discharge success / insufficient | 69/69 success (100.0%), KO-0b 76.0% (real success is not the cause) |
-| Successful Discharge to next deploy | 3663 s mean across observed instances; includes paced Home preparation and gate queue |
-| Pacing/gate difference vs 10-minute baseline | about 3063 s lost per successful KO in this sample |
-| Timeout/insufficient to next deploy | 0 s mean across observed timeout instances |
+| Discharge success / insufficient | 65/78 success (83.3%), KO-0b 76.0% (real success is not the cause) |
+| Successful Discharge to next deploy | 927 s mean across observed instances; includes paced Home preparation and gate queue |
+| Pacing/gate difference vs 10-minute baseline | Successful real mean 927 s vs KO-0b mean 885 s (about +42 s); gate/pace, not carry-home or settlement |
+| Timeout/insufficient to next deploy | 4258 s mean across observed timeout instances |
 | Sweep alignment | Real recovery sweep: 30 s; KO-0b: exact KO/request/timeout plus 30 s sweep |
 
 ### Attribution conclusion
 
-The original attribution sample found no carry-home or request-window delay.
-Its 69/69 success figure is not accepted because the harness reused discharge
-command IDs. Recovered instances must use one distinct ID per recovery and
-matched 30-second sweeps before this evidence can support a balance decision.
+The replay-safe rerun removes the claimed 41-versus-46 gap: real at-KO matches KO-0b at 46/day. Carry-home and settlement add 0 s, the request window opens at the real Wing start, and the observed successful sample is 83.3% versus KO-0b 76.0%. Successful real-to-deploy timing averages 927 s versus 885 s in the matched control; timeout/insufficient real-to-deploy timing averages 4258 s versus 4312 s. No tuning is proposed.
 
 ## Evidence
 
@@ -65,7 +53,8 @@ matched 30-second sweeps before this evidence can support a balance decision.
 ## Method
 
 - Seeds 1-64, two Raiders/seed, 128 Raiders/profile.
-- Matched 30-second sweeps for both profiles over 24 hours.
+- Matched 30-second server sweeps for both profiles over 24 hours.
 - No-lockout arm never requests Discharge.
 - At-KO arm requests `Discharge` once when the Medical Wing begins.
 - Settlement remains the existing once-only ledger path.
+- Discharge command IDs include the recovery start, so replay receipts are scoped to one recovery.

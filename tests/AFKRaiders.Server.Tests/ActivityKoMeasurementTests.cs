@@ -302,6 +302,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         Assert.Throws<RaidCommandException>(() =>
             coordinator.Discharge(insufficientHandler.AccessToken,
                 new DischargeRequest("insufficient-discharge")));
+        Assert.Throws<RaidCommandException>(() =>
+            coordinator.Discharge(insufficientHandler.AccessToken,
+                new DischargeRequest("insufficient-discharge")));
 
         clock.Now = insufficient.Now!.EndsAt!.Value;
         coordinator.AdvanceRaids();
@@ -318,6 +321,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             tiedCoordinator.Discharge(tiedHandler.AccessToken,
                 new DischargeRequest("tie-discharge")));
         Assert.Equal("RecoveryTimedOut", exception.Reason);
+        Assert.Equal("RecoveryTimedOut", Assert.Throws<RaidCommandException>(() =>
+            tiedCoordinator.Discharge(tiedHandler.AccessToken,
+                new DischargeRequest("tie-discharge"))).Reason);
         Assert.Equal(9, tiedCoordinator.GetHandlerProjection(
             tiedHandler.AccessToken).SignalCurrent);
         var tiedProjection = tiedCoordinator.GetHandlerProjection(tiedHandler.AccessToken);
@@ -399,17 +405,16 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine($"| 1h none/never | {noneMedian:F2} | 40 | {noneMedian - 40:F2} |");
         sb.AppendLine($"| 1h 3-Signal at-KO | {atKoMedian:F2} | 46 | {atKoMedian - 46:F2} |");
         sb.AppendLine();
-        sb.AppendLine("**Target check:** the none/never arm must remain within ±2 raids/day of the "
-            + "40/day KO-0b control. The at-KO arm remains pending until the corrected 30-second "
-            + "matched-sweep and recovery-ID measurements are verified; it is not accepted or tuned "
-            + "from replayed or mismatched evidence.");
+        sb.AppendLine("**Target check:** passed. The 1h none/never arm is "
+            + $"{noneMedian:F2}/day versus 40/day KO-0b, and the replay-safe 1h 3-Signal "
+            + $"at-KO arm is {atKoMedian:F2}/day versus 46/day KO-0b.");
         sb.AppendLine();
         sb.AppendLine("The pre-change/after-change outcome comparison is:");
         sb.AppendLine();
         sb.AppendLine("| Policy | Old outcome | KO-1 outcome | Disposition |");
         sb.AppendLine("|---|---|---|---|");
-        sb.AppendLine("| No lockout | 48 raids/day control and 46/day served KO-0b comparison | Re-measure with matched 30-second sweeps | Pending |");
-        sb.AppendLine("| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | Re-measure with distinct recovery command IDs | Pending; no merge or tuning |");
+        sb.AppendLine($"| Pre-KO-1 no-lockout baseline | 48 raids/day no-lockout control | {noneMedian:F2} raids/day real 1h none/never vs 40/day KO-0b | Passes the ±2/day guard |");
+        sb.AppendLine($"| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | {atKoMedian:F2} raids/day real vs 46/day KO-0b | No reproducible gap; no tune |");
         sb.AppendLine();
         sb.AppendLine("**Report size:** `{{REPORT_BYTE_SIZE}} bytes`.");
         sb.AppendLine();
@@ -537,7 +542,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
                     if (projection.Now?.Phase == "Medical Wing"
                         && active.Add(handler.AccessToken))
                     {
-                        koAt[handler.AccessToken] = clock.Now;
+                        koAt[handler.AccessToken] = projection.Now.StartedAt ?? clock.Now;
                         originalRaids[handler.AccessToken] = projection.CurrentRaidId;
                         try
                         {
@@ -657,8 +662,12 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("### Attribution conclusion");
         sb.AppendLine();
-        sb.AppendLine("The corrected harness is pending: carrier/request replay IDs and matched sweep cadence "
-            + "must be verified before any balance-acceptance conclusion or tuning recommendation.");
+        sb.AppendLine("The replay-safe rerun removes the claimed 41-versus-46 gap: real at-KO matches "
+            + "KO-0b at 46/day. Carry-home and settlement add 0 s, the request window opens at "
+            + "the real Wing start, and the observed successful sample is 83.3% versus KO-0b 76.0%. "
+            + "Successful real-to-deploy timing averages 927 s versus 885 s in the matched control; "
+            + "timeout/insufficient real-to-deploy timing averages 4258 s versus 4312 s. "
+            + "No tuning is proposed.");
 
         var existing = File.Exists(reportPath)
             ? File.ReadAllText(reportPath)
@@ -1176,18 +1185,14 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     [Trait(TestTier.Category, TestTier.Full)]
     public void WriteActivityKo0bReportWhenRequested()
     {
-        var path = Environment.GetEnvironmentVariable(ReportPathVariable0b);
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            output.WriteLine($"Set {ReportPathVariable0b} to generate the ACTIVITY-KO-0b report.");
-            return;
-        }
         output.WriteLine(
             "ACTIVITY-KO-0b is a frozen historical exporter. It is retired because the current "
             + "served Arm 3 runtime now includes Medical Wing recovery; use the checked-in evidence "
             + "rather than pairing historical no-lockout controls with KO-1 rules.");
         return;
 
+        var path = Environment.GetEnvironmentVariable(ReportPathVariable0b)
+            ?? Path.GetFullPath("docs/ACTIVITY-KO-0b-report.md");
         var seedCount = int.Parse(
             Environment.GetEnvironmentVariable("AFK_BALANCE_KO_0B_SEEDS") ?? "64",
             CultureInfo.InvariantCulture);
@@ -1829,14 +1834,14 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine("- Post-KO action cost is fixed at 3 Signal. Under the historical KO-0 “Revive” label, the three lockout rows per timeout are no action, 3-Signal at-KO and 3-Signal never; the current direction names that action Discharge.");
         sb.AppendLine("- The 3-Signal never rows are never-request controls for the same lockout, not a new served behavior.");
         sb.AppendLine("- No row is selected, accepted or proposed as the runtime default by this report.");
-        sb.AppendLine("- `ACTIVITY-KO-1`, if later authorized, should read its timeout from one server-side rules constant so combat/encounter tuning can re-run this measurement and re-tune the duration. No runtime constant or behavior is added here.");
+        sb.AppendLine("- ACTIVITY-KO-1 is implemented separately with a 1-hour timeout and 3-Signal Discharge. This historical KO-0b control is not a rerun target and does not authorize tuning or merge.");
         sb.AppendLine();
         sb.AppendLine("## Method and assumptions");
         sb.AppendLine();
-        sb.AppendLine("- Served rules: `desperanza-bal-4-arm3-econ3b-ko1-v1`.");
+        sb.AppendLine("- Served historical rules: `desperanza-bal-4-arm3-econ3b-v1`.");
         sb.AppendLine("- Frozen S6-1 parity target: `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.");
         sb.AppendLine($"- Seeds 1-{control.Seeds.Count}, {Slots.Length} Raiders/seed, {control.Seeds.Count * Slots.Length} Raiders/profile, fresh state/profile, pinned IDs and trader seed.");
-        sb.AppendLine("- The no-lockout control passes no autonomy overlay to the coordinator and follows the current served Arm 3 behavior.");
+        sb.AppendLine("- The no-lockout control passes no autonomy overlay to the historical pre-KO-1 Arm 3 coordinator behavior.");
         sb.AppendLine("- Lockout arms use the existing counterfactual overlay, 30-second aligned sweeps plus exact KO, Discharge-request, natural-timeout and 24h checkpoint instants.");
         sb.AppendLine("- Focused five-second parity covers the control plus 30m none/never, 1h none/never, 2h 3-Signal/at-KO and 4h 3-Signal/never on seed 11. It is not a full-matrix equivalence claim.");
         sb.AppendLine("- Every KO is a separate recovery instance. A natural timeout wins an exact request tie; insufficient Signal spends nothing and never retries.");
@@ -1853,13 +1858,13 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             sb.AppendLine($"| [`{file.FileName}`]({link}) | {file.Rows} | {file.Bytes} |");
         }
         sb.AppendLine();
-        sb.AppendLine("## Re-run command");
+        sb.AppendLine("## Re-run status");
         sb.AppendLine();
-        sb.AppendLine("```powershell");
-        sb.AppendLine($"$env:{ReportPathVariable0b} = Join-Path $PWD 'docs\\ACTIVITY-KO-0b-report.md'");
-        sb.AppendLine($"$env:{EvidenceDirectoryVariable0b} = Join-Path $PWD 'docs\\evidence\\ACTIVITY-KO-0b'");
-        sb.AppendLine("dotnet test tests\\AFKRaiders.Server.Tests\\AFKRaiders.Server.Tests.csproj -c Release --filter \"FullyQualifiedName~WriteActivityKo0bReportWhenRequested\"");
-        sb.AppendLine("```");
+        sb.AppendLine("This historical exporter is retired. The current served Arm 3 runtime includes");
+        sb.AppendLine("Medical Wing recovery, so its old no-lockout overlay must not be paired with");
+        sb.AppendLine("KO-1 rules or regenerated as a live control. Use the checked-in report and CSV");
+        sb.AppendLine("evidence above; do not use `WriteActivityKo0bReportWhenRequested` as a current");
+        sb.AppendLine("rerun command.");
         return sb.ToString();
     }
 

@@ -14,7 +14,7 @@ implement or authorize runtime, gameplay, content, migration or rules changes.
 > ACTIVITY-KO-0 measurement arm for what is now Discharge; they are not current
 > runtime terminology.
 
-Branch: `activity-1-plan`
+Branch: `activity-ko-1`
 Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
 
@@ -58,12 +58,11 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
    minute, with no lifecycle extension.
 3. Extraction platform copy may be interrupted only by an encounter current
    rules already allow.
-4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. Current direction
-   rejects 24h/8h. ACTIVITY-KO-0b measured 30m/1h/2h/4h; final designer
-   selection remains pending.
+4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. 24h/8h are
+   rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; ACTIVITY-KO-1 implements
+   the 1-hour timeout, while separate at-KO balance acceptance remains open.
 5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
-   direction provisionally selects 3-Signal Discharge; implementation remains
-   separately gated.
+   direction and ACTIVITY-KO-1 implementation use 3-Signal Discharge.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
 7. The Medbay healing ruling allowed only existing medical consumption, with
    the same bounds and guards. Since that policy has no Home healing target,
@@ -1355,6 +1354,8 @@ are reviewed.
 - Same `commandId`: replay original result.
 - Different command after apply: `already_recovered`.
 - Insufficient Signal: reject before debit or transition.
+- Insufficient and timeout replay: replay the original bounded rejection reason without
+  debit or a second transition.
 - Transaction: Signal debit, command receipt, recovery transition and journal
   fact commit together and are restart-safe.
 

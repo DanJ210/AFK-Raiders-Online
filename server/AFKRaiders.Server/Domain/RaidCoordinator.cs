@@ -1015,16 +1015,29 @@ public sealed class RaidCoordinator
             var state = GetAuthorizedHandler(accessToken);
             if (requestReceipts.TryGet<HandlerSupportActionResponse>(
                     state.PlayerId, "discharge", request.CommandId, out var replay))
+            {
+                if (replay.Outcome == "InsufficientSignal")
+                    throw new RaidCommandException("InsufficientSignal");
+                if (replay.Outcome == "RecoveryTimedOut")
+                    throw new RaidCommandException("RecoveryTimedOut");
                 return replay;
+            }
 
             var now = time.GetUtcNow();
             var timedOut = false;
+            var insufficient = false;
             var response = InTransaction(() =>
             {
                 state = GetAuthorizedHandler(accessToken);
                 if (requestReceipts.TryGet<HandlerSupportActionResponse>(
                         state.PlayerId, "discharge", request.CommandId, out replay))
+                {
+                    if (replay.Outcome == "InsufficientSignal")
+                        throw new RaidCommandException("InsufficientSignal");
+                    if (replay.Outcome == "RecoveryTimedOut")
+                        throw new RaidCommandException("RecoveryTimedOut");
                     return replay;
+                }
 
                 var recovery = state.MedicalWingRecovery;
                 if (recovery is null)
@@ -1050,7 +1063,19 @@ public sealed class RaidCoordinator
                 RegenerateSignal(state, now);
                 var authoritativeBalance = Balance(state);
                 if (authoritativeBalance.SignalCurrent < DischargeSignalCost)
-                    throw new RaidCommandException("InsufficientSignal");
+                {
+                    insufficient = true;
+                    var insufficientResponse = new HandlerSupportActionResponse(
+                        request.CommandId,
+                        "Discharge",
+                        false,
+                        authoritativeBalance.SignalCurrent,
+                        "InsufficientSignal",
+                        "InsufficientSignal");
+                    requestReceipts.Store(
+                        state.PlayerId, "discharge", request.CommandId, insufficientResponse);
+                    return insufficientResponse;
+                }
 
                 authoritativeBalance.SpendSignal(DischargeSignalCost);
                 CompleteMedicalWing(state, now, "discharge");
@@ -1090,6 +1115,8 @@ public sealed class RaidCoordinator
                 | StorageCheckpoint.Ledger);
             if (timedOut)
                 throw new RaidCommandException("RecoveryTimedOut");
+            if (insufficient)
+                throw new RaidCommandException("InsufficientSignal");
             return response;
         }
     }
