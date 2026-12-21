@@ -51,7 +51,7 @@ public sealed class SqlServerCrashRestartTests
                      [FastPacing], [RiskReward], [Danger], [StateJson], [Revision], [IsActive])
                 VALUES
                     ('raid-in-flight', NULL, 'AFKRaiders.Server.Domain.RaidState', 104729,
-                     '2026-12-07T12:00:00+00:00', 'desperanza-bal-4-arm3-econ3b-v1',
+                     '2026-12-07T12:00:00+00:00', 'desperanza-bal-4-arm3-econ3b-ko1-v1',
                      2, 1, 0, 1, 'High', '{{}}', 12, 1);
                 INSERT INTO [ActiveRaidRecoveries]
                     ([RaiderId], [RaidId], [RecoveryToken], [StartedAtUtc], [DutyEnabled])

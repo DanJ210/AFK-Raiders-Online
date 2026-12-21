@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "seed": 101,
-  "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+  "rulesVersion": "desperanza-bal-4-arm3-econ3b-ko1-v1",
   "states": {
     "home": {
       "slot": "raider-one",
@@ -14,7 +14,7 @@
       "raid": {
         "raidId": "fixture-completed-raid",
         "revision": 18,
-        "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+        "rulesVersion": "desperanza-bal-4-arm3-econ3b-ko1-v1",
         "serverTime": "2026-12-11T18:24:00Z",
         "status": "Completed",
         "departsAt": "2026-12-11T18:00:00Z",
@@ -666,7 +666,7 @@
       "raid": {
         "raidId": "fixture-live-raid",
         "revision": 31,
-        "rulesVersion": "desperanza-bal-4-arm3-econ3b-v1",
+        "rulesVersion": "desperanza-bal-4-arm3-econ3b-ko1-v1",
         "serverTime": "2026-12-11T18:24:00Z",
         "status": "In Progress",
         "departsAt": "2026-12-11T17:58:00Z",

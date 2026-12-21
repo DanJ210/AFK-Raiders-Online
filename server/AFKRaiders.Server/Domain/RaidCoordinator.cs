@@ -62,8 +62,10 @@ public sealed class RaidCoordinator
     private static readonly TimeSpan ErrandStopDuration = TimeSpan.FromSeconds(45);
     private static readonly TimeSpan ErrandRestMargin = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan SignalRegenerationInterval = TimeSpan.FromMinutes(60);
+    public static readonly TimeSpan MedicalWingRecoveryDuration = TimeSpan.FromHours(1);
     private static readonly string[] SaleDesks = ["Pawn Desk", "Coupon Barons", "OopsAll Claims Window"];
     private const int ReadyUpSignalCost = 2;
+    private const int DischargeSignalCost = 3;
     private const int EconomyNudgeSignalCost = 3;
     private const int EconomyNudgeReserveShiftPercent = 20;
     private readonly TimeProvider time;
@@ -828,7 +830,7 @@ public sealed class RaidCoordinator
                 }
 
                 BeginHomeStay(state, at);
-                PrepareForArrival(state, paced: true);
+                PrepareForArrivalCore(state, paced: true);
                 return new KnockoutResumeMeasurementSnapshot(
                     state.HomeArrivedAt!.Value,
                     state.HomeAvailableAt,
@@ -981,6 +983,11 @@ public sealed class RaidCoordinator
             return InTransaction(() =>
             {
                 var state = GetAuthorizedHandler(accessToken);
+                if (state.MedicalWingRecovery is { RecoveredAt: null } recovery)
+                    state.MedicalWingRecovery = recovery with
+                    {
+                        DutyEnabledBeforeRecovery = enabled
+                    };
                 if (state.DutyEnabled != enabled)
                 {
                     state.DutyEnabled = enabled;
@@ -993,6 +1000,124 @@ public sealed class RaidCoordinator
                 }
                 return ProjectHandler(state, time.GetUtcNow());
             });
+        }
+    }
+
+    public HandlerSupportActionResponse Discharge(
+        string accessToken,
+        DischargeRequest request)
+    {
+        lock (gate)
+        {
+            if (string.IsNullOrWhiteSpace(request.CommandId) || request.CommandId.Length > 100)
+                throw new RaidCommandException("InvalidCommandId");
+
+            var state = GetAuthorizedHandler(accessToken);
+            if (requestReceipts.TryGet<HandlerSupportActionResponse>(
+                    state.PlayerId, "discharge", request.CommandId, out var replay))
+            {
+                if (replay.Outcome == "InsufficientSignal")
+                    throw new RaidCommandException("InsufficientSignal");
+                if (replay.Outcome == "RecoveryTimedOut")
+                    throw new RaidCommandException("RecoveryTimedOut");
+                return replay;
+            }
+
+            var now = time.GetUtcNow();
+            var timedOut = false;
+            var insufficient = false;
+            var response = InTransaction(() =>
+            {
+                state = GetAuthorizedHandler(accessToken);
+                if (requestReceipts.TryGet<HandlerSupportActionResponse>(
+                        state.PlayerId, "discharge", request.CommandId, out replay))
+                {
+                    if (replay.Outcome == "InsufficientSignal")
+                        throw new RaidCommandException("InsufficientSignal");
+                    if (replay.Outcome == "RecoveryTimedOut")
+                        throw new RaidCommandException("RecoveryTimedOut");
+                    return replay;
+                }
+
+                var recovery = state.MedicalWingRecovery;
+                if (recovery is null)
+                    throw new RaidCommandException("RaiderNotInMedicalWing");
+                if (recovery.RecoveredAt is not null)
+                    throw new RaidCommandException("AlreadyRecovered");
+                if (recovery.DeadlineAt <= now)
+                {
+                    CompleteMedicalWing(state, now, "timeout");
+                    timedOut = true;
+                    var timeoutResponse = new HandlerSupportActionResponse(
+                        request.CommandId,
+                        "Discharge",
+                        false,
+                        state.SignalCurrent,
+                        "RecoveryTimedOut",
+                        "RecoveryTimedOut");
+                    requestReceipts.Store(
+                        state.PlayerId, "discharge", request.CommandId, timeoutResponse);
+                    return timeoutResponse;
+                }
+
+                RegenerateSignal(state, now);
+                var authoritativeBalance = Balance(state);
+                if (authoritativeBalance.SignalCurrent < DischargeSignalCost)
+                {
+                    insufficient = true;
+                    var insufficientResponse = new HandlerSupportActionResponse(
+                        request.CommandId,
+                        "Discharge",
+                        false,
+                        authoritativeBalance.SignalCurrent,
+                        "InsufficientSignal",
+                        "InsufficientSignal");
+                    requestReceipts.Store(
+                        state.PlayerId, "discharge", request.CommandId, insufficientResponse);
+                    return insufficientResponse;
+                }
+
+                authoritativeBalance.SpendSignal(DischargeSignalCost);
+                CompleteMedicalWing(state, now, "discharge");
+                var response = new HandlerSupportActionResponse(
+                    request.CommandId,
+                    "Discharge",
+                    true,
+                    authoritativeBalance.SignalCurrent,
+                    "Discharge applied (3 Signal spent). The Raider leaves the Medical Wing and resumes paced preparation.",
+                    "applied");
+                requestReceipts.Store(
+                    state.PlayerId, "discharge", request.CommandId, response);
+                state.Events.Add(new HandlerEventView(
+                    state.Events.Count + 1,
+                    now,
+                    "HandlerSupportAction",
+                    "Discharge applied (3 Signal spent)."));
+                AddJournalEntry(
+                    state,
+                    null,
+                    now,
+                    "HandlerSupportAction",
+                    "Hub",
+                    "I discharge from the Medical Wing.",
+                    $"medical-wing:discharge:{recovery.RecoveryId}:{request.CommandId}",
+                    factsText: "Discharge applied for 3 Signal.",
+                    correlationId: request.CommandId,
+                    actionType: "Discharge",
+                    receiptOutcome: "applied");
+                return response;
+            }, checkpoint: StorageCheckpoint.Balances
+                | StorageCheckpoint.Receipts
+                | StorageCheckpoint.Events
+                | StorageCheckpoint.RaiderState
+                | StorageCheckpoint.Inventory
+                | StorageCheckpoint.SharedStock
+                | StorageCheckpoint.Ledger);
+            if (timedOut)
+                throw new RaidCommandException("RecoveryTimedOut");
+            if (insufficient)
+                throw new RaidCommandException("InsufficientSignal");
+            return response;
         }
     }
 
@@ -1016,6 +1141,8 @@ public sealed class RaidCoordinator
                         state.PlayerId, "ready-up", request.CommandId, out _))
                     return ProjectHandler(state, time.GetUtcNow());
 
+                if (state.MedicalWingRecovery is { RecoveredAt: null })
+                    throw new RaidCommandException("MedicalWingRecoveryActive");
                 if (!state.IsHome)
                     throw new RaidCommandException("RaiderNotAtHome");
                 if (state.PreparationCompletedVisit != state.HomeVisit && state.PendingErrands.Count == 0)
@@ -1178,7 +1305,9 @@ public sealed class RaidCoordinator
         var revisions = new Dictionary<string, RaidRevision>(StringComparer.Ordinal);
         while (nextAdmissionAt <= now)
         {
+            AdvanceMedicalWingEventsThrough(nextAdmissionAt, revisions);
             AdvanceWorlds(nextAdmissionAt, revisions);
+            AdvanceMedicalWingEventsThrough(nextAdmissionAt, revisions);
             RefreshAutonomousMembership(nextAdmissionAt);
             PrepareUncompletedHomeVisits();
             ProcessDueErrands(nextAdmissionAt);
@@ -1189,7 +1318,9 @@ public sealed class RaidCoordinator
             AdvancePacedPresentation(nextAdmissionAt);
             nextAdmissionAt += AdmissionPulse;
         }
+        AdvanceMedicalWingEventsThrough(now, revisions);
         AdvanceWorlds(now, revisions);
+        AdvanceMedicalWingEventsThrough(now, revisions);
         RefreshAutonomousMembership(now);
         PrepareUncompletedHomeVisits();
         ProcessDueErrands(now);
@@ -1198,6 +1329,171 @@ public sealed class RaidCoordinator
         ObserveAdmissionWatchdog(now);
         AdvancePacedPresentation(now);
         return revisions.Values.OrderBy(revision => revision.RaidId, StringComparer.Ordinal).ToArray();
+    }
+
+    private void AdvanceMedicalWingEventsThrough(
+        DateTimeOffset through,
+        Dictionary<string, RaidRevision> revisions)
+    {
+        while (true)
+        {
+            var eventAt = handlers.All()
+                .Select(handler => handler.MedicalWingRecovery)
+                .OfType<MedicalWingRecoveryState>()
+                .Where(recovery => recovery.RecoveredAt is null)
+                .SelectMany(recovery => new[]
+                {
+                    recovery.DeadlineAt,
+                    recovery.NextDiaryAt
+                })
+                .Where(at => at is not null)
+                .Select(at => at!.Value)
+                .Where(at => at <= through)
+                .DefaultIfEmpty()
+                .Min();
+
+            if (eventAt == default)
+                return;
+
+            AdvanceWorlds(eventAt, revisions);
+            InTransaction(
+                () => AdvanceMedicalWingAt(eventAt),
+                checkpoint: StorageCheckpoint.All);
+        }
+    }
+
+    private static string MedicalWingStageId(
+        MedicalWingRecoveryState recovery,
+        DateTimeOffset at)
+    {
+        var elapsed = Math.Max(0, (at - recovery.StartedAt).TotalSeconds);
+        var duration = Math.Max(1, (recovery.DeadlineAt - recovery.StartedAt).TotalSeconds);
+        var progress = (int)Math.Clamp(elapsed * 1000 / duration, 0, 1000);
+        return progress < 333
+            ? "medical-wing-check-in"
+            : progress < 667
+                ? "medical-wing-monitoring"
+                : "medical-wing-discharge-window";
+    }
+
+    private static IReadOnlyList<ActivitySelectionHistoryEntry>? BuildRecoverySelectionHistory(
+        MedicalWingRecoveryState recovery)
+    {
+        if (recovery.DiarySelectionLines is not { } lines)
+            return null;
+        var families = recovery.DiarySelectionFamilies ?? [];
+        return lines
+            .Select((text, index) => new ActivitySelectionHistoryEntry(
+                text,
+                index < families.Count ? families[index] : ""))
+            .Take(5)
+            .ToArray();
+    }
+
+    private void AdvanceMedicalWingAt(DateTimeOffset at)
+    {
+        foreach (var handler in handlers.All()
+            .Where(handler => handler.MedicalWingRecovery is { RecoveredAt: null })
+            .OrderBy(handler => handler.Slot, StringComparer.Ordinal))
+        {
+            var recovery = handler.MedicalWingRecovery!;
+            if (recovery.DeadlineAt <= at)
+            {
+                CompleteMedicalWing(handler, at, "timeout");
+                continue;
+            }
+
+            if (recovery.NextDiaryAt is { } nextAt && nextAt <= at)
+            {
+                var sequence = recovery.DiarySequence + 1;
+                var remainingSeconds = (int)Math.Max(0,
+                    (recovery.DeadlineAt - at).TotalSeconds);
+                var stageId = MedicalWingStageId(recovery, at);
+                var selected = activitySelector?.TrySelect(new ActivitySelectionRequest(
+                    $"{recovery.RecoveryId}:diary:{sequence}",
+                    "KNOCKED_OUT",
+                    Subphase: "medical-wing",
+                    PrimaryTrait: handler.PrimaryTrait.ToString(),
+                    RemainingSeconds: remainingSeconds,
+                    RecentLines: BuildRecoverySelectionHistory(recovery),
+                    RecentActivityFamilies: recovery.DiarySelectionFamilies?
+                        .Take(5)
+                        .ToArray() ?? [],
+                    StageId: stageId));
+                var diaryText = selected?.Line.Text
+                    ?? "I am too weak to leave the Medical Wing.";
+                AddJournalEntry(
+                    handler,
+                    null,
+                    at,
+                    "AreaDiary",
+                    "Hub",
+                    diaryText,
+                    $"medical-wing:diary:{recovery.RecoveryId}:{sequence}",
+                    factsText: "The Raider remains too weak to leave the Medical Wing.",
+                    receiptOutcome: "ongoing",
+                    presentationRelease: true);
+                var step = TimeSpan.FromMinutes(6 +
+                    (StableHash(recovery.RecoveryId) + (uint)sequence) % 4);
+                handler.MedicalWingRecovery = recovery with
+                {
+                    DiarySequence = sequence,
+                    NextDiaryAt = at + step,
+                    DiarySelectionLines = selected is null
+                        ? recovery.DiarySelectionLines
+                        : new[] { selected.Line.Text }
+                            .Concat(recovery.DiarySelectionLines ?? [])
+                            .Take(5)
+                            .ToArray(),
+                    DiarySelectionFamilies = selected is null
+                        ? recovery.DiarySelectionFamilies
+                        : new[] { selected.Line.Family }
+                            .Concat(recovery.DiarySelectionFamilies ?? [])
+                            .Take(5)
+                            .ToArray()
+                };
+            }
+        }
+    }
+
+    private void CompleteMedicalWing(
+        HandlerState handler,
+        DateTimeOffset at,
+        string exitReason)
+    {
+        var recovery = handler.MedicalWingRecovery;
+        if (recovery is null || recovery.RecoveredAt is not null)
+            return;
+
+        var completed = recovery with
+        {
+            RecoveredAt = at,
+            ExitReason = exitReason,
+            NextDiaryAt = null
+        };
+        handler.MedicalWingRecovery = completed;
+        handler.DutyEnabled = recovery.DutyEnabledBeforeRecovery;
+        handler.HomeAvailableAt = null;
+        handler.NextHubActivityAt = null;
+        BeginHomeStay(handler, at);
+        handler.PreparationPaced = true;
+        PrepareForArrivalCore(handler, paced: true);
+
+        var endText = exitReason == "discharge"
+            ? "I leave the Medical Wing by Discharge and resume paced preparation."
+            : "I leave the Medical Wing by timeout and resume paced preparation.";
+        handler.Events.Add(new HandlerEventView(
+            handler.Events.Count + 1, at, "RecoveryCompleted", endText));
+        AddJournalEntry(
+            handler,
+            null,
+            at,
+            "RecoveryCompleted",
+            "Hub",
+            endText,
+            $"medical-wing:end:{recovery.RecoveryId}:{exitReason}",
+            factsText: endText,
+            receiptOutcome: exitReason);
     }
 
     public string GetRaidForConnection(string accessToken, string raidId)
@@ -1511,6 +1807,7 @@ public sealed class RaidCoordinator
     private IEnumerable<HandlerState> EligibleHandlers(DateTimeOffset at) =>
         handlers.All()
             .Where(handler => handler.DutyEnabled && handler.IsHome && handler.CurrentRaidId is null
+                && handler.MedicalWingRecovery is not { RecoveredAt: null }
                 && CanParticipateAutonomously(handler)
                 && handler.PreparationCompletedVisit == handler.HomeVisit
                 && (!handler.HomeAvailableAt.HasValue || handler.HomeAvailableAt.Value <= at))
@@ -1553,6 +1850,36 @@ public sealed class RaidCoordinator
                 handler.IsHome = true;
                 BeginHomeStay(handler, extractedAt);
                 handler.LastExtractedLoot = projection.MyExtractedLoot.ToArray();
+
+                if (isKnockedOut)
+                {
+                    var recoveryId = $"medical-wing:{world.Simulation.RaidId}:{handler.PlayerId}:{extractedAt.ToUnixTimeSeconds()}";
+                    handler.MedicalWingRecovery = new MedicalWingRecoveryState(
+                        recoveryId,
+                        extractedAt,
+                        extractedAt + MedicalWingRecoveryDuration,
+                        handler.DutyEnabled,
+                        NextDiaryAt: extractedAt + TimeSpan.FromMinutes(7));
+                    handler.DutyEnabled = false;
+                    handler.HomeAvailableAt = null;
+                    handler.NextHubActivityAt = null;
+                    handler.PendingErrands.Clear();
+                    handler.HubErrandLabel = null;
+                    handler.HubThread = null;
+                    var startText = $"{DisplayName(handler.Slot)} enters the Desperanza Medical Wing after knockout.";
+                    handler.Events.Add(new HandlerEventView(
+                        handler.Events.Count + 1, extractedAt, "RecoveryStarted", startText));
+                    AddJournalEntry(
+                        handler,
+                        world.Simulation.RaidId,
+                        extractedAt,
+                        "RecoveryStarted",
+                        "Hub",
+                        "I am in the Medical Wing; I am too weak to leave.",
+                        $"medical-wing:start:{recoveryId}",
+                        factsText: startText,
+                        receiptOutcome: "started");
+                }
 
                 var settlementId = $"settlement:{world.Simulation.RaidId}:{handler.PlayerId}";
                 if (!ledger.TryAppend(new DomainLedgerEntry(
@@ -1910,7 +2237,8 @@ public sealed class RaidCoordinator
                         $"hub:overflow:{world.Simulation.RaidId}:{handler.Slot}");
                 }
 
-                PrepareForArrival(handler, paced: true);
+                if (!isKnockedOut)
+                    PrepareForArrival(handler, paced: true);
                 foreach (var weapon in settledItems.WeaponsToKeep)
                 {
                     var text = Content.NarrationContent.Default.Format(
@@ -2770,7 +3098,8 @@ public sealed class RaidCoordinator
     {
         var account = accounts.FindBySlot(handler.Slot);
         return account is not null && account.RaiderId == handler.PlayerId
-            && canParticipateAutonomously(account.AccountId);
+            && canParticipateAutonomously(account.AccountId)
+            && handler.MedicalWingRecovery is not { RecoveredAt: null };
     }
 
     private static string SupplyDesk(string category) => category switch
@@ -2880,6 +3209,7 @@ public sealed class RaidCoordinator
     {
         if (!handlers.All().Any(handler =>
                 handler.IsHome
+                && handler.MedicalWingRecovery is not { RecoveredAt: null }
                 && (handler.HubThread is null
                     || handler.HubThread.ExpectedEndsAt <= at
                     || handler.NextHubActivityAt is { } activityAt && activityAt <= at
@@ -3626,7 +3956,7 @@ public sealed class RaidCoordinator
             : (DateTimeOffset?)null;
         var hubResidents = GetHubResidents(at);
         var nowView = ProjectNow(
-            handler, raidProjection, currentThread, hubResidents, at);
+            handler, raidProjection, currentThread, hubResidents, activitySelector, at);
         var loadoutView = ProjectLoadout(handler, raidProjection, equippedWeapon);
         var actionAvailability = ProjectActionAvailability(
             handler, raidProjection, nextSignalAt, at);
@@ -4607,10 +4937,50 @@ public sealed class RaidCoordinator
         RaidProjection? raid,
         ActivityThreadView? homeThread,
         IReadOnlyList<HubResidentView> hubResidents,
+        ActivitySelector? activitySelector,
         DateTimeOffset at)
     {
         if (handler.IsHome)
         {
+            if (handler.MedicalWingRecovery is { RecoveredAt: null } recovery)
+            {
+                var elapsed = Math.Max(0, (at - recovery.StartedAt).TotalSeconds);
+                var duration = Math.Max(1, (recovery.DeadlineAt - recovery.StartedAt).TotalSeconds);
+                var progress = (int)Math.Clamp(elapsed * 1000 / duration, 0, 1000);
+                var stageId = MedicalWingStageId(recovery, at);
+                var selected = activitySelector?.TrySelect(new ActivitySelectionRequest(
+                    $"{recovery.RecoveryId}:now",
+                    "KNOCKED_OUT",
+                    Subphase: "medical-wing",
+                    PrimaryTrait: handler.PrimaryTrait.ToString(),
+                    RemainingSeconds: (int)Math.Max(0,
+                        (recovery.DeadlineAt - at).TotalSeconds),
+                    RecentLines: BuildRecoverySelectionHistory(recovery),
+                    RecentActivityFamilies: recovery.DiarySelectionFamilies?
+                        .Take(5)
+                        .ToArray() ?? [],
+                    StageId: stageId));
+                var stageIndex = progress < 333 ? 1 : progress < 667 ? 2 : 3;
+                var activity = selected is null
+                    ? null
+                    : new ActivityView(
+                        "Medical Wing",
+                        selected.Stage.Caption,
+                        "Desperanza Medical Wing",
+                        progress,
+                        stageIndex,
+                        3,
+                        recovery.StartedAt,
+                        recovery.DeadlineAt);
+                return new NowView(
+                    "Medical Wing",
+                    "I am too weak to leave the Medical Wing.",
+                    progress,
+                    "time",
+                    recovery.DeadlineAt,
+                    recovery.StartedAt,
+                    Activity: activity);
+            }
             if (handler.DutyEnabled && handler.AdmissionWatchdogWarnedAt is not null)
             {
                 return new NowView(
@@ -4862,8 +5232,12 @@ public sealed class RaidCoordinator
         var actions = new List<ActionAvailabilityView>(7);
         var canReadyUp = handler.IsHome &&
             (!handler.DutyEnabled || handler.HomeAvailableAt > at);
+        var inMedicalWing = handler.MedicalWingRecovery is { RecoveredAt: null };
 
-        if (!handler.IsHome)
+        if (inMedicalWing)
+            actions.Add(new("ReadyUp", false, "medical_wing",
+                "Unavailable while the Raider is in the Medical Wing.", ReadyUpSignalCost));
+        else if (!handler.IsHome)
             actions.Add(new("ReadyUp", false, "field_only_home", "Only available in Desperanza.", ReadyUpSignalCost));
         else if (!canReadyUp)
             actions.Add(new("ReadyUp", false, "already_queued", "Already queued for the next admission.", ReadyUpSignalCost));
@@ -4907,9 +5281,18 @@ public sealed class RaidCoordinator
                 : "Boarding opens only after the vehicle arrives.",
             0));
 
+        if (inMedicalWing)
+        {
+            actions.Add(handler.SignalCurrent < DischargeSignalCost
+                ? new("Discharge", false, "insufficient_signal", signalReason, DischargeSignalCost)
+                : new("Discharge", true, "available", "Available now.", DischargeSignalCost));
+        }
+
         foreach (var economy in new[] { "Spend", "Save" })
         {
-            var code = !handler.IsHome && !inField
+            var code = inMedicalWing
+                ? "medical_wing"
+                : !handler.IsHome && !inField
                 ? "unavailable"
                 : handler.PendingEconomyNudge is not null
                     ? "economy_pending"
@@ -4918,6 +5301,7 @@ public sealed class RaidCoordinator
                         : "available";
             var reason = code switch
             {
+                "medical_wing" => "Trade nudges are unavailable in the Medical Wing.",
                 "economy_pending" =>
                     "A Spend/Save nudge is already waiting for the next economy decision.",
                 "insufficient_signal" => signalReason,
@@ -5405,6 +5789,32 @@ public sealed class RaidCoordinator
 
             if (request.ActionType is "Spend" or "Save")
             {
+                if (state.MedicalWingRecovery is { RecoveredAt: null })
+                {
+                    var outcome = "rejected: medical-wing-recovery-active";
+                    var rejected = new HandlerSupportActionResponse(
+                        request.CommandId,
+                        request.ActionType,
+                        false,
+                        state.SignalCurrent,
+                        "Trade nudges are unavailable while the Raider is in the Medical Wing.",
+                        outcome);
+                    requestReceipts.Store(
+                        state.PlayerId, "support-action", request.CommandId, rejected);
+                    state.EconomyNudgeOutcomes.Add(new EconomyNudgeTelemetry(
+                        request.CommandId, request.ActionType, outcome, now));
+                    state.Events.Add(new HandlerEventView(
+                        state.Events.Count + 1, now, "HandlerSupportAction",
+                        "Trade nudges are unavailable while the Raider is in the Medical Wing."));
+                    AddJournalEntry(state, state.CurrentRaidId, now, "HandlerSupportAction", "Support",
+                        NarrationContent.Default.Format("diary.handler-economy-rejected", request.ActionType),
+                        $"hub:economy-nudge:{request.CommandId}:medical-wing",
+                        factsText: "Trade nudges are unavailable while the Raider is in the Medical Wing.",
+                        correlationId: request.CommandId,
+                        actionType: request.ActionType,
+                        receiptOutcome: "rejected");
+                    return rejected;
+                }
                 if (state.PendingEconomyNudge is not null)
                 {
                     const string outcome = "rejected: nudge already pending";
@@ -6561,10 +6971,13 @@ public sealed class RaidCoordinator
     {
         try
         {
+            var compatibleRulesVersion =
+                checkpoint.RulesVersion == BalanceExperimentRules.RulesVersion(checkpoint.BalanceExperimentArm)
+                || checkpoint.BalanceExperimentArm == BalanceExperimentArm.Arm3Baseline
+                    && checkpoint.RulesVersion == "desperanza-bal-4-arm3-econ3b-v1";
             if (!Enum.IsDefined(checkpoint.BalanceExperimentArm)
                 || checkpoint.StateType != typeof(RaidState).FullName
-                || checkpoint.RulesVersion != BalanceExperimentRules.RulesVersion(
-                    checkpoint.BalanceExperimentArm))
+                || !compatibleRulesVersion)
                 throw new InvalidOperationException(
                     $"World checkpoint '{checkpoint.RaidId}' is incompatible with the current state or rules.");
             var simulation = new RaidSimulation(
@@ -6846,6 +7259,7 @@ public sealed class RaidCoordinator
         public HashSet<string> HubPlacesVisitedThisStay { get; } = new(StringComparer.Ordinal);
         public bool LastRaidWeaponWore { get; set; }
         public string? CurrentRaidId { get; set; }
+        public MedicalWingRecoveryState? MedicalWingRecovery { get; set; }
         public IReadOnlyList<ItemView> LastExtractedLoot { get; set; } = [];
         public List<HandlerEventView> Events { get; } = [];
         public ReturnSummaryView? LastReturnSummary { get; set; }
@@ -6949,6 +7363,7 @@ public sealed class RaidCoordinator
             HubPlacesVisitedThisStay.ToArray(),
             LastRaidWeaponWore,
             CurrentRaidId,
+            MedicalWingRecovery,
             LastExtractedLoot.ToArray(),
             Events.ToArray(),
             LastReturnSummary,
@@ -7021,6 +7436,7 @@ public sealed class RaidCoordinator
             foreach (var place in state.HubPlacesVisitedThisStay) HubPlacesVisitedThisStay.Add(place);
             LastRaidWeaponWore = state.LastRaidWeaponWore;
             CurrentRaidId = state.CurrentRaidId;
+            MedicalWingRecovery = state.MedicalWingRecovery;
             LastExtractedLoot = state.LastExtractedLoot;
             Events.Clear();
             Events.AddRange(state.Events);
@@ -7035,6 +7451,18 @@ public sealed class RaidCoordinator
     }
 
     private sealed record PendingEconomyNudge(string CommandId, string ActionType, DateTimeOffset RequestedAt);
+
+    public sealed record MedicalWingRecoveryState(
+        string RecoveryId,
+        DateTimeOffset StartedAt,
+        DateTimeOffset DeadlineAt,
+        bool DutyEnabledBeforeRecovery,
+        DateTimeOffset? RecoveredAt = null,
+        string? ExitReason = null,
+        DateTimeOffset? NextDiaryAt = null,
+        int DiarySequence = 0,
+        IReadOnlyList<string>? DiarySelectionLines = null,
+        IReadOnlyList<string>? DiarySelectionFamilies = null);
 
     private sealed record HandlerDurableSnapshot(
         string Slot,
@@ -7067,6 +7495,7 @@ public sealed class RaidCoordinator
         int HubActivitySequence,
         bool LastRaidWeaponWore,
         string? CurrentRaidId,
+        MedicalWingRecoveryState? MedicalWingRecovery,
         IReadOnlyList<ItemView> LastExtractedLoot,
         IReadOnlyList<HandlerEventView> Events,
         ReturnSummaryView? LastReturnSummary,
@@ -7115,6 +7544,7 @@ public sealed class RaidCoordinator
             state.HubActivitySequence,
             state.LastRaidWeaponWore,
             state.CurrentRaidId,
+            state.MedicalWingRecovery,
             state.LastExtractedLoot.ToArray(),
             state.Events.ToArray(),
             state.LastReturnSummary,
@@ -7163,6 +7593,7 @@ public sealed class RaidCoordinator
                 HubActivitySequence = HubActivitySequence,
                 LastRaidWeaponWore = LastRaidWeaponWore,
                 CurrentRaidId = CurrentRaidId,
+                MedicalWingRecovery = MedicalWingRecovery,
                 LastExtractedLoot = LastExtractedLoot,
                 LastReturnSummary = LastReturnSummary,
                 Personality = Personality,
@@ -7231,6 +7662,7 @@ public sealed class RaidCoordinator
         IReadOnlyList<string> HubPlacesVisitedThisStay,
         bool LastRaidWeaponWore,
         string? CurrentRaidId,
+        MedicalWingRecoveryState? MedicalWingRecovery,
         IReadOnlyList<ItemView> LastExtractedLoot,
         IReadOnlyList<HandlerEventView> Events,
         ReturnSummaryView? LastReturnSummary,
@@ -7311,6 +7743,7 @@ internal sealed record KnockoutResumeMeasurementSnapshot(
     DateTimeOffset? HomeAvailableAt,
     bool PreparationPaced);
 
+public sealed record DischargeRequest(string CommandId);
 public sealed record ReadyUpRequest(string CommandId);
 public sealed record HandlerProjection(
     string Slot,

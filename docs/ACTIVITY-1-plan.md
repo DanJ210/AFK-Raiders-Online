@@ -1,21 +1,20 @@
 # ACTIVITY-1 - staged, data-driven activity plan
 
-Status: **partially approved plan; ACTIVITY-1a/1b implemented, remaining
-contexts separately gated**. This document does not by itself implement or
-authorize runtime, gameplay, content, migration or rules changes.
+Status: **partially approved plan; ACTIVITY-1a/1b implemented, ACTIVITY-KO-1
+implemented with its balance guard open**. This document does not by itself
+implement or authorize runtime, gameplay, content, migration or rules changes.
 
 > **Supersession note (2026-12-19):** the staged-activity architecture and
 > display-only Hub implementation are approved/implemented; remaining
-> contexts still require their bounded slices. The post-KO Medical Wing action
-> is now named **Discharge** (provisional 3 Signal), and **Revive** is reserved
-> for a possible future in-raid Downed rescue. The 24h and 8h natural-timeout
-> candidates are rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; the final
-> timeout/request-timing selection remains pending. Historical `Revive`
+> contexts remain separately gated. ACTIVITY-KO-1 is implemented with a 1-hour
+> timeout and a 3-Signal **Discharge**; Revive is reserved for a possible
+> future in-raid Downed rescue. ACTIVITY-KO-0b remains the historical
+> 30m/1h/2h/4h measurement. Historical `Revive`
 > labels retained below refer to the
 > ACTIVITY-KO-0 measurement arm for what is now Discharge; they are not current
 > runtime terminology.
 
-Branch: `activity-1-plan`
+Branch: `activity-ko-1`
 Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
 
@@ -35,11 +34,9 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 - The one-minute tube ride describes the first minute after an existing
   successful extraction settlement. It does not add time to the current
   ten-minute Home interval. **Approved.**
-- Medical Wing and **Discharge** are separate **GAMEPLAY** work under
-  `ACTIVITY-KO`. Discharge has a provisional 3-Signal cost; 24h and 8h are
-  rejected timeout candidates. ACTIVITY-KO-0b measured 30m/1h/2h/4h; final
-  timeout/request-timing selection remains pending. This is approved direction,
-  not implementation.
+- ACTIVITY-KO-1 implements the **GAMEPLAY** Medical Wing and **Discharge**:
+  1 hour, cost 3 Signal, timeout and discharge replay, and restart persistence.
+  The at-KO balance guard remains open for designer review.
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
@@ -61,12 +58,11 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
    minute, with no lifecycle extension.
 3. Extraction platform copy may be interrupted only by an encounter current
    rules already allow.
-4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. Current direction
-   rejects 24h/8h. ACTIVITY-KO-0b measured 30m/1h/2h/4h; final designer
-   selection remains pending.
+4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. 24h/8h are
+   rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; ACTIVITY-KO-1 implements
+   the 1-hour timeout, while separate at-KO balance acceptance remains open.
 5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
-   direction provisionally selects 3-Signal Discharge; implementation remains
-   separately gated.
+   direction and ACTIVITY-KO-1 implementation use 3-Signal Discharge.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
 7. The Medbay healing ruling allowed only existing medical consumption, with
    the same bounds and guards. Since that policy has no Home healing target,
@@ -1358,6 +1354,8 @@ are reviewed.
 - Same `commandId`: replay original result.
 - Different command after apply: `already_recovered`.
 - Insufficient Signal: reject before debit or transition.
+- Insufficient and timeout replay: replay the original bounded rejection reason without
+  debit or a second transition.
 - Transaction: Signal debit, command receipt, recovery transition and journal
   fact commit together and are restart-safe.
 
@@ -1424,8 +1422,8 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
 | Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
 | Six starter names and 8-line Medbay/trader/gate quotas | Approved |
 | `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |
-| Medical Wing timeout | 24h and 8h rejected; ACTIVITY-KO-0b measured 30m/1h/2h/4h; final designer selection pending |
-| Discharge cost | 3 Signal provisional approved direction; not implemented |
+| Medical Wing timeout | 1-hour implementation; natural timeout wins exact ties |
+| Discharge cost | 3 Signal, implemented once per recovery |
 | ACTIVITY-1e policy list and individual ceilings | Deferred to a future GAMEPLAY design decision |
 
 ## Documentation validation and stop

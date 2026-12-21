@@ -1,6 +1,6 @@
 # ACTIVITY-KO-0b Medical Wing timeout comparison
 
-**Measurement only. No Medical Wing, Discharge (historical Revive label), rule, content, UI, persistence or served gameplay decision has been made.**
+**Historical measurement only. ACTIVITY-KO-1 is implemented separately with a 1-hour Medical Wing and 3-Signal Discharge. This report remains the pre-KO-1 control under `desperanza-bal-4-arm3-econ3b-v1`; it does not authorize tuning or merge.**
 
 Historical “Revive” labels in this follow-up are the measured name for the future post-KO Discharge action; they do not refer to an in-raid Downed rescue.
 
@@ -30,7 +30,7 @@ The control is the unmodified no-lockout current behavior. Percentage change col
 - Post-KO action cost is fixed at 3 Signal. Under the historical KO-0 “Revive” label, the three lockout rows per timeout are no action, 3-Signal at-KO and 3-Signal never; the current direction names that action Discharge.
 - The 3-Signal never rows are never-request controls for the same lockout, not a new served behavior.
 - No row is selected, accepted or proposed as the runtime default by this report.
-- `ACTIVITY-KO-1`, if later authorized, should read its timeout from one server-side rules constant so combat/encounter tuning can re-run this measurement and re-tune the duration. No runtime constant or behavior is added here.
+- ACTIVITY-KO-1 is implemented separately with a 1-hour timeout and 3-Signal Discharge. This historical KO-0b control is not a rerun target and does not authorize tuning or merge.
 
 ## Method and assumptions
 
@@ -55,10 +55,10 @@ The control is the unmodified no-lockout current behavior. Percentage change col
 | [`ko-recovery-2h.csv`](evidence/ACTIVITY-KO-0b/ko-recovery-2h.csv) | 2181 | 239129 |
 | [`ko-recovery-4h.csv`](evidence/ACTIVITY-KO-0b/ko-recovery-4h.csv) | 1850 | 203112 |
 
-## Re-run command
+## Re-run status
 
-```powershell
-$env:AFK_BALANCE_KO_0B_REPORT_PATH = Join-Path $PWD 'docs\ACTIVITY-KO-0b-report.md'
-$env:AFK_BALANCE_KO_0B_EVIDENCE_DIR = Join-Path $PWD 'docs\evidence\ACTIVITY-KO-0b'
-dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj -c Release --filter "FullyQualifiedName~WriteActivityKo0bReportWhenRequested"
-```
+This historical exporter is retired. The current served Arm 3 runtime includes
+Medical Wing recovery, so its old no-lockout overlay must not be paired with
+KO-1 rules or regenerated as a live control. Use the checked-in report and CSV
+evidence above; do not use `WriteActivityKo0bReportWhenRequested` as a current
+rerun command.

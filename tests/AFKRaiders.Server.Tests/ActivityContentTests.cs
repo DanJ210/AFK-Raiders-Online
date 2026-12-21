@@ -23,17 +23,17 @@ public sealed class ActivityContentTests
             .ToArray();
 
         Assert.Equal(
-            "9264B8DF89C973DC26DFBE9E9D79F6317BADE4A920C05BE336FBCD414B609587",
-            Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-                string.Join('\n', lines)))));
+            "297E2A2F8C8372AC3FA49FF3176E50F8D218B45D6D2F1036089E7380D66ECA01",
+            Convert.ToHexString(SHA256.HashData(
+                Encoding.UTF8.GetBytes(string.Join('\n', lines)))));
     }
 
     [Fact]
     public void BundledCatalogLoadsAndRemainsDisabledForSelection()
     {
         var content = ActivityContent.LoadBundled();
-        Assert.Equal(8, content.Activities.Count);
-        Assert.Equal("desperanza-hub-activities-v2", content.ContentVersion);
+        Assert.Equal(9, content.Activities.Count);
+        Assert.Equal("desperanza-activities-ko1-v1", content.ContentVersion);
         var activity = Assert.IsType<ActivityDefinition>(content.Find("hub-arc-paperwork"));
         Assert.Equal("hub-arc-paperwork", activity.Id);
         Assert.True(activity.IsFallback);
@@ -51,6 +51,25 @@ public sealed class ActivityContentTests
         Assert.NotNull(first);
         Assert.Equal(activity.Id, first.Activity.Id);
         Assert.Equal("taking-a-number", first.Stage.Id);
+    }
+
+    [Fact]
+    public void KnockedOutMedicalWingSelectionUsesBundledFallback()
+    {
+        var selector = new ActivitySelector(
+            ActivityContent.LoadBundled(),
+            enabled: true);
+        var selected = selector.TrySelect(new ActivitySelectionRequest(
+            "ko-wing-test",
+            "KNOCKED_OUT",
+            Subphase: "medical-wing",
+            PrimaryTrait: "Cautious",
+            RemainingSeconds: 3600,
+            StageId: "medical-wing-check-in"));
+
+        Assert.NotNull(selected);
+        Assert.Equal("ko-medical-wing-recovery", selected.Activity.Id);
+        Assert.Equal("medical-wing-check-in", selected.Stage.Id);
     }
 
     [Theory]

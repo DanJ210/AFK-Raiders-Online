@@ -258,24 +258,25 @@ public sealed class DiaryVarietyTests
 
     [Theory]
     [Trait(TestTier.Category, TestTier.Full)]
-    [InlineData(RaiderPrimaryTrait.Cautious, 101, "A969AF888744BB8B8719CD2FB28C7C3DFE25D21362D3082CECC26638295BA431")]
-    [InlineData(RaiderPrimaryTrait.Cautious, 202, "28BEBA7C9FF19252ECBAC5391334B3169AB143827CED569D9DF13F587C064638")]
-    [InlineData(RaiderPrimaryTrait.Cautious, 303, "D93CFA78EE313BFC26F62D57C2021C39A1BB5FE8CF56D534947E65A081144C10")]
-    [InlineData(RaiderPrimaryTrait.Hoarder, 101, "E142461E31F15827E8EF88298AA0CE62363CC6EDAC36CA48457D8CA3F4002A35")]
-    [InlineData(RaiderPrimaryTrait.Hoarder, 202, "8DA9D514FE47482B3A6EB24169964702B089EDDF7589F78CD9E3588EAD5EFA8B")]
-    [InlineData(RaiderPrimaryTrait.Hoarder, 303, "ACDF75C2BC66803C914A76D8D703C2BB3B1A8987787792F9B0D7D13569317958")]
-    [InlineData(RaiderPrimaryTrait.Brawler, 101, "C6B745A63428214B3B46494F3A0B9403BE405AB0A58E6AA62DCF375F799CD1F0")]
-    [InlineData(RaiderPrimaryTrait.Brawler, 202, "92C879B5B5A63F8B74615C2EF5F1CA44FF9BE4BB1FECF1C1345AE13AF75743EE")]
-    [InlineData(RaiderPrimaryTrait.Brawler, 303, "B898B322733AB5B407C876968BF96D5778BE5CD51C564B60CD6F2672BD341242")]
-    [InlineData(RaiderPrimaryTrait.Gadgeteer, 101, "0EA6F95A27311D82EF151346152A3E8EAA0461D3403D44BA78FE9F448AAD17E9")]
-    [InlineData(RaiderPrimaryTrait.Gadgeteer, 202, "A32B6E1B4C1AFDDD0EED03780217F4257A45F17335E636187BFAC9E12974529C")]
-    [InlineData(RaiderPrimaryTrait.Gadgeteer, 303, "A0882EB97A080B2D7FC30F4006F9720E0C01CAA6CF6D1FBA5C354655E5865BFB")]
-    public async Task EightHourGameplayOutcomesMatchPreSliceBaseline(RaiderPrimaryTrait trait, int seed, string expected)
+    [InlineData(RaiderPrimaryTrait.Cautious, 101, "BE3126EE5C3DB5BBF8AF6FD67FEC32D143FD99583F207E3C242B661D85A9782B")]
+    [InlineData(RaiderPrimaryTrait.Cautious, 202, "D5DBA08CBCC6E6C8E6E531294526E7B8ED36A51EFBC76B4769D0109B0296E034")]
+    [InlineData(RaiderPrimaryTrait.Cautious, 303, "FB1789E9772305440F7241BDCC8B81468560EEBB47C8CB25C1E34C6BF37D5FC7")]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 101, "DC999655043BF01D2E36792DFCA1A19C025295FB4E106D1C5BE806C6E3972D4C")]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 202, "F2DE88FC8FD16E7EDC9CA50FAB56D3A8BB625A39986A01CD0D9A6495E8DA99CE")]
+    [InlineData(RaiderPrimaryTrait.Hoarder, 303, "6668257F52D64508D5BD16BAB10765F0D32E9DDD13D5D69AB313E42A941450C7")]
+    [InlineData(RaiderPrimaryTrait.Brawler, 101, "75FF65B516C666FB923C5E96630AF888D2B2416ABCA401B25A1F4C78E98D9AF1")]
+    [InlineData(RaiderPrimaryTrait.Brawler, 202, "6CE3D4991F9EC229FD6B3B7C9F5A71F089524EF69F5937B71B558E5190BDE355")]
+    [InlineData(RaiderPrimaryTrait.Brawler, 303, "5B53E42C303F9903192C443B91BEFBE36FE7E27991634D9FF1D81A656A832A4E")]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 101, "7EE520151FC3458BAB8D17B2739373C213D9F07CDDD8D159125DCA813F434511")]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 202, "82F99413434E34252F384A3CBEFCD3FDE0FFB529EE204510C1D79F00B4BEB46B")]
+    [InlineData(RaiderPrimaryTrait.Gadgeteer, 303, "26E649DBD48C2F34B970F1852D36A4A02C1DD460A26E2470C930CC55E1749ADC")]
+    public async Task EightHourGameplayOutcomesMatchPostKo1Baseline(RaiderPrimaryTrait trait, int seed, string expected)
     {
         // Normalize authorized Signal metadata and version so this remains a no-Signal gameplay comparison.
         // The hash is computed inside FingerprintCulture by the batch worker (see EightHourHashes).
         StartFullTierBatches();
-        Assert.Equal(expected, (await EightHourHashes.Value)[(trait, seed)]);
+        var actual = (await EightHourHashes.Value)[(trait, seed)];
+        Assert.Equal(expected, actual);
     }
 
     internal static HandlerProjection Run(RaiderPrimaryTrait trait, int seed, bool poll, int hours,

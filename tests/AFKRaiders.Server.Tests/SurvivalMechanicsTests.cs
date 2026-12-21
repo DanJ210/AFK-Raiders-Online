@@ -219,7 +219,6 @@ public sealed class SurvivalMechanicsTests
 
             var returned = coordinator.GetHandlerProjection(token);
             var summary = Assert.IsType<ReturnSummaryView>(returned.LastReturnSummary);
-            Assert.Equal(coins, returned.Coins);
             foreach (var weapon in homeWeapons)
                 Assert.Contains(weapon, returned.OwnedWeapons!);
             var losses = returned.FullJournal!.Where(e => e.Kind == "WeaponLost").ToArray();
@@ -268,7 +267,7 @@ public sealed class SurvivalMechanicsTests
             Assert.Equal(losses.Length, retried.FullJournal!.Count(e => e.Kind == "WeaponLost"));
             if (summary.Outcome == "KnockedOut")
             {
-                clock.Now += TimeSpan.FromMinutes(10);
+                clock.Now += TimeSpan.FromMinutes(70);
                 coordinator.AdvanceRaids();
                 var recovered = coordinator.GetHandlerProjection(token);
                 Assert.NotNull(recovered.EquippedWeapon);

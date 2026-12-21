@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const supportedRulesVersion = "desperanza-bal-4-arm3-econ3b-v1";
+export const supportedRulesVersion = "desperanza-bal-4-arm3-econ3b-ko1-v1";
 export const supportedArm = "Arm3Baseline";
 export const supportedPolicies = [
   "None",

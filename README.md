@@ -79,7 +79,7 @@ least-recently-used selection persists across raids and Hub stays without gamepl
 RNG or timing changes. Narration content is `desperanza-narration-voice1-v1`, adding
 authored in-world Handler-action diary reactions without enabling new AI
 generation; gameplay
-remains `desperanza-bal-4-arm3-econ3b-v1`. No new lines or live-AI features were loaded.
+remains `desperanza-bal-4-arm3-econ3b-ko1-v1`. No new lines or live-AI features were loaded.
 See the [audit and per-trait/pool measurements](docs/DIARY_VARIETY_AUDIT.md).
 Part C draft-only content awaits designer review; repetition targets are not met
 for all traits.
@@ -128,6 +128,13 @@ Reviewed names and raw values appear in Activities & Events without exposing
 selection keys or weights. The versioned catalog is documented in
 [COMBAT_ATTACK_PROFILES.md](docs/COMBAT_ATTACK_PROFILES.md). Test-only
 fast-pacing fixtures retain their historical 8/10/10 generic fallback.
+
+A knockout settlement runs once, returns the Raider to a persisted Desperanza
+Medical Wing and withholds raids, trade nudges and Home preparation for the
+one-hour recovery. The Handler can spend 3 Signal for one idempotent
+**Discharge**; natural timeout wins an exact tie and resumes paced
+preparation at the recovery instant. Restart replay preserves the start,
+deadline and exit state.
 
 The Hub roster shows actual enrolled residents. Home life advances through
 lore-backed visits at Last Call Canteen, Hatch Outpost, the Water Ration Desk, Hydroponic
@@ -429,7 +436,7 @@ public matching remain S6 release prerequisites.
 
 ## G6: autonomous risk, residence and shared conditions (2026-10-14)
 
-Current rules version: **`desperanza-bal-4-arm3-econ3b-v1`**. Core mechanics and return settlement run on the server without inference or mandatory Handler input.
+Current rules version: **`desperanza-bal-4-arm3-econ3b-ko1-v1`**. Core mechanics and return settlement run on the server without inference or mandatory Handler input.
 
 Terminal raid defeat loses the equipped gun, unprotected backpack loot and all remaining carried supplies. The one designated Secret Hidden Pocket item is still secured. Weapons, supplies, stash and coins left at home are not death penalties; subsequent autonomous preparation can still spend or sell them normally. Successful extraction retains the equipped weapon with the existing one-point wear and returns unused carried supplies. Loss settlement happens once and appears in owner-private Comms and the return report; autonomous recovery can equip a home weapon or obtain the free Tea Kettle rather than restoring the lost instance.
 
@@ -488,7 +495,7 @@ $env:AFK_AI_MODEL_PATH = 'C:\Users\DanJ2\Models\Phi-3.5-mini-onnx'
 dotnet run --project server\AFKRaiders.Server
 ```
 
-Reload and re-enroll after startup; check for `desperanza-bal-4-arm3-econ3b-v1`. Restart clears in-memory duty, inventory and results. Model initialization may take a minute; authored gameplay/narration does not wait on inference.
+Reload and re-enroll after startup; check for `desperanza-bal-4-arm3-econ3b-ko1-v1`. Restart clears in-memory duty, inventory and results. Model initialization may take a minute; authored gameplay/narration does not wait on inference.
 
 ### Historical pre-G6 Comms and area residence (2026-10-13)
 
@@ -745,7 +752,7 @@ node tools/compare-s61-details.mjs path\to\before.json path\to\after.json `
   --seeds 1-8 `
   --hours 24 `
   --arm Arm3Baseline `
-  --rules-version desperanza-bal-4-arm3-econ3b-v1 `
+  --rules-version desperanza-bal-4-arm3-econ3b-ko1-v1 `
   --policies None,AlwaysSpend,AlwaysSave,Alternate
 ```
 

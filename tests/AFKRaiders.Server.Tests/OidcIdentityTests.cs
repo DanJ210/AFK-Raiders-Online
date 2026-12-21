@@ -211,7 +211,7 @@ public sealed class OidcIdentityTests
         await CompleteSignIn(factory, client, "Microsoft");
 
         var gameplayStatus = await client.GetFromJsonAsync<JsonElement>("/api/gameplay/status");
-        Assert.Equal("desperanza-bal-4-arm3-econ3b-v1",
+        Assert.Equal("desperanza-bal-4-arm3-econ3b-ko1-v1",
             gameplayStatus.GetProperty("rulesVersion").GetString());
         Assert.Equal(JsonValueKind.Null, gameplayStatus.GetProperty("ai").ValueKind);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/api/dev/status")).StatusCode);

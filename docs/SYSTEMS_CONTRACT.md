@@ -336,12 +336,13 @@ control. The four contexts are:
    search, encounter and deadline activity;
 3. `EXTRACTING` — the existing platform call/boarding window and the approved
    first-minute tube mapping, with no lifecycle extension;
-4. `KNOCKED_OUT` — future carried-home and Medical Wing presentation. The
-   carried-home → Medical Wing → Discharge/timeout flow is approved direction
-   only and remains unimplemented.
+4. `KNOCKED_OUT` — carried-home settlement, the persisted 1-hour Desperanza
+   Medical Wing recovery, and Discharge/timeout exit. The timeout comes from
+   the one server-side `MedicalWingRecoveryDuration` rules constant.
 
-Only `HUB` is implemented as staged data-driven presentation today.
-`KNOCKED_OUT` still requires its separately authorized runtime slice. Selection
+Only `HUB` and the staged `KNOCKED_OUT` Medical Wing presentation are
+implemented as data-driven activities. Discharge costs 3 Signal and is
+idempotent for one recovery instance. Timeout wins an exact tie. Selection
 never crosses contexts, and `ZoneId` is authored copy metadata rather than
 shared-event eligibility.
 
@@ -425,7 +426,7 @@ documentation alone are not deployment evidence.
 
 ## Rules, fingerprint, and change control
 
-Current rules version: `desperanza-bal-4-arm3-econ3b-v1`.
+Current rules version: `desperanza-bal-4-arm3-econ3b-ko1-v1`.
 
 `RaidSimulation.RulesVersion`, `web/src/App.vue`'s `expectedRulesVersion`, and
 the README's current version must match.

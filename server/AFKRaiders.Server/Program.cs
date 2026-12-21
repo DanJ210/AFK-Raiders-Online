@@ -342,6 +342,27 @@ if (gameplayRuntime.IsGameplayEnabled)
     }).RequireAuthorization(
         IdentityConfiguration.AccountPolicy,
         InMemoryGameplayRuntimePolicy.GameplayPolicy);
+    app.MapPost("/api/dev/handler/discharge", (DischargeRequest request, HttpRequest httpRequest, RaidCoordinator raids) =>
+    {
+        try
+        {
+            var response = ExecuteForIdentity(
+                httpRequest,
+                raids,
+                token => raids.Discharge(token, request));
+            return Results.Ok(response);
+        }
+        catch (RaidAccessException)
+        {
+            return Results.Unauthorized();
+        }
+        catch (RaidCommandException exception)
+        {
+            return Results.BadRequest(new { error = exception.Reason });
+        }
+    }).RequireAuthorization(
+        IdentityConfiguration.AccountPolicy,
+        InMemoryGameplayRuntimePolicy.GameplayPolicy);
     app.MapGet("/api/dev/handler/comms", (HttpRequest request, RaidCoordinator raids, long? sinceSequence, int? limit) =>
     {
         try

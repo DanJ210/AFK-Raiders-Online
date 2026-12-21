@@ -240,6 +240,11 @@ export const actionCopy: Record<string, { name: string; description: string; hel
     description: 'The vehicle is here; make the long goodbye shorter.',
     help: 'Boarding confirms departure only while the arrived vehicle is accepting Raiders.',
   },
+  Discharge: {
+    name: 'Discharge',
+    description: 'Leave the Medical Wing and resume paced Home preparation.',
+    help: 'Discharge spends 3 Signal once for this knockout. The natural timeout wins an exact tie.',
+  },
   Spend: {
     name: 'Spend',
     description: 'Nudge the next autonomous economy decision toward useful gear.',

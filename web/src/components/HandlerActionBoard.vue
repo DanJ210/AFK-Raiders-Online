@@ -21,7 +21,18 @@ const visibleActions = computed(() => props.actions.filter(action => {
   if (action.action === 'Board') return action.available
   if (props.atHome && ['Calm', 'Pressure', 'CallExtract'].includes(action.action)) return false
   return action.action !== 'ReadyUp' || props.atHome
-}))
+}).concat(
+  props.receipts.Discharge?.state === 'applied'
+    && !props.actions.some(action => action.action === 'Discharge')
+    ? [{
+        action: 'Discharge',
+        available: false,
+        reasonCode: 'already_recovered',
+        reasonText: 'Recovery is complete.',
+        cost: 3,
+      }]
+    : [],
+))
 const receiptLabels: Record<ActionReceipt['state'], string> = {
   accepted: 'Accepted',
   pending: 'Accepted · pending',
@@ -57,6 +68,7 @@ function displayCost(action: ActionAvailabilityView) {
     <div class="handler-action-grid">
       <article v-for="action in visibleActions" :key="action.action"
         class="handler-action-card"
+        data-ui-surface="handler-action-card"
         :class="{ unavailable: !action.available }">
         <div class="action-title-row">
           <div>
