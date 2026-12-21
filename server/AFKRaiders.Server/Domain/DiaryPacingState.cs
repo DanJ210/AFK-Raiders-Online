@@ -10,7 +10,7 @@ internal sealed record DiaryPacingOptions(
     int OrdinaryMinimumGapSeconds = 120,
     int QuietGapMinimumSeconds = 120,
     int QuietGapMaximumSeconds = 180,
-    int HardSilenceCapSeconds = 180,
+    int HardSilenceCapSeconds = 240,
     int BigFollowUpMinimumSeconds = 8,
     int BigFollowUpMaximumSeconds = 15,
     int BurstWindowSeconds = 45,

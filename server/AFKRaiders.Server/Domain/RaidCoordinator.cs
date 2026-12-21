@@ -1046,7 +1046,7 @@ public sealed class RaidCoordinator
                     throw new RaidCommandException("AlreadyRecovered");
                 if (recovery.DeadlineAt <= now)
                 {
-                    CompleteMedicalWing(state, now, "timeout");
+                    CompleteMedicalWing(state, recovery.DeadlineAt, "timeout");
                     timedOut = true;
                     var timeoutResponse = new HandlerSupportActionResponse(
                         request.CommandId,
@@ -1493,7 +1493,8 @@ public sealed class RaidCoordinator
             endText,
             $"medical-wing:end:{recovery.RecoveryId}:{exitReason}",
             factsText: endText,
-            receiptOutcome: exitReason);
+            receiptOutcome: exitReason,
+            presentationRelease: true);
     }
 
     public string GetRaidForConnection(string accessToken, string raidId)
@@ -1851,7 +1852,7 @@ public sealed class RaidCoordinator
                 BeginHomeStay(handler, extractedAt);
                 handler.LastExtractedLoot = projection.MyExtractedLoot.ToArray();
 
-                if (isKnockedOut)
+                if (isKnockedOut && balanceExperimentArm == BalanceExperimentArm.Arm3Baseline)
                 {
                     var recoveryId = $"medical-wing:{world.Simulation.RaidId}:{handler.PlayerId}:{extractedAt.ToUnixTimeSeconds()}";
                     handler.MedicalWingRecovery = new MedicalWingRecoveryState(
@@ -1878,7 +1879,8 @@ public sealed class RaidCoordinator
                         "I am in the Medical Wing; I am too weak to leave.",
                         $"medical-wing:start:{recoveryId}",
                         factsText: startText,
-                        receiptOutcome: "started");
+                        receiptOutcome: "started",
+                        presentationRelease: true);
                 }
 
                 var settlementId = $"settlement:{world.Simulation.RaidId}:{handler.PlayerId}";
