@@ -16,7 +16,10 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   cohort baselines.
 - **Verification:** focused fingerprint/settlement tests passed 3/3,
   the post-KO1 8-hour Diary theory passed 12/12, the isolated G6 recurring
-  cohort passed 1/1, and the complete server suite passed 969/969.
+  cohort passed 1/1, and the complete server suite passed 969/969. The
+  CI 239 manifest mismatch was corrected by mapping the existing A3-47
+  Spend/Save entry to `handler-action-card`; the complete UI surface guard
+  passed 32/32 with 2 viewport-duplicate skips.
 - **Parity:** the Full verifier found the earlier KO-1 pin
   `2CE0035A3B94230A01EE9A48A203D90949E25D449DDC5FE9F6F1EBD4B91757F7`
   stale; the current implementation report is
