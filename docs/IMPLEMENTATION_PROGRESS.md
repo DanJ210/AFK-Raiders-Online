@@ -2,9 +2,27 @@
 
 New here? Start with the documentation index: [START-HERE.md](START-HERE.md).
 
-Last updated: 2026-12-20
+Last updated: 2026-12-21
 
 Historical dated entries are retained without editorial changes in [the 2026 progress archive](archive/progress-2026.md); relative links were adjusted for the archive folder, and recent merged-slice status/release lines were corrected on 2026-12-19.
+
+### LIFE-1 - Autonomous Raider life plan (2026-12-21)
+
+- **Status:** Proposal drafted for designer review; no runtime, rules, authored
+  content, UI, balance or migration implementation is authorized.
+- **Scope:** [LIFE-1-plan.md](LIFE-1-plan.md) audits the existing Hub, raid,
+  extraction, tube and Medical Wing choices; proposes a deterministic 30-second
+  utility brain; defines stay-vs-go safety; and describes a unified server-event
+  source for the Current Action and first-person Diary.
+- **Frozen behavior:** the KO-1 rules version and current S6-1 parity remain
+  unchanged. One authoritative server timeline, exact-location social
+  participation, once-only settlement/ownership, weapon-only outgoing damage,
+  trader-only Temptrest, no PvP/theft and no Handler economy controls remain.
+- **Limitations:** all LIFE-1 formulas, score tables, targets and UI examples
+  are proposals, not measured balance or approved behavior.
+- **Next action:** designer review of the proposal. If approved, a later slice
+  must start with the smallest raid-only brain/stream gate and preserve
+  ACTIVITY-KO-1 and EXTRACT-RECIPIENT-1 dependencies.
 
 ### TEST-FIX-1 - ACTIVITY-KO-1 test baseline remediation (2026-12-20)
 
