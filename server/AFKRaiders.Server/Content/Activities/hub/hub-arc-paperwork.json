@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-activities-ko1-v1",
+  "contentVersion": "desperanza-activities-ko1-v2",
   "activities": [
     {
       "id": "hub-medbay-patch-up",
@@ -3173,7 +3173,7 @@
             },
             {
               "id": "ko-wing-check-5",
-              "text": "I listen to the monitor report an ordinary prognosis. My prognosis is not for display.",
+              "text": "I listen to the monitor report my condition. It sounds bureaucratically unconcerned.",
               "family": "ko-wing-monitor",
               "weight": 10,
               "tags": [

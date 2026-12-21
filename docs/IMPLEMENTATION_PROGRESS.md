@@ -31,6 +31,34 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
 - **Next action:** run final changed-set/reviewer checks and update PR #69;
   keep the branch unmerged.
 
+### PR #69 review remediation - ACTIVITY-KO-1 (2026-12-21)
+
+- **Status:** Implemented and verified locally on `activity-ko-1`; PR review
+  threads are addressed but PR #69 remains open and unmerged.
+- **Scope:** restored the 240-second direct-coordinator pacing hard cap,
+  used the Medical Wing deadline for late timeout settlement, preserved
+  Medical Wing boundary entries through Diary presentation, kept recovery
+  restricted to `Arm3Baseline`, replaced the shared-patient line with
+  solo-safe wording, appended attribution evidence when the report marker
+  is absent, and advanced the Shield fixture through recovery and paced
+  preparation. The KO exporter now derives acceptance status and disposition
+  from the measured medians, and the Vue Discharge flow clears each intent
+  after a server response or HTTP rejection while retaining it only for
+  transport/unknown outcomes.
+- **Verification:** focused KO/shield/pacing tests passed 119/119, the
+  Arm 3-only guard passed, the updated fingerprint and catalog tests
+  passed, 61 focused KO/content tests passed, the Vue build passed,
+  both 390px/1280px Medical Wing UI checks passed, and
+  `node tools/copilot/verify-change-set.mjs` passed the
+  repository hygiene, full server-test tier, S6-1 parity hash and UI surface
+  guard.
+- **Content:** the Hub activity catalog is now
+  `desperanza-activities-ko1-v2`; the narration fingerprint is
+  `F6EC244093A122816A04F8C2D73DEC3566BA6BBC7DB676569F5A07FAF9F18E32`.
+- **Limitations:** at-KO balance tuning remains a separate designer decision.
+- **Next action:** resolve addressed review threads, update PR #69 and keep
+  the branch unmerged.
+
 ### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
 
 - **Status:** **Merged through PR #66** on 2026-12-19 after final verifier,

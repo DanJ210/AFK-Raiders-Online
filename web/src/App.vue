@@ -1453,11 +1453,7 @@ async function discharge() {
       remainingSignal: response.remainingSignal,
       commandId,
     }
-    if (response.success
-      || response.message.includes('AlreadyRecovered')
-      || response.message.includes('RecoveryTimedOut')) {
-      dischargeIntent = null
-    }
+    dischargeIntent = null
     await refreshProjection()
   } catch (cause) {
     if (requestSequence !== supportActionSequence
@@ -1465,6 +1461,9 @@ async function discharge() {
     if (isUnauthorized(cause)) {
       clearSession(access.slot, 'Your session expired. Please sign in again.')
       return
+    }
+    if (isRecord(cause) && typeof cause.status === 'number') {
+      dischargeIntent = null
     }
     const message = cause instanceof Error ? cause.message : 'Unable to discharge'
     actionReceipts.value.Discharge = {

@@ -23,7 +23,7 @@ public sealed class ActivityContentTests
             .ToArray();
 
         Assert.Equal(
-            "297E2A2F8C8372AC3FA49FF3176E50F8D218B45D6D2F1036089E7380D66ECA01",
+            "F6EC244093A122816A04F8C2D73DEC3566BA6BBC7DB676569F5A07FAF9F18E32",
             Convert.ToHexString(SHA256.HashData(
                 Encoding.UTF8.GetBytes(string.Join('\n', lines)))));
     }
@@ -33,7 +33,7 @@ public sealed class ActivityContentTests
     {
         var content = ActivityContent.LoadBundled();
         Assert.Equal(9, content.Activities.Count);
-        Assert.Equal("desperanza-activities-ko1-v1", content.ContentVersion);
+        Assert.Equal("desperanza-activities-ko1-v2", content.ContentVersion);
         var activity = Assert.IsType<ActivityDefinition>(content.Find("hub-arc-paperwork"));
         Assert.Equal("hub-arc-paperwork", activity.Id);
         Assert.True(activity.IsFallback);

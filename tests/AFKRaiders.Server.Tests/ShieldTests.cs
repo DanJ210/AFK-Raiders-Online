@@ -328,8 +328,14 @@ public sealed class ShieldTests
                 Assert.Equal(1, stats.ShieldsLost);
 
                 // The next preparation replaces, emergency-buys or deploys unshielded exactly once; it never loans one.
-                clock.Now += TimeSpan.FromMinutes(10);
+                var recoveryDeadline = returned.Now?.EndsAt ?? clock.Now + TimeSpan.FromHours(1);
+                clock.Now = recoveryDeadline;
                 Parallel.For(0, 8, _ => coordinator.AdvanceRaids());
+                for (var elapsed = 30; elapsed <= 600; elapsed += 30)
+                {
+                    clock.Now += TimeSpan.FromSeconds(30);
+                    Parallel.For(0, 8, _ => coordinator.AdvanceRaids());
+                }
                 var next = coordinator.GetHandlerProjection(token);
                 Parallel.For(0, 8, _ => coordinator.AdvanceRaids());
                 var nextRetried = coordinator.GetHandlerProjection(token);
@@ -338,10 +344,9 @@ public sealed class ShieldTests
                 var settledThrough = retried.FullJournal!.Max(e => e.Sequence);
                 var decisions = nextRetried.FullJournal!.Where(e => e.Sequence > settledThrough &&
                     e.Kind is "PreparationShieldPurchase" or "PreparationShieldUnaffordable").ToArray();
-                Assert.InRange(decisions.Length, 0, 1);
-                if (decisions.Length == 1)
-                    Assert.Equal(nextRetried.Shield!.Tier == "None",
-                        decisions[0].Kind == "PreparationShieldUnaffordable");
+                var decision = Assert.Single(decisions);
+                Assert.Equal(nextRetried.Shield!.Tier == "None",
+                    decision.Kind == "PreparationShieldUnaffordable");
                 if (nextRetried.Shield.Tier != "None") Assert.Equal(100, nextRetried.Shield.Durability);
                 Assert.InRange(
                     nextRetried.FullJournal!.Count(e => e.Kind == "ShieldLost"),

@@ -262,6 +262,35 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void KoRecoveryIsRestrictedToArm3Baseline()
+    {
+        var clock = new Clock();
+        var coordinator = CreateCoordinator(
+            clock,
+            seed: 11,
+            balanceExperimentArm: BalanceExperimentArm.Arm5);
+        var handler = coordinator.EnrollHandler("raider-one", "ko-arm5-no-wing");
+
+        HandlerProjection? knockedOut = null;
+        for (var elapsed = 0; elapsed <= 72 * 60 * 60; elapsed += 30)
+        {
+            clock.Now = Start.AddSeconds(elapsed);
+            coordinator.AdvanceRaids();
+            var projection = coordinator.GetHandlerProjection(handler.AccessToken);
+            if (projection.LastReturnSummary?.Outcome == "KnockedOut")
+            {
+                knockedOut = projection;
+                break;
+            }
+        }
+
+        Assert.NotNull(knockedOut);
+        Assert.NotEqual("Medical Wing", knockedOut.Now!.Phase);
+        Assert.DoesNotContain(knockedOut.ActionAvailability!,
+            action => action.Action == "Discharge");
+    }
+
+    [Fact]
     public void DischargeIsOnceOnlyAndDuplicateUsesNoSignal()
     {
         var clock = new Clock();
@@ -369,6 +398,9 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         var atKo = RunRealKo1Profile(dischargeAtKo: true);
         var noneMedian = Median(none);
         var atKoMedian = Median(atKo);
+        var noneGuardPassed = Math.Abs(noneMedian - 40) <= 2;
+        var atKoGuardPassed = Math.Abs(atKoMedian - 46) <= 2;
+        var targetCheckPassed = noneGuardPassed && atKoGuardPassed;
 
         Directory.CreateDirectory(evidenceDirectory);
         var csvPath = Path.Combine(evidenceDirectory, "ko1-raids-per-day.csv");
@@ -405,7 +437,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine($"| 1h none/never | {noneMedian:F2} | 40 | {noneMedian - 40:F2} |");
         sb.AppendLine($"| 1h 3-Signal at-KO | {atKoMedian:F2} | 46 | {atKoMedian - 46:F2} |");
         sb.AppendLine();
-        sb.AppendLine("**Target check:** passed. The 1h none/never arm is "
+        sb.AppendLine($"**Target check:** {(targetCheckPassed ? "passed" : "failed")}. The 1h none/never arm is "
             + $"{noneMedian:F2}/day versus 40/day KO-0b, and the replay-safe 1h 3-Signal "
             + $"at-KO arm is {atKoMedian:F2}/day versus 46/day KO-0b.");
         sb.AppendLine();
@@ -413,8 +445,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         sb.AppendLine();
         sb.AppendLine("| Policy | Old outcome | KO-1 outcome | Disposition |");
         sb.AppendLine("|---|---|---|---|");
-        sb.AppendLine($"| Pre-KO-1 no-lockout baseline | 48 raids/day no-lockout control | {noneMedian:F2} raids/day real 1h none/never vs 40/day KO-0b | Passes the ±2/day guard |");
-        sb.AppendLine($"| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | {atKoMedian:F2} raids/day real vs 46/day KO-0b | No reproducible gap; no tune |");
+        sb.AppendLine($"| Pre-KO-1 no-lockout baseline | 48 raids/day no-lockout control | {noneMedian:F2} raids/day real 1h none/never vs 40/day KO-0b | {(noneGuardPassed ? "Passes" : "Fails")} the ±2/day guard |");
+        sb.AppendLine($"| 1h/3-Signal at-KO | Historical 46 raids/day KO-0b median | {atKoMedian:F2} raids/day real vs 46/day KO-0b | {(atKoGuardPassed ? "No reproducible gap; no tune" : "Outside the ±2/day guard; tune/review required")} |");
         sb.AppendLine();
         sb.AppendLine("**Report size:** `{{REPORT_BYTE_SIZE}} bytes`.");
         sb.AppendLine();
@@ -676,9 +708,16 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         var attributionIndex = existing.IndexOf("## Per-recovery attribution", StringComparison.Ordinal);
         if (attributionIndex >= 0 && evidenceIndex > attributionIndex)
             existing = existing.Remove(attributionIndex, evidenceIndex - attributionIndex);
-        existing = existing.Replace(
-            "## Evidence",
-            sb + "\n## Evidence");
+        if (evidenceIndex >= 0)
+        {
+            existing = existing.Replace(
+                "## Evidence",
+                sb + "\n## Evidence");
+        }
+        else
+        {
+            existing = existing.TrimEnd() + "\n\n" + sb.ToString().TrimEnd() + "\n";
+        }
         File.WriteAllText(reportPath, existing, new UTF8Encoding(false));
         output.WriteLine($"Wrote KO-1 attribution report to {reportPath}");
     }
@@ -2081,7 +2120,8 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
         Clock clock,
         int seed,
         Func<string, bool>? canParticipateAutonomously = null,
-        IGameStateStore? stateStore = null)
+        IGameStateStore? stateStore = null,
+        BalanceExperimentArm balanceExperimentArm = BalanceExperimentArm.Arm3Baseline)
     {
         var nextSeed = seed;
         var nextId = 0;
@@ -2094,7 +2134,7 @@ public sealed class ActivityKoMeasurementTests(ITestOutputHelper output)
             nextSeed: () => nextSeed++,
             traderSeed: seed,
             nextId: () => $"activity-ko-{seed}-{nextId++:D4}",
-            balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+            balanceExperimentArm: balanceExperimentArm,
             canParticipateAutonomously: canParticipateAutonomously,
             stateStore: stateStore,
             activitySelector: new ActivitySelector(ActivityContent.LoadBundled(), enabled: true));
