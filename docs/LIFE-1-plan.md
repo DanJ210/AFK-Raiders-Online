@@ -6,8 +6,8 @@ with the server-authoritative contracts already implemented or separately gated.
 
 Authority: [`SYSTEMS_CONTRACT.md`](SYSTEMS_CONTRACT.md),
 [`IMPLEMENTATION_PROGRESS.md` Agent handoff checkpoint](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint),
-[ACTIVITY-KO-1 report](ACTIVITY-KO-1-report.md) — pending PR #69 and not an
-approved merged baseline — and
+[`ACTIVITY-KO-1-report.md`](ACTIVITY-KO-1-report.md) — implemented and merged
+through PR #69 — and
 [`COMBAT_ATTACK_PROFILES.md`](COMBAT_ATTACK_PROFILES.md).
 
 Current authority: `desperanza-bal-4-arm3-econ3b-ko1-v1`. LIFE-1 must not change
@@ -105,10 +105,10 @@ urgency and the minimum age act as a small chance calculation.
   context and the existing Departure/boarding rules.
 - **Tube:** the existing successful-return tube is a first-minute presentation
   over the existing Home return. It does not extend the lifecycle.
-- **Medical Wing:** ACTIVITY-KO-1, pending PR #69, proposes a persisted
-  1-hour recovery timeout and cost-3-Signal Discharge. Its implementation and
-  balance guard are not merged authority yet. LIFE-1 consumes no KO-1 behavior
-  until that PR is approved and merged.
+- **Medical Wing:** ACTIVITY-KO-1 was merged through PR #69 with a persisted
+  1-hour recovery timeout and cost-3-Signal Discharge. The implementation is
+  current authority; the separate at-KO balance acceptance remains a designer
+  review item.
 
 ### 1.2 Every current place that explains what is happening
 
@@ -184,7 +184,8 @@ scheduler pass cannot reroll or repeat a transition.
 | Mood | `(mood + 10) / 20`, normalized to 0-1 |
 | Time in zone | `clamp01(secondsInZone / 900)` |
 | Zone danger | current profile mapped to 0.25/0.50/0.75/1.00 only inside a future balancing arm |
-| Nuke margin | `clamp01(secondsAfterRouteReserve / 600)` |
+| Nuke safe slack | `clamp01(secondsAfterRouteReserve / 600)` |
+| Nuke urgency | `1 - clamp01(secondsAfterRouteReserve / 600)` |
 | Archetype/personality | one 0-1 trait modifier per legal option |
 | Recent outcome | 0-1 failure/near-death/success modifiers |
 | Nearby Raiders | `clamp01(actualExactLocationRaiderCount / 3)` |
@@ -273,9 +274,9 @@ example vectors cover LIFE-1A:
 | Option | Example weights, total 100 |
 |---|---|
 | Search here | 30 marginal loot + 20 bag room + 15 time in zone + 10 greed + 10 health + 15 trait search |
-| Move adjacent | 25 marginal loot + 20 bag room + 15 health + 15 time in zone + 15 nuke margin + 10 trait move |
+| Move adjacent | 25 marginal loot + 20 bag room + 15 health + 15 time in zone + 15 nuke safe slack + 10 trait move |
 | Join nearby | 40 nearby Raiders + 25 health + 15 shield safety + 10 greed + 10 trait join |
-| Begin extraction | 30 health safety + 20 carried loot + 15 nuke margin + 10 bag fullness + 10 shield safety + 10 low-health/Backpack + 5 trait extraction |
+| Begin extraction | 30 health risk + 20 carried loot + 15 nuke urgency + 10 bag fullness + 10 shield safety + 10 low-health/Backpack + 5 trait extraction |
 
 The server chooses the highest eligible score, with stable seeded tie-breaking.
 Hard guards may force one option to `100`; they do not replace the weight table.
@@ -284,12 +285,12 @@ expiration. A missing/absent Handler has no penalty.
 
 ### 2.6 Example score table: situation 1 - low health, valuable find
 
-Assumptions: 18/40 Health (`health=0.45`, `healthSafety=0.55`,
+Assumptions: 18/40 Health (`health=0.45`, `healthRisk=0.55`,
 `lowHealthBackpack=1.0`), 500-cr backpack (`carriedLoot=0.50`,
 `bagFull=0.42`, `bagRoom=0.58`), 200-cr adjacent opportunity
-(`marginalLoot=0.40`), 780 seconds in zone (`time=0.87`), nuke margin
-420 seconds (`nukeMargin=0.70`), shield safety `0.75`, and no nearby Raider
-(`nearby=0.00`).
+(`marginalLoot=0.40`), 780 seconds in zone (`time=0.87`), 420 seconds of
+nuke slack (`nukeSafeSlack=0.70`, `nukeUrgency=0.30`), shield safety `0.75`,
+and no nearby Raider (`nearby=0.00`).
 
 Trait values are Cautious search/move/join/extract `0.30/0.25/0.50/0.90`,
 Brawler `0.70/0.50/0.80/0.60`, and Hoarder `0.80/0.60/0.40/0.30`. The
@@ -298,13 +299,13 @@ Hoarder `0.60`.
 
 | Archetype | Search here | Move adjacent | Join nearby | Begin extraction |
 |---|---:|---:|---:|---:|
-| Cautious | 49 | 54 | 31 | 63 |
-| Brawler | 56 | 57 | 34 | 62 |
-| Hoarder | 59 | 58 | 32 | 60 |
+| Cautious | 49 | 54 | 31 | 57 |
+| Brawler | 56 | 57 | 34 | 56 |
+| Hoarder | 59 | 58 | 32 | 54 |
 
 The values are the rounded weight sums from the four vectors above. Cautious
-chooses extraction at `63`, Brawler chooses extraction at `62`, and Hoarder
-chooses extraction at `60` rather than search/move in this low-health example.
+chooses extraction at `57`, Brawler chooses adjacent movement at `57`, and
+Hoarder chooses search at `59`.
 The G6 probabilistic low-health attempt remains a separate roll and does not
 turn the utility score into guaranteed success.
 
@@ -341,10 +342,10 @@ change preference, not eligibility or any economic control.
 
 ### 2.8 Example score table: situation 3 - extraction platform route near nuke
 
-Assumptions: 31/40 Health (`health=0.78`, `healthSafety=0.22`), 620-cr
-backpack (`carriedLoot=0.62`, `bagFull=0.62`, `bagRoom=0.38`), nuke margin
-`0.30`, shield safety `0.75`, one exact-location nearby Raider
-(`nearby=1.00`), marginal loot `0.10`, time in zone `0.867`, greed
+Assumptions: 31/40 Health (`health=0.775`, `healthRisk=0.225`), 620-cr
+backpack (`carriedLoot=0.62`, `bagFull=0.62`, `bagRoom=0.38`), nuke safe
+slack `0.15` and urgency `0.85`, shield safety `0.75`, one exact-location nearby Raider
+(`nearby=0.333`), marginal loot `0.10`, time in zone `0.867`, greed
 Cautious/Brawler/Hoarder `0.35/0.40/0.60`, and 90 seconds of route/vehicle/
 boarding reserve. The nuke
 margin is inside the hard safety reserve, so extraction is forced to `100`.
@@ -352,9 +353,9 @@ The nearby and route scores below are the unguarded utility values.
 
 | Archetype | Search here | Move adjacent | Join nearby | Begin extraction |
 |---|---:|---:|---:|---:|
-| Cautious | 39 | 42 | 79 | 100 |
-| Brawler | 46 | 44 | 83 | 100 |
-| Hoarder | 49 | 45 | 81 | 100 |
+| Cautious | 39 | 39 | 52 | 100 |
+| Brawler | 46 | 42 | 56 | 100 |
+| Hoarder | 49 | 43 | 54 | 100 |
 
 The platform and nuke guards dominate. LIFE-1 must never use a search or nearby
 encounter option to cancel a life-saving extraction decision in this state.
@@ -462,11 +463,12 @@ In addition, a separate proposed **GAMEPLAY** rule is:
 below10PercentHealth = health * 10 < maxHealth
 ```
 
-When that strict threshold is true, LIFE-1A abandons the current task and
-attempts extraction even if the Backpack is empty. The attempt uses the existing
-interrupt/vehicle/boarding route and remains probabilistic/failed unless the
-existing extraction success logic commits it. It does not guarantee a successful
-departure or bypass nuke settlement.
+When that strict threshold is true for an active, non-Downed, nonterminal
+Raider, LIFE-1A abandons the current task and attempts extraction even if the
+Backpack is empty. The attempt uses the existing interrupt/vehicle/boarding
+route and remains probabilistic/failed unless the existing extraction success
+logic commits it. It does not apply to Downed/terminal states, guarantee a
+successful departure or bypass nuke settlement.
 
 This below-10% rule is not current behavior. It must remain off until a dated
 designer decision and a matched 64-seed balance arm accepts it.
@@ -491,9 +493,9 @@ stayScore =
 
 goScore =
   round(
-    30 * healthSafetyNorm
+    30 * healthRiskNorm
     + 20 * carriedLootNorm
-    + 15 * nukeMarginNorm
+    + 15 * nukeUrgencyNorm
     + 10 * bagFullnessNorm
     + 10 * shieldSafetyNorm
     + 10 * lowHealthBackpackNorm
@@ -503,9 +505,10 @@ goScore =
 goMargin = clamp(goScore - stayScore, -100, 100)
 ```
 
-`healthSafetyNorm` decreases sharply at low health. `nukeMarginNorm` is based
-on time remaining after route reserve, vehicle arrival and boarding; it must
-not use a browser countdown.
+`healthRiskNorm` is `1 - health/maxHealth`: it increases as health falls.
+`nukeUrgencyNorm` is `1 - clamp01(secondsAfterRouteReserve / 600)`: it increases
+as the remaining route/vehicle/boarding slack falls. Neither value may use a
+browser countdown.
 
 A go decision is eligible if `goScore >= stayScore + hysteresis`. Hysteresis
 prevents a Raider from oscillating between stay and go every tick. The
@@ -522,9 +525,12 @@ The brain must:
 2. force go when nuke margin is less than shortest route/travel reserve plus
    vehicle arrival, 30-second boarding and one 30-second decision interval;
 3. force abandon-and-attempt-extraction when the proposed below-10% rule is
-   approved and `health * 10 < maxHealth`, even with an empty bag;
-4. force go if health is zero, already Downed or terminal;
-5. force go if bag space is full and no higher-value marginal opportunity is
+   approved and the Raider is active, non-Downed and nonterminal, and
+   `health * 10 < maxHealth`, even with an empty bag;
+4. skip brain decisions for Downed or terminal Raiders. Survival timers and
+   settlement own those states; the extraction interrupt path is not called;
+5. for an eligible, nonterminal active Raider, strongly prefer go if bag space
+   is full and no higher-value marginal opportunity is
    known enough to justify the risk;
 6. never choose movement or rest after the nuke margin reaches the safety
    reserve;
@@ -535,13 +541,13 @@ The brain must:
 
 **Example A - greedy but healthy**
 
-- Health: `38/40`, healthSafety `0.05`
+- Health: `38/40`, healthRisk `0.05`
 - Greed: `0.78`
 - Carried loot: `0.70`
 - Bag room/fullness: `0.4167/0.5833`
 - Marginal known loot: `0.90`
 - Danger/time: `0.50/0.533`
-- Nuke margin: `0.55`
+- Nuke safe slack/urgency: `0.55/0.45`
 - Shield safety: `0.75`
 - Hoarder trait greed/extraction: `0.90/0.30`
 - Low-health/Backpack: `0.00`
@@ -549,21 +555,21 @@ The brain must:
 Stay is `30*0.78 + 25*0.90 + 15*0.4167 + 12*0.50 + 10*0.533
 + 8*0.90 = 70.68`, rounded `71`.
 
-Go is `30*0.05 + 20*0.70 + 15*0.55 + 10*0.5833 + 10*0.75
-+ 10*0.00 + 5*0.30 = 38.58`, rounded `39`.
+Go is `30*0.05 + 20*0.70 + 15*0.45 + 10*0.5833 + 10*0.75
++ 10*0.00 + 5*0.30 = 37.08`, rounded `37`.
 
 Stay wins; the Raider reevaluates every tick and applies the proposed
 8-point hysteresis. The existing low-health and urgency rules remain separate.
 
 **Example B - high haul, declining health**
 
-- Health: `20/40`, healthSafety `0.50`
+- Health: `20/40`, healthRisk `0.50`
 - Greed: `0.35`
 - Carried loot: `1.00`
 - Bag room/fullness: `0.0833/0.9167`
 - Marginal loot: `0.16`
 - Danger/time: `0.50/0.733`
-- Nuke margin: `0.433`
+- Nuke safe slack/urgency: `0.433/0.567`
 - Shield safety: `0.25`
 - Hoarder trait greed/extraction: `0.90/0.30`
 - Low-health/Backpack: `0.00`
@@ -571,21 +577,21 @@ Stay wins; the Raider reevaluates every tick and applies the proposed
 Stay is `30*0.35 + 25*0.16 + 15*0.0833 + 12*0.50 + 10*0.733
 + 8*0.90 = 36.28`, rounded `36`.
 
-Go is `30*0.50 + 20*1.00 + 15*0.433 + 10*0.9167 + 10*0.25
-+ 10*0.00 + 5*0.30 = 54.67`, rounded `55`.
+Go is `30*0.50 + 20*1.00 + 15*0.567 + 10*0.9167 + 10*0.25
++ 10*0.00 + 5*0.30 = 56.67`, rounded `57`.
 
 Go wins. Bag fullness and declining health supersede the remaining small
 loot appetite even for a Hoarder.
 
 **Example C - low-health Backpack**
 
-- Health: `16/40`, healthSafety `0.60`
+- Health: `16/40`, healthRisk `0.60`
 - Greed: `0.15`
 - Carried loot: `0.18`
 - Bag room/fullness: `0.50/0.50`
 - Marginal loot: `0.00`
 - Danger/time: `0.50/0.333`
-- Nuke margin: `1.00`
+- Nuke safe slack/urgency: `1.00/0.00`
 - Shield safety: `0.25`
 - Cautious trait greed/extraction: `0.40/0.90`
 - Low-health/Backpack: `1.00`
@@ -593,22 +599,22 @@ loot appetite even for a Hoarder.
 Stay is `30*0.15 + 25*0.00 + 15*0.50 + 12*0.50 + 10*0.333
 + 8*0.40 = 24.53`, rounded `25`.
 
-Go is `30*0.60 + 20*0.18 + 15*1.00 + 10*0.50 + 10*0.25
-+ 10*1.00 + 5*0.90 = 58.60`, rounded `59`.
+Go is `30*0.60 + 20*0.18 + 15*0.00 + 10*0.50 + 10*0.25
++ 10*1.00 + 5*0.90 = 43.60`, rounded `44`.
 
 The existing G6 rule remains probabilistic. Its successful roll invokes
-extraction; failure leaves the Raider in the raid. The 59-point utility
+extraction; failure leaves the Raider in the raid. The 44-point utility
 strengthens the decision but does not replace the roll or guarantee success.
 
 **Example D - urgent nuke**
 
-- Health: `35/40`, healthSafety `0.125`
+- Health: `35/40`, healthRisk `0.125`
 - Greed: `0.90`
 - Carried loot: `0.90`
 - Bag room/fullness: `0.10/0.90`
 - Marginal loot: `0.00`
 - Danger/time: `0.50/0.733`
-- Nuke margin: `0.00`
+- Nuke safe slack/urgency: `0.00/1.00`
 - Shield safety: `0.25`
 - Hoarder trait greed/extraction: `0.90/0.30`
 - Low-health/Backpack: `0.00`
@@ -616,8 +622,8 @@ strengthens the decision but does not replace the roll or guarantee success.
 Stay is `30*0.90 + 25*0.00 + 15*0.10 + 12*0.50 + 10*0.733
 + 8*0.90 = 49.03`, rounded `49`.
 
-Go is `30*0.125 + 20*0.90 + 15*0.00 + 10*0.90 + 10*0.25
-+ 10*0.00 + 5*0.30 = 34.75`, rounded `35`.
+Go is `30*0.125 + 20*0.90 + 15*1.00 + 10*0.90 + 10*0.25
++ 10*0.00 + 5*0.30 = 49.75`, rounded `50`.
 
 The nuke hard guard overrides the utility and forces begin-extraction.
 Greed cannot cancel the world deadline or extend the vehicle.
@@ -641,10 +647,10 @@ The existing `NowView` and journal are projections of this stream. They must
 not run clocks or manufacture facts. Browser timers may animate only confirmed
 server deadlines.
 
-LIFE-1A keeps the existing Activities & Events data surface for raid facts
-and derives raid Current Action/Diary without retiring the tab. The raid-side
-retirement happens only in LIFE-1B after source-event details and technical
-receipts are represented correctly. This separation does not add a second
+LIFE-1A derives raid Current Action/Diary and retires the raid side of
+Activities & Events after source-event details and technical receipts are
+represented in the unified raid stream. Hub/non-raid event data may remain
+until the later Hub presentation slice. This separation does not add a second
 simulation authority.
 
 ### 5.2 Current Action format
@@ -679,8 +685,10 @@ can exceed optional pacing; they must not be merged or hidden as invented
 asides.
 
 Every decision or outcome Diary line must name the actual committed choice or
-outcome and at least one reason token. The reason can be `health`, `bag`,
-`greed`, `nuke`, `nearby`, `mood`, `shield`, `time`, `gear`, or `preparation`.
+outcome in a separate `choiceOrOutcomeToken` field and at least one causal
+`reasonToken`. The reason can be `health`, `bag`,
+`greed`, `nuke`, `nearby`, `mood`, `shield`, `time`, `gear`, `preparation`,
+`route`, or `settlement`.
 The deadpan joke is layered after those facts. Routine stage captions, co-
 presence repeats and technical receipts are not decision/outcome lines and do
 not require this linter rule.
@@ -780,9 +788,9 @@ Around me remains a compact participant/context panel, not a second life engine.
 - Current Action appears below the header and before every tab-specific content.
 - The life-loop stepper remains 390 px without horizontal scrolling.
 - Diary is the default story tab. Technical details use expandable rows.
-- LIFE-1A keeps Activities & Events for raid facts. LIFE-1B may retire the
-  raid-side tab only after source-event details and technical receipts are
-  represented by the unified raid Diary/details view.
+- LIFE-1A retires raid entries from Activities & Events after source-event
+  details and technical receipts are represented by the unified raid
+  Diary/details view. Any remaining Hub/non-raid use is outside LIFE-1A.
 - Verify short and long action/Diary text, all equipment variants, one/multi
   participant cards, nuke stages and expanded/collapsed details.
 - Preserve existing desktop parity and the five-tab shell unless a separate
@@ -817,6 +825,7 @@ ACTIVITY-1 root or loader.
       "id": "raid.begin_extraction.low_health_backpack",
       "context": "RAID",
       "option": "begin_extraction",
+      "choiceOrOutcomeToken": "begin_extraction",
       "eligibility": {
         "healthMaxPermille": 450,
         "backpackNotEmpty": true
@@ -887,16 +896,17 @@ The LIFE linter has one additional hard rule:
 
 ```text
 every decision/outcome line
-  -> contains the actual committed choice or outcome token
-  AND contains at least one committed reason token
+  -> contains the separate actual committed choiceOrOutcomeToken
+  AND contains at least one committed reasonToken
   -> pass
 else -> ineligible
 ```
 
-Reason tokens are limited to an approved set: `choice`, `outcome`, `health`,
-`bag`, `greed`, `nuke`, `nearby`, `mood`, `shield`, `time`, `gear`,
-`preparation`, `route`, `player`, and `settlement`. The line may add a joke
-after the fact/reason; it may not substitute style for the missing fact.
+The approved causal `reasonToken` set is `health`, `bag`, `greed`, `nuke`,
+`nearby`, `mood`, `shield`, `time`, `gear`, `preparation`, `route`, and
+`settlement`. Choice/outcome labels are not reasons and therefore are not
+accepted in this set. The line may add a joke after the fact/reason; it may not
+substitute style for the missing fact.
 
 ## 8. Balance
 
@@ -984,7 +994,8 @@ The smallest slice that may make the game feel alive is:
   approved, measured arm;
 - preserve all combat, loot, ownership, departure and settlement code;
 - derive a raid-only Current Action box and one choice/outcome Diary stream;
-- keep Activities & Events for raid facts; retirement belongs to LIFE-1B;
+- retire raid facts from Activities & Events after their source-event details
+  and technical receipts are represented in the unified raid stream;
 - no Hub brain, no tube/wing/Medical Wing gameplay, no new zones and no JSON
   gameplay effects.
 
@@ -995,7 +1006,7 @@ hash disclosure if outcomes, timing or route behavior changes.
 
 | Slice | Scope | Mode | Expected parity-hash impact | Proposed balance acceptance vs current control |
 |---|---|---|---|---|
-| LIFE-1A | raid search/move/join/extract utility, stay-vs-go, raid Current Action + Diary | **GAMEPLAY** | expected new hash; disclose old/new bytes, cause and outcome | raids/day median within ±10%; credits/day median within ±10% or modest +5-10%; KOs no >5% relative increase; nuke deaths no increase and proposed hard guard <=1.0% of seed deployments |
+| LIFE-1A | raid search/move/join/extract utility, stay-vs-go, raid Current Action + Diary, and raid-only retirement from Activities & Events | **GAMEPLAY** | expected new hash; disclose old/new bytes, cause and outcome | raids/day median within ±10%; credits/day median within ±10% or modest +5-10%; KOs no >5% relative increase; nuke deaths no increase and proposed hard guard <=1.0% of seed deployments |
 | LIFE-1B | Hub brain for idle/social/rest/prepare/depart over the existing economy; keep ACTIVITY-1 staged Hub activities | **GAMEPLAY** | expected new hash if departure/readiness or hub timing changes | raids/day no >10% median decrease; credits/day within ±10%; KOs and nuke deaths no relative increase |
 | LIFE-1C | extraction/platform/tube/wing/Medical Wing presentation in the unified stream | **DISPLAY** | unchanged if all deadlines/outcomes stay byte-identical | no balance change; verify byte identity, 390 px layout and no phantom time/receipt |
 | MAP-1 | new map zones/danger tiers/topology/content | **GAMEPLAY** | expected new hash; requires its own matched baseline | new content arm: raids/day 90-110% control, credits/day 90-120% control, KOs/nuke deaths no increase until the designer sets exact targets |
@@ -1010,12 +1021,12 @@ encounter, route, HP, extraction or recovery timing is GAMEPLAY.
 |---|---|
 | `ACTIVITY-1b` | existing approved Hub staged-activity presentation. LIFE-1B retains it as the Hub stage source and must not replace ACTIVITY-1. |
 | `ACTIVITY-1c` | staged display-only RAID/platform/tube presentation. LIFE-1A/LIFE-1C may reuse presentation patterns but must not invent routes or effects. It remains blocked until `EXTRACT-RECIPIENT-1` is verified. |
-| `ACTIVITY-KO-1` | pending PR #69: the 1-hour Medical Wing/Discharge proposal is not merged authority yet. LIFE-1C may consume it only after PR #69 is approved and merged. |
+| `ACTIVITY-KO-1` | implemented and merged through PR #69. LIFE-1C consumes the 1-hour Medical Wing/Discharge lifecycle as current authority while its separate balance acceptance remains a designer review item. |
 | `ACTIVITY-1d/e` | future effect-bearing content. LIFE-1 does not treat it as a shortcut to new loot, healing or Credits; every effect needs separate approval and server policy. |
 | `EXTRACT-RECIPIENT-1` | prerequisite for extraction/platform truth. LIFE-1 uses only actual platform participants and exact event recipients. |
 | `ENCOUNTER-PLAN-1` | no approved plan or file of that name was found. Any future shared-battle/participant-tag plan must be independently scoped and reconciled before LIFE-1 references or extends it. |
 | `MAP-1` | separate future map/topology/danger-tier slice. LIFE-1A may not add zones or higher-danger locations. |
-| `ACTIVITY-KO-1` balance guard | remains pending designer and PR #69 acceptance. LIFE-1 does not count it as balance certification. |
+| `ACTIVITY-KO-1` balance guard | remains a separate designer acceptance item after PR #69 merged. LIFE-1 does not treat the implementation as future-slice balance certification. |
 
 ### 9.4 Rule and parity impacts
 
@@ -1026,15 +1037,14 @@ change only if:
 - the S6-1 hash remains unchanged: post-KO-1 is
   `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`;
   `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74` is the
-  pre-KO-1 baseline retained by `ACTIVITY-KO-1-report.md`, which remains
-  pending PR #69 and is not merged authority;
+  pre-KO-1 baseline retained by `ACTIVITY-KO-1-report.md`;
 - the rules version remains unchanged;
 - any narration-only change uses an actual content/schema version and a recorded
   explanation;
 - compatibility fingerprints are regenerated and disclosed only for
   intentional presentation changes.
-- LIFE-1A preserves raid Activities & Events; only LIFE-1B retires the raid
-  side after source-event details and technical receipts are complete.
+- LIFE-1A retires raid-side Activities & Events only after its source-event
+  details and technical receipts are represented in the unified stream.
 
 If utility choices affect route, opportunity, encounter or extraction timing,
 use a new rules version, matched balance evidence and old/new parity hash
@@ -1053,13 +1063,14 @@ disclosure.
 | Does LIFE-1 add a below-10%-health rule now? | No. It is a separate proposed GAMEPLAY arm with exact threshold and 64-seed acceptance, not current behavior. |
 | Does a nuke always interrupt a chosen route or encounter? | Yes. The world deadline and Courtesy Flash must preserve existing precedence. Utility cannot extend time. |
 | Can a nearby Raider be joined without exact co-presence? | No. Real Raider only, same live world, exact location, open encounter and current eligibility. |
+| Can the life brain decide for a Downed or terminal Raider? | No. LIFE-1 skips both states; the existing survival timer and settlement path remain authoritative. |
 | Does PvP/theft return? | No. It remains parked and outside LIFE-1. |
 | Can a life-brain output choose a purchase or loot recipient? | No. Economy and ownership remain C#-validated server policies. |
 | Can a model decide outcomes? | Only future approved design; LIFE-1's first implementation should use replayable C# utility. AI may only rank approved options or voice facts behind journaled decisions. |
 | Should Handler nudges change probability or direct an action? | Change weights temporarily only. Never select a route, target or item. |
-| Should the separate Activities/Events view be removed immediately? | No. LIFE-1A keeps it. LIFE-1B may retire raid facts only after source-event details and technical receipts are represented. |
+| Should the separate Activities/Events view be removed immediately? | LIFE-1A retires raid facts from it after the same source-event details and technical receipts are represented in the unified raid stream. Hub/non-raid presentation remains outside that slice. |
 | Does LIFE-1 change the ACTIVITY-1 schema? | No. ACTIVITY-1 stays at `schemaVersion: 1` with root `activities`. LIFE-1 uses a separate catalog, strict loader, linter and default-off feature flag. |
-| Is ACTIVITY-KO-1 a current LIFE-1C authority? | No. It is pending PR #69 and is not merged authority until that PR is approved and merged. |
+| Is ACTIVITY-KO-1 a current LIFE-1C authority? | Yes. PR #69 merged it; only its separate balance acceptance remains pending. |
 | Should All Raiders receive all nearby facts? | No. Continue owner-filtered private inventory/vitals and only shared eligible participant facts. |
 | Where should the first diary line come from when a real choice has no authored pool? | Reuse the existing factual authored fallback; no generation may claim an outcome or choice that did not commit. |
 | What happens if JSON content is missing or invalid? | Reject startup or fallback exactly to the existing catalog according to the current loader contract. Never invent a game effect or line slot. |
@@ -1083,11 +1094,12 @@ A later LIFE-1 slice is not complete until it demonstrates:
 - search/loot/settlement remains once-only and unique;
 - every Diary decision/outcome line is grounded in a source event, names the
   actual choice/outcome and contains at least one approved reason token;
-- LIFE-1A retains Activities & Events; LIFE-1B alone retires its raid-side
-  presentation after source details are represented;
+- LIFE-1A retires raid-side Activities & Events after source details are
+  represented in the unified raid stream;
 - ACTIVITY-1 remains `schemaVersion: 1` with root `activities`;
 - LIFE-1 has a separate strict loader, linter and default-off feature flag;
-- ACTIVITY-KO-1 is not treated as authority until PR #69 is merged;
+- ACTIVITY-KO-1 is current authority after PR #69 merged, with its separate
+  balance acceptance still pending;
 - Hub, raid and post-raid locations are readable at 390 px;
 - the current rules, README and web expected-version surfaces stay aligned;
 - old/new parity, fingerprints and balance evidence are disclosed;
