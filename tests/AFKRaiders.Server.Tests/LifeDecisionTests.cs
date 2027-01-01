@@ -90,6 +90,25 @@ public sealed class LifeDecisionTests
     }
 
     [Fact]
+    public void RestoreEnabledCheckpointRehydratesLifeContent()
+    {
+        var original = Create(
+            203,
+            new LifeDecisionOptions(true, false));
+        original.AddAutonomousRaider("a", "raider-one", Start);
+        original.Advance(Start.AddMinutes(6));
+        var restored = Create(203, LifeDecisionOptions.Default);
+
+        restored.RestoreDurableState(original.CaptureDurableState());
+        restored.Advance(Start.AddMinutes(8));
+
+        Assert.Contains(
+            restored.Project("a", Start.AddMinutes(8)).Events,
+            evt => evt.ChoiceOrOutcomeToken == "search_here" ||
+                evt.ChoiceOrOutcomeToken == "move_adjacent");
+    }
+
+    [Fact]
     public void DecisionsUseOnlyConnectedDestinationsAndCommittedMetadata()
     {
         var simulation = Create(
@@ -214,6 +233,71 @@ public sealed class LifeDecisionTests
                 attempts,
                 group => Assert.Single(group));
         }
+    }
+
+    [Fact]
+    public void FailedPlatformAttemptAdvancesTheNextReadyDeadline()
+    {
+        foreach (var seed in Enumerable.Range(1, 64))
+        {
+            var simulation = Create(
+                seed,
+                new LifeDecisionOptions(true, false));
+            simulation.AddAutonomousRaider("a", "raider-one", Start);
+            var raider = Raider(simulation, "a");
+            var at = Start.AddMinutes(19).AddSeconds(30);
+            SetProperty(raider, "Activity", "WaitingForExitDecision");
+            SetProperty(raider, "Location", "Extraction Platform");
+            SetProperty(raider, "ActivityEndsAt", at);
+            SetProperty(raider, "AdmittedAt", Start);
+            SetProperty(raider, "Greed", 100);
+            typeof(RaidSimulation).GetField(
+                "nextDecisionAt",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(simulation, at.AddSeconds(30));
+            InvokeLifeDecisions(simulation, at);
+            if (simulation.Project("a", at).Events.Any(evt =>
+                    evt.Kind == "ExtractionAttemptFailed" &&
+                    evt.At == at))
+            {
+                var activityEndsAt = (DateTimeOffset?)raider.GetType()
+                    .GetProperty("ActivityEndsAt")!
+                    .GetValue(raider);
+                Assert.Equal(at.AddSeconds(30), activityEndsAt);
+                return;
+            }
+        }
+        throw new InvalidOperationException(
+            "No deterministic seed produced a failed platform attempt.");
+    }
+
+    [Fact]
+    public void Below10AbandonClearsStaleTravelRoute()
+    {
+        var simulation = Create(
+            204,
+            new LifeDecisionOptions(true, true));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "Activity", "Traveling");
+        var route = (Queue<string>)raider.GetType()
+            .GetProperty("Route")!
+            .GetValue(raider)!;
+        route.Clear();
+        route.Enqueue("Service Depot");
+        route.Enqueue("Extraction Platform");
+
+        typeof(RaidSimulation).GetMethod(
+            "AbandonTaskForBelow10Attempt",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(simulation, [raider, Start.AddMinutes(2)]);
+
+        Assert.Empty(route);
+        Assert.Equal(
+            "Ready",
+            raider.GetType().GetProperty("Activity")!.GetValue(raider));
     }
 
     [Fact]

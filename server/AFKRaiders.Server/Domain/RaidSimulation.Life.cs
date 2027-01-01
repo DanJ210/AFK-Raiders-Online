@@ -59,6 +59,8 @@ public sealed partial class RaidSimulation
 
             if (raider.Activity != "Ready")
             {
+                if (raider.Activity == "WaitingForExitDecision")
+                    raider.ActivityEndsAt = nextDecisionAt;
                 TryProbabilisticExtraction(
                     raider, at, ExtractionReasons(raider, at), "g6");
                 continue;
@@ -192,6 +194,7 @@ public sealed partial class RaidSimulation
         EmitActiveLifeSearchInterruption(
             raider, at, "the below-10 condition line");
         LeaveSearch(raider);
+        raider.Route.Clear();
         if (BuildActiveThread(raider, at) is { } thread)
             CompleteThread(
                 raider,

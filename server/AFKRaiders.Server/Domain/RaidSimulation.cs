@@ -39,7 +39,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     private readonly BalanceExperimentArm balanceExperimentArm;
     private readonly DangerProfile dangerProfile;
     private LifeDecisionOptions lifeOptions;
-    private readonly LifeDecisionContent? lifeDecisionContent;
+    private LifeDecisionContent? lifeDecisionContent;
     private readonly Action<LifeDecisionTickDiagnostic>? lifeDecisionObserver;
     private DateTimeOffset nextDecisionAt;
     private DateTimeOffset nextForecastAt;
@@ -269,6 +269,9 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         lifeOptions = new LifeDecisionOptions(
             state.LifeEnabled,
             state.Below10Retreat);
+        lifeDecisionContent = lifeOptions.Enabled
+            ? LifeDecisionContent.Default
+            : null;
     }
 
     public ILootCatalog Catalog => catalog;
