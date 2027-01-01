@@ -774,6 +774,20 @@ test('LIFE-1A current action is readable at mobile and desktop widths', async ({
   }
 })
 
+test('LIFE-1A life loop follows the accepted extraction phase', async ({ page }) => {
+  const controls = await openFixture(page, 'raid-shared')
+  controls.updateProjection('raid-shared', projection => {
+    projection.now.phase = 'Extracting'
+    projection.now.raidCurrentAction!.action = 'Waiting for the extraction vehicle'
+  })
+  await page.reload()
+
+  const stepper = page.getByRole('list', { name: 'Raider life loop' })
+  await expect(stepper.locator('[aria-current="step"]')).toHaveText('Extracting')
+  await expect(stepper.getByText('Raid', { exact: true }))
+    .toHaveClass(/complete/)
+})
+
 test('LIFE-1A retires raid entries from Activities and Events', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const controls = await openFixture(page, 'raid-solo')
@@ -792,6 +806,50 @@ test('LIFE-1A retires raid entries from Activities and Events', async ({ page })
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   await expect(page.locator('[data-ui-surface="activities-events"]'))
     .not.toContainText('Searching')
+})
+
+test('LIFE-1A keeps unmaterialized hazard facts player-visible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const controls = await openFixture(page, 'raid-solo')
+  const hazard = {
+    sequence: 901,
+    sourceEventId: 'raid:life:hazard:901',
+    raidId: 'fixture-raid',
+    at: '2026-12-11T18:22:00Z',
+    kind: 'HazardWarning',
+    channel: 'Diary',
+    text: 'Apology Weather forecasts trouble.\nRaider: I prefer hypothetical forecasts.',
+    factsText: 'Apology Weather forecasts trouble.',
+    location: 'Market',
+    lifeStream: true,
+    display: { category: 'danger', emphasis: 'normal' },
+    eventPresentation: {
+      eventClass: 'Activity',
+      scope: 'Owner',
+      diarySummaryAllowed: true,
+    },
+  }
+
+  controls.updateProjection('raid-solo', projection => {
+    projection.activityEvents = [hazard, ...projection.activityEvents]
+  })
+  await page.reload()
+  await selectTab(page, 'diary')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  await expect(page.locator('[data-ui-surface="activities-events"]'))
+    .toContainText('Apology Weather forecasts trouble.')
+
+  controls.updateProjection('raid-solo', projection => {
+    projection.activityEvents = [hazard, ...projection.activityEvents]
+    projection.fullJournal = [hazard, ...projection.fullJournal]
+  })
+  await page.reload()
+  await selectTab(page, 'diary')
+  await expect(page.locator('[data-ui-surface="diary-feed"]'))
+    .toContainText('I am warned about trouble at Market.')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  await expect(page.locator('[data-ui-surface="activities-events"]'))
+    .not.toContainText('Apology Weather forecasts trouble.')
 })
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {

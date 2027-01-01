@@ -40,6 +40,14 @@ const railPosition = computed(() => raidRailPosition(props.view.phase))
 const isExtracting = computed(() => props.view.phase === 'Extracting')
 const extractionRemaining = computed(() =>
   extractionRemainingPercent(props.view.progressPermille))
+const lifeLoopSteps = ['Hub', 'Ready', 'Raid', 'Extracting', 'Home']
+const lifeLoopStepIndex = computed(() => {
+  if (props.view.phase === 'Hub') return 0
+  if (props.view.phase === 'Deploying' || props.view.phase === 'Pod ride') return 1
+  if (props.view.phase === 'Extracting') return 3
+  if (props.view.phase === 'Settled' || props.view.phase === 'Home') return 4
+  return 2
+})
 </script>
 
 <template>
@@ -70,11 +78,14 @@ const extractionRemaining = computed(() =>
         The Courtesy Flash · {{ view.raidCurrentAction.courtesyFlashStage }}
       </p>
       <ol class="life-loop-stepper" aria-label="Raider life loop">
-        <li class="complete">Hub</li>
-        <li class="complete">Ready</li>
-        <li class="current" aria-current="step">Raid</li>
-        <li>Extracting</li>
-        <li>Home</li>
+        <li v-for="(step, index) in lifeLoopSteps" :key="step"
+          :class="{
+            complete: index < lifeLoopStepIndex,
+            current: index === lifeLoopStepIndex,
+          }"
+          :aria-current="index === lifeLoopStepIndex ? 'step' : undefined">
+          {{ step }}
+        </li>
       </ol>
     </div>
     <p v-if="!activity" class="now-sentence">{{ view.sentence }}</p>

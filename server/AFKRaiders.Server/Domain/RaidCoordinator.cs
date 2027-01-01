@@ -5157,17 +5157,32 @@ public sealed class RaidCoordinator
             return null;
         var owner = raid.Players.Single(player =>
             player.PlayerId == ownerPlayerId);
-        var committedParticipants = raid.ActiveExtractionParticipantIds is { Count: > 0 }
-            ? raid.ActiveExtractionParticipantIds.Count
-            : raid.Robot.Status == "Active" &&
-              raid.Robot.ParticipantIds.Contains(owner.PlayerId)
-                ? raid.Robot.ParticipantIds.Count
-                : raid.Players.Count(player =>
-                    player.PlayerId == owner.PlayerId ||
-                    PlayerPresentation.IsCoPresent(
-                        owner,
-                        player,
-                        raid.ActiveExtractionParticipantIds));
+        int committedParticipants;
+        if (raid.ActiveExtractionParticipantIds is { Count: > 0 } extractionIds &&
+            extractionIds.Contains(owner.PlayerId, StringComparer.Ordinal))
+        {
+            committedParticipants = extractionIds.Count;
+        }
+        else if (raid.Robot.Status == "Active" &&
+            owner.Activity == "FightingRobot" &&
+            owner.Location == raid.Robot.Location &&
+            raid.Robot.ParticipantIds.Contains(owner.PlayerId, StringComparer.Ordinal))
+        {
+            committedParticipants = raid.Players.Count(player =>
+                player.Activity == "FightingRobot" &&
+                player.Location == raid.Robot.Location &&
+                raid.Robot.ParticipantIds.Contains(
+                    player.PlayerId, StringComparer.Ordinal));
+        }
+        else
+        {
+            committedParticipants = 1 + raid.Players.Count(player =>
+                player.PlayerId != owner.PlayerId &&
+                PlayerPresentation.IsCoPresent(
+                    owner,
+                    player,
+                    raid.ActiveExtractionParticipantIds));
+        }
         var participantLabel = committedParticipants switch
         {
             1 => "1 Raider present",

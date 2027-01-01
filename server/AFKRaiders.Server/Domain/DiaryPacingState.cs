@@ -686,6 +686,11 @@ internal sealed partial class DiaryPacingState(
 
     private static DiaryPriorityTier Tier(RaidEventView evt)
     {
+        if (evt.Kind is "LifeDecision" or "ExtractionAttemptFailed" ||
+            evt.LifeStream && evt.Kind is
+                "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
+                "UnmitigatedDamage")
+            return DiaryPriorityTier.Fast;
         if (evt.Kind is "KnockedOut" or "HiddenPocketSalvaged" or "Extracted" or
             "DeadlineExpired" or "FoundWeapon" ||
             evt.Kind == "ItemAllocated" && evt.ItemValue >= 150)

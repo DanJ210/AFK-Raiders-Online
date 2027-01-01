@@ -1175,6 +1175,18 @@ public sealed class DiaryPacingTests
             Event("Arrived", "Revisited location."), true, false, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("WorldCondition", "Shared condition."), true, true, false));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("HazardWarning", "Legacy warning."), true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("HazardWarning", "LIFE warning.") with
+            {
+                LifeStream = true
+            }, true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ConditionImpact", "LIFE damage.") with
+            {
+                LifeStream = true
+            }, true, true, false));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ConsumableUsed"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ItemAllocated"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("FoundWeapon"));
@@ -1184,6 +1196,39 @@ public sealed class DiaryPacingTests
         Assert.Equal(DiaryEventTier.Details,
             DiaryEventRouting.Hub("PreparationVisitRecoveredAsIs"));
         Assert.Contains("PreparationVisitRecoveredAsIs", DiaryEventRouting.HubKinds);
+    }
+
+    [Fact]
+    public void LifeFactsReleaseEvenWhenAuthoredNarrationRepeats()
+    {
+        var pacing = new DiaryPacingState(
+            "life-fact-release",
+            new DiaryPacingOptions(FastMinimumGapSeconds: 45));
+        var first = Event("LifeDecision", "I checked the open route.") with
+        {
+            Sequence = 1,
+            LifeStream = true
+        };
+        var second = Event("LifeDecision", "I checked the open route.") with
+        {
+            Sequence = 2,
+            At = Start.AddSeconds(1),
+            LifeStream = true
+        };
+
+        pacing.Observe(first, "raid-life", 1);
+        pacing.ProcessDue(Start, 1);
+        pacing.Observe(second, "raid-life", 1);
+        pacing.ProcessDue(Start.AddMinutes(10), 1);
+
+        Assert.True(pacing.IsReleased("raid:raid-life:1"));
+        Assert.True(pacing.IsReleased("raid:raid-life:2"));
+        Assert.True(pacing.ShouldRender("raid:raid-life:1"));
+        Assert.True(pacing.ShouldRender("raid:raid-life:2"));
+        Assert.DoesNotContain(
+            pacing.Telemetry().Releases,
+            release => release.SourceEventId == "raid:raid-life:2" &&
+                !release.Priority);
     }
 
     [Fact]

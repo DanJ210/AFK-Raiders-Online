@@ -7,7 +7,8 @@ public sealed partial class RaidSimulation
     private void ProcessLifeDecisions(DateTimeOffset at)
     {
         foreach (var raider in OrderedRaiders().Where(raider =>
-            raider.Activity is not ("Extracted" or "KnockedOut" or "Downed")))
+            raider.Activity is not ("Extracted" or "KnockedOut" or "Downed") &&
+            !raider.EmergencyExtract))
         {
             if (raider.LastLifeDecisionAt == at)
                 continue;
@@ -19,19 +20,19 @@ public sealed partial class RaidSimulation
                 raider.Activity != "Extracting")
                 ChangePersonality(raider, 1, 0, at, "Staying deeper");
 
+            if (NukeReserveAt(raider, at) <= 0)
+            {
+                CommitBeginExtraction(
+                    raider, at, ["nuke", "route"], "nuke_guard");
+                continue;
+            }
+
             if (lifeOptions.Below10Retreat &&
                 raider.Health * 10 < raider.MaxHealth)
             {
                 AbandonTaskForBelow10Attempt(raider, at);
                 TryProbabilisticExtraction(
                     raider, at, ["health", "route"], "below_10_guard");
-                continue;
-            }
-
-            if (NukeReserveAt(raider, at) <= 0)
-            {
-                CommitBeginExtraction(
-                    raider, at, ["nuke", "route"], "nuke_guard");
                 continue;
             }
 
@@ -89,7 +90,7 @@ public sealed partial class RaidSimulation
         DateTimeOffset at,
         LifeActionCandidate action)
     {
-        var reasons = LifeReasons(action.Choice);
+        var reasons = LifeReasons(raider, at, action);
         CommitLifeDecision(
             raider, action.Choice, action.Destination, at,
             reasons, $"ready_{action.Choice}");
@@ -346,15 +347,53 @@ public sealed partial class RaidSimulation
                 raider.AreaVisit == 0)
             .ToArray();
 
-    private static IReadOnlyList<string> LifeReasons(string choice) =>
-        choice switch
+    private IReadOnlyList<string> LifeReasons(
+        SimRaider raider,
+        DateTimeOffset at,
+        LifeActionCandidate action)
+    {
+        var reasons = new List<string> { "route" };
+        var hasBagRoom = BagFullness(raider) < 1;
+        var healthy = HealthNorm(raider) >= 0.55;
+        var safeTimeMargin = NukeReserveAt(raider, at) >
+            DecisionIntervalSeconds;
+        if (hasBagRoom)
+            reasons.Add("bag");
+        if (GreedNorm(raider) >= 0.4)
+            reasons.Add("greed");
+        if (healthy)
+            reasons.Add("health");
+        if (safeTimeMargin)
+            reasons.Add("time");
+
+        if (action.Choice == "search_here")
         {
-            "search_here" => ["route"],
-            "move_adjacent" => ["route"],
-            "join_nearby" => ["nearby"],
-            _ => throw new ArgumentException(
-                $"No reason set exists for '{choice}'.", nameof(choice))
-        };
+            if (hasBagRoom && robot.Location != raider.Location)
+                reasons.Add("nearby");
+            return reasons;
+        }
+        if (action.Choice == "move_adjacent")
+        {
+            if (action.Destination is not null &&
+                MarginalLootNorm(action.Destination) > 0 &&
+                !reasons.Contains("greed"))
+                reasons.Add("greed");
+            if (NukeSafeSlack(raider, at) >= 0.5)
+                reasons.Add("nuke");
+            if (ShieldSafetyNorm(raider) > 0)
+                reasons.Add("shield");
+            return reasons;
+        }
+        if (action.Choice == "join_nearby")
+        {
+            reasons.Add("nearby");
+            if (ShieldSafetyNorm(raider) > 0)
+                reasons.Add("shield");
+            return reasons;
+        }
+        throw new ArgumentException(
+            $"No reason set exists for '{action.Choice}'.", nameof(action));
+    }
 
     private IReadOnlyList<string> ExtractionReasons(
         SimRaider raider,
@@ -403,7 +442,7 @@ public sealed partial class RaidSimulation
     private static double TimeInZoneNorm(
         SimRaider raider,
         DateTimeOffset at) =>
-        Clamp01((at - raider.ActivityStartedAt).TotalSeconds / 900);
+        Clamp01((at - raider.AdmittedAt).TotalSeconds / 900);
 
     private static double HealthNorm(SimRaider raider) =>
         Clamp01((double)raider.Health / raider.MaxHealth);

@@ -1,4 +1,5 @@
 using AFKRaiders.Server.Domain;
+using AFKRaiders.Server.Content;
 
 using System.Text.Json;
 
@@ -122,6 +123,157 @@ public sealed class LifeDecisionTests
                         "stay_after_failed_extraction")
                 .GroupBy(evt => evt.At),
             group => Assert.Single(group));
+        Assert.All(
+            decisions.Where(decision =>
+                decision.ChoiceOrOutcomeToken is
+                    "search_here" or "move_adjacent" or "join_nearby"),
+            decision =>
+            {
+                var family = LifeDecisionContent.Default.Families.Single(candidate =>
+                    candidate.ChoiceOrOutcomeToken ==
+                    decision.ChoiceOrOutcomeToken);
+                Assert.True(
+                    family.Lines.Count(line =>
+                        line.ReasonTokens.All(
+                            decision.ReasonTokens!.Contains)) > 1,
+                    $"'{decision.ChoiceOrOutcomeToken}' reason metadata " +
+                    "should leave varied authored lines eligible.");
+            });
+    }
+
+    [Fact]
+    public void CommittedEmergencyExtractionCannotBeOverwrittenByLifeChoice()
+    {
+        var simulation = Create(
+            403,
+            new LifeDecisionOptions(true, true));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "Activity", "Ready");
+        SetProperty(raider, "EmergencyExtract", true);
+        SetProperty(raider, "Destination", "Extraction Platform");
+        var route = (Queue<string>)raider.GetType()
+            .GetProperty("Route")!
+            .GetValue(raider)!;
+        route.Enqueue("Extraction Platform");
+
+        InvokeLifeDecisions(simulation, Start.AddSeconds(30));
+
+        Assert.True(route.SequenceEqual(["Extraction Platform"]));
+        Assert.DoesNotContain(
+            simulation.Project("a", Start.AddSeconds(30)).Events,
+            evt => evt.Kind == "LifeDecision");
+    }
+
+    [Fact]
+    public void NukeGuardPrecedesBelow10Attempt()
+    {
+        var simulation = Create(
+            405,
+            new LifeDecisionOptions(true, true));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "Activity", "Ready");
+        SetProperty(raider, "EmergencyExtract", false);
+        SetProperty(raider, "Health", 1);
+        var at = simulation.DeadlineAt.AddSeconds(-1);
+
+        InvokeLifeDecisions(simulation, at);
+
+        var events = simulation.Project("a", at).Events;
+        Assert.Contains(
+            events,
+            evt => evt.Kind == "LifeDecision" &&
+                evt.ChoiceOrOutcomeToken == "begin_extraction" &&
+                evt.Reason == "nuke_guard");
+        Assert.DoesNotContain(
+            events,
+            evt => evt.Kind == "ExtractionAttemptFailed" &&
+                evt.Reason == "below_10_guard");
+    }
+
+    [Fact]
+    public void ResidenceTimeUsesAdmissionRatherThanLatestActivityBeat()
+    {
+        var simulation = Create(
+            406,
+            new LifeDecisionOptions(true, false));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "AdmittedAt", Start);
+        SetProperty(raider, "ActivityStartedAt", Start.AddMinutes(19));
+        var method = typeof(RaidSimulation).GetMethod(
+            "TimeInZoneNorm",
+            System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static)!;
+
+        var score = (double)method.Invoke(
+            null, [raider, Start.AddMinutes(20)])!;
+
+        Assert.Equal(1, score);
+    }
+
+    [Fact]
+    public void CurrentActionExcludesGroupsTheOwnerDoesNotBelongTo()
+    {
+        var simulation = Create(
+            407,
+            new LifeDecisionOptions(true, false));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        simulation.AddAutonomousRaider("b", "raider-two", Start);
+        var projection = simulation.Project("a", Start);
+        var owner = projection.Players.Single(player => player.PlayerId == "a") with
+        {
+            Location = "Service Depot",
+            Activity = "Ready"
+        };
+        var other = projection.Players.Single(player => player.PlayerId == "b") with
+        {
+            Location = "Extraction Platform",
+            Activity = "WaitingForVehicle"
+        };
+        var extractionElsewhere = projection with
+        {
+            Players = [owner, other],
+            ActiveExtractionParticipantIds = ["b"]
+        };
+        Assert.Equal(
+            "1 Raider present",
+            ProjectCurrentAction(extractionElsewhere, "a").Participants);
+
+        var departedFighter = other with
+        {
+            Location = "Service Depot",
+            Activity = "Extracted"
+        };
+        var fighting = owner with { Activity = "FightingRobot" };
+        var departedRobotGroup = extractionElsewhere with
+        {
+            Players = [fighting, departedFighter],
+            Robot = extractionElsewhere.Robot with
+            {
+                Location = "Service Depot",
+                Status = "Active",
+                ParticipantIds = ["a", "b"]
+            },
+            ActiveExtractionParticipantIds = null
+        };
+        Assert.Equal(
+            "1 Raider present",
+            ProjectCurrentAction(departedRobotGroup, "a").Participants);
+
+        var wrongLocationFighter = departedFighter with
+        {
+            Location = "Market",
+            Activity = "FightingRobot"
+        };
+        var wrongLocationGroup = departedRobotGroup with
+        {
+            Players = [fighting, wrongLocationFighter]
+        };
+        Assert.Equal(
+            "1 Raider present",
+            ProjectCurrentAction(wrongLocationGroup, "a").Participants);
     }
 
     [Fact]
@@ -200,4 +352,38 @@ public sealed class LifeDecisionTests
             riskReward: true,
             danger: danger,
             lifeOptions: options);
+
+    private static object Raider(RaidSimulation simulation, string playerId)
+    {
+        var roster = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "raiders",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(simulation)!;
+        return roster.Cast<object>().Single(candidate =>
+            candidate.GetType().GetProperty("PlayerId")!
+                .GetValue(candidate)!.Equals(playerId));
+    }
+
+    private static void SetProperty(object target, string property, object value) =>
+        target.GetType().GetProperty(property)!.SetValue(target, value);
+
+    private static void InvokeLifeDecisions(
+        RaidSimulation simulation,
+        DateTimeOffset at) =>
+        typeof(RaidSimulation).GetMethod(
+            "ProcessLifeDecisions",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(simulation, [at]);
+
+    private static RaidCurrentActionView ProjectCurrentAction(
+        RaidProjection raid,
+        string ownerPlayerId) =>
+        (RaidCurrentActionView)typeof(RaidCoordinator).GetMethod(
+            "ProjectRaidCurrentAction",
+            System.Reflection.BindingFlags.Static |
+            System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(null, [raid, ownerPlayerId, "Ready"])!;
 }

@@ -99,6 +99,10 @@ internal static class DiaryEventRouting
         bool isNewLocation,
         bool outcomeHasResult)
     {
+        if (evt.LifeStream && evt.Kind is
+            "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
+            "UnmitigatedDamage")
+            return DiaryEventTier.Diary;
         if (evt.Kind == "ItemAllocated")
             return DiaryEventTier.Diary;
         if (evt.Kind == "PersonalityChanged")
