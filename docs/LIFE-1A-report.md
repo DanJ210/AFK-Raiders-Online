@@ -8,47 +8,81 @@ search, adjacent movement, exact-location encounter joining and probabilistic
 extraction; 8-point stay/go hysteresis; G6 and nuke guards; the separate
 default-off below-10%-health arm; and one Current Action + Diary raid stream.
 
-The implementation passes deterministic, ownership and projection guards, but
-**both enabled balance arms fail the proposed activity/throughput guardrails**.
-No tuning was attempted outside the plan.
+The first measurement exposed a decision-eligibility defect rather than a
+balance result: the existing residence beats consumed the exact ticks where
+search-here was legal, so Raiders moved without performing the selected
+Surveying/Checking/Rummaging search. The correction below changes no combat,
+loot generation, danger, extraction formula, ownership or settlement rule.
+
+The corrected implementation passes the deterministic, ownership and projection
+guards. Its 24-hour option distribution has the intended shape: **search is the
+largest action share and movement is far lower**. The proposed balance
+guardrails now mostly pass, but the G6-only median Credits/day remains outside
+the proposed 90-110% band. The below-10% arm also has a 2.13-point Medium
+KO-rate increase and therefore remains outside the strict `no >5% relative
+increase at common tiers` interpretation for that second experimental arm.
 
 | Metric | Current control | G6-only | G6 + below 10% | Proposed guard | Result |
 |---|---:|---:|---:|---:|---|
-| Raids/day p5 / median / p95 | 36.50 / 39.75 / 44.25 | 24.75 / 26.25 / 28.00 | 24.75 / 26.25 / 28.25 | median 35.78-43.73; no p5 collapse or >10% p95 increase | Fail |
-| Credits/day p5 / median / p95 | -88.75 / 92.25 / 5281.50 | -132.50 / -129.00 / -91.00 | -132.50 / -128.75 / -87.75 | median within 90-110% or +5-10% | Fail |
-| KOs/24h p5 / median / p95 | 2 / 6 / 9 | 11 / 14 / 16 | 11 / 14 / 16 | no >5% relative increase at common tiers | Fail |
-| KOs/96h p5 / median / p95 | 6 / 17 / 25 | 47 / 51 / 54 | 46 / 51 / 54 | diagnostic | Fail |
-| Mean extraction age, median seconds | 956.94 | 1068.26 | 1067.05 | median <=1320 | Pass |
-| Median extraction age, median seconds | 1020.00 | 1058.00 | 1058.00 | voluntary departures retain route reserve | Pass on age; replay/guard tests pass |
+| Raids/day p5 / median / p95 | 36.50 / 39.75 / 44.25 | 36.00 / 39.50 / 43.50 | 35.50 / 38.75 / 42.50 | median 35.78-43.73; no p5 collapse or >10% p95 increase | Pass |
+| Credits/day p5 / median / p95 | -88.75 / 90.50 / 4,905.50 | -79.00 / 74.50 / 6,390.00 | -89.50 / 75.75 / 4,989.00 | median within 90-110% or +5-10% | G6-only fails lower median by 17.7%; below-10 fails by 16.3% |
+| KOs/24h p5 / median / p95 | 2 / 6 / 9 | 1 / 5 / 9 | 2 / 6 / 9 | no >5% relative increase at common tiers | Pass at median/common distribution |
+| KOs/96h p5 / median / p95 | 6 / 17 / 25 | 6 / 16 / 25 | 7 / 18 / 26 | diagnostic | Pass for G6-only; below-10 reports one additional median KO |
+| Mean extraction age, median seconds | 956.753 | 975.207 | 972.396 | median <=1320 | Pass |
+| Median extraction age, median seconds | 1,020 | 1,031 | 1,030 | voluntary departures retain route reserve | Pass |
 | Nuke deaths, mean per Raider/96h | 0.164 | 0.000 | 0.000 | no increase and <=1.0% deployments | Pass |
-| Carry-out value p5 / median / p95 | 11,828 / 14,712.5 / 29,818 | 0 / 147 / 439 | 0 / 154 / 538 | diagnostic | Fail alongside throughput |
-| KO-to-next-depart delay, median seconds | 4330.82 | 4306.25 | 4306.28 | distinct from 1-hour recovery + home path | Reported |
+| Carry-out value p5 / median / p95 | 11,828 / 14,689 / 29,375 | 11,041 / 15,042 / 32,191 | 10,676 / 14,729 / 31,075 | diagnostic | Stable; below-10 arm preserves control order of magnitude |
+| KO-to-next-depart delay, median seconds | 4,329.429 | 4,349.500 | 4,348.333 | distinct from 1-hour recovery + home path | Reported |
 | Absent Handler | no scripted input in all rows | same | same | no owed loss | Pass |
 
 24-hour LIFE option/attempt observations (mean / median per Raider):
 
 | Arm | Search here | Move adjacent | Join nearby | Begin extraction | G6 attempts / successes | Below-10 attempts / successes |
 |---|---:|---:|---:|---:|---:|---:|
-| G6-only | 0.55 / 0 | 76.79 / 75 | 0.01 / 0 | 13.07 / 13 | 32.21 / 30; 12.73 / 12 | 0 / 0 |
-| G6 + below 10% | 0.53 / 0 | 76.58 / 75 | 0.01 / 0 | 13.05 / 13 | 32.12 / 30; 12.69 / 12 | 0.08 / 0; 0.03 / 0 |
+| G6-only | 107.58 / 108 | 102.60 / 102 | 0 / 0 | 36.66 / 37 | 97.91; 36.34 | 0 / 0 |
+| G6 + below 10% | 105.02 / 106 | 99.91 / 100 | 0 / 0 | 35.32 / 35 | 90.75; 33.77 | 4.81; 1.29 |
 
-The common Medium-tier KO rate rose from 12.65% in control to 87.20% in
-G6-only. Below 10% did not materially alter the failed G6-only outcome, while
-eliminating the sampled nuke deaths. High-tier admissions disappeared from the
-enabled arms under the existing recurring-recovery/readiness behavior, so the
-report does not claim a High survival improvement; it reports the loss of
-High-tier coverage as part of the throughput failure.
+Search counts are one committed search start per Raider/opportunity, deduplicated
+from the three detail-only Surveying/Checking/Rummaging beat rows. Movement,
+join and extraction counts are one committed action each. A Service Depot
+robot encounter interrupts the selected search and is not counted as a
+separate `join_nearby` decision. The common Medium-tier KO rate is 12.65% in control,
+12.16% in G6-only and 14.78% in the below-10% arm. Low-tier remains effectively
+zero; High is 32.57%, 32.93% and 35.30%, respectively.
+
+## Decision-eligibility diagnosis
+
+The pre-fix four-seed diagnostic recorded 198 authoritative decision ticks for
+seeds 101, 202, 303 and 404:
+
+- 105 ticks occurred during a search/residence activity and correctly had no
+  ready-action choice;
+- 54 ticks had search legally eligible, but the forced residence branch
+  diverted that tick before `ChooseReadyAction`;
+- 15 eligible ready ticks selected movement instead of admitting the
+  unresolved exact-location opportunity;
+- 8 ticks had no exact-location opportunity, 8 were another non-ready state and
+  8 were at the live robot location.
+
+Across the 69 legal/eligible ready ticks, 54 produced no choice because of the
+forced residence branch and 15 selected `move_adjacent`; none selected
+`search_here`. The defect was therefore eligibility/order, not loot generation.
+Unspawned loot was not materialized for variant opportunities, but the
+opportunity definition and `RemainingItemCount` retained the finite draw count,
+so the correction used unresolved opportunity state rather than current
+materialized rows. Full per-tick rows are in
+[life-1a-search-eligibility-diagnosis.csv](evidence/life-1a-search-eligibility-diagnosis.csv).
 
 ## Rules and replay
 
 - Feature-off rules: `desperanza-bal-4-arm3-econ3b-ko1-v1`.
 - Feature-on rules: `desperanza-bal-4-arm3-econ3b-ko1-life1a-v1`.
-- Old S6-1 parity hash:
+- Old flag-off S6-1 parity hash:
   `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`
   (55,262 bytes).
-- New flag-on S6-1 hash:
-  `DBAE17F19D59CA58AF1EFBDF698F6D6604CF751D3C367FA154296922BB628CE5`
-  (41,573 bytes).
+- Corrected flag-on S6-1 hash:
+  `B31A966CFE1BCF7107C783EAE690C1E614DA07C9C2B2CEE043382632D203B679`
+  (55,536 bytes).
 - The old hash remains the release-verifier target because `Life:Enabled`
   defaults off and omits LIFE fields from flag-off checkpoint/API bytes.
   The changed enabled hash is caused by route/search/extraction decisions and
@@ -56,8 +90,10 @@ High-tier coverage as part of the throughput failure.
 
 Focused tests cover one extraction roll per deadline, replay without reroll,
 8-point hysteresis boundaries, nuke-forced exit, Downed/terminal skips,
-exact-location joins, connected destinations, unique items, repeated settlement
-and Home/A&E retirement. Ordinary and low-health exits remain probabilistic;
+exact-location joins, connected destinations, unique items, repeated settlement,
+three-beat search admission, no movement during search, 15-minute recent-search
+boundaries, unsearched-loot movement preference, one visible result line and
+30-minute line recency. Ordinary and low-health exits remain probabilistic;
 only the nuke hard guard directly commits extraction.
 
 ## 20-minute real Diary excerpt
@@ -66,14 +102,12 @@ Seed 101, G6-only arm, no Handler actions:
 
 ```text
 10.00m RaidAdmission: I join another raid. Desperanza stamps me away with suspicious speed.
-10.50m LifeDecision: My condition is good enough for the short route; I am not asking the long route for references.
-11.50m AreaActivityStarted: I begin surveying the approach and exit markings at Market.
-14.00m AreaActivityStarted: I begin rummaging through empty fittings for route clues at Market.
-15.50m LifeDecision: This edge is open and the clock still supports it, so I am taking the adjacent route.
-15.50m Travel: I leave Market for Salvage Yard. ETA 8s.
-18.50m AreaActivityStarted: I begin rummaging through empty fittings for route clues at Salvage Yard.
-19.50m LifeDecision: My condition is good enough for the short route; I am not asking the long route for references.
-20.00m AreaActivityStarted: I begin surveying the approach and exit markings at Market.
+10.50m Travel: Mira "Refund" Malone launches alone in a Desperanza pod. The tunnel-to-surface trip takes 60s.
+15.00m LifeDecision: I am leaving Market for Salvage Yard; waiting here has become less useful than the connected move.
+18.55m EncounterResolved: I was steady enough to search Salvage Yard, and the result was Messy Circuit Bundle and Prototype Chip (Faulty).
+19.00m LifeDecision: My appetite supports leaving Salvage Yard for Extraction Platform; greed prefers a change of venue.
+19.50m LifeDecision: The edge from Extraction Platform to Service Depot is open, and the clock supports my move.
+20.00m RobotCombatStarted: Mira "Refund" Malone encounters Anxietick at Service Depot.
 ```
 
 The tracked raw excerpt is
@@ -99,6 +133,7 @@ Raw per-Raider/seed rows:
 - [life-1a-option-distribution-24h.csv](evidence/life-1a-option-distribution-24h.csv)
 - [life-1a-s61-on.md](evidence/life-1a-s61-on.md)
 - [life-1a-s61-off.md](evidence/life-1a-s61-off.md)
+- [life-1a-search-eligibility-diagnosis.csv](evidence/life-1a-search-eligibility-diagnosis.csv)
 
 ## UI
 
@@ -114,10 +149,12 @@ attachments:
 ## Ruling
 
 The result is an honest balance failure, not an implementation completion
-claim. LIFE remains default off. The implementation evidence is suitable for
-designer review, but enabled balance should not be accepted or shipped from
-this slice. A later approved tuning slice would need new targets and one-lever
-measurements; no such tuning is included here.
+claim. LIFE remains default off. The result no longer shows the catastrophic choice-eligibility collapse.
+G6-only now preserves raids/day, median carry-out and KO distributions while
+median Credits/day remains 17.7% below control. Under the proposed
+90-110% credit band, that is a balance failure, so LIFE remains default off.
+The below-10% arm also remains below the credit band and has a Medium KO-rate
+increase from 12.65% to 14.78%. No tuning was attempted.
 
 ACTIVITY-KO-1 is accepted at 41 raids/day with at-KO Discharge, 15% below the
 48-raid control. `ACTIVITY-1c` is no longer blocked on
@@ -125,9 +162,17 @@ ACTIVITY-KO-1 is accepted at 41 raids/day with at-KO Discharge, 15% below the
 
 ## Verification
 
-- Server: 986/986 passed.
+- Server: full post-review `verify-change-set.mjs` passed the Full tier and
+  flag-off S6-1 parity.
 - UI: 36 passed, 2 intentionally skipped at both viewports; LIFE-specific
   390/1280 checks pass.
 - Web production build passed.
+- Focused SQL integration tests were added but cannot execute locally without
+  `AFK_SQL_INTEGRATION_CONNECTION`; the effective rules-version helper is
+  covered by server tests.
 - `node tools\copilot\verify-change-set.mjs` passed repository hygiene, full
-  server tier, the old S6-1 parity hash, UI guard and web build.
+  server tier, the old S6-1 parity hash and UI guard. The prior web build and
+  390/1280 screenshots remain valid because this correction did not change Vue
+  layout.
+- Read-only invariant and documentation reviewers report no remaining
+  blocker/high-confidence or blocker/high mismatch.

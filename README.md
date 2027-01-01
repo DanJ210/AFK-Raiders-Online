@@ -445,9 +445,15 @@ mandatory Handler input.
 LIFE-1A is controlled by `Life:Enabled` (default `false`). With it on, raids
 choose server-owned search, adjacent movement, exact-location encounter join or
 extraction decisions every 30 seconds, apply 8-point stay/go hysteresis, and
-preserve the existing graph and resolution paths. `Life:Below10Retreat` is a
-second default-off measurement flag and is invalid unless LIFE itself is on.
-Neither flag adds Handler economy controls, Hub choices, zones or JSON effects.
+preserve the existing graph and resolution paths. The three
+Surveying/Checking/Rummaging beats implement one exact-location search and are
+not separate pre-steps; movement waits for its completion or an approved
+interrupt. A 15-minute recent-search penalty and reachable unsearched-loot
+preference discourage ping-pong movement. One Diary result/interruption line
+describes each search with the actual place and committed result.
+`Life:Below10Retreat` is a second default-off measurement flag and is invalid
+unless LIFE itself is on. Neither flag adds Handler economy controls, Hub
+choices, zones or JSON effects.
 
 Terminal raid defeat loses the equipped gun, unprotected backpack loot and all remaining carried supplies. The one designated Secret Hidden Pocket item is still secured. Weapons, supplies, stash and coins left at home are not death penalties; subsequent autonomous preparation can still spend or sell them normally. Successful extraction retains the equipped weapon with the existing one-point wear and returns unused carried supplies. Loss settlement happens once and appears in owner-private Comms and the return report; autonomous recovery can equip a home weapon or obtain the free Tea Kettle rather than restoring the lost instance.
 
@@ -742,7 +748,7 @@ dotnet test tests\AFKRaiders.Server.Tests\AFKRaiders.Server.Tests.csproj --filte
 - `style.*` entries must be short lowercase object phrases (40 characters maximum), not instructions. `style.hub` is selected for ambient prompts whose location is Desperanza, including appraisal and post-raid asides. Shape validation is not semantic approval: review cues for tone and suitability before using them in prompts.
 - `enrichmentEventKinds` preserves the five default candidates above. Optional `AreaDiary`, `Downed` and `KnockedOut` may be deliberately enabled after review; an empty array disables live-event candidates, not item appraisal or post-raid debriefs. Hub transitions such as `HubReady` are coordinator-owned journal events, not candidates in the raid-simulation enrichment path; adding one requires event dispatch, freshness/privacy handling and tests, not a JSON-only candidate. This change does not alter the one-pending-request limit, 90-second freshness, 25-second model budget, privacy checks or fallback handling.
 - UI-FIX-2 adds [deadline-beat-catalog.json](server/AFKRaiders.Server/Content/deadline-beat-catalog.json) (content version `desperanza-deadline-beats-ui-fix-2-v1`): original first-person A.R.C.-deadpan lines for the three deadline stage crossings (8 lines each plus 4 "someone else is at the Extraction Platform" lines each) and 10 landing lines for a Raider still deployed when the deadline clears the raid. Nothing was imported from the legacy `afk-raiders` project, so there is no source revision to record. Lines are chosen statelessly from the raid and Raider IDs, carry no digits, never name the nuke, and describe only committed facts; the nuke's name is a `[DESIGNER PICK]` and never reaches player text.
-- LIFE-1A adds [life-decision-catalog.json](server/AFKRaiders.Server/Content/life-decision-catalog.json) (content version `desperanza-life-decisions-v1`) as a separate strict raid-only catalog. It contains at least eight original first-person lines per decision family plus committed choice/reason metadata. Nothing was imported from the legacy project, so there is no source revision to record. The JSON cannot carry gameplay effects, routes, random outcomes, or item/health changes.
+- LIFE-1A adds [life-decision-catalog.json](server/AFKRaiders.Server/Content/life-decision-catalog.json) (content version `desperanza-life-decisions-v2`) as a separate strict raid-only catalog. It contains at least eight original first-person lines per decision family plus committed choice/reason metadata, real-place tokens and 30-minute per-Raider exact-line recency. Nothing was imported from the legacy project, so there is no source revision to record. The JSON cannot carry gameplay effects, routes, random outcomes, or item/health changes.
 - Mechanics, event dispatch, actor/instance IDs, compact status labels, factual receipt assembly and facts/aside delivery wrappers remain C#. Authored templates describe already-committed events; changing their text must not assert additional rewards, damage, actors or actions. JSON cannot select new gameplay effects.
 
 **Current implementation:** AI-assisted offline drafting of these pools/templates is reviewed against the [tone guide](docs/lore/content-guidelines/TONE_VOICE.md), [legal guardrails](docs/lore/content-guidelines/LEGAL_GUARDRAILS.md), placeholder contracts and committed-event truth before editing the source catalog. No automatic model-to-catalog writing or live generated gameplay is currently implemented. Runtime AI supplies validated optional asides; this describes current behavior, not a permanent restriction on future approved AI decision-making. Existing wording has not been rewritten or declared funnier by C4.

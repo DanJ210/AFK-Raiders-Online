@@ -60,9 +60,14 @@ public sealed class LifeMeasurementTests
         var run = RunCoordinator(101, new Arm("G6-only", true, false), 20 * 60);
         var projection = run.Coordinator.GetHandlerProjection(
             run.Handlers[0].AccessToken);
+        var includeAll = string.Equals(
+            Environment.GetEnvironmentVariable("AFK_LIFE1A_DIARY_ALL"),
+            "true",
+            StringComparison.OrdinalIgnoreCase);
         var entries = projection.FullJournal!
             .Where(entry => entry.At <= Start.AddMinutes(20))
             .Where(entry =>
+                includeAll ||
                 entry.Kind == "LifeDecision" ||
                 entry.EventPresentation?.DiarySummaryAllowed == true)
             .OrderBy(entry => entry.At)
@@ -76,6 +81,77 @@ public sealed class LifeMeasurementTests
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, sb.ToString());
     }
+
+    [Fact]
+    public void WriteFourSeedSearchEligibilityDiagnosisWhenRequested()
+    {
+        var path = Environment.GetEnvironmentVariable("AFK_LIFE1A_DIAGNOSIS");
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+        var sb = new StringBuilder(
+            "seed,slot,tick,location,activity,area_beat,search_eligible," +
+            "search_score,reason,selected\n");
+        foreach (var seed in new[] { 101, 202, 303, 404 })
+        {
+            var observations = new List<LifeDecisionTickDiagnostic>();
+            var simulation = new RaidSimulation(
+                $"life-diagnosis-{seed}",
+                Start,
+                seed,
+                narrator: null,
+                catalog: null,
+                useTableBackedLoot: false,
+                fastPacing: false,
+                riskReward: true,
+                danger: "Medium",
+                conditionMomentum: 0,
+                balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+                lifeOptions: new LifeDecisionOptions(true, false),
+                lifeDecisionObserver: observations.Add);
+            simulation.AddAutonomousRaider("a", "raider-one", Start);
+            simulation.AddAutonomousRaider("b", "raider-two", Start);
+            simulation.Advance(Start.AddMinutes(60));
+            var projections = new Dictionary<string, RaidProjection>(
+                StringComparer.Ordinal)
+            {
+                ["raider-one"] = simulation.Project("a", Start.AddMinutes(60)),
+                ["raider-two"] = simulation.Project("b", Start.AddMinutes(60))
+            };
+            foreach (var observation in observations)
+            {
+                var selected = projections[observation.Slot].Events
+                    .LastOrDefault(evt =>
+                        evt.At == observation.At &&
+                        evt.ChoiceOrOutcomeToken is "search_here" or
+                            "move_adjacent" or "join_nearby" or
+                            "begin_extraction")
+                    ?.ChoiceOrOutcomeToken ?? "none";
+                sb.AppendLine(string.Join(',',
+                    seed,
+                    observation.Slot,
+                    (observation.At - Start).TotalSeconds.ToString(
+                        "0", CultureInfo.InvariantCulture),
+                    Csv(observation.Location),
+                    Csv(observation.Activity),
+                    observation.AreaBeat,
+                    observation.SearchEligible.ToString().ToLowerInvariant(),
+                    observation.SearchScore,
+                    observation.Reason,
+                    selected));
+            }
+        }
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(
+            fullPath,
+            sb.ToString(),
+            new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+    }
+
+    private static string Csv(string value) =>
+        value.IndexOfAny([',', '"', '\n']) >= 0
+            ? $"\"{value.Replace("\"", "\"\"", StringComparison.Ordinal)}\""
+            : value;
 
     private static IReadOnlyList<EvidenceRow> Run(int seed, Arm arm)
     {
@@ -206,11 +282,20 @@ public sealed class LifeMeasurementTests
                     handler.AccessToken);
                 foreach (var entry in projection.FullJournal!)
                 {
-                    if (entry.ChoiceOrOutcomeToken is
-                            "search_here" or "move_adjacent" or
-                            "join_nearby" or "begin_extraction" &&
+                    var observedChoice =
+                        entry.ChoiceOrOutcomeToken == "search_here"
+                            ? entry.Kind is "Search" or "ActivityInterrupted"
+                            : entry.Kind == "LifeDecision" &&
+                                entry.ChoiceOrOutcomeToken is
+                                    "move_adjacent" or "join_nearby" or
+                                    "begin_extraction";
+                    var decisionIdentity =
+                        entry.ChoiceOrOutcomeToken == "search_here"
+                            ? $"search:{entry.RaidId}:{entry.OpportunityId}"
+                            : entry.SourceEventId;
+                    if (observedChoice &&
                         seenDecisionEvents[projection.Slot].Add(
-                            entry.SourceEventId))
+                            decisionIdentity))
                         decisions[projection.Slot][
                             entry.ChoiceOrOutcomeToken!]++;
                     if (entry.Kind is not ("ExtractionAttemptFailed" or

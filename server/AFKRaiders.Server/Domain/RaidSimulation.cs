@@ -40,6 +40,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     private readonly DangerProfile dangerProfile;
     private LifeDecisionOptions lifeOptions;
     private readonly LifeDecisionContent? lifeDecisionContent;
+    private readonly Action<LifeDecisionTickDiagnostic>? lifeDecisionObserver;
     private DateTimeOffset nextDecisionAt;
     private DateTimeOffset nextForecastAt;
     private DateTimeOffset? nextHazardAt;
@@ -97,7 +98,8 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         BalanceExperimentArm balanceExperimentArm,
         DiaryAsideSelector? diaryAsideSelector = null,
         int maxRaiders = MaxRaiders,
-        LifeDecisionOptions? lifeOptions = null)
+        LifeDecisionOptions? lifeOptions = null,
+        Action<LifeDecisionTickDiagnostic>? lifeDecisionObserver = null)
     {
         if (maxRaiders < 1)
             throw new ArgumentOutOfRangeException(nameof(maxRaiders));
@@ -107,6 +109,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         this.seed = seed;
         this.balanceExperimentArm = balanceExperimentArm;
         this.lifeOptions = lifeOptions ?? LifeDecisionOptions.Default;
+        this.lifeDecisionObserver = lifeDecisionObserver;
         lifeDecisionContent = this.lifeOptions.Enabled
             ? LifeDecisionContent.Default
             : null;
@@ -347,7 +350,12 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
                         ? "backpack"
                         : "world";
             owner ??= extracted?.PlayerId ?? inBackpack?.PlayerId;
-            result.Add(new DurableItemCustody(RaidId, owner, item.Item.InstanceId, location));
+            result.Add(new DurableItemCustody(
+                RaidId,
+                owner,
+                item.Item.InstanceId,
+                location,
+                EffectiveRulesVersion));
         }
         return result;
     }
@@ -643,6 +651,16 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             {
                 if (raider.Activity is "Surveying" or "Checking" or "Rummaging")
                 {
+                    if (lifeOptions.Enabled &&
+                        ActiveLifeSearch(raider) is { } activeSearch)
+                    {
+                        StartLifeSearchBeat(
+                            raider,
+                            activeSearch,
+                            at,
+                            raider.ActiveLifeSearchReasons);
+                        continue;
+                    }
                     Emit(at, "AreaActivityCompleted", [raider.PlayerId],
                         NarrationContent.Default.Format("simulation.completed-at-no-loot-or", raider.Name, raider.Activity.ToLowerInvariant(), raider.Location),
                         location: raider.Location, activity: raider.Activity,
@@ -983,7 +1001,10 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     private static string OpportunityStatus(Opportunity opportunity) =>
         opportunity.Resolved ? "Resolved" : opportunity.ClosesAt.HasValue ? "Searching" : "Unsearched";
 
-    private void BeginSearch(SimRaider raider, DateTimeOffset at)
+    private void BeginSearch(
+        SimRaider raider,
+        DateTimeOffset at,
+        IReadOnlyList<string>? lifeReasons = null)
     {
         if (raider.EmergencyExtract)
         {
@@ -991,20 +1012,59 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             return;
         }
 
-        if (raider.Location == robot.Location && robot.Status is "Dormant" or "Active")
+        if (raider.Location == robot.Location &&
+            robot.Status is "Dormant" or "Active" &&
+            !lifeOptions.Enabled)
         {
             EngageRobot(raider, at);
             return;
         }
 
         var opportunity = opportunities.SingleOrDefault(opportunity => opportunity.Location == raider.Location);
-        if (opportunity is null || !raider.Visited.Add(opportunity.Id)) return;
+        if (opportunity is null)
+            return;
+        if (!lifeOptions.Enabled && !raider.Visited.Add(opportunity.Id))
+            return;
         if (opportunity.Resolved)
         {
             Emit(at, "OpportunityExhausted", [raider.PlayerId],
                 NarrationContent.Default.Format("narrator.finds-already-emptied-no-consolation", raider.Name, opportunity.Id),
                 location: raider.Location,
                 opportunityId: opportunity.Id);
+            return;
+        }
+        if (lifeOptions.Enabled)
+        {
+            if (raider.Location == robot.Location &&
+                robot.Status is "Dormant" or "Active")
+            {
+                EmitLifeSearchOutcome(
+                    raider,
+                    at,
+                    "ActivityInterrupted",
+                    opportunity,
+                    [],
+                    $"The search at {opportunity.Location} was interrupted by {robot.Name}.",
+                    "search_interrupted_by_robot",
+                    $"an interruption by {robot.Name}",
+                    lifeReasons);
+                EngageRobot(raider, at);
+                return;
+            }
+            var alreadySearching =
+                opportunity.ParticipantIds.Contains(raider.PlayerId);
+            if (!alreadySearching)
+            {
+                if (!raider.Visited.Add(opportunity.Id))
+                    return;
+                var closesAt = at.AddSeconds(LifeSearchTotalSeconds(raider));
+                opportunity.Admit(raider.PlayerId, at, closesAt);
+                raider.LastSearchedAt[raider.Location] = at;
+            }
+            raider.ActiveLifeSearchReasons.Clear();
+            raider.ActiveLifeSearchReasons.AddRange(
+                lifeReasons ?? ["route"]);
+            StartLifeSearchBeat(raider, opportunity, at, lifeReasons);
             return;
         }
         opportunity.Admit(raider.PlayerId, at);
@@ -1366,7 +1426,11 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             return;
         }
         if (participants.Any(raider =>
-            raider.Location != opportunity.Location || raider.Activity != opportunity.Activity || raider.ActivityEndsAt != at))
+            raider.Location != opportunity.Location ||
+            (raider.Activity != opportunity.Activity &&
+             !(lifeOptions.Enabled &&
+               raider.Activity is "Surveying" or "Checking" or "Rummaging")) ||
+            raider.ActivityEndsAt != at))
         {
             throw new InvalidOperationException("Field activity participants must be present and active at the shared deadline.");
         }
@@ -1387,11 +1451,30 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             {
                 CompleteThread(raider, threadId, opportunity.CompletedText);
             }
-            Emit(at, "SearchCompleted", participants.Select(raider => raider.PlayerId).ToArray(),
-                $"{opportunity.CompletedText} {string.Join("; ", awards.Select(award => $"{award.RecipientName} recovered {award.ItemName}"))}.",
-                location: opportunity.Location,
-                opportunityId: opportunity.Id,
-                threadId: threadId);
+            var searchFacts =
+                $"{opportunity.CompletedText} " +
+                $"{string.Join("; ", awards.Select(award =>
+                    $"{award.RecipientName} recovered {award.ItemName}"))}.";
+            if (lifeOptions.Enabled)
+            {
+                foreach (var participant in participants)
+                    EmitLifeSearchOutcome(
+                        participant,
+                        at,
+                        "SearchCompleted",
+                        opportunity,
+                        awards,
+                        searchFacts);
+            }
+            else
+            {
+                Emit(at, "SearchCompleted",
+                    participants.Select(raider => raider.PlayerId).ToArray(),
+                    searchFacts,
+                    location: opportunity.Location,
+                    opportunityId: opportunity.Id,
+                    threadId: threadId);
+            }
             foreach (var award in awards)
             {
                 var recipient = participants.First(p => p.PlayerId == award.RecipientId);
@@ -1404,7 +1487,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
                     itemInstanceId: award.InstanceId,
                     opportunityId: opportunity.Id,
                     threadId: threadId,
-                    channel: "Diary");
+                    channel: lifeOptions.Enabled ? "Details" : "Diary");
             }
             foreach (var raider in participants)
             {
@@ -1443,12 +1526,32 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             CompleteThread(raider, threadId,
                 $"{opportunity.CompletedText} {resolution}: {string.Join("; ", allocation.Select(award => $"{award.RecipientName} recovered {award.ItemName}"))}.");
         }
-        Emit(at, "EncounterResolved", participants.Select(raider => raider.PlayerId).ToArray(),
-            $"{opportunity.CompletedText} {resolution}: {string.Join("; ", allocation.Select(award => $"{award.RecipientName} recovered {award.ItemName}"))}. {reason}",
-            location: "Salvage Yard",
-            opportunityId: opportunity.Id,
-            reason: reason,
-            threadId: threadId);
+        var encounterFacts =
+            $"{opportunity.CompletedText} {resolution}: " +
+            $"{string.Join("; ", allocation.Select(award =>
+                $"{award.RecipientName} recovered {award.ItemName}"))}. {reason}";
+        if (lifeOptions.Enabled)
+        {
+            foreach (var participant in participants)
+                EmitLifeSearchOutcome(
+                    participant,
+                    at,
+                    "EncounterResolved",
+                    opportunity,
+                    allocation,
+                    encounterFacts,
+                    reason);
+        }
+        else
+        {
+            Emit(at, "EncounterResolved",
+                participants.Select(raider => raider.PlayerId).ToArray(),
+                encounterFacts,
+                location: "Salvage Yard",
+                opportunityId: opportunity.Id,
+                reason: reason,
+                threadId: threadId);
+        }
         foreach (var award in allocation)
         {
             var recipient = participants.First(p => p.PlayerId == award.RecipientId);
@@ -1461,7 +1564,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
                 itemInstanceId: award.InstanceId,
                 opportunityId: opportunity.Id,
                 threadId: threadId,
-                channel: "Diary");
+                channel: lifeOptions.Enabled ? "Details" : "Diary");
         }
         foreach (var raider in participants)
         {
@@ -1635,7 +1738,11 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     private SimRaider[] OrderedRaiders() => raiders.OrderBy(raider => raider.Slot, StringComparer.Ordinal).ToArray();
     private void ContinueJourney(SimRaider raider, DateTimeOffset at)
     {
-        if (!fastPacing && !raider.EmergencyExtract && raider.Location != "Entry Tunnel" && raider.AreaBeat < 3)
+        if (!lifeOptions.Enabled &&
+            !fastPacing &&
+            !raider.EmergencyExtract &&
+            raider.Location != "Entry Tunnel" &&
+            raider.AreaBeat < 3)
         {
             var activity = new[] { "Surveying", "Checking", "Rummaging" }[raider.AreaBeat++];
             var residenceSeconds = 60 + Factor(raider.Slot, $"area:{raider.AreaVisit}:{activity}") % 6;
@@ -1874,6 +1981,9 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     {
         if (raider.Activity is "Downed" or "KnockedOut" or "Extracted" or "Extracting" or
             "CallingExtraction" or "WaitingToDepart") return;
+        if (lifeOptions.Enabled)
+            EmitActiveLifeSearchInterruption(
+                raider, at, "the extraction guard");
         LeaveSearch(raider);
         raider.Route.Clear();
         foreach (var node in GetPathToExtraction(raider.Destination ?? raider.Location))
@@ -2075,8 +2185,12 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
                     e.At >= raider.ActivityStartedAt && e.Kind is "AreaDiary" or "ExtractionDecision")
                     .Select(e => e.NarrationText).ToArray());
         var activeOpportunity = opportunities.FirstOrDefault(candidate =>
-            candidate.Location == raider.Location && candidate.Activity == raider.Activity &&
-            candidate.ParticipantIds.Contains(raider.PlayerId));
+            candidate.Location == raider.Location &&
+            candidate.ParticipantIds.Contains(raider.PlayerId) &&
+            !candidate.Resolved &&
+            (candidate.Activity == raider.Activity ||
+                lifeOptions.Enabled &&
+                raider.Activity is "Surveying" or "Checking" or "Rummaging"));
         if (activeOpportunity is null && (raider.Activity is "Surveying" or "Checking" or "Rummaging"))
         {
             var threadId = $"area:{raider.PlayerId}:{raider.AreaVisit}:{raider.AreaBeat}";
@@ -2090,7 +2204,8 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         if (raider.Activity == "Traveling")
         {
             var threadId = $"travel:{raider.Location}->{raider.Destination}";
-            var total = (int)Math.Max(1, ((raider.ActivityEndsAt ?? serverTime) - raider.ActivityStartedAt).TotalSeconds);
+            var total = (int)Math.Max(1, ((raider.ActivityEndsAt ?? serverTime) -
+                raider.ActivityStartedAt).TotalSeconds);
             var remaining = raider.ActivityEndsAt.HasValue
                 ? Math.Max(0, (int)Math.Ceiling((raider.ActivityEndsAt.Value - serverTime).TotalSeconds))
                 : 0;
@@ -2110,9 +2225,15 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             var logs = events.Where(e => (e.ThreadId == threadId || e.OpportunityId == opportunity.Id) && e.ParticipantIds.Contains(raider.PlayerId))
                 .Select(e => e.NarrationText).ToArray();
             var threadKind = opportunity.Activity == OpportunityActivity.Searching ? "Search" : opportunity.Activity;
+            var total = lifeOptions.Enabled
+                ? (int)Math.Max(
+                    1,
+                    ((opportunity.ClosesAt ?? raider.ActivityEndsAt ?? serverTime) -
+                        raider.ActivityStartedAt).TotalSeconds)
+                : opportunity.SearchSeconds;
             return new ActivityThreadView(threadId, threadKind, opportunity.Title, raider.Location,
                 "Active", raider.ActivityStartedAt, opportunity.ClosesAt ?? raider.ActivityEndsAt,
-                opportunity.SearchSeconds,
+                total,
                 NarrationContent.Default.Format("simulation.field-activity-deadline-in-s", remaining), logs);
         }
         if (raider.Activity == "FightingRobot")
@@ -2479,7 +2600,10 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         public bool Resolved { get; set; }
         public HashSet<string> ParticipantIds { get; } = new(StringComparer.Ordinal);
 
-        public void Admit(string playerId, DateTimeOffset at)
+        public void Admit(
+            string playerId,
+            DateTimeOffset at,
+            DateTimeOffset? closesAt = null)
         {
             if (Resolved || (ClosesAt.HasValue && at > ClosesAt.Value))
             {
@@ -2489,7 +2613,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             {
                 throw new InvalidOperationException("A Raider cannot join the same search twice.");
             }
-            ClosesAt ??= at.AddSeconds(SearchSeconds);
+            ClosesAt ??= closesAt ?? at.AddSeconds(SearchSeconds);
         }
 
         public void Restore(
@@ -2594,6 +2718,11 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         public int Initiative { get; } = initiative;
         public Queue<string> Route { get; } = route;
         public HashSet<string> Visited { get; } = new(StringComparer.Ordinal);
+        public Dictionary<string, DateTimeOffset> LastSearchedAt { get; } =
+            new(StringComparer.Ordinal);
+        public Dictionary<string, DateTimeOffset> LifeLineUses { get; } =
+            new(StringComparer.Ordinal);
+        public List<string> ActiveLifeSearchReasons { get; } = [];
         public int AreaBeat { get; set; }
         public int AreaVisit { get; set; }
         public string Location { get; set; } = "Entry Tunnel";
@@ -2898,7 +3027,13 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         DateTimeOffset? LastLifeDecisionAt = null,
         [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-        string? LastLifeDecisionEvent = null)
+        string? LastLifeDecisionEvent = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyDictionary<string, DateTimeOffset>? LastSearchedAt = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyDictionary<string, DateTimeOffset>? LifeLineUses = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        IReadOnlyList<string>? ActiveLifeSearchReasons = null)
     {
         public static SimRaiderSnapshot Capture(SimRaider raider) => new(
             raider.PlayerId,
@@ -2943,7 +3078,15 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             raider.LastLifeDecision,
             raider.LastStayGoDecision,
             raider.LastLifeDecisionAt,
-            raider.LastLifeDecisionEvent);
+            raider.LastLifeDecisionEvent,
+            raider.LastSearchedAt.Count == 0 ? null :
+                new Dictionary<string, DateTimeOffset>(
+                    raider.LastSearchedAt, StringComparer.Ordinal),
+            raider.LifeLineUses.Count == 0 ? null :
+                new Dictionary<string, DateTimeOffset>(
+                    raider.LifeLineUses, StringComparer.Ordinal),
+            raider.ActiveLifeSearchReasons.Count == 0 ? null :
+                raider.ActiveLifeSearchReasons.ToArray());
 
         public SimRaider Restore()
         {
@@ -2983,6 +3126,15 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
             };
             raider.NarrationMemory.Restore(VoiceState);
             foreach (var visited in Visited) raider.Visited.Add(visited);
+            if (LastSearchedAt is not null)
+                foreach (var entry in LastSearchedAt)
+                    raider.LastSearchedAt.Add(entry.Key, entry.Value);
+            if (LifeLineUses is not null)
+                foreach (var entry in LifeLineUses)
+                    raider.LifeLineUses.Add(entry.Key, entry.Value);
+            if (ActiveLifeSearchReasons is not null)
+                raider.ActiveLifeSearchReasons.AddRange(
+                    ActiveLifeSearchReasons);
             raider.RestoreShield(
                 ShieldMaxCharge,
                 ShieldCharge,

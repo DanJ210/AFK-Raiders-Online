@@ -1,0 +1,199 @@
+seed,slot,tick,location,activity,area_beat,search_eligible,search_score,reason,selected
+101,raider-one,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+101,raider-two,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+101,raider-one,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+101,raider-two,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+101,raider-one,90,Market,Ready,0,true,39,eligible_before_forced_residence_beat,none
+101,raider-two,90,Market,Ready,0,true,49,eligible_before_forced_residence_beat,none
+101,raider-one,120,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-two,120,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-one,150,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-two,150,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-one,180,Market,Ready,1,true,38,eligible_before_forced_residence_beat,none
+101,raider-two,180,Market,Ready,1,true,47,eligible_before_forced_residence_beat,none
+101,raider-one,210,Market,Checking,2,false,0,search_in_progress,none
+101,raider-two,210,Market,Checking,2,false,0,search_in_progress,none
+101,raider-one,240,Market,Checking,2,false,0,search_in_progress,none
+101,raider-two,240,Market,Ready,2,true,48,eligible_before_forced_residence_beat,none
+101,raider-one,270,Market,Ready,2,true,39,eligible_before_forced_residence_beat,none
+101,raider-two,270,Market,Rummaging,3,false,0,search_in_progress,none
+101,raider-one,300,Market,Rummaging,3,false,0,search_in_progress,none
+101,raider-two,300,Market,Rummaging,3,false,0,search_in_progress,none
+101,raider-one,330,Market,Ready,3,true,37,eligible,move_adjacent
+101,raider-two,330,Market,Ready,3,true,47,eligible,move_adjacent
+101,raider-one,360,Salvage Yard,Ready,0,true,38,eligible_before_forced_residence_beat,none
+101,raider-two,360,Salvage Yard,Ready,0,true,47,eligible_before_forced_residence_beat,none
+101,raider-one,390,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+101,raider-two,390,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+101,raider-one,420,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+101,raider-two,420,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+101,raider-one,450,Salvage Yard,Ready,1,true,39,eligible_before_forced_residence_beat,none
+101,raider-two,450,Salvage Yard,Ready,1,true,49,eligible_before_forced_residence_beat,none
+101,raider-one,480,Salvage Yard,Checking,2,false,0,search_in_progress,none
+101,raider-two,480,Salvage Yard,Checking,2,false,0,search_in_progress,none
+101,raider-one,510,Salvage Yard,Checking,2,false,0,search_in_progress,none
+101,raider-two,510,Salvage Yard,Checking,2,false,0,search_in_progress,none
+101,raider-one,540,Salvage Yard,Ready,2,true,41,eligible_before_forced_residence_beat,none
+101,raider-two,540,Salvage Yard,Ready,2,true,51,eligible_before_forced_residence_beat,none
+101,raider-one,570,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+101,raider-two,570,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+101,raider-one,600,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+101,raider-two,600,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+101,raider-one,630,Salvage Yard,Ready,3,true,43,eligible,move_adjacent
+101,raider-two,630,Salvage Yard,Ready,3,true,52,eligible,move_adjacent
+101,raider-one,660,Market,Ready,0,true,43,eligible_before_forced_residence_beat,none
+101,raider-two,660,Market,Ready,0,true,53,eligible_before_forced_residence_beat,none
+101,raider-one,690,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-two,690,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-one,720,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-two,720,Market,Surveying,1,false,0,search_in_progress,none
+101,raider-one,750,Market,Ready,1,true,45,eligible_before_forced_residence_beat,none
+101,raider-two,750,Market,Ready,1,true,55,eligible_before_forced_residence_beat,none
+101,raider-one,780,Market,Checking,2,false,0,search_in_progress,none
+101,raider-two,780,Market,Checking,2,false,0,search_in_progress,none
+101,raider-one,810,Market,Checking,2,false,0,search_in_progress,none
+101,raider-two,810,Market,Checking,2,false,0,search_in_progress,none
+202,raider-one,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+202,raider-two,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+202,raider-one,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+202,raider-two,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+202,raider-one,90,Market,Ready,0,true,45,eligible_before_forced_residence_beat,none
+202,raider-two,90,Market,Ready,0,true,48,eligible_before_forced_residence_beat,none
+202,raider-one,120,Market,Surveying,1,false,0,search_in_progress,none
+202,raider-two,120,Market,Surveying,1,false,0,search_in_progress,none
+202,raider-one,150,Market,Ready,1,true,43,eligible_before_forced_residence_beat,none
+202,raider-two,150,Market,Surveying,1,false,0,search_in_progress,none
+202,raider-one,180,Market,Checking,2,false,0,search_in_progress,none
+202,raider-two,180,Market,Ready,1,true,47,eligible_before_forced_residence_beat,none
+202,raider-one,210,Market,Checking,2,false,0,search_in_progress,none
+202,raider-two,210,Market,Checking,2,false,0,search_in_progress,none
+202,raider-one,240,Market,Ready,2,true,44,eligible_before_forced_residence_beat,none
+202,raider-two,240,Market,Ready,2,true,48,eligible_before_forced_residence_beat,none
+202,raider-one,270,Market,Rummaging,3,false,0,search_in_progress,none
+202,raider-two,270,Market,Rummaging,3,false,0,search_in_progress,none
+202,raider-one,300,Market,Ready,3,true,46,eligible,move_adjacent
+202,raider-two,300,Market,Ready,3,true,49,eligible,move_adjacent
+202,raider-one,330,Salvage Yard,Ready,0,true,48,eligible_before_forced_residence_beat,none
+202,raider-two,330,Salvage Yard,Ready,0,true,51,eligible_before_forced_residence_beat,none
+202,raider-one,360,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+202,raider-two,360,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+202,raider-one,390,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+202,raider-two,390,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+202,raider-one,420,Salvage Yard,Ready,1,true,50,eligible_before_forced_residence_beat,none
+202,raider-two,420,Salvage Yard,Ready,1,true,53,eligible_before_forced_residence_beat,none
+202,raider-one,450,Salvage Yard,Checking,2,false,0,search_in_progress,none
+202,raider-two,450,Salvage Yard,Checking,2,false,0,search_in_progress,none
+202,raider-one,480,Salvage Yard,Ready,2,true,48,eligible_before_forced_residence_beat,none
+202,raider-two,480,Salvage Yard,Checking,2,false,0,search_in_progress,none
+202,raider-one,510,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+202,raider-two,510,Salvage Yard,Ready,2,true,52,eligible_before_forced_residence_beat,none
+202,raider-one,540,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+202,raider-two,540,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+202,raider-one,570,Salvage Yard,Ready,3,true,49,eligible,move_adjacent
+202,raider-two,570,Salvage Yard,Ready,3,true,53,eligible,move_adjacent
+303,raider-one,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+303,raider-two,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+303,raider-one,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+303,raider-two,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+303,raider-one,90,Market,Ready,0,true,39,eligible_before_forced_residence_beat,none
+303,raider-two,90,Market,Ready,0,true,45,eligible_before_forced_residence_beat,none
+303,raider-one,120,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-two,120,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-one,150,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-two,150,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-one,180,Market,Ready,1,true,41,eligible_before_forced_residence_beat,none
+303,raider-two,180,Market,Ready,1,true,47,eligible_before_forced_residence_beat,none
+303,raider-one,210,Market,Checking,2,false,0,search_in_progress,none
+303,raider-two,210,Market,Checking,2,false,0,search_in_progress,none
+303,raider-one,240,Market,Checking,2,false,0,search_in_progress,none
+303,raider-two,240,Market,Checking,2,false,0,search_in_progress,none
+303,raider-one,270,Market,Ready,2,true,42,eligible_before_forced_residence_beat,none
+303,raider-two,270,Market,Ready,2,true,48,eligible_before_forced_residence_beat,none
+303,raider-one,300,Market,Rummaging,3,false,0,search_in_progress,none
+303,raider-two,300,Market,Rummaging,3,false,0,search_in_progress,none
+303,raider-one,330,Market,Rummaging,3,false,0,search_in_progress,none
+303,raider-two,330,Market,Rummaging,3,false,0,search_in_progress,none
+303,raider-one,360,Market,Ready,3,true,44,eligible,move_adjacent
+303,raider-two,360,Market,Ready,3,true,50,eligible,move_adjacent
+303,raider-one,390,Salvage Yard,Ready,0,true,48,eligible_before_forced_residence_beat,none
+303,raider-two,390,Salvage Yard,Ready,0,true,54,eligible_before_forced_residence_beat,none
+303,raider-one,420,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+303,raider-two,420,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+303,raider-one,450,Salvage Yard,Ready,1,true,46,eligible_before_forced_residence_beat,none
+303,raider-two,450,Salvage Yard,Surveying,1,false,0,search_in_progress,none
+303,raider-one,480,Salvage Yard,Checking,2,false,0,search_in_progress,none
+303,raider-two,480,Salvage Yard,Ready,1,true,53,eligible_before_forced_residence_beat,none
+303,raider-one,510,Salvage Yard,Checking,2,false,0,search_in_progress,none
+303,raider-two,510,Salvage Yard,Checking,2,false,0,search_in_progress,none
+303,raider-one,540,Salvage Yard,Ready,2,true,48,eligible_before_forced_residence_beat,none
+303,raider-two,540,Salvage Yard,Checking,2,false,0,search_in_progress,none
+303,raider-one,570,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+303,raider-two,570,Salvage Yard,Ready,2,true,54,eligible_before_forced_residence_beat,none
+303,raider-one,600,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+303,raider-two,600,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+303,raider-one,630,Salvage Yard,Ready,3,true,49,eligible,move_adjacent
+303,raider-two,630,Salvage Yard,Rummaging,3,false,0,search_in_progress,none
+303,raider-one,660,Market,Ready,0,true,46,eligible_before_forced_residence_beat,none
+303,raider-two,660,Salvage Yard,Ready,3,true,56,eligible,move_adjacent
+303,raider-one,690,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-two,690,Market,Ready,0,true,53,eligible_before_forced_residence_beat,none
+303,raider-one,720,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-two,720,Market,Surveying,1,false,0,search_in_progress,none
+303,raider-one,750,Market,Ready,1,true,45,eligible_before_forced_residence_beat,none
+303,raider-two,750,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-one,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+404,raider-two,30,Entry Tunnel,Ready,0,false,0,no_exact_location_opportunity,move_adjacent
+404,raider-one,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+404,raider-two,60,Entry Tunnel,Traveling,0,false,0,non_ready_state,none
+404,raider-one,90,Market,Ready,0,true,39,eligible_before_forced_residence_beat,none
+404,raider-two,90,Market,Ready,0,true,45,eligible_before_forced_residence_beat,none
+404,raider-one,120,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-two,120,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-one,150,Market,Ready,1,true,40,eligible_before_forced_residence_beat,none
+404,raider-two,150,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-one,180,Market,Checking,2,false,0,search_in_progress,none
+404,raider-two,180,Market,Ready,1,true,47,eligible_before_forced_residence_beat,none
+404,raider-one,210,Market,Ready,2,true,41,eligible_before_forced_residence_beat,none
+404,raider-two,210,Market,Checking,2,false,0,search_in_progress,none
+404,raider-one,240,Market,Rummaging,3,false,0,search_in_progress,none
+404,raider-two,240,Market,Checking,2,false,0,search_in_progress,none
+404,raider-one,270,Market,Rummaging,3,false,0,search_in_progress,none
+404,raider-two,270,Market,Ready,2,true,48,eligible_before_forced_residence_beat,none
+404,raider-one,300,Market,Ready,3,true,40,eligible,move_adjacent
+404,raider-two,300,Market,Rummaging,3,false,0,search_in_progress,none
+404,raider-one,330,Service Depot,Ready,0,false,0,robot_exact_location,none
+404,raider-two,330,Market,Rummaging,3,false,0,search_in_progress,none
+404,raider-one,360,Service Depot,Surveying,1,false,0,search_in_progress,none
+404,raider-two,360,Market,Ready,3,true,47,eligible,move_adjacent
+404,raider-one,390,Service Depot,Surveying,1,false,0,search_in_progress,none
+404,raider-two,390,Service Depot,Ready,0,false,0,robot_exact_location,none
+404,raider-one,420,Service Depot,Ready,1,false,0,robot_exact_location,none
+404,raider-two,420,Service Depot,Surveying,1,false,0,search_in_progress,none
+404,raider-one,450,Service Depot,Checking,2,false,0,search_in_progress,none
+404,raider-two,450,Service Depot,Surveying,1,false,0,search_in_progress,none
+404,raider-one,480,Service Depot,Ready,2,false,0,robot_exact_location,none
+404,raider-two,480,Service Depot,Ready,1,false,0,robot_exact_location,none
+404,raider-one,510,Service Depot,Rummaging,3,false,0,search_in_progress,none
+404,raider-two,510,Service Depot,Checking,2,false,0,search_in_progress,none
+404,raider-one,540,Service Depot,Rummaging,3,false,0,search_in_progress,none
+404,raider-two,540,Service Depot,Checking,2,false,0,search_in_progress,none
+404,raider-one,570,Service Depot,Ready,3,false,0,robot_exact_location,move_adjacent
+404,raider-two,570,Service Depot,Ready,2,false,0,robot_exact_location,none
+404,raider-one,600,Market,Ready,0,true,42,eligible_before_forced_residence_beat,none
+404,raider-two,600,Service Depot,Rummaging,3,false,0,search_in_progress,none
+404,raider-one,630,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-two,630,Service Depot,Rummaging,3,false,0,search_in_progress,none
+404,raider-one,660,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-two,660,Service Depot,Ready,3,false,0,robot_exact_location,move_adjacent
+404,raider-one,690,Market,Ready,1,true,44,eligible_before_forced_residence_beat,none
+404,raider-two,690,Market,Ready,0,true,53,eligible_before_forced_residence_beat,none
+404,raider-one,720,Market,Checking,2,false,0,search_in_progress,none
+404,raider-two,720,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-one,750,Market,Checking,2,false,0,search_in_progress,none
+404,raider-two,750,Market,Surveying,1,false,0,search_in_progress,none
+404,raider-two,780,Market,Ready,1,true,51,eligible_before_forced_residence_beat,none
+404,raider-two,810,Market,Checking,2,false,0,search_in_progress,none
+404,raider-two,840,Market,Checking,2,false,0,search_in_progress,none
+404,raider-two,870,Market,Ready,2,true,53,eligible_before_forced_residence_beat,none
+404,raider-two,900,Market,Rummaging,3,false,0,search_in_progress,none
+404,raider-two,930,Market,Ready,3,true,54,eligible,move_adjacent

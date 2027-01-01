@@ -164,6 +164,11 @@ public sealed class RaidCoordinator
             throw new ArgumentOutOfRangeException(nameof(lastCallCanteenVisitCost));
         this.lastCallCanteenVisitCost = lastCallCanteenVisitCost;
         this.lifeOptions = lifeOptions ?? LifeDecisionOptions.Default;
+        if (this.stateStore is IRulesVersionedStateStore rulesVersionedStore)
+            rulesVersionedStore.UseRulesVersion(
+                RaidSimulation.RulesVersionFor(
+                    this.balanceExperimentArm,
+                    this.lifeOptions));
         accounts = this.stateStore.Accounts;
         handlers = this.stateStore.Raiders<HandlerState>();
         raids = this.stateStore.Worlds<RaidState>();
@@ -1895,7 +1900,8 @@ public sealed class RaidCoordinator
                         $"account:{handler.PlayerId}",
                         settlementId,
                         "RaidSettlementStarted",
-                        extractedAt)))
+                        extractedAt,
+                        RulesVersion: world.Simulation.EffectiveRulesVersion)))
                     return;
 
                 OwnedWeapon? lostWeapon = null;
@@ -2624,7 +2630,10 @@ public sealed class RaidCoordinator
                     raiderTransactionId,
                     "WeaponLiquidated",
                     at,
-                    ItemInstanceId: weapon.InstanceId)))
+                    ItemInstanceId: weapon.InstanceId,
+                    RulesVersion: RaidSimulation.RulesVersionFor(
+                        balanceExperimentArm,
+                        lifeOptions))))
                 throw new InvalidOperationException($"Weapon liquidation event '{sourceEventId}' is duplicated.");
             handler.Events.Add(new HandlerEventView(
                 handler.Events.Count + 1, at, "WeaponLiquidated", receipt));
@@ -3136,7 +3145,10 @@ public sealed class RaidCoordinator
                 $"account:{handler.PlayerId}",
                 ledgerTransactionId,
                 kind,
-                at)))
+                at,
+                RulesVersion: RaidSimulation.RulesVersionFor(
+                    balanceExperimentArm,
+                    lifeOptions))))
             return false;
         handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, kind, factsText));
         handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, kind, factsText));
@@ -3485,7 +3497,10 @@ public sealed class RaidCoordinator
                     $"account:{handler.PlayerId}",
                     transactionId,
                     "HubVisitServiceCharge",
-                    at)))
+                    at,
+                    RulesVersion: RaidSimulation.RulesVersionFor(
+                        balanceExperimentArm,
+                        lifeOptions))))
                 throw new InvalidOperationException(
                     $"Hub visit service charge '{transactionId}' could not be committed.");
             if (handler.Coins < choice.Cost)

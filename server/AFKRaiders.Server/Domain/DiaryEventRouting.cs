@@ -99,6 +99,16 @@ internal static class DiaryEventRouting
         bool isNewLocation,
         bool outcomeHasResult)
     {
+        if (evt.LifeStream && evt.Kind == "Search")
+            return DiaryEventTier.Details;
+        if (evt.LifeStream &&
+            evt.Kind == "ActivityInterrupted" &&
+            evt.ChoiceOrOutcomeToken == "search_here")
+            return DiaryEventTier.Diary;
+        if (evt.LifeStream &&
+            evt.Kind == "ItemAllocated" &&
+            evt.OpportunityId is not null)
+            return DiaryEventTier.Details;
         if (evt.LifeStream && evt.Kind is
             "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
             "UnmitigatedDamage")

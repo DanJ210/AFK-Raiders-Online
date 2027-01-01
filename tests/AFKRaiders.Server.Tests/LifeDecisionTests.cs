@@ -1,5 +1,6 @@
 using AFKRaiders.Server.Domain;
 using AFKRaiders.Server.Content;
+using AFKRaiders.Server.Persistence;
 
 using System.Text.Json;
 
@@ -98,7 +99,9 @@ public sealed class LifeDecisionTests
         simulation.Advance(Start.AddMinutes(18));
         var projection = simulation.Project("a", Start.AddMinutes(18));
         var decisions = projection.Events
-            .Where(evt => evt.Kind == "LifeDecision")
+            .Where(evt => evt.ChoiceOrOutcomeToken is
+                "search_here" or "move_adjacent" or "join_nearby" or
+                "begin_extraction")
             .ToArray();
         Assert.NotEmpty(decisions);
         foreach (var decision in decisions)
@@ -190,6 +193,27 @@ public sealed class LifeDecisionTests
             events,
             evt => evt.Kind == "ExtractionAttemptFailed" &&
                 evt.Reason == "below_10_guard");
+    }
+
+    [Fact]
+    public void ExtractionAttemptRollOccursAtMostOncePerDeadline()
+    {
+        foreach (var seed in new[] { 101, 202, 303, 404 })
+        {
+            var simulation = Create(
+                seed,
+                new LifeDecisionOptions(true, false));
+            simulation.AddAutonomousRaider("a", "raider-one", Start);
+            simulation.Advance(Start.AddMinutes(22));
+            var attempts = simulation.Project("a", Start.AddMinutes(22)).Events
+                .Where(evt =>
+                    evt.Kind == "ExtractionAttemptFailed" ||
+                    evt.ChoiceOrOutcomeToken == "begin_extraction")
+                .GroupBy(evt => evt.At);
+            Assert.All(
+                attempts,
+                group => Assert.Single(group));
+        }
     }
 
     [Fact]
@@ -299,6 +323,261 @@ public sealed class LifeDecisionTests
     }
 
     [Fact]
+    public void SearchUsesThreeBeatsAndEmitsOneCommittedResultLine()
+    {
+        var simulation = Create(
+            403,
+            new LifeDecisionOptions(true, false),
+            danger: "Medium");
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        simulation.AddAutonomousRaider("b", "raider-two", Start);
+        simulation.Advance(Start.AddMinutes(20));
+        var projection = simulation.Project("a", Start.AddMinutes(20));
+        var marketSearch = projection.Events
+            .Where(evt =>
+                evt.ChoiceOrOutcomeToken == "search_here" &&
+                evt.Location == "Market")
+            .ToArray();
+        Assert.True(
+            marketSearch.Length == 4,
+            "Three detail-only search-beat observations plus one result are expected.");
+        Assert.Equal(
+            3,
+            marketSearch.Count(evt => evt.Kind == "Search"));
+        Assert.All(
+            marketSearch.Where(evt => evt.Kind == "Search"),
+            evt => Assert.Equal("Details", evt.Channel));
+        var result = Assert.Single(
+            marketSearch,
+            evt => evt.Kind == "SearchCompleted");
+        Assert.Contains("Market", result.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            projection.Events,
+            evt => evt.Kind == "AreaActivityStarted" &&
+                evt.Location == "Market");
+        Assert.All(
+            projection.Events.Where(evt =>
+                evt.Kind == "ItemAllocated" &&
+                evt.Location == "Market"),
+            evt => Assert.Equal("Details", evt.Channel));
+        Assert.True(
+            projection.Events
+                .Where(evt =>
+                    evt.Location == "Market" &&
+                    evt.At >= marketSearch[0].At &&
+                    evt.At <= result.At &&
+                    evt.ChoiceOrOutcomeToken == "move_adjacent")
+                .Count() == 0,
+            "Movement must not occur while the Market search is active.");
+    }
+
+    [Fact]
+    public void MovementPrefersUnsearchedLootAndNeverPingPongsAtExhaustion()
+    {
+        var simulation = Create(
+            409,
+            new LifeDecisionOptions(true, false));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "Activity", "Ready");
+        SetProperty(raider, "Location", "Market");
+        var adjacent = typeof(RaidSimulation).GetMethod(
+            "AdjacentDestinations",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(simulation, [raider])!;
+        var destinations = ((IReadOnlyList<string>)adjacent).ToArray();
+        Assert.Contains("Salvage Yard", destinations);
+        Assert.Contains("Service Depot", destinations);
+        var scoreMethod = typeof(RaidSimulation).GetMethod(
+            "MoveAdjacentScore",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!;
+        Assert.True(
+            (int)scoreMethod.Invoke(
+                simulation, [raider, "Salvage Yard", Start])! >
+            (int)scoreMethod.Invoke(
+                simulation, [raider, "Extraction Platform", Start])!,
+            "Direct unsearched loot must score above an extraction-platform move.");
+
+        var opportunities = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "opportunities",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(simulation)!;
+        var visited = (HashSet<string>)raider.GetType()
+            .GetProperty("Visited")!
+            .GetValue(raider)!;
+        foreach (var opportunity in opportunities.Cast<object>())
+            visited.Add(
+                (string)opportunity.GetType().GetProperty("Id")!
+                    .GetValue(opportunity)!);
+        SetProperty(raider, "Location", "Extraction Platform");
+        Assert.Equal(
+            0,
+            (double)typeof(RaidSimulation).GetMethod(
+                "MovementLootNorm",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(simulation, [raider, "Market"])!);
+        SetProperty(raider, "Location", "Extraction Platform");
+        var atPlatform = ((IReadOnlyList<string>)typeof(RaidSimulation)
+            .GetMethod(
+                "AdjacentDestinations",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(simulation, [raider])!)
+            .ToArray();
+        Assert.Empty(atPlatform);
+        SetProperty(raider, "Location", "Market");
+        Assert.Empty(
+            ((IReadOnlyList<string>)typeof(RaidSimulation)
+                .GetMethod(
+                    "AdjacentDestinations",
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(simulation, [raider])!)
+            .ToArray());
+    }
+
+    [Fact]
+    public void RecentSearchPenaltyUsesFifteenMinuteBoundary()
+    {
+        var simulation = Create(
+            410,
+            new LifeDecisionOptions(true, false));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var raider = Raider(simulation, "a");
+        var recent = (Dictionary<string, DateTimeOffset>)raider.GetType()
+            .GetProperty("LastSearchedAt")!
+            .GetValue(raider)!;
+        recent["Market"] = Start;
+        var method = typeof(RaidSimulation).GetMethod(
+            "RecentSearchPenaltyNorm",
+            System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Static)!;
+
+        var before = (double)method.Invoke(
+            null, [raider, "Market", Start.AddSeconds(899)])!;
+        var boundary = (double)method.Invoke(
+            null, [raider, "Market", Start.AddSeconds(900)])!;
+        var after = (double)method.Invoke(
+            null, [raider, "Market", Start.AddSeconds(901)])!;
+
+        Assert.True(before > 0);
+        Assert.Equal(0, boundary);
+        Assert.Equal(0, after);
+    }
+
+    [Fact]
+    public void DurableLedgerUsesTheEffectiveWorldRulesVersion()
+    {
+        var at = Start;
+        var legacy = SqlGameStateStore.ResolveLedgerRulesVersion(
+            [new DomainLedgerEntry(
+                "off", "a", "account:a", "off", "WorldItem", at)]);
+        var enabled = SqlGameStateStore.ResolveLedgerRulesVersion(
+            [new DomainLedgerEntry(
+                "on", "a", "account:a", "on", "WorldItem", at,
+                RulesVersion: RaidSimulation.LifeRulesVersion)]);
+
+        Assert.Equal(RaidSimulation.LegacyRulesVersion, legacy);
+        Assert.Equal(RaidSimulation.LifeRulesVersion, enabled);
+        var pendingLegacy = SqlGameStateStore.ResolveLedgerRulesVersionForRaider(
+            "a",
+            [
+                new DomainLedgerEntry(
+                    "legacy-world",
+                    "a",
+                    "account:a",
+                    "legacy-world",
+                    "RaidSettlementStarted",
+                    at,
+                    RulesVersion: RaidSimulation.LegacyRulesVersion)
+            ],
+            RaidSimulation.LifeRulesVersion);
+        var pendingLife = SqlGameStateStore.ResolveLedgerRulesVersionForRaider(
+            "a",
+            [
+                new DomainLedgerEntry(
+                    "life-world",
+                    "a",
+                    "account:a",
+                    "life-world",
+                    "RaidSettlementStarted",
+                    at,
+                    RulesVersion: RaidSimulation.LifeRulesVersion)
+            ],
+            RaidSimulation.LegacyRulesVersion);
+        Assert.Equal(RaidSimulation.LegacyRulesVersion, pendingLegacy);
+        Assert.Equal(RaidSimulation.LifeRulesVersion, pendingLife);
+    }
+
+    [Fact]
+    public void SearchNearbyReasonRequiresAnotherActualRaider()
+    {
+        var simulation = Create(
+            411,
+            new LifeDecisionOptions(true, false));
+        simulation.AddAutonomousRaider("a", "raider-one", Start);
+        var owner = Raider(simulation, "a");
+        SetProperty(owner, "Activity", "Ready");
+        SetProperty(owner, "Location", "Market");
+        var method = typeof(RaidSimulation).GetMethod(
+            "LifeReasons",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!;
+        var candidate = typeof(RaidSimulation).GetMethod(
+            "ChooseReadyAction",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic)!
+            .Invoke(simulation, [owner, Start])!;
+        var solo = (IReadOnlyList<string>)method.Invoke(
+            simulation, [owner, Start, candidate])!;
+        Assert.DoesNotContain("nearby", solo);
+
+        simulation.AddAutonomousRaider("b", "raider-two", Start);
+        var other = Raider(simulation, "b");
+        SetProperty(other, "Activity", "Ready");
+        SetProperty(other, "Location", "Market");
+        var opportunities = (System.Collections.IList)typeof(RaidSimulation)
+            .GetField(
+                "opportunities",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(simulation)!;
+        var market = opportunities.Cast<object>().Single(opportunity =>
+            (string)opportunity.GetType().GetProperty("Location")!
+                .GetValue(opportunity)! == "Market");
+        market.GetType().GetMethod("Admit")!.Invoke(
+            market,
+            [other.GetType().GetProperty("PlayerId")!.GetValue(other)!, Start, null]);
+        var shared = (IReadOnlyList<string>)method.Invoke(
+            simulation, [owner, Start, candidate])!;
+        Assert.Contains("nearby", shared);
+
+        var robot = (object)typeof(RaidSimulation)
+            .GetField(
+                "robot",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+            .GetValue(simulation)!;
+        SetProperty(owner, "Location", "Service Depot");
+        SetProperty(robot, "Status", "Dormant");
+        SetProperty(other, "Activity", "Extracted");
+        var robotOnly = (IReadOnlyList<string>)method.Invoke(
+            simulation, [owner, Start, candidate])!;
+        Assert.DoesNotContain("nearby", robotOnly);
+        Assert.False(
+            (bool)typeof(RaidSimulation).GetMethod(
+                "CanJoinNearby",
+                System.Reflection.BindingFlags.Instance |
+                System.Reflection.BindingFlags.NonPublic)!
+                .Invoke(simulation, [owner])!);
+    }
+
+    [Fact]
     public void DownedAndTerminalRaidersProduceNoLaterDecision()
     {
         var simulation = Create(
@@ -307,14 +586,16 @@ public sealed class LifeDecisionTests
             danger: "High");
         simulation.AddAutonomousRaider("a", "raider-one", Start);
         simulation.Advance(Start.AddHours(1));
-        var events = simulation.Project("a", Start.AddHours(1)).Events;
-        var terminal = events.FirstOrDefault(evt =>
-            evt.Kind is "Downed" or "KnockedOut");
-        Assert.NotNull(terminal);
+        var raider = Raider(simulation, "a");
+        SetProperty(raider, "Activity", "Downed");
+        var at = Start.AddHours(1).AddMinutes(1);
+        InvokeLifeDecisions(simulation, at);
+        var events = simulation.Project("a", at).Events;
         Assert.DoesNotContain(
             events,
-            evt => evt.Kind == "LifeDecision" &&
-                   evt.At > terminal.At);
+            evt => evt.ChoiceOrOutcomeToken is
+                "search_here" or "move_adjacent" or "join_nearby" &&
+                evt.At > Start.AddHours(1));
     }
 
     [Fact]

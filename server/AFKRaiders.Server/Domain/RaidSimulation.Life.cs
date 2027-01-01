@@ -2,6 +2,16 @@ using AFKRaiders.Server.Content;
 
 namespace AFKRaiders.Server.Domain;
 
+internal sealed record LifeDecisionTickDiagnostic(
+    DateTimeOffset At,
+    string Slot,
+    string Location,
+    string Activity,
+    int AreaBeat,
+    bool SearchEligible,
+    int SearchScore,
+    string Reason);
+
 public sealed partial class RaidSimulation
 {
     private void ProcessLifeDecisions(DateTimeOffset at)
@@ -12,6 +22,7 @@ public sealed partial class RaidSimulation
         {
             if (raider.LastLifeDecisionAt == at)
                 continue;
+            ObserveLifeDecisionTick(raider, at);
             if (raider.Activity == "Ready")
                 raider.ActivityEndsAt = nextDecisionAt;
 
@@ -36,19 +47,20 @@ public sealed partial class RaidSimulation
                 continue;
             }
 
+            if (raider.Location == "Entry Tunnel" &&
+                raider.AreaVisit == 0 &&
+                raider.Activity == "Ready")
+            {
+                raider.Route.Clear();
+                raider.Route.Enqueue("Market");
+                ContinueJourney(raider, at);
+                continue;
+            }
+
             if (raider.Activity != "Ready")
             {
                 TryProbabilisticExtraction(
                     raider, at, ExtractionReasons(raider, at), "g6");
-                continue;
-            }
-            if (!fastPacing &&
-                !raider.EmergencyExtract &&
-                raider.Location != "Entry Tunnel" &&
-                raider.AreaBeat < 3)
-            {
-                raider.LastLifeDecisionAt = at;
-                ContinueJourney(raider, at);
                 continue;
             }
 
@@ -68,7 +80,13 @@ public sealed partial class RaidSimulation
                 raider, at, ExtractionReasons(raider, at), "g6"))
                 continue;
 
-            var action = ChooseReadyAction(raider, at);
+            var activeSearch = ActiveLifeSearch(raider);
+            var action = activeSearch is null
+                ? ChooseReadyAction(raider, at)
+                : new LifeActionCandidate(
+                    "search_here",
+                    SearchHereScore(raider, at),
+                    null);
             if (action is not null)
                 CommitReadyAction(raider, at, action.Value);
         }
@@ -91,15 +109,17 @@ public sealed partial class RaidSimulation
         LifeActionCandidate action)
     {
         var reasons = LifeReasons(raider, at, action);
-        CommitLifeDecision(
-            raider, action.Choice, action.Destination, at,
-            reasons, $"ready_{action.Choice}");
+        RecordLifeDecision(
+            raider, action.Choice, action.Destination, at);
         switch (action.Choice)
         {
             case "search_here":
-                BeginSearch(raider, at);
+                BeginSearch(raider, at, reasons);
                 break;
             case "join_nearby":
+                CommitLifeDecision(
+                    raider, action.Choice, action.Destination, at,
+                    reasons, $"ready_{action.Choice}");
                 EngageRobot(raider, at);
                 break;
             case "move_adjacent":
@@ -108,6 +128,9 @@ public sealed partial class RaidSimulation
                         "LIFE movement requires an adjacent destination.");
                 raider.Route.Clear();
                 raider.Route.Enqueue(action.Destination);
+                CommitLifeDecision(
+                    raider, action.Choice, action.Destination, at,
+                    reasons, $"ready_{action.Choice}");
                 ContinueJourney(raider, at);
                 break;
             default:
@@ -130,20 +153,29 @@ public sealed partial class RaidSimulation
             $"life-exit:{raider.Slot}:{at.ToUnixTimeSeconds()}:{source}") < chance;
         if (!exits)
         {
-            var line = (lifeDecisionContent ??
-                throw new InvalidOperationException(
-                    "LIFE decision content is unavailable while LIFE is disabled."))
-                .Select(
-                    "stay_after_failed_extraction",
-                    reasons,
-                    $"{RaidId}:{raider.Slot}:{at.ToUnixTimeSeconds()}:{source}:failed");
+            var line = SelectLifeLine(
+                raider,
+                "stay_after_failed_extraction",
+                reasons,
+                at,
+                $"{RaidId}:{raider.Slot}:{at.ToUnixTimeSeconds()}:" +
+                $"{source}:failed",
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["location"] = raider.Location,
+                    ["origin"] = raider.Location,
+                    ["destination"] = raider.Location,
+                    ["timestamp"] = at.ToString(
+                        "HH:mm:ss",
+                        System.Globalization.CultureInfo.InvariantCulture)
+                });
             Emit(
                 at, "ExtractionAttemptFailed", [raider.PlayerId], line.Text,
                 location: raider.Location,
                 reason: source,
                 authoredLine: line.Text,
                 choiceOrOutcomeToken: "stay_after_failed_extraction",
-                reasonTokens: line.ReasonTokens);
+                reasonTokens: reasons.ToArray());
             raider.LastLifeDecisionAt = at;
             return false;
         }
@@ -157,6 +189,8 @@ public sealed partial class RaidSimulation
     {
         if (raider.Activity == "Ready" || raider.EmergencyExtract)
             return;
+        EmitActiveLifeSearchInterruption(
+            raider, at, "the below-10 condition line");
         LeaveSearch(raider);
         if (BuildActiveThread(raider, at) is { } thread)
             CompleteThread(
@@ -196,18 +230,23 @@ public sealed partial class RaidSimulation
         IReadOnlyList<string> committedReasons,
         string source)
     {
-        var line = (lifeDecisionContent ??
-            throw new InvalidOperationException(
-                "LIFE decision content is unavailable while LIFE is disabled."))
-            .Select(
+        var line = SelectLifeLine(
+            raider,
             choice,
             committedReasons,
+            at,
             $"{RaidId}:{raider.Slot}:{at.ToUnixTimeSeconds()}:{source}:" +
-            $"{destination ?? raider.Location}");
-        raider.LastLifeDecision = choice;
-        raider.LastLifeDecisionAt = at;
-        raider.LastLifeDecisionEvent =
-            $"{choice}:{destination ?? raider.Location}:{at.ToUnixTimeSeconds()}";
+            $"{destination ?? raider.Location}",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["location"] = raider.Location,
+                ["origin"] = raider.Location,
+                ["destination"] = destination ?? raider.Location,
+                ["timestamp"] = at.ToString(
+                    "HH:mm:ss",
+                    System.Globalization.CultureInfo.InvariantCulture)
+            });
+        RecordLifeDecision(raider, choice, destination, at);
         Emit(
             at, "LifeDecision", [raider.PlayerId], line.Text,
             location: raider.Location,
@@ -215,20 +254,198 @@ public sealed partial class RaidSimulation
             reason: source,
             authoredLine: line.Text,
             choiceOrOutcomeToken: choice,
-            reasonTokens: line.ReasonTokens);
+            reasonTokens: committedReasons.ToArray());
+    }
+
+    private static void RecordLifeDecision(
+        SimRaider raider,
+        string choice,
+        string? destination,
+        DateTimeOffset at)
+    {
+        raider.LastLifeDecision = choice;
+        raider.LastLifeDecisionAt = at;
+        raider.LastLifeDecisionEvent =
+            $"{choice}:{destination ?? raider.Location}:{at.ToUnixTimeSeconds()}";
+    }
+
+    private Opportunity? ActiveLifeSearch(SimRaider raider) =>
+        opportunities.SingleOrDefault(opportunity =>
+            !opportunity.Resolved &&
+            opportunity.Location == raider.Location &&
+            opportunity.ParticipantIds.Contains(raider.PlayerId));
+
+    private int LifeSearchTotalSeconds(SimRaider raider) =>
+        Enumerable.Range(0, 3)
+            .Select(beat => LifeSearchBeatSeconds(
+                raider,
+                beat == 0 ? "Surveying" :
+                beat == 1 ? "Checking" : "Rummaging"))
+            .Sum();
+
+    private int LifeSearchBeatSeconds(
+        SimRaider raider,
+        string activity) =>
+        60 + Factor(
+            raider.Slot,
+            $"area:{raider.AreaVisit}:{activity}") % 6;
+
+    private void StartLifeSearchBeat(
+        SimRaider raider,
+        Opportunity opportunity,
+        DateTimeOffset at,
+        IReadOnlyList<string>? reasons)
+    {
+        if (opportunity.ClosesAt is not { } closesAt ||
+            closesAt <= at)
+            return;
+        var activity = Math.Min(raider.AreaBeat, 2) switch
+        {
+            0 => "Surveying",
+            1 => "Checking",
+            _ => "Rummaging"
+        };
+        raider.AreaBeat++;
+        var endsAt = at.AddSeconds(LifeSearchBeatSeconds(raider, activity));
+        if (endsAt > closesAt)
+            endsAt = closesAt;
+        SetActivity(raider, activity, null, endsAt, at);
+        raider.NextDiaryAt = null;
+        var committedReasons = reasons?.ToArray() ??
+            raider.ActiveLifeSearchReasons.ToArray();
+        RecordLifeDecision(
+            raider, "search_here", null, at);
+        Emit(
+            at,
+            "Search",
+            [raider.PlayerId],
+            $"{raider.Name} is {activity.ToLowerInvariant()} at " +
+            $"{raider.Location} as part of the committed search.",
+            location: raider.Location,
+            activity: activity,
+            durationSeconds: (int)(endsAt - at).TotalSeconds,
+            opportunityId: opportunity.Id,
+            reason: $"ready_search_segment_{raider.AreaBeat}",
+            threadId: $"search:{opportunity.Id}",
+            channel: "Details",
+            authoredLine:
+                $"I am {activity.ToLowerInvariant()} at {raider.Location} " +
+                "as part of this search.",
+            choiceOrOutcomeToken: "search_here",
+            reasonTokens: committedReasons);
+    }
+
+    private LifeDecisionLine SelectLifeLine(
+        SimRaider raider,
+        string choiceOrOutcomeToken,
+        IReadOnlyCollection<string> committedReasons,
+        DateTimeOffset at,
+        string stableKey,
+        IReadOnlyDictionary<string, string> values)
+    {
+        var selected = (lifeDecisionContent ??
+            throw new InvalidOperationException(
+                "LIFE decision content is unavailable while LIFE is disabled."))
+            .Select(
+                choiceOrOutcomeToken,
+                committedReasons,
+                stableKey,
+                at,
+                raider.LifeLineUses);
+        raider.LifeLineUses[selected.Id] = at;
+        return selected.Render(values);
+    }
+
+    private void EmitLifeSearchOutcome(
+        SimRaider raider,
+        DateTimeOffset at,
+        string kind,
+        Opportunity opportunity,
+        IReadOnlyList<ItemAwardView> awards,
+        string facts,
+        string? reason = null,
+        string? resultOverride = null,
+        IReadOnlyList<string>? committedReasons = null)
+    {
+        var ownAwards = awards
+            .Where(award => award.RecipientId == raider.PlayerId)
+            .Select(award => award.ItemName)
+            .ToArray();
+        var result = resultOverride ?? ownAwards.Length switch
+        {
+            0 => "nothing",
+            1 => ownAwards[0],
+            _ => string.Join(" and ", ownAwards)
+        };
+        var reasons = committedReasons?.ToArray() ??
+            (raider.ActiveLifeSearchReasons.Count > 0
+                ? raider.ActiveLifeSearchReasons.ToArray()
+                : ["route"]);
+        var line = SelectLifeLine(
+            raider,
+            "search_here",
+            reasons,
+            at,
+            $"{RaidId}:{raider.Slot}:{at.ToUnixTimeSeconds()}:" +
+            $"{opportunity.Id}:result",
+            new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                ["location"] = opportunity.Location,
+                ["result"] = result,
+                ["origin"] = opportunity.Location,
+                ["destination"] = opportunity.Location,
+                ["timestamp"] = at.ToString(
+                    "HH:mm:ss",
+                    System.Globalization.CultureInfo.InvariantCulture)
+            });
+        Emit(
+            at,
+            kind,
+            [raider.PlayerId],
+            facts,
+            location: opportunity.Location,
+            opportunityId: opportunity.Id,
+            reason: reason ?? "search_result",
+            threadId: $"search:{opportunity.Id}",
+            authoredLine: line.Text,
+            choiceOrOutcomeToken: "search_here",
+            reasonTokens: reasons);
+        raider.ActiveLifeSearchReasons.Clear();
+    }
+
+    private void EmitActiveLifeSearchInterruption(
+        SimRaider raider,
+        DateTimeOffset at,
+        string interruption)
+    {
+        if (ActiveLifeSearch(raider) is not { } opportunity)
+            return;
+        EmitLifeSearchOutcome(
+            raider,
+            at,
+            "ActivityInterrupted",
+            opportunity,
+            [],
+            $"The search at {opportunity.Location} was interrupted by {interruption}.",
+            "search_interrupted",
+            $"an interruption by {interruption}");
     }
 
     private LifeActionCandidate? ChooseReadyAction(
         SimRaider raider,
         DateTimeOffset at)
     {
-        var candidates = new List<LifeActionCandidate>();
         if (CanSearchHere(raider, at))
-            candidates.Add(new(
-                "search_here", SearchHereScore(raider, at), null));
+            return new(
+                "search_here",
+                SearchHereScore(raider, at),
+                null);
+        var candidates = new List<LifeActionCandidate>();
         if (CanJoinNearby(raider))
             candidates.Add(new(
-                "join_nearby", JoinNearbyScore(raider), null));
+                "join_nearby",
+                JoinNearbyScore(raider),
+                null));
         foreach (var destination in AdjacentDestinations(raider))
             candidates.Add(new(
                 "move_adjacent",
@@ -255,7 +472,7 @@ public sealed partial class RaidSimulation
         var trait = TraitPreferences(raider.PrimaryTrait);
         var stay = RoundScore(
             30 * GreedNorm(raider) +
-            25 * MarginalLootNorm(raider.Location) +
+            25 * MarginalLootNorm(raider.Location, raider) +
             15 * (1 - bagFull) +
             12 * DangerChallengeNorm() +
             10 * TimeInZoneNorm(raider, at) +
@@ -272,16 +489,71 @@ public sealed partial class RaidSimulation
     }
 
     private bool CanSearchHere(SimRaider raider, DateTimeOffset at) =>
-        raider.Location != robot.Location &&
+        raider.Activity == "Ready" &&
         opportunities.Any(opportunity =>
             opportunity.Location == raider.Location &&
             !opportunity.Resolved &&
             (!opportunity.ClosesAt.HasValue || at <= opportunity.ClosesAt.Value) &&
-            !raider.Visited.Contains(opportunity.Id));
+            (opportunity.ParticipantIds.Contains(raider.PlayerId) ||
+             !raider.Visited.Contains(opportunity.Id)));
+
+    private void ObserveLifeDecisionTick(SimRaider raider, DateTimeOffset at)
+    {
+        if (lifeDecisionObserver is null)
+            return;
+        var legalAtDecision = raider.Activity == "Ready";
+        var eligible = legalAtDecision && CanSearchHere(raider, at);
+        var opportunity = opportunities.SingleOrDefault(candidate =>
+            candidate.Location == raider.Location);
+        string reason;
+        if (eligible)
+            reason = ActiveLifeSearch(raider) is not null
+                ? "eligible_search_continuation"
+                : "eligible_unsearched_opportunity";
+        else if (raider.Activity is "Extracted" or "KnockedOut" or "Downed")
+            reason = "terminal";
+        else if (raider.EmergencyExtract)
+            reason = "emergency_extraction";
+        else if (!legalAtDecision)
+            reason = raider.Activity is "Surveying" or "Checking" or
+                    "Rummaging" or "Searching" or "Recovering" or
+                    "Salvaging" or "Dismantling"
+                ? "search_in_progress"
+                : "non_ready_state";
+        else if (opportunity is null)
+            reason = "no_exact_location_opportunity";
+        else if (robot.Location == raider.Location &&
+            robot.Status is "Dormant" or "Active")
+            reason = "robot_exact_location";
+        else if (opportunity.Resolved)
+            reason = "opportunity_resolved";
+        else if (raider.Visited.Contains(opportunity.Id))
+            reason = "opportunity_already_started_by_raider";
+        else if (opportunity.ClosesAt is { } closesAt && at > closesAt)
+            reason = "opportunity_closed";
+        else
+            reason = "unclassified";
+        lifeDecisionObserver(new LifeDecisionTickDiagnostic(
+            at,
+            raider.Slot,
+            raider.Location,
+            raider.Activity,
+            raider.AreaBeat,
+            eligible,
+            eligible ? SearchHereScore(raider, at) : 0,
+            reason));
+    }
 
     private bool CanJoinNearby(SimRaider raider) =>
         robot.Location == raider.Location &&
-        robot.Status is "Dormant" or "Active" &&
+        robot.Status == "Active" &&
+        robot.ParticipantIds.Any(participantId =>
+            participantId != raider.PlayerId &&
+            raiders.Any(candidate =>
+                candidate.PlayerId == participantId &&
+                candidate.Location == raider.Location &&
+                candidate.Activity is not (
+                    "Traveling" or "Extracted" or "KnockedOut" or "Downed"))) &&
         !robot.ParticipantIds.Contains(raider.PlayerId);
 
     private bool CanChooseBeginExtraction(SimRaider raider, DateTimeOffset at) =>
@@ -296,12 +568,20 @@ public sealed partial class RaidSimulation
     private static double CarriedLootNorm(SimRaider raider) =>
         Clamp01(raider.Backpack.Sum(item => item.Value) / 1000.0);
 
-    private double MarginalLootNorm(string location)
+    private double MarginalLootNorm(
+        string location,
+        SimRaider? raider = null)
     {
         var opportunity = opportunities.SingleOrDefault(candidate =>
             candidate.Location == location && !candidate.Resolved);
         if (opportunity is null)
             return 0;
+        if (opportunity.ParticipantIds.Contains(
+                raider?.PlayerId ?? string.Empty) ||
+            raider is not null &&
+                !raider.Visited.Contains(opportunity.Id) &&
+                RemainingItemCount(opportunity) > 0)
+            return 1;
         return Clamp01(items
             .Where(item =>
                 item.Opportunity == opportunity.Id &&
@@ -312,7 +592,7 @@ public sealed partial class RaidSimulation
 
     private int SearchHereScore(SimRaider raider, DateTimeOffset at) =>
         RoundScore(
-            30 * MarginalLootNorm(raider.Location) +
+            30 * MarginalLootNorm(raider.Location, raider) +
             20 * (1 - BagFullness(raider)) +
             15 * TimeInZoneNorm(raider, at) +
             10 * GreedNorm(raider) +
@@ -322,14 +602,18 @@ public sealed partial class RaidSimulation
     private int MoveAdjacentScore(
         SimRaider raider,
         string destination,
-        DateTimeOffset at) =>
-        RoundScore(
-            25 * MarginalLootNorm(destination) +
+        DateTimeOffset at)
+    {
+        var score = RoundScore(
+            25 * MovementLootNorm(raider, destination) +
             20 * (1 - BagFullness(raider)) +
             15 * HealthNorm(raider) +
             15 * TimeInZoneNorm(raider, at) +
             15 * NukeSafeSlack(raider, at) +
             10 * TraitPreferences(raider.PrimaryTrait).Move);
+        return RoundScore(score * (1 - RecentSearchPenaltyNorm(
+            raider, destination, at)));
+    }
 
     private int JoinNearbyScore(SimRaider raider) =>
         RoundScore(
@@ -339,13 +623,49 @@ public sealed partial class RaidSimulation
             10 * GreedNorm(raider) +
             10 * TraitPreferences(raider.PrimaryTrait).Join);
 
-    private IReadOnlyList<string> AdjacentDestinations(SimRaider raider) =>
-        locations.Single(location => location.Name == raider.Location)
+    private IReadOnlyList<string> AdjacentDestinations(SimRaider raider)
+    {
+        var candidates = locations
+            .Single(location => location.Name == raider.Location)
             .Neighbors
             .Where(destination =>
                 destination != "Entry Tunnel" ||
                 raider.AreaVisit == 0)
             .ToArray();
+        var anyUnsearched = opportunities.Any(opportunity =>
+            !opportunity.Resolved &&
+            !raider.Visited.Contains(opportunity.Id) &&
+            RemainingItemCount(opportunity) > 0);
+        if (!anyUnsearched)
+            return [];
+        return candidates
+            .Where(destination =>
+                MovementLootNorm(raider, destination) > 0)
+            .ToArray();
+    }
+
+    private double MovementLootNorm(
+        SimRaider raider,
+        string destination)
+    {
+        if (HasUnsearchedLootFor(raider, destination))
+            return 1;
+        return locations
+            .Single(location => location.Name == destination)
+            .Neighbors
+            .Any(location => HasUnsearchedLootFor(raider, location))
+                ? 0.5
+                : 0;
+    }
+
+    private bool HasUnsearchedLootFor(
+        SimRaider raider,
+        string location) =>
+        opportunities.Any(opportunity =>
+            opportunity.Location == location &&
+            !opportunity.Resolved &&
+            !raider.Visited.Contains(opportunity.Id) &&
+            RemainingItemCount(opportunity) > 0);
 
     private IReadOnlyList<string> LifeReasons(
         SimRaider raider,
@@ -368,14 +688,23 @@ public sealed partial class RaidSimulation
 
         if (action.Choice == "search_here")
         {
-            if (hasBagRoom && robot.Location != raider.Location)
+            var opportunity = opportunities.SingleOrDefault(candidate =>
+                candidate.Location == raider.Location &&
+                !candidate.Resolved);
+            if (opportunity is not null &&
+                OrderedRaiders().Any(candidate =>
+                    candidate.PlayerId != raider.PlayerId &&
+                    candidate.Location == raider.Location &&
+                    opportunity.ParticipantIds.Contains(candidate.PlayerId) &&
+                    candidate.Activity is not (
+                        "Traveling" or "Extracted" or "KnockedOut" or "Downed")))
                 reasons.Add("nearby");
             return reasons;
         }
         if (action.Choice == "move_adjacent")
         {
             if (action.Destination is not null &&
-                MarginalLootNorm(action.Destination) > 0 &&
+                MarginalLootNorm(action.Destination, raider) > 0 &&
                 !reasons.Contains("greed"))
                 reasons.Add("greed");
             if (NukeSafeSlack(raider, at) >= 0.5)
@@ -386,7 +715,8 @@ public sealed partial class RaidSimulation
         }
         if (action.Choice == "join_nearby")
         {
-            reasons.Add("nearby");
+            if (CanJoinNearby(raider))
+                reasons.Add("nearby");
             if (ShieldSafetyNorm(raider) > 0)
                 reasons.Add("shield");
             return reasons;
@@ -443,6 +773,21 @@ public sealed partial class RaidSimulation
         SimRaider raider,
         DateTimeOffset at) =>
         Clamp01((at - raider.AdmittedAt).TotalSeconds / 900);
+
+    private static double RecentSearchPenaltyNorm(
+        SimRaider raider,
+        string location,
+        DateTimeOffset at)
+    {
+        if (!raider.LastSearchedAt.TryGetValue(location, out var searchedAt))
+            return 0;
+        const double RecentSearchWindowSeconds = 15 * 60;
+        var elapsed = (at - searchedAt).TotalSeconds;
+        return elapsed < 0
+            ? 1
+            : Clamp01((RecentSearchWindowSeconds - elapsed) /
+                RecentSearchWindowSeconds);
+    }
 
     private static double HealthNorm(SimRaider raider) =>
         Clamp01((double)raider.Health / raider.MaxHealth);

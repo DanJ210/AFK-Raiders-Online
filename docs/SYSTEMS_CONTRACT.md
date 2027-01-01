@@ -448,10 +448,17 @@ documentation alone are not deployment evidence.
 
 ## Rules, fingerprint, and change control
 
-Current rules version: `desperanza-bal-4-arm3-econ3b-ko1-v1`.
+Current synchronized build identifier:
+`desperanza-bal-4-arm3-econ3b-ko1-life1a-v1`.
 
 `RaidSimulation.RulesVersion`, `web/src/App.vue`'s `expectedRulesVersion`, and
 the README's current version must match.
+
+LIFE-1A remains default off. New worlds created with
+`Life:Enabled=false` persist the effective runtime version
+`desperanza-bal-4-arm3-econ3b-ko1-v1`; enabled worlds persist the LIFE-1A build
+identifier above. Restored worlds retain their pinned effective version even
+when a coordinator's current flag differs.
 
 - Documentation, routing, projection, and narration-only work may not bump the
   rules version.

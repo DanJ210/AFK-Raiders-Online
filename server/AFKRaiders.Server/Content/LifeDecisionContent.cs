@@ -3,13 +3,31 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using System.Text.RegularExpressions;
 
 namespace AFKRaiders.Server.Content;
 
 public sealed record LifeDecisionLine(
     string Id,
     IReadOnlyList<string> ReasonTokens,
-    string Text);
+    string Text)
+{
+    public LifeDecisionLine Render(
+        IReadOnlyDictionary<string, string> values)
+    {
+        var text = Text;
+        foreach (var (token, value) in values)
+            text = text.Replace(
+                $"{{{token}}}",
+                value,
+                StringComparison.Ordinal);
+        if (text.Contains('{', StringComparison.Ordinal) ||
+            text.Contains('}', StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                $"LIFE line '{Id}' contains an unresolved template token.");
+        return this with { Text = text };
+    }
+}
 
 public sealed record LifeDecisionFamily(
     string ChoiceOrOutcomeToken,
@@ -47,7 +65,9 @@ public sealed class LifeDecisionContent
     public LifeDecisionLine Select(
         string choiceOrOutcomeToken,
         IReadOnlyCollection<string> committedReasons,
-        string stableKey)
+        string stableKey,
+        DateTimeOffset? at = null,
+        IReadOnlyDictionary<string, DateTimeOffset>? recentLineUses = null)
     {
         var family = Families.SingleOrDefault(candidate =>
             candidate.ChoiceOrOutcomeToken == choiceOrOutcomeToken)
@@ -59,6 +79,29 @@ public sealed class LifeDecisionContent
         if (candidates.Length == 0)
             throw new InvalidOperationException(
                 $"LIFE family '{choiceOrOutcomeToken}' has no line for the committed reasons.");
+        if (at is not null && recentLineUses is not null)
+        {
+            var fresh = candidates
+                .Where(line =>
+                    !recentLineUses.TryGetValue(line.Id, out var usedAt) ||
+                    at.Value - usedAt >= TimeSpan.FromMinutes(30))
+                .ToArray();
+            if (fresh.Length > 0)
+                candidates = fresh;
+            else
+            {
+                var selected = candidates[(int)(
+                    BitConverter.ToUInt32(
+                        SHA256.HashData(Encoding.UTF8.GetBytes(
+                            $"{ContentVersion}:{choiceOrOutcomeToken}:{stableKey}:recent")),
+                        0) %
+                    (uint)candidates.Length)];
+                return selected with
+                {
+                    Text = $"{selected.Text} The committed time is {{timestamp}}."
+                };
+            }
+        }
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{ContentVersion}:{choiceOrOutcomeToken}:{stableKey}"));
         return candidates[(int)(BitConverter.ToUInt32(hash, 0) % (uint)candidates.Length)];
@@ -96,7 +139,7 @@ public sealed class LifeDecisionContent
     private static void Validate(LifeDecisionDocument document)
     {
         Require(document.SchemaVersion == 1, "Unsupported schemaVersion; expected 1.");
-        Require(document.ContentVersion == "desperanza-life-decisions-v1",
+        Require(document.ContentVersion == "desperanza-life-decisions-v2",
             "Unexpected LIFE content version.");
         Require(document.FeatureScope == "raid", "featureScope must be 'raid'.");
         Require(document.Families is { Count: > 0 }, "families must not be empty.");
@@ -106,6 +149,7 @@ public sealed class LifeDecisionContent
         Require(familyTokens.SetEquals(AllowedChoiceTokens),
             "families must contain each approved raid choice exactly once.");
         var lineIds = new HashSet<string>(StringComparer.Ordinal);
+        var lineTexts = new HashSet<string>(StringComparer.Ordinal);
         foreach (var family in document.Families)
         {
             Require(family.Lines is { Count: >= 8 },
@@ -121,8 +165,11 @@ public sealed class LifeDecisionContent
             {
                 Require(!string.IsNullOrWhiteSpace(line.Id) && lineIds.Add(line.Id),
                     $"Line id '{line.Id}' is missing or duplicated.");
-                Require(line.Text.Length is > 0 and <= 180,
-                    $"Line '{line.Id}' must be 1-180 characters.");
+                Require(
+                    lineTexts.Add(line.Text),
+                    $"Line text '{line.Id}' duplicates another LIFE line.");
+                Require(line.Text.Length is > 0 and <= 220,
+                    $"Line '{line.Id}' must be 1-220 characters.");
                 Require(ContainsFirstPerson(line.Text),
                     $"Line '{line.Id}' must use first-person voice.");
                 Require(line.ReasonTokens is { Count: > 0 },
@@ -132,7 +179,52 @@ public sealed class LifeDecisionContent
                 Require(line.ReasonTokens.Distinct(StringComparer.Ordinal).Count()
                         == line.ReasonTokens.Count,
                     $"Line '{line.Id}' repeats a reason token.");
+                Require(
+                    !Regex.IsMatch(
+                        line.Text,
+                        @"\b(?:short|long) route\b",
+                        RegexOptions.CultureInvariant |
+                        RegexOptions.IgnoreCase),
+                    $"Line '{line.Id}' invents an unsupported route length.");
+                var tokens = Regex.Matches(
+                        line.Text,
+                        @"\{(?<token>[a-z]+)\}",
+                        RegexOptions.CultureInvariant)
+                    .Select(match => match.Groups["token"].Value)
+                    .ToArray();
+                var allowedTokens = new HashSet<string>(
+                    ["location", "origin", "destination", "result", "timestamp"],
+                    StringComparer.Ordinal);
+                Require(
+                    tokens.All(allowedTokens.Contains),
+                    $"Line '{line.Id}' contains an unknown template token.");
+                ValidateRequiredPlaceTokens(family.ChoiceOrOutcomeToken, line, tokens);
             }
+        }
+    }
+
+    private static void ValidateRequiredPlaceTokens(
+        string family,
+        LifeDecisionLine line,
+        IReadOnlyList<string> tokens)
+    {
+        if (family == "search_here")
+        {
+            Require(
+                tokens.Contains("location") && tokens.Contains("result"),
+                $"Line '{line.Id}' must identify the search location and result.");
+        }
+        else if (family == "move_adjacent")
+        {
+            Require(
+                tokens.Contains("origin") && tokens.Contains("destination"),
+                $"Line '{line.Id}' must identify both movement places.");
+        }
+        else
+        {
+            Require(
+                tokens.Contains("location"),
+                $"Line '{line.Id}' must identify the actual place.");
         }
     }
 

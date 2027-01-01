@@ -17,8 +17,13 @@ Current feature-off authority:
 flag-off behavior preserves the current S6-1 parity hash.
 
 The 2027-01-01 designer rulings approve §9.1, the 8-point hysteresis and a
-separate default-off below-10%-health arm. They do not authorize Hub behavior,
-topology, combat, loot, ownership or settlement changes.
+separate default-off below-10%-health arm. The PR #72 correction further rules
+that an unresolved exact-location opportunity is search-here eligible; the
+existing Surveying/Checking/Rummaging beats are that search lifecycle; movement
+waits for completion or an approved interrupt; a 15-minute recent-search penalty
+discourages immediate revisit; reachable unsearched loot is preferred. They do
+not authorize Hub behavior, topology, combat, loot, ownership or settlement
+changes.
 
 ## 1. Honest current-state audit
 
@@ -819,7 +824,7 @@ ACTIVITY-1 root or loader.
 ```json
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-life-decisions-v1",
+  "contentVersion": "desperanza-life-decisions-v2",
   "featureScope": "raid",
   "decisions": [
     {
@@ -987,14 +992,25 @@ The smallest slice that may make the game feel alive is:
 - keep the existing five-location graph and all existing edges;
 - replace fixed Raider route choices with a seeded utility choice among
   search here, move adjacent, join an eligible nearby encounter and begin
-  extraction;
+  extraction; current-location unresolved loot must be admitted as the search
+  action before movement, and each search resolves once through the three
+  existing residence beats;
 - preserve existing three-residence beats and timing unless a separate dated
-  slice changes them;
+  slice changes them; they are implementation details of the selected search,
+  not separate no-loot pre-steps;
+- prohibit ordinary ready-action movement while that search is active; only
+  existing robot/low-health/nuke/exit interrupts may leave it;
+- score a destination searched in the last 15 minutes lower and prefer
+  connected locations that still contain an opportunity this Raider has not
+  searched;
 - apply the G6 low-health go input and hard nuke guards;
 - add the separate below-10%-health abandon-and-attempt rule only in the
   explicitly enabled, measured arm;
 - preserve all combat, loot, ownership, departure and settlement code;
 - derive a raid-only Current Action box and one choice/outcome Diary stream;
+  one visible result/interruption line per search uses the real place and
+  committed result, while mechanical beat and private receipt rows remain
+  details;
 - retire raid facts from Activities & Events after their source-event details
   and technical receipts are represented in the unified raid stream;
 - no Hub brain, no tube/wing/Medical Wing gameplay, no new zones and no JSON

@@ -1187,6 +1187,19 @@ public sealed class DiaryPacingTests
             {
                 LifeStream = true
             }, true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ActivityInterrupted", "Search interrupted.") with
+            {
+                LifeStream = true,
+                ChoiceOrOutcomeToken = "search_here"
+            }, true, true, false));
+        Assert.Equal(DiaryEventTier.Details, DiaryEventRouting.Raid(
+            Event("Search", "Search segment.") with
+            {
+                Channel = "Details",
+                LifeStream = true,
+                ChoiceOrOutcomeToken = "search_here"
+            }, true, true, false));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ConsumableUsed"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ItemAllocated"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("FoundWeapon"));
