@@ -6,10 +6,12 @@ Last updated: 2026-12-21
 
 Historical dated entries are retained without editorial changes in [the 2026 progress archive](archive/progress-2026.md); relative links were adjusted for the archive folder, and recent merged-slice status/release lines were corrected on 2026-12-19.
 
-### LIFE-1 - Autonomous Raider life plan (2026-12-21)
+### LIFE-1A - Raid brain and unified raid stream (2027-01-01)
 
-- **Status:** Proposal drafted for designer review; no runtime, rules, authored
-  content, UI, balance or migration implementation is authorized.
+- **Status:** **Implemented and verified locally on `life-1a` (2027-01-01).**
+  LIFE remains default off because both enabled 64-seed arms fail the proposed
+  activity/throughput guardrails. The broader Hub, post-raid and map phases
+  remain proposals.
 - **PR #71 revision:** the review pass removes higher-danger movement from
   LIFE-1A, retains the current five-location graph, fixes 0-1/permille/0-100
   normalization, uses increasing health-risk and nuke-urgency inputs, skips
@@ -26,11 +28,24 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   unchanged. One authoritative server timeline, exact-location social
   participation, once-only settlement/ownership, weapon-only outgoing damage,
   trader-only Temptrest, no PvP/theft and no Handler economy controls remain.
-- **Limitations:** all LIFE-1 formulas, score tables, targets and UI examples
-  are proposals, not measured balance or approved behavior.
-- **Next action:** designer review of the proposal. If approved, a later slice
-  must start with the smallest raid-only brain/stream gate and preserve
-  ACTIVITY-KO-1 and EXTRACT-RECIPIENT-1 dependencies.
+- **Bounded scope:** raid-only seeded choices among search, adjacent movement,
+  exact-location encounter joining and begin-extraction on the existing graph;
+  8-point stay/go hysteresis; G6 and nuke guards; the separately flagged
+  below-10%-health attempt arm; and one Current Action + Diary raid stream.
+- **Frozen behavior:** `Life:Enabled` and `Life:Below10Retreat` default off.
+  Flag-off behavior, rules version and S6-1 parity remain byte-identical. Hub,
+  combat, loot/ownership, settlement, tube, Medical Wing, zones and topology
+  remain unchanged.
+- **Verification:** 986/986 server tests, 36 passed/2 skipped UI guard, web
+  production build and `node tools\copilot\verify-change-set.mjs` all passed;
+  the old S6-1 parity hash remained
+  `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`.
+- **Limitations:** G6-only median raids/day fell from 39.75 to 26.25, median
+  Credits/day from 92.25 to -129.00, and Medium KO rate rose from 12.65% to
+  87.20%. The below-10% arm did not correct those failures. Do not enable or
+  tune from this slice.
+- **Next action:** open the LIFE-1A review PR and stop. A separately approved
+  one-lever tuning slice is required before any LIFE-enabled balance claim.
 
 ### TEST-FIX-1 - ACTIVITY-KO-1 test baseline remediation (2026-12-20)
 
@@ -52,10 +67,10 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`,
   with 55,262-byte regenerated evidence.
 - **Limitations:** replay-safe matched-sweep and distinct recovery-ID evidence
-  is complete; the at-KO balance guard remains pending separate designer
-  review. No tuning is authorized.
-- **Next action:** PR #69 merged on 2026-12-21. Keep the separate balance guard
-  open and continue with LIFE-1 proposal review.
+  is complete. The later 2027-01-01 ruling accepts the at-KO arm at 41
+  raids/day, 15% below the 48-raid control; no tuning remains authorized.
+- **Next action:** PR #69 merged on 2026-12-21. Continue LIFE-1A on its bounded
+  raid-only implementation branch.
 
 ### PR #69 review remediation - ACTIVITY-KO-1 (2026-12-21)
 
@@ -81,9 +96,10 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
 - **Content:** the Hub activity catalog is now
   `desperanza-activities-ko1-v2`; the narration fingerprint is
   `F6EC244093A122816A04F8C2D73DEC3566BA6BBC7DB676569F5A07FAF9F18E32`.
-- **Limitations:** at-KO balance tuning remains a separate designer decision.
-- **Next action:** treat ACTIVITY-KO-1 as current merged authority. Keep the
-  separate at-KO balance decision open; no tuning is authorized.
+- **Limitations:** the 2027-01-01 designer ruling accepts the 41-raids/day
+  at-KO arm versus the 48-raid control; no further tuning is authorized.
+- **Next action:** treat ACTIVITY-KO-1 as current merged authority and preserve
+  its implementation while completing LIFE-1A.
 
 ### DOCS-ALIGN-1 - documentation authority alignment (2026-12-19)
 
@@ -137,7 +153,8 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **ACTIVITY-KO-1 merged through PR #69 (2026-12-21).** TEST-FIX-1's post-KO1 fingerprint, settlement recovery, 8-hour Diary hashes and G6 cohort baselines passed focused checks and the complete server suite 969/969. PR #69 review remediation added 119/119 focused KO/shield/pacing tests, Vue build, 390/1280 Medical Wing checks and the final verifier. The prior DOCS-SIZE-1 verification remains 918/918. |
-| Active implementation | **None.** ACTIVITY-KO-1 implementation and replay-safe diagnosis are complete and merged. The at-KO balance acceptance/tuning remains a separate designer decision; LIFE-1 is proposal-only on PR #71. |
+| Active implementation | **None; LIFE-1A is locally verified and stopped for PR review.** The implementation remains default off; both enabled balance arms failed and no tuning was attempted. |
+| Decision authority (LIFE-1A / ACTIVITY-KO-1, 2027-01-01) | Authorize LIFE-1A §9.1 on the existing graph, 8-point stay/go hysteresis, the separate default-off `Life:Below10Retreat` measurement arm, raid Current Action + Diary and raid-only A&E retirement. Accept ACTIVITY-KO-1 at-KO Discharge at 41 raids/day, 15% below the 48-raid control. Neither ruling authorizes Hub/post-raid changes or LIFE enablement after the LIFE arms failed balance guardrails. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |
@@ -157,9 +174,9 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Current implementation note (ECON-1/2) | The Raider economy still uses deterministic utility scoring. The superseded rule was that all future decisions must use that policy or that AI could never make decisions. |
 | Decisions still open (AI) | Specific AI roles, designs, model/provider, and deployment remain unselected; these are design choices, not blockers. The former AI-decision and offline/zero-cost constraints are no longer open project rules. |
 | Current phase | Microsoft S6-2, S6-3, S6-4 and OPS-2 are approved and deployed on Azure SQL S1. Live Production runs `Gameplay__Mode=AllowList`; the designer verified solo play. S6-5 is locally verified and stopped for designer review; no migration/deploy occurred. The separately scoped S6-4b bounded-shard redesign is still required before gameplay expands. |
-| Next proposed step | Designer review of LIFE-1 PR #71. ACTIVITY-KO-1 is merged and its guard passes; tune or accept its at-KO balance only under a separate later decision. |
+| Next proposed step | Review the default-off LIFE-1A PR and decide whether a separately scoped balance/tuning slice is warranted. LIFE-1B/C and MAP-1 remain separately gated. |
 | Prerequisites satisfied | S1-S5 bounded slice, G1 Comms journal, G2 loot catalog & opportunity tables, G3 cumulative home stash & coins, AI-1 async AI spine with Post-Raid AAR debriefs, G4/AI-3 equipment, shop, repair, staging, item appraisal, G5/AI-4 survival lifecycle, secret pocket, Handler support & combat comms, ECON-1 autonomous preparation, HUB-3 residence, HUB-4 Ready Up and HUB-5 paced errands, ECON-3 nudges and measurements |
-| Next action | Keep PR #71 open for designer review. PR #69 is merged; no ACTIVITY-KO-1 or LIFE-1 tuning/implementation is authorized. |
+| Next action | Open the verified LIFE-1A PR, disclose the enabled balance failure and stop. Do not enable LIFE or tune it under this slice. |
 | Additional proposal (2026-11-07) | [World activity proposal](WORLD_ACTIVITY_PROPOSAL.md) drafted for designer review; **proposed, awaiting approval**. Documentation only. No implementation is active or authorized, and the current balance-review checkpoint is unchanged. |
 | Additional proposal (2026-11-08; decision 2026-11-11) | [Diary variety proposal](DIARY_VARIETY_PROPOSAL.md): slice 1 A/B authorized and technically verified; broader options remain proposals. Part C is gated on review and will be draft-only. No balance scope was expanded. |
 | Additional proposal (2026-11-28) | [Diary pacing and activities proposal](DIARY_PACING_AND_ACTIVITIES_PROPOSAL.md): measured uneven-pacing/activity baseline plus proposed default-off pacing, Hub thread, visits, short thoughts, future perks and story-only leveling. **Proposal only, awaiting designer review.** Part 6 perks/outcome-economy values and XP state are unapproved future work; no code, catalog, gameplay, balance, rules-version or fingerprint change and no implementation is active. |

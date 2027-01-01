@@ -50,6 +50,9 @@ type JournalEntry = {
   itemInstanceId?: string | null
   opportunityId?: string | null
   reason?: string | null
+  choiceOrOutcomeToken?: string | null
+  reasonTokens?: string[] | null
+  lifeStream?: boolean
   threadId?: string | null
   display?: DiaryDisplayView | null
   raidResult?: RaidResultView | null
@@ -113,6 +116,7 @@ const props = defineProps<{
   motionEnabled: boolean
   motionJournalEligible: boolean
   knockoutMotionRaidId: string | null
+  retireRaidEntries: boolean
 }>()
 
 const emit = defineEmits<{
@@ -139,6 +143,8 @@ const receiptFlashTokens = ref<Record<string, number>>({})
 let initialized = false
 
 const diaryEntries = computed(() => visibleJournalEntries(props.entries))
+const unifiedActivityEntries = computed(() =>
+  props.activityEntries.filter(entry => entry.lifeStream !== true))
 const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, activeFilter.value))
 const technicalEntries = computed(() => mergeJournal(
   props.technicalEntries,
@@ -376,8 +382,8 @@ function clearReceiptMotion(sourceEventId: string) {
 
     <ActivitiesEventsPanel
       v-if="activeView === 'events'"
-      :entries="activityEntries"
-      :shared-state="sharedState"
+      :entries="unifiedActivityEntries"
+      :shared-state="retireRaidEntries ? null : sharedState"
     />
 
     <div v-if="activeView === 'diary'" ref="container"

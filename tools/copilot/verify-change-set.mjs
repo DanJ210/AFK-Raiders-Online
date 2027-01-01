@@ -828,7 +828,13 @@ function resultFailure(result) {
 const serverTestProject = path.join("tests", "AFKRaiders.Server.Tests", "AFKRaiders.Server.Tests.csproj");
 // Opt-in report and measurement switches read by the server tests. The verifier strips all of them so
 // an inherited shell setting cannot change which matrices run or what they write.
-const testReportVariablePrefixes = ["AFK_S61_", "AFK_BALANCE_", "AFK_ECON3", "AFK_FIX1_"];
+const testReportVariablePrefixes = [
+  "AFK_S61_",
+  "AFK_LIFE1A_",
+  "AFK_BALANCE_",
+  "AFK_ECON3",
+  "AFK_FIX1_",
+];
 
 export function isolatedTestEnvironment(source = process.env) {
   return Object.fromEntries(

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace AFKRaiders.Server.Domain;
 
 public sealed record NowView(
@@ -8,7 +10,17 @@ public sealed record NowView(
     DateTimeOffset? EndsAt = null,
     DateTimeOffset? StartedAt = null,
     NowEncounterView? Encounter = null,
-    ActivityView? Activity = null);
+    ActivityView? Activity = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    RaidCurrentActionView? RaidCurrentAction = null);
+
+public sealed record RaidCurrentActionView(
+    string Map,
+    string Zone,
+    string Location,
+    string Action,
+    string Participants,
+    string CourtesyFlashStage);
 
 public sealed record ActivityView(
     string Header,
@@ -161,6 +173,7 @@ internal static class PlayerPresentation
         "Extracted" or "ExtractionStarted" or "ExtractionVehicleArrived" or
             "ExtractionJoined" or "SharedExtractionCalled" =>
             new("extraction", "strong"),
+        "LifeDecision" => new("routine", "strong"),
         "HandlerSupportAction" or "HandlerReadyUp" or "HiddenPocketDesignated" =>
             new("handler", "normal"),
         "ItemAllocated" or "FoundWeapon" or "SearchCompleted" or "EncounterResolved" =>

@@ -113,6 +113,8 @@ type HandlerJournalEntryView = {
   robotRemainingHealth?: number | null; robotAttackName?: string | null
   robotAttackRawDamage?: number | null; itemName?: string | null; itemValue?: number | null
   itemInstanceId?: string | null; opportunityId?: string | null; reason?: string | null
+  choiceOrOutcomeToken?: string | null; reasonTokens?: string[] | null
+  lifeStream?: boolean
   threadId?: string | null
   factsText?: string | null; flavor?: string | null
   narrativeSource?: string; enrichmentStatus?: string; enrichmentReason?: string | null
@@ -162,6 +164,7 @@ type Projection = {
   recentThreads: ActivityThreadView[]
   combatReceipt?: CombatReceiptView | null
   threadSummary?: RaidThreadSummaryView | null
+  lifeEnabled?: boolean
 }
 type HandlerAccess = { slot: string; playerId: string; sessionKey: string }
 type HandlerProjection = {
@@ -258,7 +261,13 @@ const developmentIdentities = [
 ] as const
 type DevelopmentSlot = typeof developmentIdentities[number]['slot']
 
-const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-ko1-v1'
+const expectedRulesVersion = 'desperanza-bal-4-arm3-econ3b-ko1-life1a-v1'
+const supportedRulesVersions = new Set([
+  expectedRulesVersion,
+  'desperanza-bal-4-arm3-econ3b-ko1-v1',
+])
+const isSupportedRulesVersion = (value: unknown) =>
+  typeof value === 'string' && supportedRulesVersions.has(value)
 const requestedIdentity = new URLSearchParams(window.location.search).get('handler')
 const slot = ref<DevelopmentSlot>(requestedIdentity === 'two' ? 'raider-two' : 'raider-one')
 const session = shallowRef<HandlerAccess | null>(null)
@@ -745,7 +754,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function assertCurrentProjection(value: unknown): asserts value is Projection {
-  if (!isRecord(value) || value.rulesVersion !== expectedRulesVersion
+  if (!isRecord(value) || !isSupportedRulesVersion(value.rulesVersion)
     || !isRecord(value.robot) || !Array.isArray(value.opportunities)
     || typeof value.myHealth !== 'number' || typeof value.myMaxHealth !== 'number'
     || !Array.isArray(value.players) || !Array.isArray(value.locations)
@@ -764,7 +773,7 @@ async function verifyServerVersion(isCurrent: () => boolean = () => true) {
     const detail = cause instanceof Error ? ` (${cause.message})` : ''
     throw new Error(`Can't reach the matching game server${detail}. Check the deployed service or local server.`)
   }
-  if (!isRecord(status) || status.rulesVersion !== expectedRulesVersion) {
+  if (!isRecord(status) || !isSupportedRulesVersion(status.rulesVersion)) {
     const reported = isRecord(status) && typeof status.rulesVersion === 'string'
       ? ` The server reports ${status.rulesVersion}.` : ''
     throw new Error(`This web client needs ${expectedRulesVersion}.${reported} Restart the server from this repository, then reload the page.`)
@@ -784,7 +793,7 @@ async function verifyServerVersion(isCurrent: () => boolean = () => true) {
 
 async function verifyGameplayRuntime() {
   const runtime = await request<unknown>('/api/gameplay/status', session.value)
-  if (!isRecord(runtime) || runtime.rulesVersion !== expectedRulesVersion) {
+  if (!isRecord(runtime) || !isSupportedRulesVersion(runtime.rulesVersion)) {
     throw new Error('The gameplay endpoint does not match the verified server version.')
   }
   if (isRecord(runtime.ai) && typeof runtime.ai.generator === 'string') {
@@ -1820,6 +1829,8 @@ onBeforeUnmount(() => {
           :motion-enabled="motionEnabled"
           :motion-journal-eligible="motionJournalEligible"
           :knockout-motion-raid-id="knockoutMotionRaidId"
+          :retire-raid-entries="handlerProjection?.raid?.lifeEnabled
+            === true"
           @unread-change="commsUnread = $event"
           @retry="retryJournalSync"
           @open-records="openRecords"

@@ -156,6 +156,28 @@ provides current and recent authoritative threads and event history:
 The same shared event may fan out to every eligible participant, but each
 participant retains a distinct private receipt.
 
+### LIFE-1A raid stream (authorized 2027-01-01)
+
+When `Life:Enabled` is active, raid choice and outcome lines belong to the
+unified raid stream. The raid Current Action is a server projection in the
+format `RAID · map › zone › action › participants`, with a server-owned The
+Courtesy Flash stage. These events do not run a client-side simulation.
+Decision/outcome rows carry committed `choiceOrOutcomeToken` and `reasonTokens`
+metadata; natural first-person text explains the actual choice and reason and
+is linter-checked against the committed event.
+
+LIFE-1A retires raid facts from Activities/Events while retaining Hub and
+non-raid entries there. Raid source-event receipts remain available through
+the unified Diary/details view. LIFE-1A does not authorize a Hub brain,
+post-raid gameplay, new topology, combat changes or JSON effects.
+
+### ACTIVITY-KO-1 balance ruling (2027-01-01)
+
+ACTIVITY-KO-1 is accepted at 41 raids/day with the at-KO Discharge arm, a 15%
+reduction from the 48-control baseline. This ruling closes the separate
+at-KO balance gate. `ACTIVITY-1c` is no longer described as blocked by
+`EXTRACT-RECIPIENT-1`; that prerequisite merged through PR #59.
+
 ## Shared-world eligibility
 
 Current participation requires all of the following:

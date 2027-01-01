@@ -69,7 +69,9 @@ public sealed record RaidEvent(
     string Channel = "Diary",
     IReadOnlyList<ItemAwardView>? Awards = null,
     IReadOnlyDictionary<string, string>? Details = null,
-    string? OriginalText = null
+    string? OriginalText = null,
+    string? ChoiceOrOutcomeToken = null,
+    IReadOnlyList<string>? ReasonTokens = null
 );
 
 /// <summary>

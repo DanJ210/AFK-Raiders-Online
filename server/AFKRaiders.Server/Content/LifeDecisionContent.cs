@@ -1,0 +1,150 @@
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+
+namespace AFKRaiders.Server.Content;
+
+public sealed record LifeDecisionLine(
+    string Id,
+    IReadOnlyList<string> ReasonTokens,
+    string Text);
+
+public sealed record LifeDecisionFamily(
+    string ChoiceOrOutcomeToken,
+    IReadOnlyList<LifeDecisionLine> Lines);
+
+public sealed record LifeDecisionDocument(
+    int SchemaVersion,
+    string ContentVersion,
+    string FeatureScope,
+    IReadOnlyList<LifeDecisionFamily> Families);
+
+public sealed class LifeDecisionContent
+{
+    internal const string BundledCatalog = "life-decision-catalog.json";
+    private static readonly HashSet<string> AllowedChoiceTokens = new(
+        ["search_here", "move_adjacent", "join_nearby", "begin_extraction",
+            "stay_after_failed_extraction"],
+        StringComparer.Ordinal);
+    private static readonly HashSet<string> AllowedReasonTokens = new(
+        ["health", "bag", "greed", "nuke", "nearby", "mood", "shield", "time",
+            "gear", "preparation", "route", "settlement"],
+        StringComparer.Ordinal);
+
+    public static LifeDecisionContent Default { get; } = LoadBundled();
+
+    public string ContentVersion { get; }
+    public IReadOnlyList<LifeDecisionFamily> Families { get; }
+
+    internal LifeDecisionContent(LifeDecisionDocument document)
+    {
+        ContentVersion = document.ContentVersion;
+        Families = document.Families;
+    }
+
+    public LifeDecisionLine Select(
+        string choiceOrOutcomeToken,
+        IReadOnlyCollection<string> committedReasons,
+        string stableKey)
+    {
+        var family = Families.SingleOrDefault(candidate =>
+            candidate.ChoiceOrOutcomeToken == choiceOrOutcomeToken)
+            ?? throw new KeyNotFoundException(
+                $"No LIFE decision family exists for '{choiceOrOutcomeToken}'.");
+        var candidates = family.Lines
+            .Where(line => line.ReasonTokens.All(committedReasons.Contains))
+            .ToArray();
+        if (candidates.Length == 0)
+            throw new InvalidOperationException(
+                $"LIFE family '{choiceOrOutcomeToken}' has no line for the committed reasons.");
+        var hash = SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{ContentVersion}:{choiceOrOutcomeToken}:{stableKey}"));
+        return candidates[(int)(BitConverter.ToUInt32(hash, 0) % (uint)candidates.Length)];
+    }
+
+    internal static LifeDecisionContent LoadBundled()
+    {
+        using var stream = CatalogContent.OpenBundled(BundledCatalog);
+        return Read(stream);
+    }
+
+    internal static LifeDecisionContent Read(Stream stream)
+    {
+        var resolver = new DefaultJsonTypeInfoResolver();
+        resolver.Modifiers.Add(type =>
+        {
+            foreach (var property in type.Properties)
+                property.IsRequired = true;
+        });
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+            RespectRequiredConstructorParameters = true,
+            RespectNullableAnnotations = true,
+            AllowDuplicateProperties = false,
+            TypeInfoResolver = resolver
+        };
+        var document = JsonSerializer.Deserialize<LifeDecisionDocument>(stream, options)
+            ?? throw new InvalidDataException("LIFE decision catalog is empty.");
+        Validate(document);
+        return new LifeDecisionContent(document);
+    }
+
+    private static void Validate(LifeDecisionDocument document)
+    {
+        Require(document.SchemaVersion == 1, "Unsupported schemaVersion; expected 1.");
+        Require(document.ContentVersion == "desperanza-life-decisions-v1",
+            "Unexpected LIFE content version.");
+        Require(document.FeatureScope == "raid", "featureScope must be 'raid'.");
+        Require(document.Families is { Count: > 0 }, "families must not be empty.");
+        var familyTokens = document.Families
+            .Select(family => family.ChoiceOrOutcomeToken)
+            .ToHashSet(StringComparer.Ordinal);
+        Require(familyTokens.SetEquals(AllowedChoiceTokens),
+            "families must contain each approved raid choice exactly once.");
+        var lineIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var family in document.Families)
+        {
+            Require(family.Lines is { Count: >= 8 },
+                $"Family '{family.ChoiceOrOutcomeToken}' requires at least 8 lines.");
+            Require(AllowedChoiceTokens.Contains(family.ChoiceOrOutcomeToken),
+                $"Family '{family.ChoiceOrOutcomeToken}' has an unknown choice token.");
+            var roboticTemplateCount = family.Lines.Count(line =>
+                line.Text.StartsWith("I chose ", StringComparison.OrdinalIgnoreCase) &&
+                line.Text.Contains(" because ", StringComparison.OrdinalIgnoreCase));
+            Require(roboticTemplateCount * 10 <= family.Lines.Count,
+                $"Family '{family.ChoiceOrOutcomeToken}' exceeds the 'I chose ... because ...' cap.");
+            foreach (var line in family.Lines)
+            {
+                Require(!string.IsNullOrWhiteSpace(line.Id) && lineIds.Add(line.Id),
+                    $"Line id '{line.Id}' is missing or duplicated.");
+                Require(line.Text.Length is > 0 and <= 180,
+                    $"Line '{line.Id}' must be 1-180 characters.");
+                Require(ContainsFirstPerson(line.Text),
+                    $"Line '{line.Id}' must use first-person voice.");
+                Require(line.ReasonTokens is { Count: > 0 },
+                    $"Line '{line.Id}' requires committed reason metadata.");
+                Require(line.ReasonTokens.All(AllowedReasonTokens.Contains),
+                    $"Line '{line.Id}' contains an unknown reason token.");
+                Require(line.ReasonTokens.Distinct(StringComparer.Ordinal).Count()
+                        == line.ReasonTokens.Count,
+                    $"Line '{line.Id}' repeats a reason token.");
+            }
+        }
+    }
+
+    private static bool ContainsFirstPerson(string text) =>
+        text.Contains(" I ", StringComparison.Ordinal) ||
+        text.StartsWith("I ", StringComparison.Ordinal) ||
+        text.Contains(" my ", StringComparison.OrdinalIgnoreCase) ||
+        text.StartsWith("My ", StringComparison.OrdinalIgnoreCase);
+
+    private static void Require(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidDataException($"Invalid {BundledCatalog}: {message}");
+    }
+}

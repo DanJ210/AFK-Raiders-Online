@@ -21,6 +21,8 @@ internal static class DiaryEventRouting
         "HiddenPocketSalvaged",
         "HiddenPocketEmpty",
         "ExtractionStarted",
+        "ExtractionAttemptFailed",
+        "LifeDecision",
         "DeadlineExpired",
         "DeadlineStage",
         "FoundWeapon"
@@ -64,10 +66,10 @@ internal static class DiaryEventRouting
         "ActivityInterrupted", "AreaActivityCompleted", "AreaActivityStarted", "AreaDiary",
         "Arrived", "ConditionImpact", "ConsumableUsed", "CrossedPaths", "DeadlineExpired",
         "DeadlineStage", "Departure", "Deployment", "Downed", "DutyAdmission", "EncounterResolved",
-        "ExtractionDecision", "ExtractionJoined", "ExtractionStarted",
+        "ExtractionAttemptFailed", "ExtractionDecision", "ExtractionJoined", "ExtractionStarted",
         "ExtractionVehicleArrived", "Extracted", "FoundWeapon", "HandlerAction",
         "HazardWarning", "HiddenPocketEmpty", "HiddenPocketSalvaged", "ItemAllocated",
-        "KnockedOut", "OpportunityExhausted", "PackingCompleted", "PackingStarted",
+        "KnockedOut", "LifeDecision", "OpportunityExhausted", "PackingCompleted", "PackingStarted",
         "PersonalityChanged", "RecoveryCompleted", "RecoveryStarted", "Resilience",
         "RobotCombatStarted", "RobotDefeated", "RobotDefeatCargoResolved", "RobotEscaped",
         "RobotParticipantJoined", "RobotRound", "Search", "SearchCompleted",
@@ -160,11 +162,13 @@ internal static class DiaryEventRouting
                 "HiddenPocketSalvaged" or "Extracted" or "DeadlineExpired" or
                 "ReturnedHome" or "KnockedOutReturn" or "StashOverflow" or
                 "WeaponLost" or "ShieldLost" or "WeaponLiquidated" or
-                "OpportunityExhausted" =>
+                "OpportunityExhausted" or "ExtractionAttemptFailed" =>
                 "Outcome",
             "CrossedPaths" or "RobotParticipantJoined" or
                 "SharedExtractionCalled" or "ExtractionJoined" =>
                 "SharedEvent",
+            "LifeDecision" =>
+                "Activity",
             "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
                 "AreaActivityStarted" or "AreaActivityCompleted" or
                 "Travel" or "Arrived" or "Search" or "RecoveryStarted" or
@@ -188,7 +192,7 @@ internal static class DiaryEventRouting
         var diarySummaryAllowed =
             RaidDiary.Contains(kind) ||
             HubDiary.Contains(kind) ||
-            kind is "ItemAllocated" or "Search" or "Travel" or
+            kind is "ItemAllocated" or "LifeDecision" or "Search" or "Travel" or
                 "AreaActivityStarted" or "AreaDiary" or "WorldCondition" or
                 "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
                 "DutyEnabled" or "DutyPaused" or "PreparationReady" or

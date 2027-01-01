@@ -21,6 +21,14 @@ export type NowView = {
     raiderConditionPermille: number
     shieldChargePermille?: number | null
   } | null
+  raidCurrentAction?: {
+    map: string
+    zone: string
+    location: string
+    action: string
+    participants: string
+    courtesyFlashStage: string
+  } | null
 }
 
 export type LoadoutSupplyView = { name: string; count: number }

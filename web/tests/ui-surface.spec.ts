@@ -53,6 +53,7 @@ const uiFix5ScreenshotDirectory = path.join(evidenceDirectory, 'ui-fix-5')
 const uxMotionScreenshotDirectory = path.join(evidenceDirectory, 'ux-motion')
 const activityScreenshotDirectory = path.join(evidenceDirectory, 'activity-1b')
 const koScreenshotDirectory = path.join(evidenceDirectory, 'activity-ko-1')
+const lifeScreenshotDirectory = path.join(evidenceDirectory, 'life-1a')
 const uiReferenceEvidenceDirectory = path.join(evidenceDirectory, 'ui-reference')
 mkdirSync(screenshotDirectory, { recursive: true })
 mkdirSync(aroundScreenshotDirectory, { recursive: true })
@@ -62,6 +63,7 @@ mkdirSync(uiFix5ScreenshotDirectory, { recursive: true })
 mkdirSync(uxMotionScreenshotDirectory, { recursive: true })
 mkdirSync(activityScreenshotDirectory, { recursive: true })
 mkdirSync(koScreenshotDirectory, { recursive: true })
+mkdirSync(lifeScreenshotDirectory, { recursive: true })
 mkdirSync(uiReferenceEvidenceDirectory, { recursive: true })
 
 const tabLabels = {
@@ -100,6 +102,16 @@ function applyRaidVariant(projection: FixtureProjection, state: string) {
   raid.locations = world.map(name => ({ name, neighbors: [] }))
   const dormantRobot = {
     ...raid.robot, status: 'Dormant', health: 45, roundsResolved: 0, participantIds: [],
+  }
+
+  raid.lifeEnabled = true
+  projection.now.raidCurrentAction = {
+    map: 'The surface route',
+    zone: 'Market Annex',
+    location: owner.location,
+    action: state === 'raid-robot' ? 'Fighting Roomba Prime' : 'Searching the local opening',
+    participants: state === 'raid-solo' ? '1 Raider present' : '2 Raiders present',
+    courtesyFlashStage: 'Siren testing',
   }
 
   if (state === 'raid-solo') {
@@ -179,6 +191,17 @@ function projectionFor(state: string): FixtureProjection {
     applyRaidVariant(projection, state)
   } else if (state === 'raid') {
     projection.lastReturnSummary = structuredClone(fixture.states.home.lastReturnSummary)
+    const raid = projection.raid as Loose
+    const owner = (raid.players as Loose[])[0]
+    raid.lifeEnabled = true
+    projection.now.raidCurrentAction = {
+      map: 'The surface route',
+      zone: 'Market Annex',
+      location: owner.location,
+      action: 'Searching the local opening',
+      participants: '2 Raiders present',
+      courtesyFlashStage: 'Siren testing',
+    }
   } else if (state === 'home-ko') {
     const summary = projection.lastReturnSummary!
     const pocketItem = (summary.items as Loose[])[0]
@@ -368,6 +391,10 @@ function projectionFor(state: string): FixtureProjection {
     ]
   }
 
+  if (projection.raid?.lifeEnabled) {
+    for (const entry of (projection.activityEvents ?? []) as Loose[])
+      if (entry.raidId) entry.lifeStream = true
+  }
   return projection
 }
 
@@ -729,11 +756,49 @@ function collectVueFiles(directory: string): string[] {
   }).filter(file => file.endsWith('.vue'))
 }
 
+test('LIFE-1A current action is readable at mobile and desktop widths', async ({ page }) => {
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await openFixture(page, 'raid-shared')
+    const current = page.locator('[data-ui-surface="raid-current-action"]')
+    await expect(current).toContainText(
+      'RAID · The surface route › Market Annex › Service Depot › Searching the local opening › 2 Raiders present',
+    )
+    await expect(current).toContainText('The Courtesy Flash · Siren testing')
+    await expect(current.getByRole('list', { name: 'Raider life loop' }))
+      .toBeVisible()
+    await assertNoOverflow(page)
+    await current.screenshot({
+      path: path.join(lifeScreenshotDirectory, `current-action-${width}.png`),
+    })
+  }
+})
+
+test('LIFE-1A retires raid entries from Activities and Events', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const controls = await openFixture(page, 'raid-solo')
+  await selectTab(page, 'diary')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  await expect(page.locator('[data-ui-surface="activities-events"]'))
+    .not.toContainText('Searching')
+  await assertNoOverflow(page)
+
+  controls.updateProjection('home', projection => {
+    for (const entry of (projection.activityEvents ?? []) as Loose[])
+      if (entry.raidId) entry.lifeStream = true
+  })
+  await page.reload()
+  await selectTab(page, 'diary')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  await expect(page.locator('[data-ui-surface="activities-events"]'))
+    .not.toContainText('Searching')
+})
+
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
-  expect(manifest.version).toBe(6)
+  expect(manifest.version).toBe(7)
   expect(fixture.schemaVersion).toBe(1)
   expect(fixture.seed).toBe(101)
-  expect(manifest.entries).toHaveLength(95)
+  expect(manifest.entries).toHaveLength(97)
   expect(manifest.lostSurfaces).toEqual([])
   expect(new Set(manifest.entries.map(entry => entry.id)).size).toBe(manifest.entries.length)
   expect(manifest.entries.map(entry => entry.id)).toEqual([
@@ -745,6 +810,7 @@ test('manifest is reviewed, versioned and complete without LOST surfaces', () =>
     ...Array.from({ length: 8 }, (_, index) => `F4-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 6 }, (_, index) => `F5-${String(index + 1).padStart(2, '0')}`),
     ...Array.from({ length: 3 }, (_, index) => `ACTIVITY-1b-${String(index + 1).padStart(2, '0')}`),
+    ...Array.from({ length: 2 }, (_, index) => `LIFE-1A-${String(index + 1).padStart(2, '0')}`),
   ])
   for (const entry of manifest.entries) {
     expect(entry.sectionTestId).toBeTruthy()
@@ -1004,12 +1070,9 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   const events = page.locator('.activities-events-panel')
-  await expect(events).toContainText('Nervous Lunge')
-  await expect(events).toContainText('8 raw damage')
-  await expect(events).toContainText('Shared robot Condition 6')
-  await expect(events).toContainText('Leg Bureaucracy Barrage')
-  await expect(events).toContainText('No final retaliation')
-  await expect(events).toContainText('selected; no retaliation')
+  await expect(events).not.toContainText('Nervous Lunge')
+  await expect(events).not.toContainText('Shared robot Condition')
+  await expect(events).toContainText('No committed activity is available yet')
 })
 
 function assertWordsOnly(text: string) {

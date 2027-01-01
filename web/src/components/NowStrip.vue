@@ -49,9 +49,33 @@ const extractionRemaining = computed(() =>
     :data-motion-enabled="motionEnabled"
     :data-motion-revision="motionRevision">
     <div class="now-heading">
-      <span class="eyebrow">Now</span>
+      <span class="eyebrow">{{ view.raidCurrentAction ? 'Current Action' : 'Now' }}</span>
       <button type="button" class="help-button" aria-label="About Now progress"
         :aria-expanded="helpOpen" @click="helpOpen = !helpOpen">?</button>
+    </div>
+    <div v-if="view.raidCurrentAction" class="raid-current-action"
+      data-ui-surface="raid-current-action">
+      <p class="raid-current-action-line">
+        RAID · {{ view.raidCurrentAction.map }}
+        <span aria-hidden="true"> › </span>
+        {{ view.raidCurrentAction.zone }}
+        <span aria-hidden="true"> › </span>
+        {{ view.raidCurrentAction.location }}
+        <span aria-hidden="true"> › </span>
+        {{ view.raidCurrentAction.action }}
+        <span aria-hidden="true"> › </span>
+        {{ view.raidCurrentAction.participants }}
+      </p>
+      <p class="raid-current-action-stage">
+        The Courtesy Flash · {{ view.raidCurrentAction.courtesyFlashStage }}
+      </p>
+      <ol class="life-loop-stepper" aria-label="Raider life loop">
+        <li class="complete">Hub</li>
+        <li class="complete">Ready</li>
+        <li class="current" aria-current="step">Raid</li>
+        <li>Extracting</li>
+        <li>Home</li>
+      </ol>
     </div>
     <p v-if="!activity" class="now-sentence">{{ view.sentence }}</p>
     <div v-if="activity" class="now-activity"

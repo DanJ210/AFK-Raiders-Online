@@ -97,6 +97,7 @@ public sealed class RaidCoordinator
     private readonly int liveRaiderCapacity;
     private readonly int worldRaidCapacity;
     private readonly int lastCallCanteenVisitCost;
+    private readonly LifeDecisionOptions lifeOptions;
     private readonly Action<string, string, string, int, DateTimeOffset>? beforeAutonomousEconomyDecision;
     private readonly Action<PreparationVisitWriteStep>? afterPreparationVisitWrite;
     private readonly Action? afterHubServiceChargeWrite;
@@ -132,7 +133,8 @@ public sealed class RaidCoordinator
         int worldRaidCapacity = RaidSimulation.MaxRaiders,
         int lastCallCanteenVisitCost = 5,
         Action? afterHubServiceChargeWrite = null,
-        ActivitySelector? activitySelector = null)
+        ActivitySelector? activitySelector = null,
+        LifeDecisionOptions? lifeOptions = null)
     {
         this.time = time;
         this.narrator = narrator ?? new TemplateRaidNarrator();
@@ -161,6 +163,7 @@ public sealed class RaidCoordinator
         if (lastCallCanteenVisitCost < 0)
             throw new ArgumentOutOfRangeException(nameof(lastCallCanteenVisitCost));
         this.lastCallCanteenVisitCost = lastCallCanteenVisitCost;
+        this.lifeOptions = lifeOptions ?? LifeDecisionOptions.Default;
         accounts = this.stateStore.Accounts;
         handlers = this.stateStore.Raiders<HandlerState>();
         raids = this.stateStore.Worlds<RaidState>();
@@ -1193,7 +1196,8 @@ public sealed class RaidCoordinator
                 fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: 0,
                 balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
                 diaryAsideSelector: diaryAsideSelector,
-                maxRaiders: worldRaidCapacity);
+                maxRaiders: worldRaidCapacity,
+                lifeOptions: lifeOptions);
             simulation.AddRaider(playerId, slot, now);
             raids.Add(raidId, new RaidState(Hash(inviteCode), simulation));
             accounts.Add(new AccountRecord(
@@ -1696,7 +1700,8 @@ public sealed class RaidCoordinator
             raidId, at, nextSeed(), narrator, catalog, useTableBackedLoot: false,
             fastPacing: fastPacing, riskReward: null, danger: null, conditionMomentum: momentum,
             balanceExperimentArm: balanceExperimentArm, diaryAsideSelector: diaryAsideSelector,
-            maxRaiders: worldRaidCapacity);
+            maxRaiders: worldRaidCapacity,
+            lifeOptions: lifeOptions);
         raids.Add(raidId, new RaidState(null, simulation));
         raids.ActiveAutonomousRaidId = raidId;
     }
@@ -5083,7 +5088,9 @@ public sealed class RaidCoordinator
                             raid.MyShieldCharge * 1000 / raid.MyShieldMaxCharge,
                             0,
                             1000)
-                        : null));
+                        : null),
+                RaidCurrentAction: ProjectRaidCurrentAction(
+                    raid, handler.PlayerId, $"Fighting {robotName}"));
         }
 
         var location = DisplayLocation(player.Location);
@@ -5136,7 +5143,43 @@ public sealed class RaidCoordinator
                 : TimeProgress(thread.StartedAt, endsAt, at),
             "time",
             endsAt,
-            thread?.StartedAt);
+            thread?.StartedAt,
+            RaidCurrentAction: ProjectRaidCurrentAction(
+                raid, handler.PlayerId, phase));
+    }
+
+    private static RaidCurrentActionView? ProjectRaidCurrentAction(
+        RaidProjection raid,
+        string ownerPlayerId,
+        string action)
+    {
+        if (!raid.LifeEnabled)
+            return null;
+        var owner = raid.Players.Single(player =>
+            player.PlayerId == ownerPlayerId);
+        var committedParticipants = raid.ActiveExtractionParticipantIds is { Count: > 0 }
+            ? raid.ActiveExtractionParticipantIds.Count
+            : raid.Robot.Status == "Active" &&
+              raid.Robot.ParticipantIds.Contains(owner.PlayerId)
+                ? raid.Robot.ParticipantIds.Count
+                : raid.Players.Count(player =>
+                    player.PlayerId == owner.PlayerId ||
+                    PlayerPresentation.IsCoPresent(
+                        owner,
+                        player,
+                        raid.ActiveExtractionParticipantIds));
+        var participantLabel = committedParticipants switch
+        {
+            1 => "1 Raider present",
+            _ => $"{committedParticipants} Raiders present"
+        };
+        return new RaidCurrentActionView(
+            DisplayLocation(raid.MapId ?? "Surface route"),
+            DisplayLocation(raid.ZoneName ?? raid.Location),
+            DisplayLocation(raid.ExactLocation ?? owner.Location),
+            action,
+            participantLabel,
+            raid.DeadlineStage?.Label ?? "Sky clear");
     }
 
     private static string DisplayLocation(string? value)
@@ -5419,7 +5462,10 @@ public sealed class RaidCoordinator
                     committed.Event.Channel,
                     committed.RaidId,
                     committed.Event.ThreadId),
-                CombatReceipt: committed.CombatReceipt))
+                CombatReceipt: committed.CombatReceipt,
+                ChoiceOrOutcomeToken: committed.Event.ChoiceOrOutcomeToken,
+                ReasonTokens: committed.Event.ReasonTokens,
+                LifeStream: committed.Event.LifeStream))
             .Concat(handler.Events.Select(evt => new HandlerJournalEntryView(
                 evt.Sequence,
                 $"handler:{handler.PlayerId}:{evt.Sequence}",
@@ -6283,7 +6329,10 @@ public sealed class RaidCoordinator
                     evt.ParticipantIds.Count),
                 combatReceipt: handler.CommittedRaidEvents
                     .GetValueOrDefault(sourceId)
-                    ?.CombatReceipt
+                    ?.CombatReceipt,
+                choiceOrOutcomeToken: evt.ChoiceOrOutcomeToken,
+                reasonTokens: evt.ReasonTokens,
+                lifeStream: evt.LifeStream
             );
         }
 
@@ -6366,7 +6415,10 @@ public sealed class RaidCoordinator
         string? correlationId = null,
         string? actionType = null,
         string? receiptOutcome = null,
-        CombatReceiptView? combatReceipt = null)
+        CombatReceiptView? combatReceipt = null,
+        string? choiceOrOutcomeToken = null,
+        IReadOnlyList<string>? reasonTokens = null,
+        bool lifeStream = false)
     {
         if (kind == "RaidAdmission" &&
             pacingEnabled &&
@@ -6451,7 +6503,10 @@ public sealed class RaidCoordinator
                 channel,
                 raidId,
                 threadId),
-            CombatReceipt: combatReceipt
+            CombatReceipt: combatReceipt,
+            ChoiceOrOutcomeToken: choiceOrOutcomeToken,
+            ReasonTokens: reasonTokens,
+            LifeStream: lifeStream
         )
         {
             OwnerAllocations = ownerAllocations
@@ -6976,6 +7031,8 @@ public sealed class RaidCoordinator
             var compatibleRulesVersion =
                 checkpoint.RulesVersion == BalanceExperimentRules.RulesVersion(checkpoint.BalanceExperimentArm)
                 || checkpoint.BalanceExperimentArm == BalanceExperimentArm.Arm3Baseline
+                    && checkpoint.RulesVersion == RaidSimulation.LifeRulesVersion
+                || checkpoint.BalanceExperimentArm == BalanceExperimentArm.Arm3Baseline
                     && checkpoint.RulesVersion == "desperanza-bal-4-arm3-econ3b-v1";
             if (!Enum.IsDefined(checkpoint.BalanceExperimentArm)
                 || checkpoint.StateType != typeof(RaidState).FullName
@@ -6995,7 +7052,9 @@ public sealed class RaidCoordinator
                 conditionMomentum: 0,
                 balanceExperimentArm: checkpoint.BalanceExperimentArm,
                 diaryAsideSelector: diaryAsideSelector,
-                maxRaiders: worldRaidCapacity);
+                maxRaiders: worldRaidCapacity,
+                lifeOptions: new LifeDecisionOptions(
+                    checkpoint.RulesVersion == RaidSimulation.LifeRulesVersion));
             simulation.RestoreDurableState(checkpoint.StateJson);
             if (simulation.ParticipantCount == 0
                 || simulation.RaidId != checkpoint.RaidId
@@ -7054,7 +7113,7 @@ public sealed class RaidCoordinator
             stateType.FullName!,
             simulation.DurableSeed,
             simulation.StartsAt,
-            BalanceExperimentRules.RulesVersion(simulation.DurableBalanceExperimentArm),
+            simulation.EffectiveRulesVersion,
             simulation.DurableBalanceExperimentArm,
             simulation.DurableUseTableBackedLoot,
             simulation.DurableFastPacing,
@@ -7876,7 +7935,13 @@ public sealed record HandlerJournalEntryView(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? FilterBucket = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    CombatReceiptView? CombatReceipt = null
+    CombatReceiptView? CombatReceipt = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    string? ChoiceOrOutcomeToken = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<string>? ReasonTokens = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    bool LifeStream = false
 )
 {
     internal IReadOnlyList<OwnedJournalAllocation>? OwnerAllocations { get; init; }

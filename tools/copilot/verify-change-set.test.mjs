@@ -400,6 +400,7 @@ test("server test environment strips inherited report switches", () => {
     PATH: "bin",
     AFK_TEST_WORKERS: "4",
     AFK_S61_SEEDS: "1",
+    AFK_LIFE1A_CSV: "life.csv",
     AFK_BALANCE_REPORT_PATH: "x",
     AFK_ECON3B_TUNE: "1",
     AFK_FIX1_DIARY_SAMPLE_PATH: "y",

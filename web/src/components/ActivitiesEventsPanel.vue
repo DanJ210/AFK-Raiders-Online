@@ -103,7 +103,8 @@ function recipientText(recipients: SharedRecipient[]) {
 </script>
 
 <template>
-  <section class="activities-events-panel" aria-labelledby="activities-events-heading">
+  <section class="activities-events-panel" aria-labelledby="activities-events-heading"
+    data-ui-surface="activities-events">
     <h3 id="activities-events-heading" class="event-panel-title">Current and recent</h3>
 
     <section v-if="sharedState" class="shared-world-state" aria-label="Shared world state">
