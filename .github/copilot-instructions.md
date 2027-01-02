@@ -46,7 +46,7 @@ Keep these roles distinct. Implemented prototype rules are not validated balance
 
 ## AI narrative enrichment
 
-- **Current implementation:** Local model narration is optional enrichment with authored fallback and factual validation. This current behavior does not prohibit future AI decision-making or hosted models; follow the approved design for any future change.
+- Follow the approved design for any future change.
 - Before changing prompts or acceptance thresholds, inspect the enrichment status and failure reason. Distinguish `NotRequested`, busy/queued, timeout, expired/stale, rejected, and accepted output; do not count authored or `NotRequested` entries as model rejections.
 - Benchmark end-to-end latency and acceptance on the available target hardware before setting budgets. Keep backpressure and stale-event guards, report sample size and limitations, and check that authored fallbacks remain varied when enrichment is unavailable.
 
