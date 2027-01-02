@@ -302,9 +302,9 @@ Hoarder `0.60`.
 
 | Archetype | Search here | Move adjacent | Join nearby | Begin extraction |
 |---|---:|---:|---:|---:|
-| Cautious | 49 | 54 | 31 | 57 |
-| Brawler | 56 | 57 | 34 | 56 |
-| Hoarder | 59 | 58 | 32 | 54 |
+| Cautious | 49 | 54 | — (ineligible) | 57 |
+| Brawler | 56 | 57 | — (ineligible) | 56 |
+| Hoarder | 59 | 58 | — (ineligible) | 54 |
 
 The values are the rounded weight sums from the four vectors above. Cautious
 chooses extraction at `57`, Brawler chooses adjacent movement at `57`, and
