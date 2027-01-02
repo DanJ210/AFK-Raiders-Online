@@ -4,8 +4,7 @@ description: Run a bounded AFK Raiders Online design, implementation, review, or
 ---
 
 Use this skill only after the user provides a bounded objective or enough
-information to derive one. Do not turn a proposal into implementation
-authorization.
+information to derive one.
 
 ## 1. Establish the active slice
 
