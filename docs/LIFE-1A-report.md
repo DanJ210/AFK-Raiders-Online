@@ -15,25 +15,28 @@ Surveying/Checking/Rummaging search. The correction below changes no combat,
 loot generation, danger, extraction formula, ownership or settlement rule.
 
 The corrected implementation passes the deterministic, ownership and projection
-guards. Its 24-hour option checkpoint from the matched 96-hour run has the
-intended shape: **search is the largest action share and movement is far
-lower**. The proposed balance
+guards. Its independent 24-hour option cohort has the intended shape:
+**search is the largest action share and movement is far lower**. The proposed
+balance
 guardrails now mostly pass, but the G6-only median Credits/day remains outside
-the proposed 90-110% band. The below-10% arm also has a 2.13-point Medium
-KO-rate increase and therefore remains outside the strict `no >5% relative
-increase at common tiers` interpretation for that second experimental arm.
+the proposed 90-110% band. The corrected below-10% arm now passes the credit
+band, but its 1.14-point Medium KO-rate increase remains outside the strict
+`no >5% relative increase at common tiers` interpretation for that second
+experimental arm.
 
 | Metric | Current control | G6-only | G6 + below 10% | Proposed guard | Result |
 |---|---:|---:|---:|---:|---|
-| Raids/day p5 / median / p95 | 36.50 / 39.75 / 44.25 | 36.00 / 39.50 / 43.50 | 35.50 / 38.75 / 42.50 | median 35.78-43.73; no p5 collapse or >10% p95 increase | Pass |
-| Credits/day p5 / median / p95 | -88.75 / 90.50 / 4,905.50 | -79.00 / 74.50 / 6,390.00 | -89.50 / 75.75 / 4,989.00 | median within 90-110% or +5-10% | G6-only fails lower median by 17.7%; below-10 fails by 16.3% |
-| KOs/24h p5 / median / p95 | 2 / 6 / 9 | 1 / 5 / 9 | 2 / 6 / 9 | no >5% relative increase at common tiers | Pass at median/common distribution |
-| KOs/96h p5 / median / p95 | 6 / 17 / 25 | 6 / 16 / 25 | 7 / 18 / 26 | diagnostic | Pass for G6-only; below-10 reports one additional median KO |
-| Mean extraction age, median seconds | 956.753 | 975.207 | 972.396 | median <=1320 | Pass |
-| Median extraction age, median seconds | 1,020 | 1,031 | 1,030 | voluntary departures retain route reserve | Pass |
+| Raids/day p5 / median / p95 | 36.50 / 39.75 / 44.25 | 36.00 / 39.50 / 43.50 | 35.50 / 39.25 / 42.50 | median 35.78-43.73; no p5 collapse or >10% p95 increase | Pass |
+| Credits/day p5 / median / p95 | -88.75 / 92.25 / 5,281.50 | -79.00 / 74.75 / 7,037.25 | -83.00 / 94.75 / 3,905.50 | median within 90-110% or +5-10% | G6-only fails lower median by 19.0%; below-10 passes |
+| KOs/24h p5 / median / p95 | 2 / 6 / 9 | 1 / 5 / 9 | 3 / 6 / 9 | no >5% relative increase at common tiers | Pass at median/common distribution |
+| KOs/24-48h p5 / median / p95 | 1 / 4 / 7 | 1 / 4 / 7 | 1 / 4 / 9 | diagnostic | Medians match; below-10 widens the upper tail |
+| KOs/48-96h p5 / median / p95 | 1 / 7 / 12 | 1 / 7 / 12 | 2 / 7 / 12 | diagnostic | Mature medians match; below-10 raises the lower tail |
+| KOs/96h p5 / median / p95 | 6 / 17 / 25 | 6 / 16 / 25 | 8 / 17 / 25 | diagnostic | Pass for medians; below-10 raises the lower tail |
+| Mean extraction age, median seconds | 956.941 | 975.857 | 971.954 | median <=1320 | Pass |
+| Median extraction age, median seconds | 1,020 | 1,031 | 1,030.25 | voluntary departures retain route reserve | Pass |
 | Nuke deaths, mean per Raider/96h | 0.164 | 0.000 | 0.000 | no increase and <=1.0% deployments | Pass |
-| Carry-out value p5 / median / p95 | 11,828 / 14,689 / 29,375 | 11,041 / 15,042 / 32,191 | 10,676 / 14,729 / 31,075 | diagnostic | Stable; below-10 arm preserves control order of magnitude |
-| KO-to-next-depart delay, median seconds | 4,329.429 | 4,349.500 | 4,348.333 | distinct from 1-hour recovery + home path | Reported |
+| Carry-out value p5 / median / p95 | 11,828 / 14,713 / 29,818 | 11,041 / 15,070 / 33,307 | 11,057 / 15,281 / 30,207 | diagnostic | Stable; below-10 arm preserves control order of magnitude |
+| KO-to-next-depart delay, median seconds | 4,330.822 | 4,349.750 | 4,357.706 | distinct from 1-hour recovery + home path | Reported |
 | Absent Handler | no scripted input in all rows | same | same | no owed loss | Pass |
 
 24-hour LIFE option/attempt observations (mean / median per Raider):
@@ -41,15 +44,15 @@ increase at common tiers` interpretation for that second experimental arm.
 | Arm | Search here | Move adjacent | Join nearby | Begin extraction | G6 attempts / successes | Below-10 attempts / successes |
 |---|---:|---:|---:|---:|---:|---:|
 | G6-only | 107.58 / 108 | 102.60 / 102 | 0 / 0 | 36.66 / 37 | 97.91; 36.34 | 0 / 0 |
-| G6 + below 10% | 105.02 / 106 | 99.91 / 100 | 0 / 0 | 35.32 / 35 | 90.75; 33.77 | 4.81; 1.29 |
+| G6 + below 10% | 106.11 / 106.5 | 101.07 / 102 | 0 / 0 | 35.92 / 37 | 93.38; 34.24 | 2.98; 1.35 |
 
 Search counts are one committed search start per Raider/opportunity, deduplicated
 from the three detail-only Surveying/Checking/Rummaging beat rows. Movement,
 join and extraction counts are one committed action each. A Service Depot
 robot encounter interrupts the selected search and is not counted as a
-separate `join_nearby` decision. The common Medium-tier KO rate is 12.65% in control,
-12.16% in G6-only and 14.78% in the below-10% arm. Low-tier remains effectively
-zero; High is 32.57%, 32.93% and 35.30%, respectively.
+separate `join_nearby` decision. The common Medium-tier KO rate is 12.65% in
+control, 12.16% in G6-only and 13.79% in the below-10% arm. Low-tier remains
+effectively zero; High is 32.57%, 32.93% and 33.87%, respectively.
 
 ## Decision-eligibility diagnosis
 
@@ -108,6 +111,7 @@ Seed 101, G6-only arm, no Handler actions:
 18.55m EncounterResolved: I was steady enough to search Salvage Yard, and the result was Messy Circuit Bundle and Prototype Chip (Faulty).
 19.00m LifeDecision: My appetite supports leaving Salvage Yard for Extraction Platform; greed prefers a change of venue.
 19.50m LifeDecision: The edge from Extraction Platform to Service Depot is open, and the clock supports my move.
+20.00m ActivityInterrupted: My search at Service Depot produced an interruption by Anxietick. I am not making the bag explain more than that.
 20.00m RobotCombatStarted: Mira "Refund" Malone encounters Anxietick at Service Depot.
 ```
 
@@ -125,11 +129,12 @@ the existing authored/tiered non-choice rows as well as LIFE decision rows.
   every server-owned deadline in exact order between checkpoints;
 - KO-24/KO-96, extraction age, danger, haul, delay and nuke measurements from
   committed settlement telemetry;
-- option/attempt observations from the dedicated 24-hour checkpoint export so
-  retained journal expiry cannot erase old choices. This is a checkpoint of the
-  96-hour matched run, not an independently rerun 24-hour cohort; the
-  independently matched 24-hour and 96-hour method in the plan remains an open
-  evidence requirement for final approval.
+- independent matched 24-hour option/attempt observations alongside the
+  96-hour cohort, exported separately so retained journal expiry cannot erase
+  old choices;
+- explicit `knockouts_24_48h` and `knockouts_48_96h` windows derived from the
+  matched 48-hour checkpoint, with every cumulative 96-hour row reconciling
+  as the sum of the three windows.
 
 Raw per-Raider/seed rows:
 
@@ -157,8 +162,9 @@ claim. LIFE remains default off. The result no longer shows the catastrophic cho
 G6-only now preserves raids/day, median carry-out and KO distributions while
 median Credits/day remains 17.7% below control. Under the proposed
 90-110% credit band, that is a balance failure, so LIFE remains default off.
-The below-10% arm also remains below the credit band and has a Medium KO-rate
-increase from 12.65% to 14.78%. No tuning was attempted.
+The below-10% arm now passes the credit band with a 94.75 median, but its
+Medium KO rate rises from 12.65% to 13.79%, a 9.0% relative increase. That
+remains above the strict 5% guardrail. No tuning was attempted.
 
 ACTIVITY-KO-1 is accepted at the replay-safe 46 raids/day with at-KO
 Discharge, matching KO-0b and 4.2% below the 48-raid control. `ACTIVITY-1c`
@@ -167,8 +173,12 @@ is no longer blocked on
 
 ## Verification
 
-- Server: full post-review `verify-change-set.mjs` passed the Full tier and
-  flag-off S6-1 parity.
+- Server: the current PR-review remediation passed 127/127 focused tests and
+  the full post-review `verify-change-set.mjs` Full tier with flag-off S6-1
+  parity.
+- Measurement: the corrected below-10% arm reran 64 matched seeds at both 24h
+  and 96h; the tracked CSV files retain unchanged control/G6 rows and replace
+  only the affected arm.
 - UI: 36 passed, 2 intentionally skipped at both viewports; LIFE-specific
   390/1280 checks pass.
 - Web production build passed.

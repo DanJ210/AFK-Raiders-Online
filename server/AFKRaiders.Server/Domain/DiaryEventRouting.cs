@@ -124,7 +124,10 @@ internal static class DiaryEventRouting
         if (evt.Kind == "FoundWeapon")
             return DiaryEventTier.Diary;
         if (evt.Kind is "SearchCompleted" or "EncounterResolved")
-            return outcomeHasResult ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+            return outcomeHasResult ||
+                evt.LifeStream && evt.ChoiceOrOutcomeToken == "search_here"
+                ? DiaryEventTier.Diary
+                : DiaryEventTier.Thread;
         if (evt.Kind is "AreaActivityStarted" or "Travel" or "Search")
             return DiaryEventTier.Diary;
         if (RaidDiary.Contains(evt.Kind))

@@ -372,7 +372,14 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     internal RaiderVoiceState VoiceState(string playerId)
     {
         var raider = raiders.Single(r => r.PlayerId == playerId);
-        return raider.NarrationMemory.Snapshot();
+        return raider.NarrationMemory.Snapshot() with
+        {
+            LifeLineUses = raider.LifeLineUses.Count == 0
+                ? null
+                : new Dictionary<string, DateTimeOffset>(
+                    raider.LifeLineUses,
+                    StringComparer.Ordinal)
+        };
     }
     /// <summary>The Raider's equipped shield with its current (worn) durability.</summary>
     internal ShieldLoadout ShieldState(string playerId)
@@ -385,6 +392,10 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         if (state is null) return;
         var raider = raiders.Single(r => r.PlayerId == playerId);
         raider.NarrationMemory.Restore(state);
+        raider.LifeLineUses.Clear();
+        if (state.LifeLineUses is not null)
+            foreach (var (lineId, usedAt) in state.LifeLineUses)
+                raider.LifeLineUses.Add(lineId, usedAt);
     }
     public int ParticipantCount => raiders.Count;
     public string RobotName => robot.Name;
@@ -1836,7 +1847,7 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
         return RaidConditions.ExtractChance(
             raider.Greed,
             raider.Health,
-            urgent || below10Attempt,
+            urgent,
             1 - margin / 180);
     }
 

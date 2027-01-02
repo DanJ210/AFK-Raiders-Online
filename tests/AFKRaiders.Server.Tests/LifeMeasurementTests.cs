@@ -22,7 +22,16 @@ public sealed class LifeMeasurementTests
         var seedCount = int.Parse(
             Environment.GetEnvironmentVariable("AFK_LIFE1A_SEEDS") ?? "64",
             CultureInfo.InvariantCulture);
-        var work = Arm.All
+        var armFilter = Environment.GetEnvironmentVariable("AFK_LIFE1A_ARM");
+        var selectedArms = string.IsNullOrWhiteSpace(armFilter)
+            ? Arm.All
+            : Arm.All.Where(arm =>
+                arm.Name.Equals(armFilter, StringComparison.Ordinal))
+                .ToArray();
+        if (selectedArms.Length == 0)
+            throw new InvalidOperationException(
+                $"AFK_LIFE1A_ARM '{armFilter}' does not match a measurement arm.");
+        var work = selectedArms
             .SelectMany(arm => Enumerable.Range(0, seedCount)
                 .Select(seed => (Arm: arm, Seed: seed)))
             .ToArray();
@@ -170,6 +179,9 @@ public sealed class LifeMeasurementTests
             var records24 = records
                 .Where(record => record.SettledAt < Start.AddHours(24))
                 .ToArray();
+            var records48 = records
+                .Where(record => record.SettledAt < Start.AddHours(48))
+                .ToArray();
             var extractedAges = records
                 .Where(record =>
                     !record.Sample.KnockedOut &&
@@ -205,6 +217,14 @@ public sealed class LifeMeasurementTests
                 netCredits / (hours / 24.0),
                 records.Count(record => record.Sample.KnockedOut),
                 records24.Count(record => record.Sample.KnockedOut),
+                records48.Count(record => record.Sample.KnockedOut),
+                records.Count(record =>
+                    record.Sample.KnockedOut &&
+                    record.SettledAt >= Start.AddHours(24) &&
+                    record.SettledAt < Start.AddHours(48)),
+                records.Count(record =>
+                    record.Sample.KnockedOut &&
+                    record.SettledAt >= Start.AddHours(48)),
                 extractedAges.Length == 0 ? 0 : extractedAges.Average(),
                 extractedAges.Length == 0 ? 0 : Median(extractedAges),
                 records.Count(record =>
@@ -338,7 +358,8 @@ public sealed class LifeMeasurementTests
         var sb = new StringBuilder();
         sb.AppendLine(
             "seed,arm,slot,raids_per_day,credits_per_day,knockouts_96h," +
-            "knockouts_24h,mean_extraction_age_s,median_extraction_age_s," +
+            "knockouts_24h,knockouts_48h,knockouts_24_48h,knockouts_48_96h," +
+            "mean_extraction_age_s,median_extraction_age_s," +
             "nuke_deaths,low_raids,low_knockouts,medium_raids,medium_knockouts," +
             "high_raids,high_knockouts,carry_out_value,ko_to_next_depart_delay_s," +
             "search_here,move_adjacent,join_nearby,begin_extraction," +
@@ -353,6 +374,9 @@ public sealed class LifeMeasurementTests
                 row.CreditsPerDay.ToString("0.###", CultureInfo.InvariantCulture),
                 row.Knockouts96h,
                 row.Knockouts24h,
+                row.Knockouts48h,
+                row.Knockouts24To48h,
+                row.Knockouts48To96h,
                 row.MeanExtractionAgeSeconds.ToString("0.###", CultureInfo.InvariantCulture),
                 row.MedianExtractionAgeSeconds.ToString("0.###", CultureInfo.InvariantCulture),
                 row.NukeDeaths,
@@ -400,6 +424,9 @@ public sealed class LifeMeasurementTests
         double CreditsPerDay,
         int Knockouts96h,
         int Knockouts24h,
+        int Knockouts48h,
+        int Knockouts24To48h,
+        int Knockouts48To96h,
         double MeanExtractionAgeSeconds,
         double MedianExtractionAgeSeconds,
         int NukeDeaths,

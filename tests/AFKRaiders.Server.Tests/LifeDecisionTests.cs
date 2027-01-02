@@ -233,6 +233,86 @@ public sealed class LifeDecisionTests
     }
 
     [Fact]
+    public void Below10BypassUsesOrdinaryNonurgentExtractionChance()
+    {
+        var at = Start.AddSeconds(600);
+        var chances = new List<double>();
+        foreach (var below10 in new[] { false, true })
+        {
+            var simulation = Create(
+                below10 ? 407 : 406,
+                new LifeDecisionOptions(true, below10));
+            simulation.AddAutonomousRaider("a", "raider-one", Start);
+            var raider = Raider(simulation, "a");
+            SetProperty(raider, "Activity", "Ready");
+            SetProperty(raider, "Location", "Service Depot");
+            SetProperty(raider, "Greed", 20);
+            SetProperty(raider, "Health", 3);
+            SetProperty(raider, "AdmittedAt", Start);
+            SetProperty(raider, "AreaVisit", 1);
+            ((System.Collections.IList)raider.GetType()
+                    .GetProperty("Backpack")!
+                    .GetValue(raider)!)
+                .Add(new ItemView(
+                    "bag-item",
+                    "catalog-item",
+                    "Bag Item",
+                    20,
+                    "Committed."));
+
+            chances.Add(
+                (double)typeof(RaidSimulation).GetMethod(
+                    "CurrentExtractChance",
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.NonPublic)!
+                    .Invoke(simulation, [raider, at])!);
+        }
+
+        Assert.Equal(chances[0], chances[1], 10);
+        Assert.Equal(0.49, chances[1], 10);
+    }
+
+    [Fact]
+    public void LifeLineRecencySurvivesVoiceStateAdmissionHandoff()
+    {
+        var first = Create(
+            408,
+            new LifeDecisionOptions(true, false));
+        first.AddAutonomousRaider("a", "raider-one", Start);
+        var firstRaider = Raider(first, "a");
+        var lineUses = (Dictionary<string, DateTimeOffset>)firstRaider
+            .GetType()
+            .GetProperty("LifeLineUses")!
+            .GetValue(firstRaider)!;
+        lineUses["move-route-01"] = Start;
+
+        var serialized = JsonSerializer.Serialize(first.VoiceState("a"));
+        var restored = JsonSerializer.Deserialize<RaiderVoiceState>(
+            serialized);
+        var next = new RaidSimulation(
+            "life-409",
+            Start.AddMinutes(10),
+            409,
+            fastPacing: false,
+            riskReward: true,
+            danger: "Low",
+            lifeOptions: new LifeDecisionOptions(true, false));
+        next.AddAutonomousRaider(
+            "a",
+            "raider-one",
+            Start.AddMinutes(10),
+            voiceState: restored);
+        var nextRaider = Raider(next, "a");
+        var restoredUses =
+            (Dictionary<string, DateTimeOffset>)nextRaider
+                .GetType()
+                .GetProperty("LifeLineUses")!
+                .GetValue(nextRaider)!;
+
+        Assert.Equal(Start, restoredUses["move-route-01"]);
+    }
+
+    [Fact]
     public void ExtractionAttemptRollOccursAtMostOncePerDeadline()
     {
         foreach (var seed in new[] { 101, 202, 303, 404 })

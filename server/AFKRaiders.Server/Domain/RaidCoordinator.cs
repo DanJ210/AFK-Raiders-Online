@@ -3200,7 +3200,10 @@ public sealed class RaidCoordinator
                 var memory = new Content.NarrationSelectionMemory();
                 if (handler.VoiceState is not null) memory.Restore(handler.VoiceState);
                 var flavor = Content.NarrationSelectionMemory.Select(lines, [memory]);
-                handler.VoiceState = memory.Snapshot();
+                handler.VoiceState = memory.Snapshot() with
+                {
+                    LifeLineUses = handler.VoiceState?.LifeLineUses
+                };
                 handler.HubActivitySequence++;
                 handler.NextHubActivityAt = activityAt + HubActivityInterval;
                 var sourceEventId = $"hub:activity:{handler.Slot}:{handler.HubActivitySequence}";
@@ -4680,8 +4683,7 @@ public sealed class RaidCoordinator
         bool includeTechnicalDiagnostics = true)
     {
         var safeEvent = raidEvent;
-        if (raidEvent.Kind is "SearchCompleted" or "EncounterResolved" &&
-            raidEvent.ChoiceOrOutcomeToken != "search_here")
+        if (raidEvent.Kind is "SearchCompleted" or "EncounterResolved")
         {
             var ownAwards = projection.Events
                 .Where(candidate =>
@@ -4712,10 +4714,12 @@ public sealed class RaidCoordinator
 
             safeEvent = raidEvent with
             {
-                Text = ReplaceProjectedFacts(
-                    raidEvent.Text,
-                    raidEvent.FactsText,
-                    safeFacts),
+                Text = raidEvent.ChoiceOrOutcomeToken == "search_here"
+                    ? raidEvent.Text
+                    : ReplaceProjectedFacts(
+                        raidEvent.Text,
+                        raidEvent.FactsText,
+                        safeFacts),
                 FactsText = safeFacts
             };
         }

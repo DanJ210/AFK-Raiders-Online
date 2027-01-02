@@ -48,10 +48,13 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`.
 - **Limitations:** the corrected 64-seed G6-only arm preserves raids/day at
   39.50 versus
-  control 39.75, carry-out at 15,042 versus 14,689, and Medium KO at 12.16%
-  versus 12.65%, but median Credits/day remains 74.50 versus 90.50, outside the
-  proposed 90-110% band. The below-10% arm has a 14.78% Medium KO rate and also
-  fails the credit band. Do not enable or tune from this slice.
+  control 39.75, carry-out at 15,070 versus 14,713, and Medium KO at 12.16%
+  versus 12.65%, but median Credits/day remains 74.75 versus 92.25, outside the
+  proposed 90-110% band. The corrected below-10% arm passes Credits/day at
+  94.75, but its Medium KO rate is 13.79%, 9.0% above control and outside the
+  strict 5% relative guard. Mature 48-96h KO medians remain 7 for control,
+  G6-only and below-10%, but the below-10% lower tail increases. Do not enable
+  or tune from this slice.
 - **Next action:** push the verified correction to PR #72 and stop without
   merging. No further tuning is authorized.
 
@@ -164,7 +167,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 | Field | Current value |
 |---|---|
 | Last verified step | **ACTIVITY-KO-1 merged through PR #69 (2026-12-21).** TEST-FIX-1's post-KO1 fingerprint, settlement recovery, 8-hour Diary hashes and G6 cohort baselines passed focused checks and the complete server suite 969/969. PR #69 review remediation added 119/119 focused KO/shield/pacing tests, Vue build, 390/1280 Medical Wing checks and the final verifier. The prior DOCS-SIZE-1 verification remains 918/918. |
-| Active implementation | **None after local verification.** The LIFE-1A search-eligibility correction on `life-1a` / PR #72 is default off, the final verifier passed and both required reviewers cleared; push is the final stop action. No tuning is authorized. |
+| Active implementation | **None after local verification.** PR #72 review remediation now removes authored LIFE Diary duplication, sanitizes owner-private search facts, rejects duplicate catalog families, keeps loser results in Diary, preserves ordinary extraction probability for below-10% eligibility, and carries line recency across admissions. LIFE remains default off. The retained authoritative Activities & Events stream makes the old timestamp-identity deduplication complaint obsolete. The Full verifier passed and no tuning is authorized. |
 | Decision authority (LIFE-1A / ACTIVITY-KO-1, 2027-01-01) | Authorize LIFE-1A §9.1 on the existing graph, 8-point stay/go hysteresis, the separate default-off `Life:Below10Retreat` measurement arm, raid Current Action + Diary, and authoritative Activities & Events retention. The PR-review correction makes exact-location unresolved search actions authoritative, treats the three residence beats as that search, blocks movement during search, applies a 15-minute revisited-location penalty, prefers reachable unsearched loot and emits one visible factual result/interruption line per search. Accept ACTIVITY-KO-1 at-KO Discharge at the replay-safe 46 raids/day result, matching KO-0b and 4.2% below the 48-raid control. Neither ruling authorizes Hub/post-raid changes or LIFE enablement. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |

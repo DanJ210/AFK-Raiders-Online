@@ -145,8 +145,13 @@ public sealed class LifeDecisionContent
         Require(document.Families is { Count: > 0 }, "families must not be empty.");
         var familyTokens = document.Families
             .Select(family => family.ChoiceOrOutcomeToken)
-            .ToHashSet(StringComparer.Ordinal);
-        Require(familyTokens.SetEquals(AllowedChoiceTokens),
+            .ToArray();
+        Require(
+            familyTokens.Length == AllowedChoiceTokens.Count &&
+            familyTokens.Distinct(StringComparer.Ordinal).Count() ==
+                AllowedChoiceTokens.Count &&
+            familyTokens.ToHashSet(StringComparer.Ordinal).SetEquals(
+                AllowedChoiceTokens),
             "families must contain each approved raid choice exactly once.");
         var lineIds = new HashSet<string>(StringComparer.Ordinal);
         var lineTexts = new HashSet<string>(StringComparer.Ordinal);

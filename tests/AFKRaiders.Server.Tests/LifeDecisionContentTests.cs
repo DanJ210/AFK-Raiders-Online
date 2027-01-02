@@ -1,3 +1,6 @@
+using System.Text;
+using System.Text.Json;
+
 using AFKRaiders.Server.Content;
 
 namespace AFKRaiders.Server.Tests;
@@ -19,6 +22,30 @@ public sealed class LifeDecisionContentTests
                     line.Text);
             });
         }
+    }
+
+    [Fact]
+    public void CatalogRejectsDuplicateFamiliesWithDistinctLines()
+    {
+        var document = new LifeDecisionDocument(
+            1,
+            LifeDecisionContent.Default.ContentVersion,
+            "raid",
+            [
+                .. LifeDecisionContent.Default.Families,
+                LifeDecisionContent.Default.Families[0]
+            ]);
+        var json = JsonSerializer.Serialize(
+            document,
+            new JsonSerializerOptions
+            {
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            });
+
+        using var stream = new MemoryStream(
+            Encoding.UTF8.GetBytes(json));
+        Assert.Throws<InvalidDataException>(
+            () => LifeDecisionContent.Read(stream));
     }
 
     [Fact]
