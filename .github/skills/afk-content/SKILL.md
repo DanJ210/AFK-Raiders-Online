@@ -28,7 +28,7 @@ balance.
 
 ## Output boundary
 
-Output only activity JSON catalog content. The skill may add or update JSON
+The skill may add or update JSON
 files under
 `server/AFKRaiders.Server/Content/Activities/`; it must not edit server C#,
 schema, test code, frontend, timing or selection implementation, Handler
