@@ -788,24 +788,34 @@ test('LIFE-1A life loop follows the accepted extraction phase', async ({ page })
     .toHaveClass(/complete/)
 })
 
-test('LIFE-1A retires raid entries from Activities and Events', async ({ page }) => {
+test('LIFE-1A retains raid entries in Activities and Events', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const controls = await openFixture(page, 'raid-solo')
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   await expect(page.locator('[data-ui-surface="activities-events"]'))
-    .not.toContainText('Searching')
+    .toContainText('Searching')
   await assertNoOverflow(page)
 
   controls.updateProjection('home', projection => {
-    for (const entry of (projection.activityEvents ?? []) as Loose[])
-      if (entry.raidId) entry.lifeStream = true
+    projection.activityEvents = [{
+      sequence: 900,
+      sourceEventId: 'raid:completed:search:900',
+      raidId: 'fixture-completed-raid',
+      at: '2026-12-11T18:22:00Z',
+      kind: 'Search',
+      channel: 'Activity',
+      text: 'Searching the committed Market opportunity.',
+      location: 'Market',
+      lifeStream: true,
+      display: { category: 'raid', emphasis: 'normal' },
+    }, ...(projection.activityEvents ?? [])]
   })
   await page.reload()
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   await expect(page.locator('[data-ui-surface="activities-events"]'))
-    .not.toContainText('Searching')
+    .toContainText('Searching')
 })
 
 test('LIFE-1A keeps unmaterialized hazard facts player-visible', async ({ page }) => {
@@ -852,7 +862,7 @@ test('LIFE-1A keeps unmaterialized hazard facts player-visible', async ({ page }
     .toContainText('Apology Weather forecasts trouble.')
 })
 
-test('LIFE-1A deduplicates outcomes with differing journal IDs but keeps robot facts', async ({ page }) => {
+test('LIFE-1A retains LIFE outcomes and robot facts in Activities and Events', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   const controls = await openFixture(page, 'raid-solo')
   controls.updateProjection('raid-solo', projection => {
@@ -899,7 +909,7 @@ test('LIFE-1A deduplicates outcomes with differing journal IDs but keeps robot f
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   const events = page.locator('[data-ui-surface="activities-events"]')
-  await expect(events).not.toContainText('At Market, I found Bent Scrap Metal.')
+  await expect(events).toContainText('At Market, I found Bent Scrap Metal.')
   await expect(events).toContainText('The machine deals 8 raw damage.')
 })
 

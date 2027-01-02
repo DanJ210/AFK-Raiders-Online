@@ -143,8 +143,9 @@ This supersedes every Handler-driven preparation description below (§1 pitch "y
 - **KNOCKED_OUT (ACTIVITY-KO-1 implemented):** the existing carried-home
   settlement enters a persisted 1-hour Desperanza Medical Wing. A 3-Signal
   **Discharge** or natural timeout exits the Wing and resumes paced Home
-  preparation; timeout wins an exact tie. The at-KO balance guard remains
-  open for designer review.
+  preparation; timeout wins an exact tie. The 2027-01-01 ruling closes the
+  at-KO balance gate: the replay-safe result is 46 raids/day, matching KO-0b
+  and 4.2% below the 48-raid control.
 
 ### The Home Stash
 Loot that makes it home goes into the **Stash** — a persistent collection that survives raids, deaths, and sessions:

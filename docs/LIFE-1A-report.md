@@ -15,8 +15,9 @@ Surveying/Checking/Rummaging search. The correction below changes no combat,
 loot generation, danger, extraction formula, ownership or settlement rule.
 
 The corrected implementation passes the deterministic, ownership and projection
-guards. Its 24-hour option distribution has the intended shape: **search is the
-largest action share and movement is far lower**. The proposed balance
+guards. Its 24-hour option checkpoint from the matched 96-hour run has the
+intended shape: **search is the largest action share and movement is far
+lower**. The proposed balance
 guardrails now mostly pass, but the G6-only median Credits/day remains outside
 the proposed 90-110% band. The below-10% arm also has a 2.13-point Medium
 KO-rate increase and therefore remains outside the strict `no >5% relative
@@ -125,7 +126,10 @@ the existing authored/tiered non-choice rows as well as LIFE decision rows.
 - KO-24/KO-96, extraction age, danger, haul, delay and nuke measurements from
   committed settlement telemetry;
 - option/attempt observations from the dedicated 24-hour checkpoint export so
-  retained journal expiry cannot erase old choices.
+  retained journal expiry cannot erase old choices. This is a checkpoint of the
+  96-hour matched run, not an independently rerun 24-hour cohort; the
+  independently matched 24-hour and 96-hour method in the plan remains an open
+  evidence requirement for final approval.
 
 Raw per-Raider/seed rows:
 
@@ -139,9 +143,9 @@ Raw per-Raider/seed rows:
 
 The raid Current Action is a server projection with map, zone, exact location,
 committed action, participants, The Courtesy Flash stage and a non-interactive
-five-step loop. LIFE raid rows stay in Diary/details; Activities & Events retains
-only non-raid entries. The full 390 px and 1280 px UI guard generated the two PR
-attachments:
+five-step loop. LIFE raid rows appear in Diary/details and remain available in
+the authoritative Activities & Events projection. The full 390 px and 1280 px
+UI guard generated the two PR attachments:
 
 - `current-action-390.png`
 - `current-action-1280.png`
@@ -156,8 +160,9 @@ median Credits/day remains 17.7% below control. Under the proposed
 The below-10% arm also remains below the credit band and has a Medium KO-rate
 increase from 12.65% to 14.78%. No tuning was attempted.
 
-ACTIVITY-KO-1 is accepted at 41 raids/day with at-KO Discharge, 15% below the
-48-raid control. `ACTIVITY-1c` is no longer blocked on
+ACTIVITY-KO-1 is accepted at the replay-safe 46 raids/day with at-KO
+Discharge, matching KO-0b and 4.2% below the 48-raid control. `ACTIVITY-1c`
+is no longer blocked on
 `EXTRACT-RECIPIENT-1`, which merged through PR #59.
 
 ## Verification

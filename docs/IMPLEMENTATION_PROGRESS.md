@@ -17,9 +17,11 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   normalization, uses increasing health-risk and nuke-urgency inputs, skips
   Downed/terminal Raiders, separates LIFE content from ACTIVITY-1, splits
   LIFE-1A/B/C and MAP-1, adds the proposed below-10%-health GAMEPLAY arm,
-  retires raid events from Activities & Events in LIFE-1A, and grounds Diary
-  decision/outcome lines in choice plus reason tokens. ACTIVITY-KO-1 is current
-  merged authority through PR #69; only its separate balance acceptance remains.
+  retains raid events in Activities & Events through LIFE-1A, defers any later
+  consolidation to separate approval, requires matched 24-hour and 96-hour
+  evidence, and grounds Diary decision/outcome lines in choice plus reason
+  tokens. ACTIVITY-KO-1 is current merged authority through PR #69; only its
+  separate balance acceptance remains.
 - **Scope:** [LIFE-1-plan.md](LIFE-1-plan.md) audits the existing Hub, raid,
   extraction, tube and Medical Wing choices; proposes a deterministic 30-second
   utility brain; defines stay-vs-go safety; and describes a unified server-event
@@ -73,8 +75,10 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   `EDA9EFE1492108DB8190EE8A663DEE6396939DC630ACAAA474C5B6F64AD3958D`,
   with 55,262-byte regenerated evidence.
 - **Limitations:** replay-safe matched-sweep and distinct recovery-ID evidence
-  is complete. The later 2027-01-01 ruling accepts the at-KO arm at 41
-  raids/day, 15% below the 48-raid control; no tuning remains authorized.
+  is complete. The later 2027-01-01 ruling accepts the replay-safe at-KO arm at
+  46 raids/day, matching the KO-0b result and 4.2% below the 48-raid control;
+  the superseded 41/day result is not current evidence, and no tuning remains
+  authorized.
 - **Next action:** PR #69 merged on 2026-12-21. Continue LIFE-1A on its bounded
   raid-only implementation branch.
 
@@ -102,8 +106,9 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
 - **Content:** the Hub activity catalog is now
   `desperanza-activities-ko1-v2`; the narration fingerprint is
   `F6EC244093A122816A04F8C2D73DEC3566BA6BBC7DB676569F5A07FAF9F18E32`.
-- **Limitations:** the 2027-01-01 designer ruling accepts the 41-raids/day
-  at-KO arm versus the 48-raid control; no further tuning is authorized.
+- **Limitations:** the 2027-01-01 designer ruling accepts the replay-safe
+  46-raids/day at-KO arm versus the 48-raid control, matching KO-0b; no
+  further tuning is authorized.
 - **Next action:** treat ACTIVITY-KO-1 as current merged authority and preserve
   its implementation while completing LIFE-1A.
 
@@ -160,7 +165,7 @@ This ledger is the source of truth for implementation progress across agents. Up
 |---|---|
 | Last verified step | **ACTIVITY-KO-1 merged through PR #69 (2026-12-21).** TEST-FIX-1's post-KO1 fingerprint, settlement recovery, 8-hour Diary hashes and G6 cohort baselines passed focused checks and the complete server suite 969/969. PR #69 review remediation added 119/119 focused KO/shield/pacing tests, Vue build, 390/1280 Medical Wing checks and the final verifier. The prior DOCS-SIZE-1 verification remains 918/918. |
 | Active implementation | **None after local verification.** The LIFE-1A search-eligibility correction on `life-1a` / PR #72 is default off, the final verifier passed and both required reviewers cleared; push is the final stop action. No tuning is authorized. |
-| Decision authority (LIFE-1A / ACTIVITY-KO-1, 2027-01-01) | Authorize LIFE-1A §9.1 on the existing graph, 8-point stay/go hysteresis, the separate default-off `Life:Below10Retreat` measurement arm, raid Current Action + Diary and raid-only A&E retirement. The PR-review correction makes exact-location unresolved search actions authoritative, treats the three residence beats as that search, blocks movement during search, applies a 15-minute revisited-location penalty, prefers reachable unsearched loot and emits one visible factual result/interruption line per search. Accept ACTIVITY-KO-1 at-KO Discharge at 41 raids/day, 15% below the 48-raid control. Neither ruling authorizes Hub/post-raid changes or LIFE enablement. |
+| Decision authority (LIFE-1A / ACTIVITY-KO-1, 2027-01-01) | Authorize LIFE-1A §9.1 on the existing graph, 8-point stay/go hysteresis, the separate default-off `Life:Below10Retreat` measurement arm, raid Current Action + Diary, and authoritative Activities & Events retention. The PR-review correction makes exact-location unresolved search actions authoritative, treats the three residence beats as that search, blocks movement during search, applies a 15-minute revisited-location penalty, prefers reachable unsearched loot and emits one visible factual result/interruption line per search. Accept ACTIVITY-KO-1 at-KO Discharge at the replay-safe 46 raids/day result, matching KO-0b and 4.2% below the 48-raid control. Neither ruling authorizes Hub/post-raid changes or LIFE enablement. |
 | Decision authority (SYSTEMS ALIGNMENT, 2026-12-11; clarified 2026-12-12) | Keep coordinated ambient Diary and authoritative Activities/Events streams, with concise committed outcome summaries allowed in Diary. Preserve weapon-only outgoing damage and exact same-location shared-event eligibility. Deterministic robot attack selection was initially approved as direction and, on 2026-12-12, clarified as approved for the fixed-equivalent 1A catalog at unchanged 8/12/18 values. Value-varying 1B, stronger robots and per-robot loot remain separately gated. |
 | Decision authority (DIARY VARIETY, 2026-11-11) | Designer approves a content-only first slice: presentation and selection only, no new event types or gameplay changes. Experimental per-trait representative 8h targets: <=10% exact quotes repeat a previous-20 quote; second proposed target <=20% repeat a previous-50 quote. Pilot size: eight candidate lines per event family per trait, sized after Part A. Keep every mechanical number visible in a concise suffix or expandable detail; hide recurring no-effect/co-presence boilerplate from the main sentence, retaining it in the event record. All four traits require dedicated voices, with Cautious explicitly defined; event fit precedes trait colour. Offline AI drafting with human review is approved; live AI narration and Hub resident references are out of scope. Only narration compatibility fingerprints/content version may change, with explanations. The required Part B review gate was met by the designer's 2026-11-13 instruction “Proceed to Part C”; drafts remain unloaded pending line-by-line review. |
 | Decision authority (DIARY VARIETY C2, 2026-11-13) | Revise the draft only: split incompatible committed outcomes, use at least three shapes, at least 60% grounded concrete-noun lines, at most 15% hedge-word lines, at most one false-optimism line per eight in each set, content stems at most twice/set and eight/trait, and office/record metaphors at most 12% by content. Size high-volume PersonalityChanged at least 16/trait, medium pools eight and rare/unmeasured pools three to four with explicit audit limitations. Retain one human decision/note pair and named sub-family fit per candidate; document reproducible counts and uncovered repeat drivers. This task authorizes no catalog/runtime, code, gameplay, rules-version or fingerprint change. |

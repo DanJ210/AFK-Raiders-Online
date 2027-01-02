@@ -166,16 +166,19 @@ Decision/outcome rows carry committed `choiceOrOutcomeToken` and `reasonTokens`
 metadata; natural first-person text explains the actual choice and reason and
 is linter-checked against the committed event.
 
-LIFE-1A retires raid facts from Activities/Events while retaining Hub and
-non-raid entries there. Raid source-event receipts remain available through
-the unified Diary/details view. LIFE-1A does not authorize a Hub brain,
-post-raid gameplay, new topology, combat changes or JSON effects.
+LIFE-1A retains raid facts in the authoritative Activities/Events projection
+and also adds concise committed summaries and details to the unified Diary
+stream. Hub and non-raid entries remain there as well. Any later raid-side
+retirement requires separate dated approval and equivalent player-visible
+details/receipts. LIFE-1A does not authorize a Hub brain, post-raid gameplay,
+new topology, combat changes or JSON effects.
 
 ### ACTIVITY-KO-1 balance ruling (2027-01-01)
 
-ACTIVITY-KO-1 is accepted at 41 raids/day with the at-KO Discharge arm, a 15%
-reduction from the 48-control baseline. This ruling closes the separate
-at-KO balance gate. `ACTIVITY-1c` is no longer described as blocked by
+ACTIVITY-KO-1 is accepted at the replay-safe 46 raids/day result with the
+at-KO Discharge arm, matching KO-0b and 4.2% below the 48-control baseline. The
+superseded 41/day result is not current evidence. This ruling closes the
+separate at-KO balance gate. `ACTIVITY-1c` is no longer described as blocked by
 `EXTRACT-RECIPIENT-1`; that prerequisite merged through PR #59.
 
 ## Shared-world eligibility

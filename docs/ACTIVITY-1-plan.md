@@ -1,8 +1,9 @@
 # ACTIVITY-1 - staged, data-driven activity plan
 
 Status: **partially approved plan; ACTIVITY-1a/1b and ACTIVITY-KO-1 are
-implemented, and the 2027-01-01 ruling accepts the at-KO arm at 41 raids/day
-(15% below control)**. This document does not by itself implement or authorize
+implemented, and the 2027-01-01 ruling accepts the replay-safe at-KO arm at 46
+raids/day, matching KO-0b and 4.2% below control**. This document does not by
+itself implement or authorize
 other runtime, gameplay, content, migration or rules changes.
 
 > **Supersession note (2026-12-19):** the staged-activity architecture and
@@ -38,8 +39,8 @@ Original implementation baseline: rules
   ten-minute Home interval. **Approved.**
 - ACTIVITY-KO-1 implements the **GAMEPLAY** Medical Wing and **Discharge**:
   1 hour, cost 3 Signal, timeout and discharge replay, and restart persistence.
-  The 2027-01-01 ruling accepts at-KO Discharge at 41 raids/day (15% below the
-  48-raid control).
+  The 2027-01-01 ruling accepts the replay-safe at-KO Discharge result at 46
+  raids/day, matching KO-0b and 4.2% below the 48-raid control.
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
@@ -63,8 +64,9 @@ Original implementation baseline: rules
    rules already allow.
 4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. 24h/8h are
    rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; ACTIVITY-KO-1 implements
-   the 1-hour timeout. The 2027-01-01 ruling accepts at-KO Discharge at 41
-   raids/day (15% below the 48-raid control).
+   the 1-hour timeout. The 2027-01-01 ruling accepts replay-safe at-KO
+   Discharge at 46 raids/day, matching KO-0b and 4.2% below the 48-raid
+   control.
 5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
    direction and ACTIVITY-KO-1 implementation use 3-Signal Discharge.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
@@ -1409,7 +1411,8 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
    remains unchanged. Disclose and approve it.
 8. Historical simulation showed that a 24-hour KO lockout drastically reduced
    raids and Credits. ACTIVITY-KO-1 implements the 1-hour arm; the
-   2027-01-01 ruling accepts its 41-raids/day at-KO result.
+   2027-01-01 ruling accepts its replay-safe 46-raids/day at-KO result,
+   matching KO-0b.
 9. Active runs need stable content-version references. Removing an ID or
    changing fixed tube duration is not a harmless edit.
 10. ACTIVITY-1e could become an unreviewed effect channel unless each new

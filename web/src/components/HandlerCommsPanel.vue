@@ -116,7 +116,6 @@ const props = defineProps<{
   motionEnabled: boolean
   motionJournalEligible: boolean
   knockoutMotionRaidId: string | null
-  retireRaidEntries: boolean
 }>()
 
 const emit = defineEmits<{
@@ -143,31 +142,6 @@ const receiptFlashTokens = ref<Record<string, number>>({})
 let initialized = false
 
 const diaryEntries = computed(() => visibleJournalEntries(props.entries))
-function lifeEventIdentity(entry: JournalEntry) {
-  return [
-    entry.at,
-    entry.kind,
-    entry.choiceOrOutcomeToken ?? '',
-    entry.location ?? '',
-  ].join('\u001f')
-}
-const diaryLifeEventIds = computed(() =>
-  new Set(diaryEntries.value
-    .filter(entry => entry.lifeStream === true)
-    .map(lifeEventIdentity)))
-const factPreservingLifeKinds = new Set([
-  'RobotRound',
-  'HazardWarning',
-  'ConditionImpact',
-  'ShieldAbsorbed',
-  'UnmitigatedDamage',
-])
-const unifiedActivityEntries = computed(() =>
-  props.activityEntries.filter(entry =>
-    entry.lifeStream !== true ||
-    factPreservingLifeKinds.has(entry.kind) ||
-    (!diaryLifeEventIds.value.has(lifeEventIdentity(entry)) &&
-      entry.eventPresentation?.eventClass === 'Outcome')))
 const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, activeFilter.value))
 const technicalEntries = computed(() => mergeJournal(
   props.technicalEntries,
@@ -405,8 +379,8 @@ function clearReceiptMotion(sourceEventId: string) {
 
     <ActivitiesEventsPanel
       v-if="activeView === 'events'"
-      :entries="unifiedActivityEntries"
-      :shared-state="retireRaidEntries ? null : sharedState"
+      :entries="activityEntries"
+      :shared-state="sharedState"
     />
 
     <div v-if="activeView === 'diary'" ref="container"

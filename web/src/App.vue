@@ -1829,8 +1829,6 @@ onBeforeUnmount(() => {
           :motion-enabled="motionEnabled"
           :motion-journal-eligible="motionJournalEligible"
           :knockout-motion-raid-id="knockoutMotionRaidId"
-          :retire-raid-entries="handlerProjection?.raid?.lifeEnabled
-            === true"
           @unread-change="commsUnread = $event"
           @retry="retryJournalSync"
           @open-records="openRecords"

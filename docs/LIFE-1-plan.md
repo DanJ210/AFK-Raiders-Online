@@ -113,7 +113,8 @@ urgency and the minimum age act as a small chance calculation.
   over the existing Home return. It does not extend the lifecycle.
 - **Medical Wing:** ACTIVITY-KO-1 was merged through PR #69 with a persisted
   1-hour recovery timeout and cost-3-Signal Discharge. The 2027-01-01 ruling
-  accepts the at-KO 41-raids/day arm, 15% below the 48-raid control.
+  accepts the replay-safe at-KO 46-raids/day arm, matching KO-0b and 4.2%
+  below the 48-raid control.
 
 ### 1.2 Every current place that explains what is happening
 
@@ -292,10 +293,13 @@ expiration. A missing/absent Handler has no penalty.
 
 Assumptions: 18/40 Health (`health=0.45`, `healthRisk=0.55`,
 `lowHealthBackpack=1.0`), 500-cr backpack (`carriedLoot=0.50`,
-`bagFull=0.42`, `bagRoom=0.58`), 200-cr adjacent opportunity
-(`marginalLoot=0.40`), 780 seconds in zone (`time=0.87`), 420 seconds of
-nuke slack (`nukeSafeSlack=0.70`, `nukeUrgency=0.30`), shield safety `0.75`,
-and no nearby Raider (`nearby=0.00`).
+`bagFull=0.42`, `bagRoom=0.58`), an open 200-cr exact-location opportunity,
+and a separate 200-cr adjacent opportunity (`marginalLoot=0.40`), 780 seconds
+in zone (`time=0.87`), 420 seconds of nuke slack (`nukeSafeSlack=0.70`,
+`nukeUrgency=0.30`), shield safety `0.75`, and no nearby Raider
+(`nearby=0.00`). The score table covers only options that passed their
+eligibility gates; marginal value does not make an ineligible Search here
+option legal.
 
 Trait values are Cautious search/move/join/extract `0.30/0.25/0.50/0.90`,
 Brawler `0.70/0.50/0.80/0.60`, and Hoarder `0.80/0.60/0.40/0.30`. The
@@ -304,9 +308,9 @@ Hoarder `0.60`.
 
 | Archetype | Search here | Move adjacent | Join nearby | Begin extraction |
 |---|---:|---:|---:|---:|
-| Cautious | 49 | 54 | 31 | 57 |
-| Brawler | 56 | 57 | 34 | 56 |
-| Hoarder | 59 | 58 | 32 | 54 |
+| Cautious | 49 | 54 | — (ineligible) | 57 |
+| Brawler | 56 | 57 | — (ineligible) | 56 |
+| Hoarder | 59 | 58 | — (ineligible) | 54 |
 
 The values are the rounded weight sums from the four vectors above. Cautious
 chooses extraction at `57`, Brawler chooses adjacent movement at `57`, and
@@ -653,11 +657,12 @@ The existing `NowView` and journal are projections of this stream. They must
 not run clocks or manufacture facts. Browser timers may animate only confirmed
 server deadlines.
 
-LIFE-1A derives raid Current Action/Diary and retires the raid side of
-Activities & Events after source-event details and technical receipts are
-represented in the unified raid stream. Hub/non-raid event data may remain
-until the later Hub presentation slice. This separation does not add a second
-simulation authority.
+LIFE-1A derives raid Current Action/Diary while retaining the authoritative
+Activities & Events projection, including shared participants, hazard chains,
+and owner-private technical receipts. Any later raid-side retirement belongs
+to LIFE-1B or a dedicated display slice only after a separate approval and
+equivalent player-visible source details exist. This separation does not add a
+second simulation authority.
 
 ### 5.2 Current Action format
 
@@ -717,7 +722,7 @@ Proposed future pacing:
 
 Quiet gaps are allowed. Repeated no-effect lines are not required to fill them.
 
-### 5.5 20-minute sample life
+### 5.5 21-minute sample life
 
 The following is an example screen life, not an implementation claim.
 
@@ -729,15 +734,13 @@ The following is an example screen life, not an implementation claim.
 | 10:00 | `HUB · Desperanza › Ready` | “I chose departure because the window opened and my health, weapon, shield and preparation all passed the ready gate.” |
 | 11:00 | `RAID · Surface route › Entry Tunnel › Pod ride` | “I entered the pod because the duty route opened and my preparation was complete; no route control was chosen.” |
 | 12:00 | `RAID · Surface route › Market › Search` | “I chose to search here because there was an open opportunity and my bag still had room.” |
-| 14:00 | `RAID · Surface route › Salvage Yard › Move adjacent` | “I moved to Salvage Yard because the existing Market-to-Salvage route offered known loot and my health was acceptable.” |
-| 15:00 | `RAID · Salvage Yard › Nearby encounter` | “I joined the nearby fight because the nearby robot was at my exact location and my shield was usable.” |
-| 16:00 | `RAID · Salvage Yard › Search resolved` | “I secured 240 cr of salvage as the outcome of my bag-preserving search, while my health and route remained valid.” |
-| 17:00 | `RAID · Market › Move adjacent` | “I moved to Market because the connected Salvage-to-Market route was open and my bag had no room for another search.” |
-| 18:00 | `RAID · Service Depot › Move adjacent` | “I moved to Service Depot because the Market-to-Service route was open and my carried bag had enough value to justify the move.” |
-| 18:30 | `RAID · Service Depot › Begin extraction` | “I began extraction because the nuke margin fell below the vehicle reserve despite my remaining greed and a valuable bag.” |
-| 19:00 | `EXTRACTING · platform › boarding` | “I boarded for Desperanza because the route and nuke reserve were valid and the vehicle arrived at the platform.” |
-| 19:45 | `TUBE · lift › time left` | “I remained in the tube as the successful settlement outcome; the bag already had 620 cr committed to my haul.” |
-| 20:00 | `HOME · Desperanza › Stash complete` | “I returned home as the extraction outcome because settlement completed and the secured bag reached my stash.” |
+| 14:00 | `RAID · Surface route › Service Depot › Move adjacent` | “I moved to Service Depot because the existing Market-to-Service route offered known loot and my health was acceptable.” |
+| 15:00 | `RAID · Service Depot › Nearby encounter` | “I joined the open shared robot encounter in the same live world after arriving at Service Depot before the join cutoff, with exact-location eligibility committed and my shield usable.” |
+| 16:00 | `RAID · Service Depot › Fight resolved` | “The shared robot encounter committed an escape while my shield and route remained valid; no unresolved reward was claimed.” |
+| 17:00 | `RAID · Service Depot › Begin extraction` | “I began extraction because my 18 Health and non-empty Backpack allowed the successful existing low-health/Backpack roll while the route still had a valid exit.” |
+| 18:15 | `EXTRACTING · platform › vehicle arrived` | “The vehicle arrived after the committed route; boarding can begin now without a browser-owned deadline.” |
+| 19:00 | `TUBE · lift › time left` | “I remained in the tube after committed boarding; the bag already had 620 cr secured for settlement.” |
+| 20:15 | `HOME · Desperanza › Stash complete` | “I returned home as the extraction outcome because settlement completed and the secured bag reached my stash.” |
 
 The sample intentionally omits routine ticks and names the committed choice or
 outcome plus at least one reason in every Diary line.
@@ -794,9 +797,9 @@ Around me remains a compact participant/context panel, not a second life engine.
 - Current Action appears below the header and before every tab-specific content.
 - The life-loop stepper remains 390 px without horizontal scrolling.
 - Diary is the default story tab. Technical details use expandable rows.
-- LIFE-1A retires raid entries from Activities & Events after source-event
-  details and technical receipts are represented by the unified raid
-  Diary/details view. Any remaining Hub/non-raid use is outside LIFE-1A.
+- LIFE-1A retains raid entries in Activities & Events alongside Current Action
+  and Diary. Any later raid-side consolidation is outside LIFE-1A and requires
+  separate approval plus equivalent player-visible source details and receipts.
 - Verify short and long action/Diary text, all equipment variants, one/multi
   participant cards, nuke stages and expanded/collapsed details.
 - Preserve existing desktop parity and the five-tab shell unless a separate
@@ -923,10 +926,15 @@ Run future LIFE-1 against the current rules in a matched 64-seed cohort:
 - 64 seeds;
 - two Raiders/seed unless the workload is deliberately expanded;
 - identical IDs, trader state, robot state, loot and admission timing;
-- same 24-hour window and pinned stable server checkpoints;
+- matched 24-hour and 96-hour runs for each arm, with identical seeds, initial
+  state, scheduler and stable server checkpoints within each horizon;
 - current branch and LIFE-1 branch differ only by the approved life-brain
   overlay;
 - recovery/knockout/Discharge replay state remains real and distinct.
+
+The 96-hour run supplies the cumulative 96-hour frame plus `[0,24)`,
+`[24,48)` and `[48,96)` reporting windows. The 24-hour run is onboarding
+evidence only and is not a proxy for mature 48-96-hour behavior.
 
 At minimum, measure two LIFE-1A arms:
 
@@ -943,7 +951,7 @@ Measure and report:
 
 - raids/day;
 - credits/day;
-- knockouts/96-hour and 24-hour;
+- knockouts in the 24-hour, cumulative 96-hour and mature 48-96-hour windows;
 - mean and median extraction age;
 - nuke deaths;
 - high/medium/low split;
@@ -1011,8 +1019,9 @@ The smallest slice that may make the game feel alive is:
   one visible result/interruption line per search uses the real place and
   committed result, while mechanical beat and private receipt rows remain
   details;
-- retire raid facts from Activities & Events after their source-event details
-  and technical receipts are represented in the unified raid stream;
+- retain raid facts in Activities & Events, including shared participants,
+  hazard chains and owner-private technical receipts; defer any later removal
+  to LIFE-1B or a separately approved display slice;
 - no Hub brain, no tube/wing/Medical Wing gameplay, no new zones and no JSON
   gameplay effects.
 
@@ -1023,8 +1032,8 @@ hash disclosure if outcomes, timing or route behavior changes.
 
 | Slice | Scope | Mode | Expected parity-hash impact | Proposed balance acceptance vs current control |
 |---|---|---|---|---|
-| LIFE-1A | raid search/move/join/extract utility, stay-vs-go, raid Current Action + Diary, and raid-only retirement from Activities & Events | **GAMEPLAY** | expected new hash; disclose old/new bytes, cause and outcome | raids/day median within ±10%; credits/day median within ±10% or modest +5-10%; KOs no >5% relative increase; nuke deaths no increase and proposed hard guard <=1.0% of seed deployments |
-| LIFE-1B | Hub brain for idle/social/rest/prepare/depart over the existing economy; keep ACTIVITY-1 staged Hub activities | **GAMEPLAY** | expected new hash if departure/readiness or hub timing changes | raids/day no >10% median decrease; credits/day within ±10%; KOs and nuke deaths no relative increase |
+| LIFE-1A | raid search/move/join/extract utility, stay-vs-go, and raid Current Action + Diary while retaining authoritative Activities & Events | **GAMEPLAY** | expected new hash; disclose old/new bytes, cause and outcome | raids/day median within ±10%; credits/day median within ±10% or modest +5-10%; KOs no >5% relative increase; nuke deaths no increase and proposed hard guard <=1.0% of seed deployments |
+| LIFE-1B | Hub brain for idle/social/rest/prepare/depart over the existing economy; keep ACTIVITY-1 staged Hub activities; any raid-side Activities & Events consolidation remains separately approved | **GAMEPLAY** | expected new hash if departure/readiness, hub timing or approved presentation changes behavior | raids/day no >10% median decrease; credits/day within ±10%; KOs and nuke deaths no relative increase |
 | LIFE-1C | extraction/platform/tube/wing/Medical Wing presentation in the unified stream | **DISPLAY** | unchanged if all deadlines/outcomes stay byte-identical | no balance change; verify byte identity, 390 px layout and no phantom time/receipt |
 | MAP-1 | new map zones/danger tiers/topology/content | **GAMEPLAY** | expected new hash; requires its own matched baseline | new content arm: raids/day 90-110% control, credits/day 90-120% control, KOs/nuke deaths no increase until the designer sets exact targets |
 
@@ -1038,12 +1047,12 @@ encounter, route, HP, extraction or recovery timing is GAMEPLAY.
 |---|---|
 | `ACTIVITY-1b` | existing approved Hub staged-activity presentation. LIFE-1B retains it as the Hub stage source and must not replace ACTIVITY-1. |
 | `ACTIVITY-1c` | staged display-only RAID/platform/tube presentation. LIFE-1A/LIFE-1C may reuse presentation patterns but must not invent routes or effects. `EXTRACT-RECIPIENT-1` merged through PR #59, so the old block no longer applies. |
-| `ACTIVITY-KO-1` | implemented and merged through PR #69. The 2027-01-01 ruling accepts the 41-raids/day at-KO Discharge arm; LIFE-1C consumes its 1-hour Medical Wing/Discharge lifecycle as current authority. |
+| `ACTIVITY-KO-1` | implemented and merged through PR #69. The 2027-01-01 ruling accepts the replay-safe 46-raids/day at-KO Discharge arm; LIFE-1C consumes its 1-hour Medical Wing/Discharge lifecycle as current authority. |
 | `ACTIVITY-1d/e` | future effect-bearing content. LIFE-1 does not treat it as a shortcut to new loot, healing or Credits; every effect needs separate approval and server policy. |
 | `EXTRACT-RECIPIENT-1` | prerequisite for extraction/platform truth. LIFE-1 uses only actual platform participants and exact event recipients. |
 | `ENCOUNTER-PLAN-1` | no approved plan or file of that name was found. Any future shared-battle/participant-tag plan must be independently scoped and reconciled before LIFE-1 references or extends it. |
 | `MAP-1` | separate future map/topology/danger-tier slice. LIFE-1A may not add zones or higher-danger locations. |
-| `ACTIVITY-KO-1` balance ruling | accepted by the 2027-01-01 ruling at 41 raids/day with at-KO Discharge, 15% below the 48-raid control. |
+| `ACTIVITY-KO-1` balance ruling | accepted by the 2027-01-01 ruling at 46 raids/day with at-KO Discharge, matching KO-0b and 4.2% below the 48-raid control. |
 
 ### 9.4 Rule and parity impacts
 
@@ -1059,9 +1068,9 @@ change only if:
 - any narration-only change uses an actual content/schema version and a recorded
   explanation;
 - compatibility fingerprints are regenerated and disclosed only for
-  intentional presentation changes.
-- LIFE-1A retires raid-side Activities & Events only after its source-event
-  details and technical receipts are represented in the unified stream.
+  intentional presentation changes;
+- LIFE-1A retains raid-side Activities & Events, and any later removal requires
+  separate approval plus equivalent player-visible source details and receipts.
 
 If utility choices affect route, opportunity, encounter or extraction timing,
 use a new rules version, matched balance evidence and old/new parity hash
@@ -1085,9 +1094,9 @@ disclosure.
 | Can a life-brain output choose a purchase or loot recipient? | No. Economy and ownership remain C#-validated server policies. |
 | Can a model decide outcomes? | Only future approved design; LIFE-1's first implementation should use replayable C# utility. AI may only rank approved options or voice facts behind journaled decisions. |
 | Should Handler nudges change probability or direct an action? | Change weights temporarily only. Never select a route, target or item. |
-| Should the separate Activities/Events view be removed immediately? | LIFE-1A retires raid facts from it after the same source-event details and technical receipts are represented in the unified raid stream. Hub/non-raid presentation remains outside that slice. |
+| Should the separate Activities/Events view be removed immediately? | No. LIFE-1A retains it. Any LIFE-1B or later consolidation requires separate dated approval and equivalent player-visible source-event details, shared participants and owner-private receipts. |
 | Does LIFE-1 change the ACTIVITY-1 schema? | No. ACTIVITY-1 stays at `schemaVersion: 1` with root `activities`. LIFE-1 uses a separate catalog, strict loader, linter and default-off feature flag. |
-| Is ACTIVITY-KO-1 a current LIFE-1C authority? | Yes. PR #69 merged it, and the 2027-01-01 ruling accepted the 41-raids/day at-KO Discharge arm. |
+| Is ACTIVITY-KO-1 a current LIFE-1C authority? | Yes. PR #69 merged it, and the 2027-01-01 ruling accepted the replay-safe 46-raids/day at-KO Discharge arm, matching KO-0b. |
 | Should All Raiders receive all nearby facts? | No. Continue owner-filtered private inventory/vitals and only shared eligible participant facts. |
 | Where should the first diary line come from when a real choice has no authored pool? | Reuse the existing factual authored fallback; no generation may claim an outcome or choice that did not commit. |
 | What happens if JSON content is missing or invalid? | Reject startup or fallback exactly to the existing catalog according to the current loader contract. Never invent a game effect or line slot. |
@@ -1111,12 +1120,12 @@ A later LIFE-1 slice is not complete until it demonstrates:
 - search/loot/settlement remains once-only and unique;
 - every Diary decision/outcome line is grounded in a source event, names the
   actual choice/outcome and contains at least one approved reason token;
-- LIFE-1A retires raid-side Activities & Events after source details are
-  represented in the unified raid stream;
+- LIFE-1A retains authoritative raid-side Activities & Events beside Current
+  Action and Diary; no removal is part of that acceptance checklist;
 - ACTIVITY-1 remains `schemaVersion: 1` with root `activities`;
 - LIFE-1 has a separate strict loader, linter and default-off feature flag;
 - ACTIVITY-KO-1 is current authority after PR #69 and the 2027-01-01
-  41-raids/day acceptance ruling;
+  replay-safe 46-raids/day acceptance ruling;
 - Hub, raid and post-raid locations are readable at 390 px;
 - the current rules, README and web expected-version surfaces stay aligned;
 - old/new parity, fingerprints and balance evidence are disclosed;
