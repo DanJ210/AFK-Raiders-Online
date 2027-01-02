@@ -1,0 +1,14 @@
+ 0.00m DutyEnabled: Mira "Refund" Malone starts autonomous duty from Desperanza. Standard-issue Tea Kettle assigned.
+ 0.00m PreparationReady: I am ready in Desperanza. My Hoarder plan includes exits and plausible blame.
+10.00m RaidAdmission: I join another raid. Desperanza stamps me away with suspicious speed. Raid 101x0002.
+10.00m WorldCondition: Shared zone: The Staycation Celebration. Light Fog (Low danger). A gentle haze. My confidence has requested brighter working conditions. World closes at 00:32:00. Raider: I consider a forecast with no forms a suspiciously generous forecast.
+10.50m Travel: Mira "Refund" Malone launches alone in a Desperanza pod. The tunnel-to-surface trip takes 60s. Raider: I read the arrival line in smaller print. My boots expected better typography.
+15.00m LifeDecision: I am leaving Market for Salvage Yard; waiting here has become less useful than the connected move.
+15.00m Travel: Mira "Refund" Malone leaves Market for Salvage Yard. ETA 8s. Navigation by questionable instinct. Raider: I trust the tube map exactly as far as I can fold it.
+18.55m EncounterResolved: I was steady enough to search Salvage Yard, and the result was Messy Circuit Bundle and Prototype Chip (Faulty).
+19.00m LifeDecision: My appetite supports leaving Salvage Yard for Extraction Platform; greed prefers a change of venue.
+19.00m Travel: Mira "Refund" Malone leaves Salvage Yard for Extraction Platform. ETA 8s. Navigation by questionable instinct. Raider: I find one pod seat and several opinions about the route.
+19.50m LifeDecision: The edge from Extraction Platform to Service Depot is open, and the clock supports my move.
+19.50m Travel: Mira "Refund" Malone leaves Extraction Platform for Service Depot. ETA 8s. Navigation by questionable instinct. Raider: I measure the trip in paperwork. The surface is close enough to tax me.
+20.00m ActivityInterrupted: My search at Service Depot produced an interruption by Anxietick. I am not making the bag explain more than that.
+20.00m RobotCombatStarted: Mira "Refund" Malone encounters Anxietick at Service Depot. It approaches, reconsiders, then files a worried metronome report. Raider: I consider confidence a defense strategy with disappointing peer review.

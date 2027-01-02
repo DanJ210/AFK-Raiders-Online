@@ -1,0 +1,282 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": "desperanza-life-decisions-v2",
+  "featureScope": "raid",
+  "families": [
+    {
+      "choiceOrOutcomeToken": "search_here",
+      "lines": [
+        {
+          "id": "search-bag-01",
+          "reasonTokens": ["bag", "route"],
+          "text": "At {location}, I found {result}; my bag still has room, so I am keeping the evidence."
+        },
+        {
+          "id": "search-bag-02",
+          "reasonTokens": ["bag"],
+          "text": "My search at {location} produced {result}. I am not making the bag explain more than that."
+        },
+        {
+          "id": "search-greed-01",
+          "reasonTokens": ["greed"],
+          "text": "At {location}, I recovered {result}; I remain professionally interested in the result."
+        },
+        {
+          "id": "search-greed-02",
+          "reasonTokens": ["greed", "time"],
+          "text": "The time spent at {location} returned {result}; I have accepted greed's required receipt."
+        },
+        {
+          "id": "search-route-01",
+          "reasonTokens": ["route"],
+          "text": "At {location}, I found {result} before leaving the route. The detour remains unnecessary."
+        },
+        {
+          "id": "search-time-01",
+          "reasonTokens": ["time", "bag"],
+          "text": "My {location} search returned {result}; time and bag room can both support that statement."
+        },
+        {
+          "id": "search-health-01",
+          "reasonTokens": ["health", "route"],
+          "text": "I was steady enough to search {location}, and the result was {result}."
+        },
+        {
+          "id": "search-nearby-01",
+          "reasonTokens": ["nearby", "bag"],
+          "text": "At {location}, I searched alongside the actual local Raider and found {result}."
+        }
+      ]
+    },
+    {
+      "choiceOrOutcomeToken": "move_adjacent",
+      "lines": [
+        {
+          "id": "move-route-01",
+          "reasonTokens": ["route", "time"],
+          "text": "The edge from {origin} to {destination} is open, and the clock supports my move."
+        },
+        {
+          "id": "move-route-02",
+          "reasonTokens": ["route", "bag"],
+          "text": "I am moving from {origin} to connected {destination}; my bag still has useful room."
+        },
+        {
+          "id": "move-health-01",
+          "reasonTokens": ["health", "route"],
+          "text": "From {origin}, my condition supports the move to {destination}. The map owes me no detour."
+        },
+        {
+          "id": "move-bag-01",
+          "reasonTokens": ["bag", "greed"],
+          "text": "I have finished the useful openings at {origin}; I am taking the edge to {destination}."
+        },
+        {
+          "id": "move-time-01",
+          "reasonTokens": ["time", "route"],
+          "text": "I am leaving {origin} for {destination}; waiting here has become less useful than the connected move."
+        },
+        {
+          "id": "move-greed-01",
+          "reasonTokens": ["greed", "route"],
+          "text": "My appetite supports leaving {origin} for {destination}; greed prefers a change of venue."
+        },
+        {
+          "id": "move-nuke-01",
+          "reasonTokens": ["nuke", "route"],
+          "text": "The deadline margin supports my move from {origin} to {destination}; I am not guessing at safety."
+        },
+        {
+          "id": "move-shield-01",
+          "reasonTokens": ["shield", "route"],
+          "text": "My shield covers the crossing from {origin} to {destination}; I will make the destination justify it."
+        },
+        {
+          "id": "move-route-03",
+          "reasonTokens": ["route"],
+          "text": "I am taking the established edge from {origin} to {destination}."
+        }
+      ]
+    },
+    {
+      "choiceOrOutcomeToken": "join_nearby",
+      "lines": [
+        {
+          "id": "join-nearby-01",
+          "reasonTokens": ["nearby", "route"],
+          "text": "The encounter at {location} is open, so I am joining without adding a fictional teammate."
+        },
+        {
+          "id": "join-nearby-02",
+          "reasonTokens": ["nearby", "shield"],
+          "text": "The machine is actually at {location} and my shield is usable; I am accepting the local argument."
+        },
+        {
+          "id": "join-shield-01",
+          "reasonTokens": ["shield", "health"],
+          "text": "At {location}, my shield and condition are credible enough to join before they become historical."
+        },
+        {
+          "id": "join-health-01",
+          "reasonTokens": ["health", "nearby"],
+          "text": "I have enough condition to help the encounter sharing {location} with me."
+        },
+        {
+          "id": "join-greed-01",
+          "reasonTokens": ["greed", "nearby"],
+          "text": "The open encounter at {location} may improve my haul; it does not have to respect the opinion."
+        },
+        {
+          "id": "join-time-01",
+          "reasonTokens": ["time", "nearby"],
+          "text": "I still have time for the exact-location encounter at {location}; that is concrete enough."
+        },
+        {
+          "id": "join-bag-01",
+          "reasonTokens": ["bag", "nearby"],
+          "text": "My bag has capacity and the fight is at {location}; I am treating coincidence as the invitation."
+        },
+        {
+          "id": "join-route-01",
+          "reasonTokens": ["route", "nearby"],
+          "text": "I can join at {location} without a route change just to meet a machine elsewhere."
+        },
+        {
+          "id": "join-nearby-03",
+          "reasonTokens": ["nearby"],
+          "text": "I am joining the open encounter at {location}, which is actually where I am."
+        }
+      ]
+    },
+    {
+      "choiceOrOutcomeToken": "begin_extraction",
+      "lines": [
+        {
+          "id": "extract-nuke-01",
+          "reasonTokens": ["nuke", "route"],
+          "text": "At {location}, my deadline margin has reached the route reserve, so I am leaving."
+        },
+        {
+          "id": "extract-nuke-02",
+          "reasonTokens": ["nuke"],
+          "text": "At {location}, my nuke margin is no longer a negotiation; I am beginning extraction."
+        },
+        {
+          "id": "extract-health-01",
+          "reasonTokens": ["health", "bag"],
+          "text": "At {location}, my condition is low and the bag is not empty, so I am trying the exit."
+        },
+        {
+          "id": "extract-health-02",
+          "reasonTokens": ["health"],
+          "text": "I am below the critical line at {location}; whatever remains can fail to collect itself."
+        },
+        {
+          "id": "extract-bag-01",
+          "reasonTokens": ["bag", "health"],
+          "text": "My haul at {location} is worth protecting; I am not lending my condition to the next room."
+        },
+        {
+          "id": "extract-route-01",
+          "reasonTokens": ["route", "nuke"],
+          "text": "From {location}, my route remains valid now, so I am committing before the reserve becomes a regret."
+        },
+        {
+          "id": "extract-shield-01",
+          "reasonTokens": ["shield", "health"],
+          "text": "At {location}, my shield is not making this healthier, so I prefer the exit's argument."
+        },
+        {
+          "id": "extract-time-01",
+          "reasonTokens": ["time", "bag"],
+          "text": "At {location}, the time cost of staying threatens my bag, which has finally become persuasive."
+        },
+        {
+          "id": "extract-greed-01",
+          "reasonTokens": ["greed", "bag"],
+          "text": "At {location}, my greed still wants one more room; the current haul has the louder paperwork."
+        },
+        {
+          "id": "extract-bag-02",
+          "reasonTokens": ["bag"],
+          "text": "My bag at {location} has become valuable enough to deserve an exit."
+        },
+        {
+          "id": "extract-time-02",
+          "reasonTokens": ["time"],
+          "text": "I have enough time to leave {location} and no useful reason to spend that margin."
+        },
+        {
+          "id": "extract-greed-02",
+          "reasonTokens": ["greed"],
+          "text": "At {location}, my greed has accepted that staying has no better argument than leaving."
+        },
+        {
+          "id": "extract-route-02",
+          "reasonTokens": ["route"],
+          "text": "I am leaving {location} on the established route before it becomes a distance argument."
+        },
+        {
+          "id": "extract-time-greed-01",
+          "reasonTokens": ["time", "greed"],
+          "text": "At {location}, my greed has lost the argument with time, so I am taking the exit route."
+        },
+        {
+          "id": "extract-low-below10-01",
+          "reasonTokens": ["health", "route"],
+          "text": "I am below the emergency condition line at {location}, so I am abandoning the task for the exit."
+        }
+      ]
+    },
+    {
+      "choiceOrOutcomeToken": "stay_after_failed_extraction",
+      "lines": [
+        {
+          "id": "failed-health-01",
+          "reasonTokens": ["health", "bag"],
+          "text": "At {location}, my condition and bag justified the attempt, but I remain after it failed."
+        },
+        {
+          "id": "failed-health-02",
+          "reasonTokens": ["health"],
+          "text": "My condition triggered the attempt at {location}; I am still in the raid for now."
+        },
+        {
+          "id": "failed-bag-01",
+          "reasonTokens": ["bag"],
+          "text": "My bag justified the attempt at {location}, but the committed result leaves me in place."
+        },
+        {
+          "id": "failed-nuke-01",
+          "reasonTokens": ["nuke", "route"],
+          "text": "The route and nuke margin justified the attempt at {location}; I remain for now."
+        },
+        {
+          "id": "failed-nuke-02",
+          "reasonTokens": ["nuke"],
+          "text": "The nuke margin pushed the attempt at {location}; I remain in the raid after it failed."
+        },
+        {
+          "id": "failed-route-01",
+          "reasonTokens": ["route"],
+          "text": "I tried the route from {location}, and the committed result leaves the run unfinished."
+        },
+        {
+          "id": "failed-time-greed-01",
+          "reasonTokens": ["time", "greed"],
+          "text": "Time and greed pushed the attempt at {location}; I am still here, with neither refunded."
+        },
+        {
+          "id": "failed-time-01",
+          "reasonTokens": ["time"],
+          "text": "The remaining time prompted the attempt at {location}, but I have not departed."
+        },
+        {
+          "id": "failed-greed-01",
+          "reasonTokens": ["greed"],
+          "text": "My appetite prompted the attempt at {location}; the result is still a Raider in the field."
+        }
+      ]
+    }
+  ]
+}

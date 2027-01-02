@@ -345,6 +345,7 @@ public sealed class SqlServerCrashRestartTests
 
         Assert.Equal("Item", transaction.AggregateType);
         Assert.Equal("item-indexed", transaction.AggregateId);
+        Assert.Equal(RaidSimulation.LegacyRulesVersion, transaction.RulesVersion);
 
         using (var batch = store.BeginUnitOfWork())
         {
@@ -367,6 +368,33 @@ public sealed class SqlServerCrashRestartTests
             row => row.TransactionId == batchTransactionId);
         Assert.Equal("Raider", batchTransaction.AggregateType);
         Assert.Equal("raider-indexed", batchTransaction.AggregateId);
+    }
+
+    [Fact]
+    public void RaidTransactionsPersistTheEffectiveLifeRulesVersion()
+    {
+        var factory = SqlServerTestDatabase.CreateFresh();
+        var (coordinator, clock, raider) = AdmitDeterministicRaider(
+            factory,
+            lifeOptions: new LifeDecisionOptions(true, false));
+        AdvanceUntilHome(coordinator, clock, raider);
+
+        using var database = factory.CreateDbContext();
+        var settlement = database.DomainTransactions.Single(row =>
+            row.AggregateType == "Raider" &&
+            row.AggregateId == raider.Projection.PlayerId &&
+            row.OperationType == "RaidSettlementStarted");
+        Assert.Equal(RaidSimulation.LifeRulesVersion, settlement.RulesVersion);
+        Assert.All(
+            database.DomainTransactions.Where(row =>
+                row.OperationType == "WorldItemCustodyChanged"),
+            row => Assert.Equal(
+                RaidSimulation.LifeRulesVersion,
+                row.RulesVersion));
+        Assert.All(database.DomainTransactions, row =>
+            Assert.Equal(
+                RaidSimulation.LifeRulesVersion,
+                row.RulesVersion));
     }
 
     [Fact]
@@ -968,10 +996,14 @@ public sealed class SqlServerCrashRestartTests
     private static (RaidCoordinator Coordinator, ManualTimeProvider Clock, EnrolledHandler Raider)
         AdmitDeterministicRaider(
             IDbContextFactory<AfkDbContext> factory,
-            ISqlCommitFaultInjector? fault = null)
+            ISqlCommitFaultInjector? fault = null,
+            LifeDecisionOptions? lifeOptions = null)
     {
         var clock = new ManualTimeProvider(DateTimeOffset.Parse("2026-12-05T12:00:00Z"));
-        var coordinator = DeterministicCoordinator(clock, new SqlGameStateStore(factory, fault));
+        var coordinator = DeterministicCoordinator(
+            clock,
+            new SqlGameStateStore(factory, fault),
+            lifeOptions: lifeOptions);
         var enrolled = coordinator.EnrollHandler("raider-one");
         coordinator.ReadyUp(enrolled.AccessToken, new ReadyUpRequest("deterministic-ready"));
         clock.Now += TimeSpan.FromSeconds(30);
@@ -983,7 +1015,8 @@ public sealed class SqlServerCrashRestartTests
     private static RaidCoordinator DeterministicCoordinator(
         ManualTimeProvider clock,
         IGameStateStore store,
-        Func<string, bool>? canParticipateAutonomously = null)
+        Func<string, bool>? canParticipateAutonomously = null,
+        LifeDecisionOptions? lifeOptions = null)
     {
         var nextId = 0;
         var nextSeed = 0;
@@ -998,7 +1031,8 @@ public sealed class SqlServerCrashRestartTests
             nextId: () => $"deterministic-{++nextId:0000}",
             BalanceExperimentArm.Arm3Baseline,
             stateStore: store,
-            canParticipateAutonomously: canParticipateAutonomously);
+            canParticipateAutonomously: canParticipateAutonomously,
+            lifeOptions: lifeOptions);
     }
 
     private static void AdvanceUntilHome(

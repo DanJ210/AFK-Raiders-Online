@@ -34,6 +34,7 @@ internal interface ISqlCommitFaultInjector
 internal sealed class SqlGameStateStore :
     IGameStateStore,
     IActiveRaidRecoveryStore,
+    IRulesVersionedStateStore,
     IDurableWorldCheckpointStore,
     IDurableJournalStore
 {
@@ -69,6 +70,7 @@ internal sealed class SqlGameStateStore :
     private readonly ISqlCommitFaultInjector? faultInjector;
     private readonly string? isolationNamespace;
     private int transactionDepth;
+    private string rulesVersion = RaidSimulation.LegacyRulesVersion;
 
     public SqlGameStateStore(
         IDbContextFactory<AfkDbContext> databaseFactory,
@@ -101,6 +103,14 @@ internal sealed class SqlGameStateStore :
     public IPrivateEventStore PrivateEvents => privateEvents;
     public IReadOnlyList<ActiveRaidRecovery> PendingRaidRecoveries => pendingRaidRecoveries;
     public IReadOnlyList<DurableWorldCheckpoint> WorldCheckpoints => worldCheckpoints;
+    public void UseRulesVersion(string rulesVersion)
+    {
+        if (string.IsNullOrWhiteSpace(rulesVersion))
+            throw new ArgumentException(
+                "The rules version is required.",
+                nameof(rulesVersion));
+        this.rulesVersion = rulesVersion;
+    }
     internal bool ContainsRaider(string raiderId) =>
         raiderStateTypes.Any(type => inner.RaiderStorage(type).PersistentEntries()
             .Any(entry => entry.Key.Equals(raiderId)));
@@ -906,7 +916,7 @@ internal sealed class SqlGameStateStore :
                 AggregateType = aggregate.Type,
                 AggregateId = aggregate.Id,
                 OperationType = transactionGroup.MinBy(entry => entry.At)!.Kind,
-                RulesVersion = RaidSimulation.RulesVersion,
+                RulesVersion = ResolveLedgerRulesVersion(transactionGroup),
                 Author = "system",
                 CommittedAtUtc = transactionGroup.Min(entry => entry.At)
             });
@@ -998,10 +1008,12 @@ internal sealed class SqlGameStateStore :
     private void AppendMaterializedLedgerEntries(StorageCheckpoint checkpoint)
     {
         var at = DateTimeOffset.UtcNow;
+        var pendingBeforeMaterialization =
+            inner.LedgerStorage.EntriesAfter(transactionLedgerStreamLengths);
         if (checkpoint.HasFlag(StorageCheckpoint.Balances))
-            AppendBalanceLedgerEntries(at);
+            AppendBalanceLedgerEntries(at, pendingBeforeMaterialization);
         if (checkpoint.HasFlag(StorageCheckpoint.Inventory))
-            AppendInventoryLedgerEntries(at);
+            AppendInventoryLedgerEntries(at, pendingBeforeMaterialization);
         if (checkpoint.HasFlag(StorageCheckpoint.WorldState))
             AppendWorldItemLedgerEntries(at);
     }
@@ -1024,7 +1036,9 @@ internal sealed class SqlGameStateStore :
             : SqlCommitKind.Other;
     }
 
-    private void AppendBalanceLedgerEntries(DateTimeOffset at)
+    private void AppendBalanceLedgerEntries(
+        DateTimeOffset at,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries)
     {
         foreach (var (raiderId, state) in inner.BalanceStorage.Snapshot())
         {
@@ -1042,11 +1056,16 @@ internal sealed class SqlGameStateStore :
                 state.Coins - (previous?.Coins ?? 0),
                 state.FreeSignal - (previous?.FreeSignal ?? 0),
                 state.BankedSignal - (previous?.BankedSignal ?? 0),
-                Detail: SerializeBalance(state)));
+                Detail: SerializeBalance(state),
+                RulesVersion: RulesVersionForRaider(
+                    raiderId,
+                    pendingEntries)));
         }
     }
 
-    private void AppendInventoryLedgerEntries(DateTimeOffset at)
+    private void AppendInventoryLedgerEntries(
+        DateTimeOffset at,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries)
     {
         foreach (var (raiderId, state) in inner.InventoryStorage.Snapshot())
         {
@@ -1070,7 +1089,10 @@ internal sealed class SqlGameStateStore :
                     "ItemCustodyChanged",
                     at,
                     ItemInstanceId: change.ItemInstanceId,
-                    Detail: change.Location));
+                    Detail: change.Location,
+                    RulesVersion: RulesVersionForRaider(
+                        raiderId,
+                        pendingEntries)));
         }
     }
 
@@ -1090,8 +1112,49 @@ internal sealed class SqlGameStateStore :
                 "WorldItemCustodyChanged",
                 at,
                 ItemInstanceId: custody.ItemInstanceId,
-                Detail: custody.Location));
+                Detail: custody.Location,
+                RulesVersion: custody.RulesVersion));
         }
+    }
+
+    internal static string ResolveLedgerRulesVersion(
+        IEnumerable<DomainLedgerEntry> entries)
+    {
+        var versions = entries
+            .Select(entry => entry.RulesVersion)
+            .Where(version => version is not null)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+        if (versions.Length > 1)
+            throw new InvalidOperationException(
+                "A domain transaction cannot mix rules versions.");
+        return versions.SingleOrDefault() ??
+            RaidSimulation.LegacyRulesVersion;
+    }
+
+    private string RulesVersionForRaider(
+        string raiderId,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries)
+        => ResolveLedgerRulesVersionForRaider(
+            raiderId,
+            pendingEntries,
+            rulesVersion);
+
+    internal static string ResolveLedgerRulesVersionForRaider(
+        string raiderId,
+        IReadOnlyList<DomainLedgerEntry> pendingEntries,
+        string fallbackRulesVersion)
+    {
+        var versions = pendingEntries
+            .Where(entry => entry.RaiderId == raiderId)
+            .Where(entry => entry.RulesVersion is not null)
+            .OrderBy(entry => entry.At)
+            .ThenBy(entry => entry.EntryId, StringComparer.Ordinal)
+            .Select(entry => entry.RulesVersion!)
+            .ToArray();
+        return versions.Length > 0
+            ? versions[^1]
+            : fallbackRulesVersion;
     }
 
     private static IReadOnlyList<InventoryCustodyChange> InventoryCustodyChanges(

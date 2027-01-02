@@ -1,8 +1,8 @@
 # LIFE-1 - Autonomous Raider life decision brain and one story stream
 
-Status: **proposal only; no runtime, rules, content, UI or balance implementation
-authorization.** The plan reconciles the active GodVille-like life-loop direction
-with the server-authoritative contracts already implemented or separately gated.
+Status: **LIFE-1A authorized and locally verified on `life-1a` (2027-01-01);
+implementation is stopped for PR review and remains default off.** The
+remaining LIFE-1B/C and MAP-1 phases remain proposal-only.
 
 Authority: [`SYSTEMS_CONTRACT.md`](SYSTEMS_CONTRACT.md),
 [`IMPLEMENTATION_PROGRESS.md` Agent handoff checkpoint](IMPLEMENTATION_PROGRESS.md#agent-handoff-checkpoint),
@@ -10,14 +10,20 @@ Authority: [`SYSTEMS_CONTRACT.md`](SYSTEMS_CONTRACT.md),
 through PR #69 — and
 [`COMBAT_ATTACK_PROFILES.md`](COMBAT_ATTACK_PROFILES.md).
 
-Current authority: `desperanza-bal-4-arm3-econ3b-ko1-v1`. LIFE-1 must not change
-the rules version, `RaidSimulation.RulesVersion`, the synchronized README and
-`App.vue` expected values, or the S6-1 parity hash unless a later dated
-designer decision explicitly approves a GAMEPLAY slice.
+Current feature-off authority:
+`desperanza-bal-4-arm3-econ3b-ko1-v1`. LIFE-1A flag-on authority:
+`desperanza-bal-4-arm3-econ3b-ko1-life1a-v1`. The synchronized README and
+`App.vue` surfaces support both the pinned old world and the new LIFE world;
+flag-off behavior preserves the current S6-1 parity hash.
 
-This is the planning handoff for a future LIFE-1 milestone. It does not make
-the proposed utility values, loot multipliers, encounter odds, targets or
-screen copy current behavior.
+The 2027-01-01 designer rulings approve §9.1, the 8-point hysteresis and a
+separate default-off below-10%-health arm. The PR #72 correction further rules
+that an unresolved exact-location opportunity is search-here eligible; the
+existing Surveying/Checking/Rummaging beats are that search lifecycle; movement
+waits for completion or an approved interrupt; a 15-minute recent-search penalty
+discourages immediate revisit; reachable unsearched loot is preferred. They do
+not authorize Hub behavior, topology, combat, loot, ownership or settlement
+changes.
 
 ## 1. Honest current-state audit
 
@@ -106,9 +112,9 @@ urgency and the minimum age act as a small chance calculation.
 - **Tube:** the existing successful-return tube is a first-minute presentation
   over the existing Home return. It does not extend the lifecycle.
 - **Medical Wing:** ACTIVITY-KO-1 was merged through PR #69 with a persisted
-  1-hour recovery timeout and cost-3-Signal Discharge. The implementation is
-  current authority; the separate at-KO balance acceptance remains a designer
-  review item.
+  1-hour recovery timeout and cost-3-Signal Discharge. The 2027-01-01 ruling
+  accepts the replay-safe at-KO 46-raids/day arm, matching KO-0b and 4.2%
+  below the 48-raid control.
 
 ### 1.2 Every current place that explains what is happening
 
@@ -460,7 +466,7 @@ strong go input, not a guaranteed retreat: a failed existing G6 roll leaves
 the Raider in the raid, and only a successful roll invokes
 `EmergencyExtract` and `InterruptForExit`.
 
-In addition, a separate proposed **GAMEPLAY** rule is:
+The 2027-01-01 ruling authorizes this as a separate measured **GAMEPLAY** arm:
 
 ```text
 below10PercentHealth = health * 10 < maxHealth
@@ -473,8 +479,9 @@ route and remains probabilistic/failed unless the existing extraction success
 logic commits it. It does not apply to Downed/terminal states, guarantee a
 successful departure or bypass nuke settlement.
 
-This below-10% rule is not current behavior. It must remain off until a dated
-designer decision and a matched 64-seed balance arm accepts it.
+This below-10% rule is implemented behind `Life:Below10Retreat` and remains off
+by default. Authorization to measure did not approve enablement: the 64-seed
+arm failed the plan's broader activity guardrails and is stopped for review.
 
 ## 4. Extraction decision
 
@@ -515,8 +522,8 @@ browser countdown.
 
 A go decision is eligible if `goScore >= stayScore + hysteresis`. Hysteresis
 prevents a Raider from oscillating between stay and go every tick. The
-suggested starting hysteresis is `8` score points on the 0-100 scale; this is
-proposed, not approved.
+2027-01-01 ruling authorizes and LIFE-1A implements `8` score points on the
+0-100 scale.
 
 ### 4.2 Hard guards
 
@@ -527,8 +534,8 @@ The brain must:
    probabilistic roll and invoke extraction only on success;
 2. force go when nuke margin is less than shortest route/travel reserve plus
    vehicle arrival, 30-second boarding and one 30-second decision interval;
-3. force abandon-and-attempt-extraction when the proposed below-10% rule is
-   approved and the Raider is active, non-Downed and nonterminal, and
+3. force abandon-and-attempt-extraction when `Life:Below10Retreat` is
+   explicitly enabled and the Raider is active, non-Downed and nonterminal, and
    `health * 10 < maxHealth`, even with an empty bag;
 4. skip brain decisions for Downed or terminal Raiders. Survival timers and
    settlement own those states; the extraction interrupt path is not called;
@@ -561,7 +568,7 @@ Stay is `30*0.78 + 25*0.90 + 15*0.4167 + 12*0.50 + 10*0.533
 Go is `30*0.05 + 20*0.70 + 15*0.45 + 10*0.5833 + 10*0.75
 + 10*0.00 + 5*0.30 = 37.08`, rounded `37`.
 
-Stay wins; the Raider reevaluates every tick and applies the proposed
+Stay wins; the Raider reevaluates every tick and applies the authorized
 8-point hysteresis. The existing low-health and urgency rules remain separate.
 
 **Example B - high haul, declining health**
@@ -820,7 +827,7 @@ ACTIVITY-1 root or loader.
 ```json
 {
   "schemaVersion": 1,
-  "contentVersion": "desperanza-life-decisions-v1",
+  "contentVersion": "desperanza-life-decisions-v2",
   "featureScope": "raid",
   "decisions": [
     {
@@ -934,7 +941,7 @@ At minimum, measure two LIFE-1A arms:
 | Arm | Scope |
 |---|---|
 | G6-only | existing `Health <= 18`/non-empty Backpack probabilistic extraction plus utility route/search/join/extract |
-| G6 + below-10% | G6-only behavior plus the proposed strict below-10%-health abandon-and-attempt rule |
+| G6 + below-10% | G6-only behavior plus the authorized strict below-10%-health abandon-and-attempt arm |
 
 The below-10% arm is not an assumed control result. It must report
 abandonment counts, extraction attempts, successful departures, KOs and nuke
@@ -970,7 +977,7 @@ Targets below are proposed guardrails for designer review, not accepted tuning.
 | Low danger | no large unattended viability loss |
 | High danger | no reduction of the existing safety/readability guard or unreviewed High survival spike |
 
-For a proposed below-10% arm, the balance acceptance is stricter:
+For the separately authorized below-10% arm, balance acceptance is stricter:
 
 - no increase in nuke deaths versus control;
 - no large KO increase versus control;
@@ -993,14 +1000,25 @@ The smallest slice that may make the game feel alive is:
 - keep the existing five-location graph and all existing edges;
 - replace fixed Raider route choices with a seeded utility choice among
   search here, move adjacent, join an eligible nearby encounter and begin
-  extraction;
+  extraction; current-location unresolved loot must be admitted as the search
+  action before movement, and each search resolves once through the three
+  existing residence beats;
 - preserve existing three-residence beats and timing unless a separate dated
-  slice changes them;
+  slice changes them; they are implementation details of the selected search,
+  not separate no-loot pre-steps;
+- prohibit ordinary ready-action movement while that search is active; only
+  existing robot/low-health/nuke/exit interrupts may leave it;
+- score a destination searched in the last 15 minutes lower and prefer
+  connected locations that still contain an opportunity this Raider has not
+  searched;
 - apply the G6 low-health go input and hard nuke guards;
-- add the separate below-10%-health abandon-and-attempt rule only in its
-  approved, measured arm;
+- add the separate below-10%-health abandon-and-attempt rule only in the
+  explicitly enabled, measured arm;
 - preserve all combat, loot, ownership, departure and settlement code;
 - derive a raid-only Current Action box and one choice/outcome Diary stream;
+  one visible result/interruption line per search uses the real place and
+  committed result, while mechanical beat and private receipt rows remain
+  details;
 - retain raid facts in Activities & Events, including shared participants,
   hazard chains and owner-private technical receipts; defer any later removal
   to LIFE-1B or a separately approved display slice;
@@ -1028,13 +1046,13 @@ encounter, route, HP, extraction or recovery timing is GAMEPLAY.
 | Existing/future slice | LIFE-1 relationship |
 |---|---|
 | `ACTIVITY-1b` | existing approved Hub staged-activity presentation. LIFE-1B retains it as the Hub stage source and must not replace ACTIVITY-1. |
-| `ACTIVITY-1c` | staged display-only RAID/platform/tube presentation. LIFE-1A/LIFE-1C may reuse presentation patterns but must not invent routes or effects. It remains blocked until `EXTRACT-RECIPIENT-1` is verified. |
-| `ACTIVITY-KO-1` | implemented and merged through PR #69. LIFE-1C consumes the 1-hour Medical Wing/Discharge lifecycle as current authority while its separate balance acceptance remains a designer review item. |
+| `ACTIVITY-1c` | staged display-only RAID/platform/tube presentation. LIFE-1A/LIFE-1C may reuse presentation patterns but must not invent routes or effects. `EXTRACT-RECIPIENT-1` merged through PR #59, so the old block no longer applies. |
+| `ACTIVITY-KO-1` | implemented and merged through PR #69. The 2027-01-01 ruling accepts the replay-safe 46-raids/day at-KO Discharge arm; LIFE-1C consumes its 1-hour Medical Wing/Discharge lifecycle as current authority. |
 | `ACTIVITY-1d/e` | future effect-bearing content. LIFE-1 does not treat it as a shortcut to new loot, healing or Credits; every effect needs separate approval and server policy. |
 | `EXTRACT-RECIPIENT-1` | prerequisite for extraction/platform truth. LIFE-1 uses only actual platform participants and exact event recipients. |
 | `ENCOUNTER-PLAN-1` | no approved plan or file of that name was found. Any future shared-battle/participant-tag plan must be independently scoped and reconciled before LIFE-1 references or extends it. |
 | `MAP-1` | separate future map/topology/danger-tier slice. LIFE-1A may not add zones or higher-danger locations. |
-| `ACTIVITY-KO-1` balance guard | remains a separate designer acceptance item after PR #69 merged. LIFE-1 does not treat the implementation as future-slice balance certification. |
+| `ACTIVITY-KO-1` balance ruling | accepted by the 2027-01-01 ruling at 46 raids/day with at-KO Discharge, matching KO-0b and 4.2% below the 48-raid control. |
 
 ### 9.4 Rule and parity impacts
 
@@ -1068,7 +1086,7 @@ disclosure.
 | Does LIFE-1 change multiplayer world pools or matching? | No. `MP-1/S6-4b` remains separately gated. LIFE-1 may not alter admission, world pools, population, matching or topology. |
 | Does danger × time × greed affect encounters and loot? | A future GAMEPLAY arm may measure this, but no formula is active under this plan. |
 | Does life utility replace the G6 low-health/urgency extraction rule? | No. `Health <= 18` plus a non-empty Backpack remains eligible for a probabilistic G6 attempt. LIFE-1 adds it to the go-score but does not force success. |
-| Does LIFE-1 add a below-10%-health rule now? | No. It is a separate proposed GAMEPLAY arm with exact threshold and 64-seed acceptance, not current behavior. |
+| Does LIFE-1A add a below-10%-health rule now? | It is implemented as the separately authorized/default-off measurement arm. The failed 64-seed result does not approve production enablement. |
 | Does a nuke always interrupt a chosen route or encounter? | Yes. The world deadline and Courtesy Flash must preserve existing precedence. Utility cannot extend time. |
 | Can a nearby Raider be joined without exact co-presence? | No. Real Raider only, same live world, exact location, open encounter and current eligibility. |
 | Can the life brain decide for a Downed or terminal Raider? | No. LIFE-1 skips both states; the existing survival timer and settlement path remain authoritative. |
@@ -1078,7 +1096,7 @@ disclosure.
 | Should Handler nudges change probability or direct an action? | Change weights temporarily only. Never select a route, target or item. |
 | Should the separate Activities/Events view be removed immediately? | No. LIFE-1A retains it. Any LIFE-1B or later consolidation requires separate dated approval and equivalent player-visible source-event details, shared participants and owner-private receipts. |
 | Does LIFE-1 change the ACTIVITY-1 schema? | No. ACTIVITY-1 stays at `schemaVersion: 1` with root `activities`. LIFE-1 uses a separate catalog, strict loader, linter and default-off feature flag. |
-| Is ACTIVITY-KO-1 a current LIFE-1C authority? | Yes. PR #69 merged it; only its separate balance acceptance remains pending. |
+| Is ACTIVITY-KO-1 a current LIFE-1C authority? | Yes. PR #69 merged it, and the 2027-01-01 ruling accepted the replay-safe 46-raids/day at-KO Discharge arm, matching KO-0b. |
 | Should All Raiders receive all nearby facts? | No. Continue owner-filtered private inventory/vitals and only shared eligible participant facts. |
 | Where should the first diary line come from when a real choice has no authored pool? | Reuse the existing factual authored fallback; no generation may claim an outcome or choice that did not commit. |
 | What happens if JSON content is missing or invalid? | Reject startup or fallback exactly to the existing catalog according to the current loader contract. Never invent a game effect or line slot. |
@@ -1096,7 +1114,7 @@ A later LIFE-1 slice is not complete until it demonstrates:
 - LIFE-1A movement stays on the current connected graph and exact-location eligibility;
 - MAP-1 and MP-1/S6-4b remain outside LIFE-1A;
 - the existing G6 low-health attempt remains probabilistic;
-- the below-10% rule has not been enabled unless separately approved and measured;
+- the below-10% rule remains default off after its authorized failed measurement;
 - low-health and nuke safety rules preserve existing precedence;
 - extraction cannot be extended past the shared deadline;
 - search/loot/settlement remains once-only and unique;
@@ -1106,8 +1124,8 @@ A later LIFE-1 slice is not complete until it demonstrates:
   Action and Diary; no removal is part of that acceptance checklist;
 - ACTIVITY-1 remains `schemaVersion: 1` with root `activities`;
 - LIFE-1 has a separate strict loader, linter and default-off feature flag;
-- ACTIVITY-KO-1 is current authority after PR #69 merged, with its separate
-  balance acceptance still pending;
+- ACTIVITY-KO-1 is current authority after PR #69 and the 2027-01-01
+  replay-safe 46-raids/day acceptance ruling;
 - Hub, raid and post-raid locations are readable at 390 px;
 - the current rules, README and web expected-version surfaces stay aligned;
 - old/new parity, fingerprints and balance evidence are disclosed;

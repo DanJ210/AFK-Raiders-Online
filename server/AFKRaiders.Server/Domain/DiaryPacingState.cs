@@ -93,7 +93,7 @@ internal sealed partial class DiaryPacingState(
         firstCommittedEventAt ??= evt.At;
         Pressure = Math.Min(PressureCap, Pressure + Weight(evt.Kind));
         var hasAside = TrySplitAside(evt.Text, out var facts, out var aside);
-        if (!hasAside)
+        if (!hasAside && !evt.LifeStream)
             aside = facts;
 
         var reaction = new PendingReaction(
@@ -481,9 +481,11 @@ internal sealed partial class DiaryPacingState(
                 .First();
         var priority = factBearingAllocationMerge ||
             primary.Tier != DiaryPriorityTier.Normal;
-        var repeatedAside = releasedAsides
-            .TakeLast(30)
-            .Contains(primary.Aside, StringComparer.Ordinal);
+        var hasAside = !string.IsNullOrWhiteSpace(primary.Aside);
+        var repeatedAside = hasAside &&
+            releasedAsides
+                .TakeLast(30)
+                .Contains(primary.Aside, StringComparer.Ordinal);
         if (!priority && repeatedAside)
         {
             foreach (var member in members)
@@ -510,7 +512,8 @@ internal sealed partial class DiaryPacingState(
             .ToArray();
         var facts = string.Join(" ",
             ordered.Select(member => member.Facts.Trim()).Distinct(StringComparer.Ordinal));
-        var combined = repeatedAside
+        var factsOnly = repeatedAside || !hasAside;
+        var combined = factsOnly
             ? facts
             : $"{facts}\nRaider: {primary.Aside}";
         foreach (var member in ordered)
@@ -522,14 +525,14 @@ internal sealed partial class DiaryPacingState(
         renderedText[primary.SourceId] = combined;
         mergedSourceIds[primary.SourceId] =
             ordered.Select(member => member.SourceId).ToArray();
-        if (repeatedAside)
+        if (factsOnly)
             factsOnlyReleaseIds.Add(primary.SourceId);
         Pressure = Math.Max(0, Pressure - ReleaseCost * ordered.Length);
         RecordVisible(
             at,
             primary.SourceId,
-            repeatedAside ? string.Empty : primary.Aside,
-            repeatedAside ? null : family);
+            factsOnly ? string.Empty : primary.Aside,
+            factsOnly ? null : family);
         releases.Add(new DiaryPacingRelease(
             primary.SourceId,
             primary.Kind,
@@ -686,6 +689,14 @@ internal sealed partial class DiaryPacingState(
 
     private static DiaryPriorityTier Tier(RaidEventView evt)
     {
+        if (evt.Kind is "LifeDecision" or "ExtractionAttemptFailed" ||
+            evt.LifeStream &&
+                evt.Kind == "ActivityInterrupted" &&
+                evt.ChoiceOrOutcomeToken == "search_here" ||
+            evt.LifeStream && evt.Kind is
+                "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
+                "UnmitigatedDamage")
+            return DiaryPriorityTier.Fast;
         if (evt.Kind is "KnockedOut" or "HiddenPocketSalvaged" or "Extracted" or
             "DeadlineExpired" or "FoundWeapon" ||
             evt.Kind == "ItemAllocated" && evt.ItemValue >= 150)

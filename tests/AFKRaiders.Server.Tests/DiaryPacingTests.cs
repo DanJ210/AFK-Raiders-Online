@@ -1167,6 +1167,12 @@ public sealed class DiaryPacingTests
             Event("SearchCompleted", "Recovered item."), true, true, true));
         Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
             Event("EncounterResolved", "Contest: recovered item."), true, true, true));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("EncounterResolved", "Contest: recovered nothing.") with
+            {
+                LifeStream = true,
+                ChoiceOrOutcomeToken = "search_here"
+            }, true, true, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("EncounterResolved", "Contest: no cargo remained."), true, true, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
@@ -1175,6 +1181,31 @@ public sealed class DiaryPacingTests
             Event("Arrived", "Revisited location."), true, false, false));
         Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
             Event("WorldCondition", "Shared condition."), true, true, false));
+        Assert.Equal(DiaryEventTier.Thread, DiaryEventRouting.Raid(
+            Event("HazardWarning", "Legacy warning."), true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("HazardWarning", "LIFE warning.") with
+            {
+                LifeStream = true
+            }, true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ConditionImpact", "LIFE damage.") with
+            {
+                LifeStream = true
+            }, true, true, false));
+        Assert.Equal(DiaryEventTier.Diary, DiaryEventRouting.Raid(
+            Event("ActivityInterrupted", "Search interrupted.") with
+            {
+                LifeStream = true,
+                ChoiceOrOutcomeToken = "search_here"
+            }, true, true, false));
+        Assert.Equal(DiaryEventTier.Details, DiaryEventRouting.Raid(
+            Event("Search", "Search segment.") with
+            {
+                Channel = "Details",
+                LifeStream = true,
+                ChoiceOrOutcomeToken = "search_here"
+            }, true, true, false));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ConsumableUsed"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("ItemAllocated"));
         Assert.True(DiaryEventRouting.IsSpecialDiaryEvent("FoundWeapon"));
@@ -1184,6 +1215,86 @@ public sealed class DiaryPacingTests
         Assert.Equal(DiaryEventTier.Details,
             DiaryEventRouting.Hub("PreparationVisitRecoveredAsIs"));
         Assert.Contains("PreparationVisitRecoveredAsIs", DiaryEventRouting.HubKinds);
+    }
+
+    [Fact]
+    public void LifeFactsReleaseEvenWhenAuthoredNarrationRepeats()
+    {
+        var pacing = new DiaryPacingState(
+            "life-fact-release",
+            new DiaryPacingOptions(FastMinimumGapSeconds: 45));
+        var first = Event("LifeDecision", "I checked the open route.") with
+        {
+            Sequence = 1,
+            LifeStream = true
+        };
+        var second = Event("LifeDecision", "I checked the open route.") with
+        {
+            Sequence = 2,
+            At = Start.AddSeconds(1),
+            LifeStream = true
+        };
+
+        pacing.Observe(first, "raid-life", 1);
+        pacing.ProcessDue(Start, 1);
+        pacing.Observe(second, "raid-life", 1);
+        pacing.ProcessDue(Start.AddMinutes(10), 1);
+
+        Assert.True(pacing.IsReleased("raid:raid-life:1"));
+        Assert.True(pacing.IsReleased("raid:raid-life:2"));
+        Assert.True(pacing.ShouldRender("raid:raid-life:1"));
+        Assert.True(pacing.ShouldRender("raid:raid-life:2"));
+        Assert.DoesNotContain(
+            pacing.Telemetry().Releases,
+            release => release.SourceEventId == "raid:raid-life:2" &&
+                !release.Priority);
+    }
+
+    [Fact]
+    public void AuthoredLifeLineRendersOnceWithoutSyntheticAside()
+    {
+        var pacing = new DiaryPacingState(
+            "life-authored-only");
+        var authored = Event(
+            "LifeDecision",
+            "The open route agrees with my backpack.") with
+        {
+            LifeStream = true,
+            ChoiceOrOutcomeToken = "move_adjacent"
+        };
+
+        pacing.Observe(authored, "raid-life", 1);
+        pacing.ProcessDue(Start, 1);
+
+        var sourceId = "raid:raid-life:1";
+        Assert.True(pacing.ShouldRender(sourceId));
+        Assert.Equal(authored.Text, pacing.VisibleText(sourceId, "fallback"));
+        Assert.DoesNotContain(
+            "\nRaider: ",
+            pacing.VisibleText(sourceId, "fallback"),
+            StringComparison.Ordinal);
+        Assert.False(pacing.IncludesAside(sourceId));
+    }
+
+    [Fact]
+    public void LifeSearchInterruptionUsesFastPriority()
+    {
+        var pacing = new DiaryPacingState(
+            "life-interruption-priority");
+        var interruption = Event(
+            "ActivityInterrupted",
+            "The search was interrupted.") with
+        {
+            LifeStream = true,
+            ChoiceOrOutcomeToken = "search_here"
+        };
+
+        pacing.Observe(interruption, "raid-life", 1);
+        pacing.ProcessDue(Start, 1);
+
+        var release = Assert.Single(pacing.Telemetry().Releases);
+        Assert.Equal(DiaryPriorityTier.Fast, release.Tier);
+        Assert.True(release.Priority);
     }
 
     [Fact]

@@ -10,7 +10,8 @@ public sealed record DangerProfile(int MinimumExtractSeconds, double HazardChanc
     int RobotHealth, int RobotDamage, int RobotRounds, string RobotId, string RobotName, string RobotFlavor);
 public sealed record RaiderPersonality(int Greed, int Mood);
 public sealed record RaiderVoiceState(IReadOnlyDictionary<string, long> Counts, string? LastLine,
-    IReadOnlyDictionary<string, long>? LineUses = null, long QuoteCount = 0);
+    IReadOnlyDictionary<string, long>? LineUses = null, long QuoteCount = 0,
+    IReadOnlyDictionary<string, DateTimeOffset>? LifeLineUses = null);
 public sealed record HazardWarningView(string Location, DateTimeOffset ResolvesAt, int RawDamage);
 public sealed record DeadlineStageDefinition(string Id, string Label, int StartsAtSeconds);
 public sealed record DeadlineStageView(int Stage, string Label, int BarPercent);

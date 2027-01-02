@@ -1,8 +1,10 @@
 # ACTIVITY-1 - staged, data-driven activity plan
 
-Status: **partially approved plan; ACTIVITY-1a/1b implemented, ACTIVITY-KO-1
-implemented with its balance guard open**. This document does not by itself
-implement or authorize runtime, gameplay, content, migration or rules changes.
+Status: **partially approved plan; ACTIVITY-1a/1b and ACTIVITY-KO-1 are
+implemented, and the 2027-01-01 ruling accepts the replay-safe at-KO arm at 46
+raids/day, matching KO-0b and 4.2% below control**. This document does not by
+itself implement or authorize
+other runtime, gameplay, content, migration or rules changes.
 
 > **Supersession note (2026-12-19):** the staged-activity architecture and
 > display-only Hub implementation are approved/implemented; remaining
@@ -14,8 +16,9 @@ implement or authorize runtime, gameplay, content, migration or rules changes.
 > ACTIVITY-KO-0 measurement arm for what is now Discharge; they are not current
 > runtime terminology.
 
-Branch: `activity-ko-1`
-Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
+Original implementation branch: `activity-ko-1`
+Original implementation baseline: rules
+`desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 `520134135BB01B42CA6597C3F106EC36FA7B467232033CD4A13AD671DA62EA74`.
 
 ## Decision summary
@@ -36,7 +39,8 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
   ten-minute Home interval. **Approved.**
 - ACTIVITY-KO-1 implements the **GAMEPLAY** Medical Wing and **Discharge**:
   1 hour, cost 3 Signal, timeout and discharge replay, and restart persistence.
-  The at-KO balance guard remains open for designer review.
+  The 2027-01-01 ruling accepts the replay-safe at-KO Discharge result at 46
+  raids/day, matching KO-0b and 4.2% below the 48-raid control.
 - The approved Medical Wing Diary cadence is 6-9 minutes within the general
   6-10 minute activity silence rule.
 - The section 2.3 per-tick and per-activity limits are the approved
@@ -45,9 +49,9 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
 - The six proposed starter names are approved. Medbay, trader and gate-queue
   activities require at least 8 lines per stage; other starter activities
   require at least 5.
-- `EXTRACT-RECIPIENT-1` is a separate prerequisite before ACTIVITY-1c. It
-  corrects extraction recipient/co-presence narration and projections without
-  borrowing ACTIVITY-1c's display-only scope.
+- `EXTRACT-RECIPIENT-1` merged through PR #59. It corrected extraction
+  recipient/co-presence narration and projections without borrowing
+  ACTIVITY-1c's display-only scope; the historical prerequisite is satisfied.
 - A future ACTIVITY-1e may add only designer-approved, hard-bounded and
   sim-measured small effect policies. JSON remains unable to invent an effect.
 
@@ -60,7 +64,9 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
    rules already allow.
 4. The historical ACTIVITY-KO-0 matrix measured 4h/8h/24h. 24h/8h are
    rejected. ACTIVITY-KO-0b measured 30m/1h/2h/4h; ACTIVITY-KO-1 implements
-   the 1-hour timeout, while separate at-KO balance acceptance remains open.
+   the 1-hour timeout. The 2027-01-01 ruling accepts replay-safe at-KO
+   Discharge at 46 raids/day, matching KO-0b and 4.2% below the 48-raid
+   control.
 5. The historical ACTIVITY-KO-0 matrix measured both 3 and 5 Signal. Current
    direction and ACTIVITY-KO-1 implementation use 3-Signal Discharge.
 6. Section 2.3 is the approved ACTIVITY-1d ceiling.
@@ -68,7 +74,8 @@ Baseline: rules `desperanza-bal-4-arm3-econ3b-v1`; S6-1 parity
    the same bounds and guards. Since that policy has no Home healing target,
    Home healing remains blocked pending the separate design in section 2.3.
 8. Exact `LocationId` eligibility is approved; `ZoneId` is not co-presence.
-9. `EXTRACT-RECIPIENT-1` must land before ACTIVITY-1c.
+9. `EXTRACT-RECIPIENT-1` merged through PR #59, satisfying the historical
+   ACTIVITY-1c prerequisite without authorizing that slice.
 10. Starter names are approved, with 8-line minimums for Medbay, trader and
     gate-queue stages.
 
@@ -1266,7 +1273,9 @@ part of ACTIVITY-1.
 | `ACTIVITY-KO-0` | simulation and decision gate | **GAMEPLAY MEASUREMENT** | Full measurement | no served change |
 | `ACTIVITY-KO-1` | carry, Medical Wing, timeout, UI and Discharge | **GAMEPLAY** | Full + SQL integration + two sessions | hash, rules version and narration fingerprints change; migration/recovery documented |
 
-ACTIVITY-1c is blocked until `EXTRACT-RECIPIENT-1` is separately verified.
+`EXTRACT-RECIPIENT-1` merged through PR #59, so the old ACTIVITY-1c block no
+longer applies. Any ACTIVITY-1c implementation still requires its own slice
+authorization.
 
 ACTIVITY-1e is not a generic effect escape hatch. A policy must be named by the
 designer, implemented in server C#, assigned its own per-tick/per-run ceilings,
@@ -1392,16 +1401,18 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
    the overlap.
 4. Existing extraction-recipient projection can be broader than exact
    co-presence. A world-visible recipient must not be narrated as an
-   extraction-platform participant. `EXTRACT-RECIPIENT-1` is a prerequisite
-   before ACTIVITY-1c.
+   extraction-platform participant. `EXTRACT-RECIPIENT-1` merged through PR
+   #59 and satisfied that prerequisite.
 5. Data-driven effects can become an economy or balance channel unless every
    policy is whitelisted and hard-bounded.
 6. Narration can become stale between selection and delivery; success copy must
    revalidate the committed source.
 7. Content enablement can change narration fingerprints while gameplay parity
    remains unchanged. Disclose and approve it.
-8. A 24-hour KO lockout can drastically reduce raids and Credits; timeout
-   choice is blocked on simulation.
+8. Historical simulation showed that a 24-hour KO lockout drastically reduced
+   raids and Credits. ACTIVITY-KO-1 implements the 1-hour arm; the
+   2027-01-01 ruling accepts its replay-safe 46-raids/day at-KO result,
+   matching KO-0b.
 9. Active runs need stable content-version references. Removing an ID or
    changing fixed tube duration is not a harmless edit.
 10. ACTIVITY-1e could become an unreviewed effect channel unless each new
@@ -1421,7 +1432,7 @@ The 6-9 minute Medical Wing Diary cadence is approved for planning. The lines:
 | Medbay healing only through existing medical consumption | Conditional ruling; Home healing blocked pending separate GAMEPLAY design and approval |
 | Exact `LocationId` eligibility; `ZoneId` copy-only | Approved |
 | Six starter names and 8-line Medbay/trader/gate quotas | Approved |
-| `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Approved prerequisite |
+| `EXTRACT-RECIPIENT-1` before ACTIVITY-1c | Historical prerequisite satisfied through PR #59 |
 | Medical Wing timeout | 1-hour implementation; natural timeout wins exact ties |
 | Discharge cost | 3 Signal, implemented once per recovery |
 | ACTIVITY-1e policy list and individual ceilings | Deferred to a future GAMEPLAY design decision |

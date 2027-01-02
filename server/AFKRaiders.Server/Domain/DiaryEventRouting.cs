@@ -21,6 +21,8 @@ internal static class DiaryEventRouting
         "HiddenPocketSalvaged",
         "HiddenPocketEmpty",
         "ExtractionStarted",
+        "ExtractionAttemptFailed",
+        "LifeDecision",
         "DeadlineExpired",
         "DeadlineStage",
         "FoundWeapon"
@@ -64,10 +66,10 @@ internal static class DiaryEventRouting
         "ActivityInterrupted", "AreaActivityCompleted", "AreaActivityStarted", "AreaDiary",
         "Arrived", "ConditionImpact", "ConsumableUsed", "CrossedPaths", "DeadlineExpired",
         "DeadlineStage", "Departure", "Deployment", "Downed", "DutyAdmission", "EncounterResolved",
-        "ExtractionDecision", "ExtractionJoined", "ExtractionStarted",
+        "ExtractionAttemptFailed", "ExtractionDecision", "ExtractionJoined", "ExtractionStarted",
         "ExtractionVehicleArrived", "Extracted", "FoundWeapon", "HandlerAction",
         "HazardWarning", "HiddenPocketEmpty", "HiddenPocketSalvaged", "ItemAllocated",
-        "KnockedOut", "OpportunityExhausted", "PackingCompleted", "PackingStarted",
+        "KnockedOut", "LifeDecision", "OpportunityExhausted", "PackingCompleted", "PackingStarted",
         "PersonalityChanged", "RecoveryCompleted", "RecoveryStarted", "Resilience",
         "RobotCombatStarted", "RobotDefeated", "RobotDefeatCargoResolved", "RobotEscaped",
         "RobotParticipantJoined", "RobotRound", "Search", "SearchCompleted",
@@ -97,6 +99,20 @@ internal static class DiaryEventRouting
         bool isNewLocation,
         bool outcomeHasResult)
     {
+        if (evt.LifeStream && evt.Kind == "Search")
+            return DiaryEventTier.Details;
+        if (evt.LifeStream &&
+            evt.Kind == "ActivityInterrupted" &&
+            evt.ChoiceOrOutcomeToken == "search_here")
+            return DiaryEventTier.Diary;
+        if (evt.LifeStream &&
+            evt.Kind == "ItemAllocated" &&
+            evt.OpportunityId is not null)
+            return DiaryEventTier.Details;
+        if (evt.LifeStream && evt.Kind is
+            "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
+            "UnmitigatedDamage")
+            return DiaryEventTier.Diary;
         if (evt.Kind == "ItemAllocated")
             return DiaryEventTier.Diary;
         if (evt.Kind == "PersonalityChanged")
@@ -108,7 +124,10 @@ internal static class DiaryEventRouting
         if (evt.Kind == "FoundWeapon")
             return DiaryEventTier.Diary;
         if (evt.Kind is "SearchCompleted" or "EncounterResolved")
-            return outcomeHasResult ? DiaryEventTier.Diary : DiaryEventTier.Thread;
+            return outcomeHasResult ||
+                evt.LifeStream && evt.ChoiceOrOutcomeToken == "search_here"
+                ? DiaryEventTier.Diary
+                : DiaryEventTier.Thread;
         if (evt.Kind is "AreaActivityStarted" or "Travel" or "Search")
             return DiaryEventTier.Diary;
         if (RaidDiary.Contains(evt.Kind))
@@ -160,11 +179,13 @@ internal static class DiaryEventRouting
                 "HiddenPocketSalvaged" or "Extracted" or "DeadlineExpired" or
                 "ReturnedHome" or "KnockedOutReturn" or "StashOverflow" or
                 "WeaponLost" or "ShieldLost" or "WeaponLiquidated" or
-                "OpportunityExhausted" =>
+                "OpportunityExhausted" or "ExtractionAttemptFailed" =>
                 "Outcome",
             "CrossedPaths" or "RobotParticipantJoined" or
                 "SharedExtractionCalled" or "ExtractionJoined" =>
                 "SharedEvent",
+            "LifeDecision" =>
+                "Activity",
             "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
                 "AreaActivityStarted" or "AreaActivityCompleted" or
                 "Travel" or "Arrived" or "Search" or "RecoveryStarted" or
@@ -188,7 +209,7 @@ internal static class DiaryEventRouting
         var diarySummaryAllowed =
             RaidDiary.Contains(kind) ||
             HubDiary.Contains(kind) ||
-            kind is "ItemAllocated" or "Search" or "Travel" or
+            kind is "ItemAllocated" or "LifeDecision" or "Search" or "Travel" or
                 "AreaActivityStarted" or "AreaDiary" or "WorldCondition" or
                 "ActivityStarted" or "ActivityCompleted" or "ActivityInterrupted" or
                 "DutyEnabled" or "DutyPaused" or "PreparationReady" or

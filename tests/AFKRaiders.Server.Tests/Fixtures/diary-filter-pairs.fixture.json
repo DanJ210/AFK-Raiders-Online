@@ -96,6 +96,12 @@
     "bucket": "raids"
   },
   {
+    "kind": "ExtractionAttemptFailed",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
+  },
+  {
     "kind": "ExtractionDecision",
     "channel": "Diary",
     "threadId": null,
@@ -160,6 +166,12 @@
     "channel": "Diary",
     "threadId": "robot:service-depot",
     "bucket": "loot"
+  },
+  {
+    "kind": "LifeDecision",
+    "channel": "Diary",
+    "threadId": null,
+    "bucket": "raids"
   },
   {
     "kind": "KnockedOut",

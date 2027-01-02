@@ -282,6 +282,14 @@ public sealed class PresentationProjectionTests
             Reason: "Contest",
             ThreadId: "search:depot:one",
             FactsText: rawFacts);
+        var lifeOutcome = outcome with
+        {
+            Sequence = 10,
+            Text = "I secured Owner Router while the contest closed.",
+            FactsText = rawFacts,
+            LifeStream = true,
+            ChoiceOrOutcomeToken = "search_here"
+        };
         var allocation = new RaidEventView(
             8,
             Start.AddMinutes(2).AddSeconds(1),
@@ -371,7 +379,7 @@ public sealed class PresentationProjectionTests
                     rawFacts)
             ],
             null,
-            [outcome, allocation, decision],
+            [outcome, allocation, decision, lifeOutcome],
             [
                 new OpportunityView(
                     "depot-locker",
@@ -398,6 +406,27 @@ public sealed class PresentationProjectionTests
             [],
             Start.AddMinutes(3),
             CurrentThread: current);
+
+        var diagnostic = RaidCoordinator.ProjectHandlerForJsonTransport(
+            projection,
+            includeTechnicalDiagnostics: true);
+        var safeLifeOutcome = diagnostic.GetProperty("raid")
+            .GetProperty("events")
+            .EnumerateArray()
+            .Single(evt =>
+                evt.TryGetProperty("text", out var text) &&
+                text.GetString() == lifeOutcome.Text);
+        Assert.Equal(
+            lifeOutcome.Text,
+            safeLifeOutcome.GetProperty("text").GetString());
+        Assert.Contains(
+            "Owner Router",
+            safeLifeOutcome.GetProperty("factsText").GetString(),
+            StringComparison.Ordinal);
+        Assert.DoesNotContain(
+            "Forbidden Tape",
+            safeLifeOutcome.GetProperty("factsText").GetString(),
+            StringComparison.Ordinal);
 
         var json = RaidCoordinator.ProjectHandlerForJsonTransport(
             projection,

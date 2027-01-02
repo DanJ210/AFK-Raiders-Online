@@ -50,6 +50,9 @@ type JournalEntry = {
   itemInstanceId?: string | null
   opportunityId?: string | null
   reason?: string | null
+  choiceOrOutcomeToken?: string | null
+  reasonTokens?: string[] | null
+  lifeStream?: boolean
   threadId?: string | null
   display?: DiaryDisplayView | null
   raidResult?: RaidResultView | null

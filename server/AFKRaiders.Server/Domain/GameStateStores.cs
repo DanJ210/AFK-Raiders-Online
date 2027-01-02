@@ -8,6 +8,11 @@ internal interface IStorageUnitOfWork : IDisposable
     void Rollback();
 }
 
+internal interface IRulesVersionedStateStore
+{
+    void UseRulesVersion(string rulesVersion);
+}
+
 internal interface IAccountStore
 {
     AccountRecord? FindBySlot(string slot);
@@ -154,7 +159,8 @@ internal sealed record DurableItemCustody(
     string RaidId,
     string? RaiderId,
     string ItemInstanceId,
-    string Location);
+    string Location,
+    string RulesVersion);
 
 [Flags]
 internal enum StorageCheckpoint
@@ -344,7 +350,8 @@ internal sealed record DomainLedgerEntry(
     int FreeSignalDelta = 0,
     int BankedSignalDelta = 0,
     string? ItemInstanceId = null,
-    string? Detail = null);
+    string? Detail = null,
+    string? RulesVersion = null);
 
 public sealed record PrivateJournalCursor(
     string RaiderId,

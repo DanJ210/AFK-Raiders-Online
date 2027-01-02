@@ -79,7 +79,8 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         int pollSeconds,
         BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline,
         NudgePolicy nudgePolicy = NudgePolicy.None,
-        bool sampleSignal = false)
+        bool sampleSignal = false,
+        LifeDecisionOptions? lifeOptions = null)
     {
         var clock = new Clock();
         var nextSeed = seed;
@@ -108,7 +109,8 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             clock, narrator: null, catalog: null, narrativeGenerator: null, fastPacing: false,
             nextSeed: () => nextSeed++, traderSeed: seed,
             nextId: () => $"id{seed}x{nextId++:D4}", balanceExperimentArm: arm,
-            beforeAutonomousEconomyDecision: beforeDecision);
+            beforeAutonomousEconomyDecision: beforeDecision,
+            lifeOptions: lifeOptions);
         var enrolled = Slots.Select(coordinator.EnrollHandler).ToArray();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var observed = enrolled.ToDictionary(h => h.Projection.Slot, _ => (Extracted: 0, KnockedOut: 0));
@@ -451,9 +453,13 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         var hours = int.Parse(Environment.GetEnvironmentVariable("AFK_S61_HOURS") ?? "24",
             CultureInfo.InvariantCulture);
         const BalanceExperimentArm arm = BalanceExperimentArm.Arm3Baseline;
+        var lifeOptions = Environment.GetEnvironmentVariable("AFK_S61_LIFE") == "1"
+            ? new LifeDecisionOptions(true, false)
+            : LifeDecisionOptions.Default;
         var report = new StringBuilder(
             "# S6-1 in-memory parity measurements\n\n" +
             $"Seeds: 1-{seeds}; two Raiders per seed; {hours} simulated hours; served Arm 3; " +
+            (lifeOptions.Enabled ? "LIFE-1A enabled; " : "") +
             "no storage or database implementation.\n\n");
 
         var policies = Enum.GetValues<NudgePolicy>().AsEnumerable();
@@ -471,14 +477,15 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
             policyList.SelectMany(policy => Enumerable.Range(1, seeds).Select(seed => (Policy: policy, Seed: seed)))
                 .ToArray(),
             key => RunRecurringCohort(
-                key.Seed, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: key.Policy),
+                key.Seed, hours, pollSeconds: int.MaxValue, arm: arm,
+                nudgePolicy: key.Policy, lifeOptions: lifeOptions),
             // Scheduling hint only: two Raiders for the requested hours.
             _ => hours * 0.75);
         for (var policyIndex = 0; policyIndex < policyList.Length; policyIndex++)
         {
             var policy = policyList[policyIndex];
             var cohorts = allCohorts.Skip(policyIndex * seeds).Take(seeds).ToArray();
-            var rulesVersion = BalanceExperimentRules.RulesVersion(arm);
+            var rulesVersion = RaidSimulation.RulesVersionFor(arm, lifeOptions);
             var rewardVersion = RobotDefeatRewards.RewardsVersionFor(arm);
             report.AppendLine($"## Served Arm 3 / {policy} / {hours}h\n");
             report.Append(BalanceReport.Render(
@@ -521,7 +528,8 @@ public sealed class BalanceMeasurementTests(ITestOutputHelper output)
         {
             var timer = Stopwatch.StartNew();
             _ = RunRecurringCohort(
-                seed: 1, hours, pollSeconds: int.MaxValue, arm: arm, nudgePolicy: NudgePolicy.None);
+                seed: 1, hours, pollSeconds: int.MaxValue, arm: arm,
+                nudgePolicy: NudgePolicy.None, lifeOptions: lifeOptions);
             timer.Stop();
             var fullPerformancePath = Path.GetFullPath(performancePath);
             Directory.CreateDirectory(Path.GetDirectoryName(fullPerformancePath)!);

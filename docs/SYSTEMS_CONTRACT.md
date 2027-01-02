@@ -156,6 +156,31 @@ provides current and recent authoritative threads and event history:
 The same shared event may fan out to every eligible participant, but each
 participant retains a distinct private receipt.
 
+### LIFE-1A raid stream (authorized 2027-01-01)
+
+When `Life:Enabled` is active, raid choice and outcome lines belong to the
+unified raid stream. The raid Current Action is a server projection in the
+format `RAID · map › zone › action › participants`, with a server-owned The
+Courtesy Flash stage. These events do not run a client-side simulation.
+Decision/outcome rows carry committed `choiceOrOutcomeToken` and `reasonTokens`
+metadata; natural first-person text explains the actual choice and reason and
+is linter-checked against the committed event.
+
+LIFE-1A retains raid facts in the authoritative Activities/Events projection
+and also adds concise committed summaries and details to the unified Diary
+stream. Hub and non-raid entries remain there as well. Any later raid-side
+retirement requires separate dated approval and equivalent player-visible
+details/receipts. LIFE-1A does not authorize a Hub brain, post-raid gameplay,
+new topology, combat changes or JSON effects.
+
+### ACTIVITY-KO-1 balance ruling (2027-01-01)
+
+ACTIVITY-KO-1 is accepted at the replay-safe 46 raids/day result with the
+at-KO Discharge arm, matching KO-0b and 4.2% below the 48-control baseline. The
+superseded 41/day result is not current evidence. This ruling closes the
+separate at-KO balance gate. `ACTIVITY-1c` is no longer described as blocked by
+`EXTRACT-RECIPIENT-1`; that prerequisite merged through PR #59.
+
 ## Shared-world eligibility
 
 Current participation requires all of the following:
@@ -426,10 +451,17 @@ documentation alone are not deployment evidence.
 
 ## Rules, fingerprint, and change control
 
-Current rules version: `desperanza-bal-4-arm3-econ3b-ko1-v1`.
+Current synchronized build identifier:
+`desperanza-bal-4-arm3-econ3b-ko1-life1a-v1`.
 
 `RaidSimulation.RulesVersion`, `web/src/App.vue`'s `expectedRulesVersion`, and
 the README's current version must match.
+
+LIFE-1A remains default off. New worlds created with
+`Life:Enabled=false` persist the effective runtime version
+`desperanza-bal-4-arm3-econ3b-ko1-v1`; enabled worlds persist the LIFE-1A build
+identifier above. Restored worlds retain their pinned effective version even
+when a coordinator's current flag differs.
 
 - Documentation, routing, projection, and narration-only work may not bump the
   rules version.

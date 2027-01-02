@@ -110,6 +110,12 @@ builder.Services.AddSingleton(new AFKRaiders.Server.Content.DiaryAsideSelector(
     builder.Configuration.GetValue("DiaryVariety:NewPoolEnabled", false),
     AFKRaiders.Server.Content.AsidePoolContent.Default,
     builder.Configuration.GetValue("DiaryVariety:NewPoolLegacyWeight", 8)));
+var lifeOptions = new LifeDecisionOptions(
+    builder.Configuration.GetValue("Life:Enabled", false),
+    builder.Configuration.GetValue("Life:Below10Retreat", false));
+var runtimeRulesVersion = RaidSimulation.RulesVersionFor(
+    BalanceExperimentArm.Arm3Baseline,
+    lifeOptions);
 
 // Validate bundled gameplay and narration catalogs before accepting requests.
 builder.Services.AddSingleton<ILootCatalog>(LootCatalog.Default);
@@ -117,6 +123,8 @@ _ = RobotAttackCatalog.Default;
 _ = ShopCatalog.GetStarterWeapon();
 _ = AFKRaiders.Server.Content.NarrationContent.Default;
 _ = AFKRaiders.Server.Content.AsidePoolContent.Default;
+if (lifeOptions.Enabled)
+    _ = AFKRaiders.Server.Content.LifeDecisionContent.Default;
 var activityContent = AFKRaiders.Server.Content.ActivityContent.LoadBundled(
     builder.Configuration.GetValue("Activities:GameplayEffectsEnabled", false));
 builder.Services.AddSingleton(activityContent);
@@ -159,7 +167,8 @@ builder.Services.AddSingleton<RaidCoordinator>(sp => new RaidCoordinator(
     worldRaidCapacity: gameplayRuntime.WorldRaidCapacity,
     lastCallCanteenVisitCost:
         builder.Configuration.GetValue("Activities:LastCallCanteenVisitCost", 5),
-    activitySelector: activitySelector));
+    activitySelector: activitySelector,
+    lifeOptions: lifeOptions));
 builder.Services.AddHostedService<NarrativeEnrichmentWorker>();
 builder.Services.AddHostedService<PrivateEventRetentionClock>();
 builder.Services.AddSignalR();
@@ -232,7 +241,7 @@ app.MapGet("/health", () => Results.Ok(new
 {
     service = "AFK Raiders Online",
     environment = app.Environment.EnvironmentName,
-    rulesVersion = RaidSimulation.RulesVersion,
+    rulesVersion = runtimeRulesVersion,
     privateJournalSchema = "s6-5-v1",
     statePersistence = sqlPersistenceEnabled ? "SqlServer" : "InMemory",
     liveRaiderCap = builder.Configuration.GetValue("Alpha:LiveRaiderCap", 200),
@@ -299,7 +308,7 @@ if (gameplayRuntime.IsGameplayEnabled)
             : null;
         return Results.Ok(new
         {
-            rulesVersion = RaidSimulation.RulesVersion,
+            rulesVersion = runtimeRulesVersion,
             narrationVersion = AFKRaiders.Server.Content.NarrationContent.Default.ContentVersion,
             ai
         });
@@ -308,7 +317,7 @@ if (gameplayRuntime.IsGameplayEnabled)
     {
         app.MapGet("/api/dev/status", (INarrativeGenerator generator) => Results.Ok(new
         {
-            rulesVersion = RaidSimulation.RulesVersion,
+            rulesVersion = runtimeRulesVersion,
             narrationVersion = AFKRaiders.Server.Content.NarrationContent.Default.ContentVersion,
             ai = new
             {
