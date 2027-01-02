@@ -209,7 +209,7 @@
         {
           "id": "extract-greed-02",
           "reasonTokens": ["greed"],
-          "text": "At {location}, my greed has accepted that the current haul is already a haul."
+          "text": "At {location}, my greed has accepted that staying has no better argument than leaving."
         },
         {
           "id": "extract-route-02",

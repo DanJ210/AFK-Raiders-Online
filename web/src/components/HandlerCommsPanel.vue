@@ -143,9 +143,20 @@ const receiptFlashTokens = ref<Record<string, number>>({})
 let initialized = false
 
 const diaryEntries = computed(() => visibleJournalEntries(props.entries))
-const diarySourceIds = computed(() =>
-  new Set(diaryEntries.value.map(entry => entry.sourceEventId)))
+function lifeEventIdentity(entry: JournalEntry) {
+  return [
+    entry.at,
+    entry.kind,
+    entry.choiceOrOutcomeToken ?? '',
+    entry.location ?? '',
+  ].join('\u001f')
+}
+const diaryLifeEventIds = computed(() =>
+  new Set(diaryEntries.value
+    .filter(entry => entry.lifeStream === true)
+    .map(lifeEventIdentity)))
 const factPreservingLifeKinds = new Set([
+  'RobotRound',
   'HazardWarning',
   'ConditionImpact',
   'ShieldAbsorbed',
@@ -154,9 +165,9 @@ const factPreservingLifeKinds = new Set([
 const unifiedActivityEntries = computed(() =>
   props.activityEntries.filter(entry =>
     entry.lifeStream !== true ||
-    (!diarySourceIds.value.has(entry.sourceEventId) &&
-      (factPreservingLifeKinds.has(entry.kind) ||
-       entry.eventPresentation?.eventClass === 'Outcome'))))
+    factPreservingLifeKinds.has(entry.kind) ||
+    (!diaryLifeEventIds.value.has(lifeEventIdentity(entry)) &&
+      entry.eventPresentation?.eventClass === 'Outcome')))
 const visibleEntries = computed(() => newestJournalEntries(diaryEntries.value, activeFilter.value))
 const technicalEntries = computed(() => mergeJournal(
   props.technicalEntries,

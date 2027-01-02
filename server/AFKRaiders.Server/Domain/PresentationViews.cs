@@ -154,7 +154,10 @@ internal static class PlayerPresentation
             "Survival" => player.Activity == "Downed" ? "Recovery" : "Settled",
             _ => player.Activity switch
             {
-                "Preparing" or "Ready" => "Pod ride",
+                "Preparing" => "Pod ride",
+                "Ready" => player.Location == "Entry Tunnel"
+                    ? "Pod ride"
+                    : "Raid activity",
                 "Traveling" => player.Location == "Entry Tunnel" ? "Pod ride" : "Travel",
                 "Surveying" or "Checking" or "Rummaging" => "Area activity",
                 "CallingExtraction" or "WaitingForVehicle" or

@@ -687,6 +687,9 @@ internal sealed partial class DiaryPacingState(
     private static DiaryPriorityTier Tier(RaidEventView evt)
     {
         if (evt.Kind is "LifeDecision" or "ExtractionAttemptFailed" ||
+            evt.LifeStream &&
+                evt.Kind == "ActivityInterrupted" &&
+                evt.ChoiceOrOutcomeToken == "search_here" ||
             evt.LifeStream && evt.Kind is
                 "HazardWarning" or "ConditionImpact" or "ShieldAbsorbed" or
                 "UnmitigatedDamage")

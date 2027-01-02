@@ -1245,6 +1245,27 @@ public sealed class DiaryPacingTests
     }
 
     [Fact]
+    public void LifeSearchInterruptionUsesFastPriority()
+    {
+        var pacing = new DiaryPacingState(
+            "life-interruption-priority");
+        var interruption = Event(
+            "ActivityInterrupted",
+            "The search was interrupted.") with
+        {
+            LifeStream = true,
+            ChoiceOrOutcomeToken = "search_here"
+        };
+
+        pacing.Observe(interruption, "raid-life", 1);
+        pacing.ProcessDue(Start, 1);
+
+        var release = Assert.Single(pacing.Telemetry().Releases);
+        Assert.Equal(DiaryPriorityTier.Fast, release.Tier);
+        Assert.True(release.Priority);
+    }
+
+    [Fact]
     public void MultipleSpecialMaterialEventsAtOneTimestampAllRemainInTheDiary()
     {
         var at = Start.AddMinutes(12);

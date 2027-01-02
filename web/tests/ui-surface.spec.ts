@@ -849,7 +849,58 @@ test('LIFE-1A keeps unmaterialized hazard facts player-visible', async ({ page }
     .toContainText('I am warned about trouble at Market.')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   await expect(page.locator('[data-ui-surface="activities-events"]'))
-    .not.toContainText('Apology Weather forecasts trouble.')
+    .toContainText('Apology Weather forecasts trouble.')
+})
+
+test('LIFE-1A deduplicates outcomes with differing journal IDs but keeps robot facts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const controls = await openFixture(page, 'raid-solo')
+  controls.updateProjection('raid-solo', projection => {
+    const identity = {
+      sequence: 902,
+      sourceEventId: 'private:902:SearchCompleted:1',
+      raidId: null,
+      at: '2026-12-11T18:22:00Z',
+      kind: 'SearchCompleted',
+      channel: 'Diary',
+      text: 'At Market, I found Bent Scrap Metal.',
+      location: 'Market',
+      lifeStream: true,
+      choiceOrOutcomeToken: 'search_here',
+      display: { category: 'loot', emphasis: 'normal' },
+      eventPresentation: {
+        eventClass: 'Outcome',
+        scope: 'Owner',
+        diarySummaryAllowed: true,
+      },
+    }
+    projection.fullJournal = [identity, ...projection.fullJournal]
+    projection.activityEvents = [{
+      ...identity,
+      sequence: 903,
+      sourceEventId: 'raid:fixture:903',
+      raidId: 'fixture-raid',
+    }, {
+      ...identity,
+      sequence: 904,
+      sourceEventId: 'raid:fixture:904',
+      kind: 'RobotRound',
+      choiceOrOutcomeToken: null,
+      display: { category: 'danger', emphasis: 'normal' },
+      text: 'The machine deals 8 raw damage.',
+      eventPresentation: {
+        eventClass: 'Activity',
+        scope: 'Owner',
+        diarySummaryAllowed: true,
+      },
+    }, ...projection.activityEvents]
+  })
+  await page.reload()
+  await selectTab(page, 'diary')
+  await page.getByRole('button', { name: 'Activities & Events' }).click()
+  const events = page.locator('[data-ui-surface="activities-events"]')
+  await expect(events).not.toContainText('At Market, I found Bent Scrap Metal.')
+  await expect(events).toContainText('The machine deals 8 raw damage.')
 })
 
 test('manifest is reviewed, versioned and complete without LOST surfaces', () => {
@@ -1128,9 +1179,9 @@ test('populated raid preserves live Condition and actual co-present callsigns', 
   await selectTab(page, 'diary')
   await page.getByRole('button', { name: 'Activities & Events' }).click()
   const events = page.locator('.activities-events-panel')
-  await expect(events).not.toContainText('Nervous Lunge')
-  await expect(events).not.toContainText('Shared robot Condition')
-  await expect(events).toContainText('No committed activity is available yet')
+  await expect(events).toContainText('Nervous Lunge')
+  await expect(events).toContainText('Shared robot Condition')
+  await expect(events).not.toContainText('No committed activity is available yet')
 })
 
 function assertWordsOnly(text: string) {

@@ -103,12 +103,19 @@ public sealed partial class RaidSimulation : ITransactionalAggregate
     {
         if (maxRaiders < 1)
             throw new ArgumentOutOfRangeException(nameof(maxRaiders));
+        var enabledLifeOptions =
+            lifeOptions ?? LifeDecisionOptions.Default;
+        if (enabledLifeOptions.Enabled &&
+            !(riskReward ?? !fastPacing))
+            throw new ArgumentException(
+                "LIFE-1A requires risk/reward raid processing.",
+                nameof(lifeOptions));
         this.maxRaiders = maxRaiders;
         RaidId = raidId;
         StartsAt = startsAt;
         this.seed = seed;
         this.balanceExperimentArm = balanceExperimentArm;
-        this.lifeOptions = lifeOptions ?? LifeDecisionOptions.Default;
+        this.lifeOptions = enabledLifeOptions;
         this.lifeDecisionObserver = lifeDecisionObserver;
         lifeDecisionContent = this.lifeOptions.Enabled
             ? LifeDecisionContent.Default

@@ -1147,14 +1147,14 @@ internal sealed class SqlGameStateStore :
     {
         var versions = pendingEntries
             .Where(entry => entry.RaiderId == raiderId)
-            .Select(entry => entry.RulesVersion)
-            .Where(version => version is not null)
-            .Distinct(StringComparer.Ordinal)
+            .Where(entry => entry.RulesVersion is not null)
+            .OrderBy(entry => entry.At)
+            .ThenBy(entry => entry.EntryId, StringComparer.Ordinal)
+            .Select(entry => entry.RulesVersion!)
             .ToArray();
-        if (versions.Length > 1)
-            throw new InvalidOperationException(
-                $"Pending ledger entries for Raider '{raiderId}' mix rules versions.");
-        return versions.SingleOrDefault() ?? fallbackRulesVersion;
+        return versions.Length > 0
+            ? versions[^1]
+            : fallbackRulesVersion;
     }
 
     private static IReadOnlyList<InventoryCustodyChange> InventoryCustodyChanges(

@@ -1975,7 +1975,8 @@ public sealed class RaidCoordinator
                     handler,
                     extractedAt,
                     $"settlement:{world.Simulation.RaidId}",
-                    raidId: world.Simulation.RaidId);
+                    raidId: world.Simulation.RaidId,
+                    rulesVersion: world.Simulation.EffectiveRulesVersion);
                 var transfer = handler.Stash.TransferHaul(settledItems.StashItems);
                 handler.Coins += transfer.OverflowCoinsGained;
                 var settlementCreditsDelta = handler.Coins - coinsBeforeSettlement;
@@ -2258,7 +2259,8 @@ public sealed class RaidCoordinator
                         "hub.economy-found-weapon", weapon.Name);
                     RecordPreparationDecision(handler, extractedAt, "FoundWeapon",
                         $"found-weapon:{weapon.InstanceId}",
-                        text);
+                        text,
+                        rulesVersion: world.Simulation.EffectiveRulesVersion);
                 }
             });
         }
@@ -2570,7 +2572,8 @@ public sealed class RaidCoordinator
         DateTimeOffset at,
         string transactionId,
         string? neededFallbackInstanceId = null,
-        string? raidId = null)
+        string? raidId = null,
+        string? rulesVersion = null)
     {
         var result = WeaponInventoryCap.Normalize(
             handler.OwnedWeapons,
@@ -2631,9 +2634,10 @@ public sealed class RaidCoordinator
                     "WeaponLiquidated",
                     at,
                     ItemInstanceId: weapon.InstanceId,
-                    RulesVersion: RaidSimulation.RulesVersionFor(
-                        balanceExperimentArm,
-                        lifeOptions))))
+                    RulesVersion: rulesVersion ??
+                        RaidSimulation.RulesVersionFor(
+                            balanceExperimentArm,
+                            lifeOptions))))
                 throw new InvalidOperationException($"Weapon liquidation event '{sourceEventId}' is duplicated.");
             handler.Events.Add(new HandlerEventView(
                 handler.Events.Count + 1, at, "WeaponLiquidated", receipt));
@@ -3134,7 +3138,8 @@ public sealed class RaidCoordinator
         string kind,
         string action,
         string factsText,
-        string? diaryText = null)
+        string? diaryText = null,
+        string? rulesVersion = null)
     {
         var sourceEventId = $"hub:preparation:{handler.HomeVisit}:{action}";
         var ledgerTransactionId =
@@ -3146,9 +3151,10 @@ public sealed class RaidCoordinator
                 ledgerTransactionId,
                 kind,
                 at,
-                RulesVersion: RaidSimulation.RulesVersionFor(
-                    balanceExperimentArm,
-                    lifeOptions))))
+                RulesVersion: rulesVersion ??
+                    RaidSimulation.RulesVersionFor(
+                        balanceExperimentArm,
+                        lifeOptions))))
             return false;
         handler.Events.Add(new HandlerEventView(handler.Events.Count + 1, at, kind, factsText));
         handler.LatestPreparationDecisions.Add(new PreparationDecisionView(at, kind, factsText));
@@ -4290,6 +4296,7 @@ public sealed class RaidCoordinator
                 return entry with
                 {
                     Text = entry.Kind == "ItemAllocated"
+                            || entry.ChoiceOrOutcomeToken == "search_here"
                         ? entry.Text
                         : ReplaceProjectedFacts(
                             entry.Text,
@@ -4673,7 +4680,8 @@ public sealed class RaidCoordinator
         bool includeTechnicalDiagnostics = true)
     {
         var safeEvent = raidEvent;
-        if (raidEvent.Kind is "SearchCompleted" or "EncounterResolved")
+        if (raidEvent.Kind is "SearchCompleted" or "EncounterResolved" &&
+            raidEvent.ChoiceOrOutcomeToken != "search_here")
         {
             var ownAwards = projection.Events
                 .Where(candidate =>
@@ -6482,12 +6490,14 @@ public sealed class RaidCoordinator
             if (tier != DiaryEventTier.Diary && !privateDetail)
                 return;
         }
-        var visibleText = pacingEnabled
-            ? StripVisibleIdentifiers(presentationRelease
-                ? text
-                : CompactDiaryText(
-                    kind, text, location, destination, itemName, reason, sourceEventId))
-            : text;
+        var visibleText = lifeStream
+            ? text
+            : pacingEnabled
+                ? StripVisibleIdentifiers(presentationRelease
+                    ? text
+                    : CompactDiaryText(
+                        kind, text, location, destination, itemName, reason, sourceEventId))
+                : text;
         var entry = new HandlerJournalEntryView(
             privateEvents.Cursor(handler.PlayerId).LastSequence + 1,
             sourceEventId,

@@ -61,6 +61,24 @@ public sealed class LifeDecisionTests
     }
 
     [Fact]
+    public void LifeRejectsFastPacingWithoutRiskReward()
+    {
+        Assert.Throws<ArgumentException>(() => new RaidSimulation(
+            "life-invalid-pacing",
+            Start,
+            1,
+            fastPacing: true,
+            riskReward: false,
+            lifeOptions: new LifeDecisionOptions(true, false)));
+        Assert.Throws<ArgumentException>(() => new RaidSimulation(
+            "life-invalid-implicit",
+            Start,
+            1,
+            fastPacing: true,
+            lifeOptions: new LifeDecisionOptions(true, false)));
+    }
+
+    [Fact]
     public void ReplayFromCheckpointDoesNotRerollLifeDecision()
     {
         var original = Create(
@@ -596,6 +614,28 @@ public sealed class LifeDecisionTests
             RaidSimulation.LegacyRulesVersion);
         Assert.Equal(RaidSimulation.LegacyRulesVersion, pendingLegacy);
         Assert.Equal(RaidSimulation.LifeRulesVersion, pendingLife);
+        var mixed = SqlGameStateStore.ResolveLedgerRulesVersionForRaider(
+            "a",
+            [
+                new DomainLedgerEntry(
+                    "legacy-first",
+                    "a",
+                    "account:a",
+                    "legacy-first",
+                    "Settlement",
+                    at,
+                    RulesVersion: RaidSimulation.LegacyRulesVersion),
+                new DomainLedgerEntry(
+                    "life-latest",
+                    "a",
+                    "account:a",
+                    "life-latest",
+                    "FoundWeapon",
+                    at.AddSeconds(1),
+                    RulesVersion: RaidSimulation.LifeRulesVersion)
+            ],
+            RaidSimulation.LegacyRulesVersion);
+        Assert.Equal(RaidSimulation.LifeRulesVersion, mixed);
     }
 
     [Fact]
@@ -659,6 +699,61 @@ public sealed class LifeDecisionTests
                 System.Reflection.BindingFlags.Instance |
                 System.Reflection.BindingFlags.NonPublic)!
                 .Invoke(simulation, [owner])!);
+    }
+
+    [Fact]
+    public void SurfaceReadyPhaseIsAnOngoingRaidDecisionWait()
+    {
+        var player = new PlayerView(
+            "a",
+            "Mira",
+            "Hoarder",
+            "Market",
+            "Ready",
+            null,
+            Start.AddSeconds(30));
+
+        Assert.Equal(
+            "Raid activity",
+            PlayerPresentation.RaidPhase(player, null));
+    }
+
+    [Fact]
+    public void TransportedSearchResultPreservesOwnerLifeNarration()
+    {
+        var clock = new ManualClock { Now = Start };
+        var coordinator = new RaidCoordinator(
+            clock,
+            narrator: null,
+            catalog: null,
+            narrativeGenerator: null,
+            fastPacing: false,
+            nextSeed: () => 101,
+            traderSeed: 101,
+            nextId: () => Guid.NewGuid().ToString("N"),
+            balanceExperimentArm: BalanceExperimentArm.Arm3Baseline,
+            lifeOptions: new LifeDecisionOptions(true, false));
+        var enrolled = coordinator.EnrollHandler(
+            "raider-one",
+            "life-transport");
+        for (var elapsed = 0; elapsed <= 20 * 60; elapsed += 30)
+        {
+            clock.Now = Start.AddSeconds(elapsed);
+            coordinator.AdvanceRaids();
+            coordinator.GetHandlerProjection(enrolled.AccessToken);
+        }
+        var projection = coordinator.GetHandlerProjection(
+            enrolled.AccessToken);
+        var result = projection.FullJournal!.First(evt =>
+            evt.ChoiceOrOutcomeToken == "search_here" &&
+            evt.Kind is "SearchCompleted" or "EncounterResolved");
+        var transported = RaidCoordinator.ProjectCommsForTransport(
+            new PagedCommsResponse([result], 1, result.Sequence, false),
+            includeTechnicalDiagnostics: false);
+
+        Assert.Equal(
+            result.Text,
+            Assert.Single(transported.Entries).Text);
     }
 
     [Fact]
@@ -751,4 +846,10 @@ public sealed class LifeDecisionTests
             System.Reflection.BindingFlags.Static |
             System.Reflection.BindingFlags.NonPublic)!
             .Invoke(null, [raid, ownerPlayerId, "Ready"])!;
+
+    private sealed class ManualClock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
 }
