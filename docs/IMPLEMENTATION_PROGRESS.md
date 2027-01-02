@@ -15,9 +15,11 @@ Historical dated entries are retained without editorial changes in [the 2026 pro
   normalization, uses increasing health-risk and nuke-urgency inputs, skips
   Downed/terminal Raiders, separates LIFE content from ACTIVITY-1, splits
   LIFE-1A/B/C and MAP-1, adds the proposed below-10%-health GAMEPLAY arm,
-  retires raid events from Activities & Events in LIFE-1A, and grounds Diary
-  decision/outcome lines in choice plus reason tokens. ACTIVITY-KO-1 is current
-  merged authority through PR #69; only its separate balance acceptance remains.
+  retains raid events in Activities & Events through LIFE-1A, defers any later
+  consolidation to separate approval, requires matched 24-hour and 96-hour
+  evidence, and grounds Diary decision/outcome lines in choice plus reason
+  tokens. ACTIVITY-KO-1 is current merged authority through PR #69; only its
+  separate balance acceptance remains.
 - **Scope:** [LIFE-1-plan.md](LIFE-1-plan.md) audits the existing Hub, raid,
   extraction, tube and Medical Wing choices; proposes a deterministic 30-second
   utility brain; defines stay-vs-go safety; and describes a unified server-event
